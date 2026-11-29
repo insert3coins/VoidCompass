@@ -12,6 +12,7 @@ import os
 import threading
 import time
 
+from voidcompass.engineering import material_sites
 from voidcompass.engineering import materials_page as mp
 from voidcompass.features.base import Feature
 
@@ -57,6 +58,7 @@ class MaterialsFeature(Feature):
         self._materials_wanted_at = {}
         self._materials_learn_running = False
         self._materials_nearest_cache = None
+        self._materials_hge_search = None
 
     def observe(self, event, raw):
         self._materials_event(event, raw, self.core.catching_up)
@@ -306,6 +308,11 @@ class MaterialsFeature(Feature):
             "pins": state.get("pins") or [],
             "hge": mp.hge_summary(state, {row["symbol"]: row["missing"] for row in (wishes["horizons"]["summary"] or {}).get("materials") or ()
                                           if row["missing"]}),
+            # 5.8.7: where raw materials are found, which states give which HGE material, and a search near you.
+            "raw_sites": material_sites.raw_sites(here["coords"], [row["name"] for row in (wishes["horizons"]["summary"] or {}).get("materials") or ()
+                                                                  if row["missing"]]),
+            "hge_guide": material_sites.hge_guide(),
+            "hge_search": self._materials_hge_search,
             "imported_build": state.get("imported_build"),
             # What your own rolls showed each blueprint grade does (for blueprints with no published figures).
             "learned_figures": mp.learned_figures(state),
@@ -347,6 +354,38 @@ class MaterialsFeature(Feature):
                 return now
             return (state.get("fleet") or {}).get(ship_id) or {}
         return None
+
+    HGE_RADII = (25, 50, 100)
+
+    def _materials_hge_find(self, material, radius):
+        """5.8.7: populated systems near you with a faction whose High Grade Emissions give this material (its state
+        and allegiance), nearest first, from Spansh."""
+        trading = self.core.feature("trading")
+        if trading is None or material_sites.HGE_BY_NAME.get(str(material or "").casefold()) is None:
+            return False
+        here = self._materials_here()
+        if not here["coords"]:
+            return False
+        radius = min(self.HGE_RADII, key=lambda value: abs(value - _int(radius, 50)))
+        material = material_sites.HGE_BY_NAME[str(material).casefold()]["name"]
+        self._materials_hge_search = {"material": material, "radius": radius, "system": here["system"], "waiting": True,
+                                      "rows": [], "hint": material_sites.hge_hint(material)}
+
+        def work():
+            from voidcompass.services import spansh
+            return spansh.populated_systems(here["coords"], radius, max_pages=12)
+
+        def done(result, error):
+            found = result or {}
+            self._materials_hge_search = {"material": material, "radius": radius, "system": here["system"], "waiting": False,
+                                          "rows": material_sites.hge_systems(found.get("results"), material),
+                                          "searched": len(found.get("results") or ()), "complete": bool(found.get("complete", True)),
+                                          "hint": material_sites.hge_hint(material), "error": str(error or "")[:200], "at": time.time()}
+            self.core.publish(now=False)
+
+        trading.task("materials-hge", work, lambda result, error: self.core.post(lambda: done(result, error)),
+                     cache_key=("materials-hge", material, radius, here["system"], int(time.time() // NEAREST_TTL_S)))
+        return True
 
     def _materials_nearest(self, kind):
         """Spansh's nearest material trader or technology broker, kept for ten minutes."""
@@ -521,6 +560,8 @@ class MaterialsFeature(Feature):
             return bool(text) and self.core.copy(text, str(payload.get("label") or "text")[:40])
         if operation == "nearest":
             return self._materials_nearest(str(payload.get("kind") or ""))
+        if operation == "hge_find":
+            return self._materials_hge_find(str(payload.get("material") or ""), payload.get("radius"))
         if operation == "goal_forget":
             goals = state.get("goals") or {}
             if goals.pop(str(payload.get("goal_id") or ""), None) is not None:
@@ -540,5 +581,8 @@ class MaterialsFeature(Feature):
             out[game]["wishlist"] = summary
             out[game]["route"] = mp.engineer_route((summary or {}).get("items") or (), game, here["coords"], state.get("engineers"), state.get("pins"))
         out["horizons"]["high_grade_emissions"] = mp.hge_summary(state)
+        # 5.8.7: known raw material sites (nearest first) and which faction states give each HGE material.
+        out["horizons"]["raw_sites"] = material_sites.raw_sites(here["coords"])
+        out["horizons"]["hge_guide"] = material_sites.hge_guide()
         return out
 

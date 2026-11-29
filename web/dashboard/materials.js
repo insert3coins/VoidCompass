@@ -591,7 +591,57 @@ function sourcesView(game) {
   const trades = summary("horizons")?.trades || [];
   return `<h4>MATERIAL TRADERS AND BROKERS</h4><div class="mt-toolbar">${nearestButtons(["raw", "manufactured", "encoded", "broker_guardian", "broker_human", "broker"]) || `<span class="mt-dim">Switch on Trading searches (Settings › Integrations) to find the nearest traders and brokers.</span>`}</div>${nearestResults()}
     ${trades.length ? `<div class="mt-table-wrap"><table class="mt-table"><thead><tr><th>SWAP FOR YOUR WISHLIST</th><th class="num">SPEND</th><th class="num">GET</th></tr></thead><tbody>${trades.map((t) => `<tr><td>${esc(t.from)} → ${esc(t.for)}</td><td class="num">${whole(t.spend)}</td><td class="num">${whole(t.covers)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <h4>RAW MATERIAL SITES</h4>${rawSitesView()}
     <h4>HIGH GRADE EMISSIONS</h4>${hgeView()}`;
+}
+
+// -- SHIP: where raw materials are found (5.8.7) -------------------------------------
+function rawSitesView() {
+  const sites = last.raw_sites || [];
+  if (!sites.length) return empty("No known sites.");
+  const rows = sites.map((site) => {
+    const materials = site.materials.map((name) => site.short.includes(name) ? `<b>${esc(name)}</b>` : esc(name)).join(", ");
+    const where = (site.points || []).slice(0, 2).map(([lat, lon]) => `${n(lat).toFixed(2)}, ${n(lon).toFixed(2)}`).join(" · ");
+    return `<tr${site.short.length ? ' class="short"' : ""}><td><b>${esc(site.system)}</b> ${esc(site.body)}<br><small class="mt-dim">${esc(site.kind)}</small></td>
+      <td>${materials}</td><td class="mt-dim">${esc(site.how)}${where ? `<br>At ${esc(where)}` : ""}</td><td class="num">${ly(site.ly)}</td>
+      <td><button type="button" class="ghost" data-mt-op="copy" data-text="${esc(site.system)}">COPY</button></td></tr>`;
+  }).join("");
+  return `<p class="mt-dim">Sites commanders have reported (2021–2023): check them in game. Materials your ship wishlist is short of are marked, and their sites come first.</p>
+    <div class="mt-table-wrap"><table class="mt-table"><thead><tr><th>WHERE</th><th>GIVES</th><th>HOW</th><th class="num">FROM YOU</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// -- SHIP: find High Grade Emissions near you (5.8.7) -----------------------------------
+const hgeChoice = {material: "", radius: 0};
+
+function hgeFinder() {
+  const guide = last.hge_guide || [];
+  const wanted = new Set((last.hge?.wanted || []).map((row) => row.name));
+  const found = last.hge_search;
+  const chosen = hgeChoice.material || found?.material || [...wanted][0] || guide[0]?.name || "";
+  const options = [...guide].sort((a, b) => (wanted.has(b.name) - wanted.has(a.name)) || a.name.localeCompare(b.name))
+    .map((row) => `<option value="${esc(row.name)}"${row.name === chosen ? " selected" : ""}>${esc(row.name)} (G${row.grade})${wanted.has(row.name) ? " · wanted" : ""}</option>`).join("");
+  const radius = [25, 50, 100].map((value) => `<option value="${value}"${(hgeChoice.radius || found?.radius || 50) === value ? " selected" : ""}>${value} ly</option>`).join("");
+  const controls = last.online
+    ? `<div class="mt-toolbar"><select id="mt-hge-material" aria-label="Material">${options}</select><select id="mt-hge-radius" aria-label="How far">${radius}</select>
+        <button type="button" data-mt-op="hge_find">FIND</button></div>`
+    : `<p class="mt-dim">Switch on Trading searches (Settings › Integrations) to search for systems near you.</p>`;
+  let results = "";
+  if (found?.waiting) results = `<p class="mt-dim">Looking near ${esc(found.system)}…</p>`;
+  else if (found?.error) results = `<p class="mt-dim">The search didn't work: ${esc(found.error)}</p>`;
+  else if (found) {
+    results = found.rows.length ? `<p class="mt-dim">${esc(found.hint)}, within ${found.radius} ly of ${esc(found.system)}:</p>
+      <table class="mt-table"><tbody>${found.rows.map((row) => `<tr><td><b>${esc(row.system)}</b><br><small class="mt-dim">${esc(row.allegiance)}${row.updated ? ` · seen ${esc(row.updated)}` : ""}</small></td>
+        <td>${row.factions.map((faction) => `${esc(faction.name)} <small class="mt-dim">${esc(faction.states.join(", "))} · ${esc(faction.allegiance)}</small>`).join("<br>")}</td>
+        <td class="num">${ly(row.ly)}</td><td><button type="button" class="ghost" data-mt-op="copy" data-text="${esc(row.system)}">COPY</button></td></tr>`).join("")}</tbody></table>`
+      : `<p class="mt-dim">No system within ${found.radius} ly of ${esc(found.system)} has a faction in the right state for ${esc(found.material)} just now${found.complete ? "" : " (the search stopped early)"}. Try further, or another day: states change.</p>`;
+  }
+  return card("FIND THEM NEAR YOU", `${controls}${results}<p class="mt-dim">Factions' states from Spansh, as commanders' games last reported them. The HGE's own faction (named in its info panel) is the one that counts.</p>`);
+}
+
+function hgeGuide() {
+  const guide = last.hge_guide || [];
+  return card("WHICH STATES GIVE WHAT", `<table class="mt-table"><tbody>${guide.map((row) => `<tr><td>${esc(row.name)} <small class="mt-dim">G${row.grade}</small></td>
+    <td>${esc(row.states.map((state) => state === "None" ? "No state" : state).join(" or "))}</td><td class="mt-dim">${row.allegiances[0] === "Any" ? "Any allegiance" : esc(row.allegiances.join(" or "))}${row.note ? `<br>${esc(row.note)}` : ""}</td></tr>`).join("")}</tbody></table>`);
 }
 
 // -- the inspector ----------------------------------------------------------------------
@@ -895,8 +945,8 @@ function hgeView() {
   const top = (tally) => Object.entries(tally).slice(0, 6).map(([name, count]) => `${esc(name)} <b>${whole(count)}</b>`).join(" · ");
   const want = wanted.length ? card("YOUR SHIP WISHLIST WANTS", `<table class="mt-table"><tbody>${wanted.map((row) =>
     `<tr class="short"><td>${esc(row.name)} <small class="mt-dim">G${row.grade}</small></td><td class="num">−${whole(row.missing)}</td><td class="mt-dim">${row.states.length ? `Found in ${esc(row.states.slice(0, 3).join(", "))}` : "Not from your HGEs yet"}</td></tr>`).join("")}</tbody></table>`) : "";
-  const allegiance = card("ONLY FROM ONE SIDE", `<ul class="mt-list">${Object.entries(hge.allegiance || {}).map(([side, names]) => `<li><b>${esc(side)}</b> systems: ${esc(names.join(", "))}</li>`).join("")}</ul>
-    <p class="mt-dim">The rest come from the faction's state: the table below is what your own HGEs gave in each.</p>`);
+  // 5.8.7: which states give what (community knowledge), in place of the two one-sided materials alone.
+  const allegiance = hgeGuide();
   const byState = states.length ? card("WHAT EACH STATE GAVE YOU", `<table class="mt-table"><tbody>${states.map(([name, tally]) => `<tr><td>${esc(name)}</td><td>${top(tally)}</td></tr>`).join("")}</tbody></table>`) : "";
   const systems = (hge.systems || []).map((row) => `<article class="mt-goal"><header><div><h3>${esc(row.system)}</h3><p>${esc(row.allegiance || "")}${row.factions.length ? ` · ${esc(row.factions.join(", "))}` : ""}</p></div>
       <div class="mt-eng-state"><b>${whole(row.visits)} HGE${row.visits === 1 ? "" : "S"}</b><span>${esc(row.last ? new Date(row.last).toLocaleString() : "")}</span></div></header>
@@ -905,9 +955,9 @@ function hgeView() {
   const recent = visits.length ? card("MOST RECENT", `<table class="mt-table"><tbody>${visits.slice(0, 12).map((visit) => `<tr><td>${esc(new Date(visit.at).toLocaleString())}</td><td>${esc(visit.system)}</td><td>${esc(visit.faction)}${visit.state ? ` <small class="mt-dim">${esc(visit.state)}</small>` : ""}</td>
       <td>${top(Object.fromEntries(Object.values(visit.collected).map((item) => [item.name, item.count]))) || "—"}</td><td><button type="button" class="ghost danger" data-mt-op="hge_forget" data-id="${esc(visit.id)}" aria-label="Forget">×</button></td></tr>`).join("")}</tbody></table>`) : "";
   if (!visits.length) {
-    return `${empty("High grade emissions you drop into are kept here: the system, the faction and its state, and what you picked up. Find them with the FSS or in supercruise near systems in Boom, Outbreak, War and other states.")}<div class="mt-split mt-split-even">${allegiance}${want}</div>`;
+    return `${hgeFinder()}${empty("High grade emissions you drop into are kept here: the system, the faction and its state, and what you picked up. Find them with the FSS or in supercruise near systems in Boom, Outbreak, War and other states.")}<div class="mt-split mt-split-even">${allegiance}${want}</div>`;
   }
-  return `<div class="mt-split"><div class="mt-goals">${systems}</div><aside class="mt-side">${want}${allegiance}${byState}${recent}</aside></div>`;
+  return `${hgeFinder()}<div class="mt-split"><div class="mt-goals">${systems}</div><aside class="mt-side">${want}${allegiance}${byState}${recent}</aside></div>`;
 }
 
 // -- SHIP: blueprints ------------------------------------------------------------
@@ -1259,6 +1309,8 @@ function onClick(event) {
     case "bp_module": bpModule = d.module; break;
     case "copy": op("copy_text", {text: d.text, label: "system"}); return;
     case "nearest": op("nearest", {kind: d.kind}); return;
+    case "hge_find": op("hge_find", {material: document.getElementById("mt-hge-material")?.value || "",
+                                     radius: Number(document.getElementById("mt-hge-radius")?.value || 50)}); return;
     case "goal_forget": op("goal_forget", {goal_id: d.id}); return;
     case "hge_forget": op("hge_forget", {visit_id: d.id}); return;
     case "relevance": op("relevance_set", {symbol: d.symbol, value: d.value}); return;
@@ -1355,6 +1407,9 @@ function onChange(event) {
   const target = event.target;
   const d = target.dataset || {};
   if ("mtGlobal" in d) return;
+  // 5.8.7: the HGE search's choices, kept through redraws until FIND.
+  if (target.id === "mt-hge-material") { hgeChoice.material = target.value; return; }
+  if (target.id === "mt-hge-radius") { hgeChoice.radius = Number(target.value); return; }
   if (d.mtDraft && draft) {
     const part = d.mtDraft === "name" ? null : draftPart(d.kind, d.index);
     if (d.mtDraft === "key") { Object.assign(part, {key: target.value, mods: [], want_mods: []}); }

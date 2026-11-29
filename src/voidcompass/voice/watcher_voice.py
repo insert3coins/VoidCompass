@@ -110,6 +110,9 @@ _SAY_AS = (
     (re.compile(r"(\d)\s*Cr\b"), r"\1 credits"),
     (re.compile(r"(\d)\s*km\b"), r"\1 kilometres"),
     (re.compile(r"(\d)\s*AU\b"), r"\1 astronomical units"),
+    # 5.8.7: money written short ("2.7M credits") was "two point seven em", heard as twenty-seven million.
+    (re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)([KMB])\b"), lambda match: f"{match.group(1)} {_SCALE_WORDS[match.group(2)]}"),
+    (re.compile(r"\b(thousand|million|billion)\s+cr\b", re.I), r"\1 credits"),
     # 5.8.6: Nova's story writes her name in capitals; Piper would spell it out.
     (re.compile(r"\bNOVA\b"), "Nova"),
     # Nova's library (5.8.6): a star's name, not a subtraction.
@@ -169,9 +172,21 @@ def respelled(text):
     return pattern.sub(lambda match: words[match.group(1).casefold()], text) if pattern else text
 
 
+_SCALE_WORDS = {"K": "thousand", "M": "million", "B": "billion"}
+
+# 5.8.7: a procedurally named system as pilots say it, letters and dashes ("LS-J b9-1" was one run-together
+# word, "WO-A" was "double-you-oh-uh"): "L S dash J, B 9 dash 1". Spaced capitals are said as letters.
+_DESIGNATION = re.compile(r"\b([A-Z]{2})-([A-Z])\s+([a-h])(\d+)(?:-(\d+))?\b")
+
+
+def _designation(match):
+    said = f"{' '.join(match.group(1))} dash {match.group(2)}, {match.group(3).upper()} {match.group(4)}"
+    return said + (f" dash {match.group(5)}" if match.group(5) else "")
+
+
 def speakable(text):
     """The words as they should be heard."""
-    said = respelled(str(text or ""))
+    said = respelled(_DESIGNATION.sub(_designation, str(text or "")))
     for pattern, replacement in _SAY_AS:
         said = pattern.sub(replacement, said)
     return said.strip()

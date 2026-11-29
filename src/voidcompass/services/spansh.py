@@ -1012,6 +1012,26 @@ def systems_sphere(coords, radius, max_pages=SPHERE_MAX_PAGES, ttl=600):
             "complete": count is None or len(results) >= count}
 
 
+def populated_systems(coords, radius, max_pages=8, ttl=1800):
+    """5.8.7: every populated system within ``radius`` ly of ``coords``, nearest first, with its factions, their
+    states and allegiances (``minor_faction_presences``): for the Materials page's High Grade Emission search."""
+    centre = _coords(coords)
+    results, page, count = [], 0, None
+    while page < max_pages:
+        body = {"filters": {"distance": {"min": "0", "max": str(float(radius))},
+                            "population": {"comparison": "<=>", "value": [1, 100_000_000_000]}},
+                "reference_coords": centre, "sort": [{"distance": {"direction": "asc"}}], "size": SEARCH_PAGE, "page": page}
+        data = _call("POST", "systems/search", body=body, ttl=ttl)
+        batch = data.get("results") or []
+        results += [row for row in batch if isinstance(row, dict)]
+        count = data.get("count", 0)
+        if len(results) >= count or not batch:
+            break
+        page += 1
+    return {"results": results, "count": count if count is not None else len(results),
+            "complete": count is None or len(results) >= count}
+
+
 def system_dump_full(id64, ttl=6 * 3600):
     """One system's whole Spansh dump (bodies with signals, rings, landability),
     kept a few hours on disk; stations cut out, they're big and unused here."""

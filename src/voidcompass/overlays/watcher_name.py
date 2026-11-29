@@ -14,6 +14,7 @@ power you pledged to, your carrier, and the record the game keeps.
 
 from __future__ import annotations
 
+import random
 import re
 
 # Together this long before it says anything about your name: sessions,
@@ -24,6 +25,7 @@ UNLOCK_SEEN = 2
 TITLE = "THE NAME"
 CALLS = ("commander", "name", "nickname")
 NICKNAME_LIMIT = 24
+ALSO_LIMIT = 6
 # What it reads of you comes up at most this often, each.
 FACT_REST_S = 21 * 86400.0
 
@@ -268,14 +270,64 @@ def count_session(memory, session):
         row["seen"] = int(row.get("seen") or 0) + 1
 
 
-def call_name(memory):
-    """What you said it may call you, or None (it says Commander)."""
+def primary_name(memory):
+    """What you said it may call you, or None (it says Commander): the one choice, never the others."""
     row = record(memory)
     if row.get("call") == "name":
         return row.get("known") or None
     if row.get("call") == "nickname":
         return row.get("nickname") or None
     return None
+
+
+def also_names(memory):
+    """5.8.7: other names you said it may call you, one picked now and then (a commander's field test)."""
+    return [str(name) for name in record(memory).get("also") or () if str(name).strip()]
+
+
+def call_name(memory, pick=random.choice):
+    """The name it calls you this time: what you chose, or one of the others you gave it, at random; None says
+    Commander (which stays among them when it's what you chose)."""
+    primary = primary_name(memory)
+    first = primary or "Commander"
+    pool = [first] + [name for name in also_names(memory) if name.casefold() != first.casefold()]
+    choice = pick(pool) if len(pool) > 1 else first
+    return None if choice == "Commander" else choice
+
+
+def set_also(memory, text):
+    """The other names, from a list ("Jeff, Boss and Skipper"): up to ALSO_LIMIT, each up to NICKNAME_LIMIT."""
+    names = []
+    for part in re.split(r"\s*(?:,|;|/|\n|\band\b)\s*", str(text or "")):
+        name = " ".join(part.split())[:NICKNAME_LIMIT].strip(" .!?")
+        if name and name.casefold() not in {each.casefold() for each in names}:
+            names.append(name)
+    record(memory)["also"] = names[:ALSO_LIMIT]
+    return record(memory)["also"]
+
+
+def add_also(memory, name):
+    """One more name it may use ("you can also call me Skipper"); False when there's no room or it has it."""
+    name = " ".join(str(name or "").split())[:NICKNAME_LIMIT].strip(" .!?")
+    names = also_names(memory)
+    if not name or name.casefold() in {each.casefold() for each in names + [primary_name(memory) or "Commander"]} \
+            or len(names) >= ALSO_LIMIT:
+        return False
+    record(memory)["also"] = names + [name]
+    return True
+
+
+def drop_also(memory, name):
+    """A name it should stop using ("don't call me Skipper"): True if it had it."""
+    names = also_names(memory)
+    kept = [each for each in names if each.casefold() != " ".join(str(name or "").split()).strip(" .!?").casefold()]
+    record(memory)["also"] = kept
+    return len(kept) != len(names)
+
+
+# 5.8.7: "you can also call me Skipper", "don't call me Skipper any more", said to whoever's on watch.
+ALSO_CALL = re.compile(r"^(?:you (?:can|may) )?also call me\s+(.+?)[.!]?$", re.I)
+STOP_CALL = re.compile(r"^(?:please )?(?:do not|don'?t|stop) call(?:ing)? me\s+(.+?)(?:\s+any ?more)?[.!]?$", re.I)
 
 
 def may_name(memory, session):
@@ -308,6 +360,8 @@ def spoken(memory):
         said[row["known"]] = row.get("spoken") or auto_spoken(row["known"])
     if row.get("nickname"):
         said[row["nickname"]] = auto_spoken(row["nickname"])
+    for name in also_names(memory):
+        said.setdefault(name, auto_spoken(name))
     return said
 
 
@@ -326,7 +380,7 @@ def next_step(memory, sessions, hours, session):
         return "try"
     if not row.get("call"):
         return "ask"
-    if "first" not in told and call_name(memory):
+    if "first" not in told and primary_name(memory):
         return "first"
     return None
 
@@ -378,6 +432,7 @@ def page(memory):
         "known": row.get("known") or "",
         "call": row.get("call") or "",
         "nickname": row.get("nickname") or "",
+        "also": also_names(memory),
         "spoken": row.get("spoken") or "",
         "spoken_auto": auto_spoken(row.get("known") or ""),
         "told": [step for step in ARC_ORDER if step in told],

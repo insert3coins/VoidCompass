@@ -1374,7 +1374,7 @@ class DashboardWatcherVoiceMixin:
             if speaker is not None:
                 speaker.stop()
             return True
-        if operation in {"name_call", "name_nickname", "name_spoken"}:
+        if operation in {"name_call", "name_nickname", "name_spoken", "name_also"}:
             # Your name (5.7.1): kept in the Watcher's memory of this commander.
             mind = self._watcher_mind()
             value = payload.get("value")
@@ -1383,6 +1383,9 @@ class DashboardWatcherVoiceMixin:
                     done = watcher_name.set_call(mind.memory, str(value or ""))
                 elif operation == "name_nickname":
                     done = watcher_name.set_nickname(mind.memory, value) is not None
+                elif operation == "name_also":
+                    # 5.8.7: other names it may use, one now and then.
+                    done = watcher_name.set_also(mind.memory, value) is not None
                 else:
                     done = watcher_name.set_spoken(mind.memory, value) is not None
             mind.save()

@@ -8,9 +8,10 @@ import logging
 import re
 
 from voidcompass.core import companions
-from voidcompass.overlays import companion_personas, crew_voices, nova_library, nova_lore, watcher_copilot, watcher_mind, watcher_name
+from voidcompass.overlays import (companion_personas, companion_replies, crew_voices, nova_library, nova_lore, watcher_copilot,
+                                  watcher_mind, watcher_name)
 from voidcompass.overlays.aster_mind import AsterMind
-from voidcompass.overlays.progress_story import ProgressStory, introduced_name
+from voidcompass.overlays.progress_story import REPLY_S, ProgressStory, introduced_name
 
 TEST_LINES = {identity: companion_personas.get(identity).test_line for identity in companions.NEW_IDENTITIES}
 # "What's next?" about her story (not the route: "what's the next system?").
@@ -156,30 +157,22 @@ class CrewMind(AsterMind):
     def _library_open(self):
         return self._library_unlock()
 
-    # Her word that the library is open (nova_lore keeps it with the rest of hers).
-    LIBRARY_NEWS = nova_lore.LIBRARY_NEWS
-
     def _library_announce(self, now):
-        """Once, after her last story words (Entry 48C told) and a quiet
-        moment: she says the library is open, and the deck shows it (a toast,
-        an achievement). The library itself opened at 48C's completion."""
+        """Once her last story words (Entry 48C, which introduce the library in
+        Nyx Evera's own words since Chapter VIII v1.3) have been said: the deck
+        shows the library opening (a toast, an achievement). Nothing more is
+        said. The library itself opened at 48C's completion."""
         story = self._progress
         if not self._library_unlock() or self.memory.get("library_announced"):
             return None
-        told = story.told(self.memory).get(story.order[-1])
-        if (told is None or now - told < 90 or now - self._last_spoke < 8 or self.current() or self._in_danger
-                or story.busy(self.memory, now)):
+        if story.told(self.memory).get(story.order[-1]) is None:
             return None
-        thought = self._utter("nova_library_open", f"library:open:{round(now, 1)}", self.LIBRARY_NEWS, now)
-        if thought:
-            thought.update(kind="", heading=f"{companions.name(self.config).upper()} · SCIENTIFIC KNOWLEDGE LIBRARY",
-                           importance=3, mood="pleased")
-            with self.lock:
-                self.memory["library_announced"] = now
-            self._library_news = len(self._library()["entries"])
-            self._story_changed = True
-            self._unsaved = True
-        return thought
+        with self.lock:
+            self.memory["library_announced"] = now
+        self._library_news = len(self._library()["entries"])
+        self._story_changed = True
+        self._unsaved = True
+        return None
 
     def _library(self):
         """This commander's copy, in their profile folder beside her memory."""
@@ -239,14 +232,14 @@ class CrewMind(AsterMind):
             return []
         from voidcompass.overlays import nova_lore
         labels = {story.entry_label(key): key for key in story.order}
-        told = story.told(self.memory)
         rows = []
         for row in nova_lore.DIALOGUE:
             opens = labels.get(nova_lore.DIALOGUE_OPENS.get(row["chapter"], ""))
             if opens is None or not story.unlocked(self.memory, opens):
                 continue
+            # 5.8.7: retired once the story reaches that entry, told or not (VII-05 after Entry 43 unlocks).
             until = labels.get(row.get("until") or "")
-            if until is not None and until in told:
+            if until is not None and story.unlocked(self.memory, until):
                 continue
             rows.append(row)
         return rows
@@ -271,7 +264,30 @@ class CrewMind(AsterMind):
                 self.memory["nova_dialogue_last"] = now
             thought.update(importance=2)
             self._unsaved = True
+            # 5.8.7 (Dialogue Library v0.2): a reply to it, for a little while, gets one answer.
+            self._chat = {"id": row["id"], "chapter": row["chapter"], "replies": row.get("replies") or (), "at": now}
         return thought
+
+    def _chat_open(self, now):
+        """The everyday line still listening for a reply, or None."""
+        chat = getattr(self, "_chat", None)
+        if chat and now - chat["at"] <= REPLY_S:
+            return chat
+        self._chat = None
+        return None
+
+    def _chat_reply(self, chat, words, voice, now):
+        """One answer to a reply to her everyday line: its own, else the shared one that fits, else nothing."""
+        self._chat = None
+        said = companion_replies.matched(chat["replies"], words) or nova_lore.shared_answer(chat["chapter"], words)
+        with self.lock:
+            history = self.memory.setdefault("talk", [])
+            history.append({"at": round(now, 1), "you": words, "it": "", **({"voice": True} if voice else {})})
+            del history[:-50]
+        self._unsaved = True
+        if said:
+            self._reply(said)
+        return True
 
     def _dialogue_due(self, now):
         gap = self.DIALOGUE_GAP_S.get(watcher_mind.frequency(self.config))
@@ -334,7 +350,7 @@ class CrewMind(AsterMind):
                 if now - waiting[1] > 300:
                     self._dialogue_context_next = None
                 elif (now - self._last_spoke >= 8 and not self.current() and not self._in_danger
-                      and not story.busy(self.memory, now)):
+                      and not story.busy(self.memory, now) and not story.question(self.memory, now)):
                     self._dialogue_context_next = None
                     row = self._dialogue_pick(now, waiting[0]) if self._dialogue_due(now) else None
                     if row is not None:
@@ -376,6 +392,7 @@ class CrewMind(AsterMind):
             self.memory.setdefault("lore", []).append([row[0], now])
             self.memory.setdefault("aster_lore_words", {})[row[0]] = row[5]
         story.ask(self.memory, row[0], now)
+        self._chat = None
         self._story_changed = True
         self._unsaved = True
         thought = self._utter("aster_lore", "aster:story:" + row[0], row[5], now)
@@ -518,8 +535,13 @@ class CrewMind(AsterMind):
             self._reply(status)
             return True
         # (Her own "Who are you?" is answered here too, so only the parent's question goes up.)
-        if not (story and words and story.question(self.memory, now)) or crew_voices.addressed(words, self.identity) \
-                or super().pending_question():
+        naming = bool(watcher_name.ALSO_CALL.match(self.command_words(words)) or watcher_name.STOP_CALL.match(self.command_words(words)))
+        question = story.question(self.memory, now) if story and words and not naming else None
+        chat = self._chat_open(now) if story and words and not naming else None
+        if chat and question and float(question["at"]) > chat["at"]:
+            chat = None  # her story spoke last: the reply is to that
+        asked = bool(question) and not chat
+        if not (asked or chat) or crew_voices.addressed(words, self.identity) or super().pending_question():
             return super().talk(text, voice)
         # A command still does its job (tried once, here); a lookup still gets
         # its answer. Anything else answers her question.
@@ -549,6 +571,8 @@ class CrewMind(AsterMind):
                     return super().talk(text, voice)
             except Exception:
                 pass
+        if chat:
+            return self._chat_reply(chat, words, voice, now)
         fields = self._introduction(words) if story.asks_name(self.memory, now) else None
         answered = story.reply(self.memory, words, now, fields)
         if not answered:

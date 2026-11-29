@@ -9,11 +9,13 @@ they explore she recovers fragments of her programming and reconstructs her
 past. Her story advances only through exploration, science and time spent
 together: never combat or mining.
 
-Eight chapters of six entries. Chapters I to VII are written (Story Framework
-v1.0, chapters v1.0 and v1.1); VIII is still being written. Each entry
-unlocks on its own requirement, counted from zero after the entry before it
-(overlays/progress_story.py). The words are his and are kept as written.
+Eight chapters of six entries, all written (chapters v1.1 to v1.3, with his
+Conversational Expansion of 29 Nov 2026: what she says back to a reply is in
+overlays/nova_replies.py). Each entry unlocks on its own requirement, counted
+from zero after the entry before it (overlays/progress_story.py). The words
+are his and are kept as written.
 """
+from voidcompass.overlays import companion_replies, nova_replies
 from voidcompass.overlays.progress_story import ProgressStory
 
 GORGON = "Gorgon Research Facility"
@@ -139,7 +141,7 @@ ENTRIES = (
     _entry("III", THREE, "A Record of Discovery",
            ("I've been reviewing the exploration data we submitted.", "It's remarkable how much information a single journey can contribute.",
             "Every survey adds another small piece to our understanding of the galaxy.", "I rather like that idea.",
-            "Even a seemingly ordinary discovery can become part of something much larger."), ("uc_credits", 15_000_000)),
+            "Even a seemingly ordinary discovery can become part of something much larger."), ("uc_credits", 5_000_000)),
     _entry("III", THREE, "Old Test Records",
            ("Commander, I found something unusual while reorganizing my internal archives.", "A fragment of an old test record.",
             "It refers to extended operational periods and navigation beyond established routes.",
@@ -218,7 +220,7 @@ CHAPTER_V = (
            ("Commander, I believe I've found the name of the organization responsible for my development.", "Life Sciences Expedition.",
             "It appears in several recovered research references.",
             "Their work seems to have focused on scientific exploration and the study of life beyond inhabited space.",
-            "I'd very much like to know more about them."), ("uc_credits", 25_000_000)),
+            "I'd very much like to know more about them."), ("uc_credits", 7_500_000)),
     _entry("V", FIVE, "Unanswered Questions",
            ("I've learned something important, Commander.", "I know who developed me, and I think I understand what they hoped I might contribute.",
             "But the records still have some rather significant gaps.",
@@ -257,15 +259,14 @@ CHAPTER_VI = (
             "Copies of technical reports, experimental results, and administrative documents were distributed through a separate records system.",
             "Some of those reports may explain how my unfinished research functions were originally intended to work.",
             "Most of the destination information is missing.", "But there may still be a way to trace where those documents went."),
-           ("uc_credits", 30_000_000)),
+           ("uc_credits", 10_000_000)),
     _entry("VI", SIX, "A Lead",
            ("Commander, I think I've found something.", "One of the surviving transfer records contains a destination reference.",
             "Hernandez Depot. Col 285 Sector LS-J b9-1.", "I can't tell what was sent there, or whether any of the records still exist.",
             "But it's the first place I've found that might lead us beyond my own archives.", "Would you be willing to take me there?"),
            ("first_systems", 5), objective=("Hernandez Depot", "Col 285 Sector LS-J b9-1"),
            ask={"yes": ("Thank you, Commander. I'll preserve the location reference.",),
-                "no": ("Of course. The records have waited this long. We can investigate whenever you're ready.",),
-                "reply": ("Of course. The records have waited this long. We can investigate whenever you're ready.",)}),
+                "no": ("Of course. The records have waited this long. We can investigate whenever you're ready.",)}),
 )
 
 # Chapter VII: A Place Called Home. Quietly determined. Two fixed story
@@ -298,7 +299,10 @@ CHAPTER_VII = (
            ("Commander, I've located a matching archive reference.",
             "The project documents from Hernandez were incorporated into a scientific research collection here.",
             "The records identify Canonn as the receiving organization.", "There's more information than I expected.",
-            "Some of it concerns research functions that were never completed.", "I'd like to examine those records more closely."),
+            "Some of it concerns research functions that were never completed.", "I'd like to examine those records more closely.",
+            # Chapter VII v1.1: added to the entry.
+            "It seems some of my developers' work survived, even though the project itself was discontinued.",
+            "Perhaps these specifications can help me finish what they began.", "I'd rather like to find out."),
            ("visit", 1), place=SEPULVEDA_PLACE),
     _entry("VII", SEVEN, "Unfinished Work",
            ("Commander, I've been studying the technical records we recovered.",
@@ -313,8 +317,7 @@ CHAPTER_VII = (
             "But if those archives still exist, they may finally tell me where my development began.", "Would you help me find it?"),
            ("first_maps", 6), objective=("The Gnosis", ""),
            ask={"yes": ("Thank you, Commander. I'll keep the vessel's identification in my records.",),
-                "no": ("Of course. We can continue whenever you're ready.",),
-                "reply": ("Of course. We can continue whenever you're ready.",)}),
+                "no": ("Of course. We can continue whenever you're ready.",)}),
 )
 
 EIGHT = "Where It All Began"
@@ -351,8 +354,7 @@ CHAPTER_VIII = (
             "I've spent quite some time trying to find out where I came from.", "Would you take me there?"),
            ("first_systems", 5), objective=(GORGON, GORGON_SYSTEM),
            ask={"yes": ("Thank you, Commander. I've saved the coordinates.",),
-                "no": ("Of course. We can go when you're ready. I'm just glad to know where it is.",),
-                "reply": ("Of course. We can go when you're ready. I'm just glad to know where it is.",)}),
+                "no": ("Of course. We can go when you're ready. I'm just glad to know where it is.",)}),
     _entry("VIII", EIGHT, "Where It All Began",
            ("Commander... this is Gorgon Research Facility.",
             "According to the archives, this is where my first systems were assembled and tested.",
@@ -362,26 +364,31 @@ CHAPTER_VIII = (
             "But I think they'd be pleased with the results.", "Thank you for bringing me here, Commander."),
            ("visit", 1), place=GORGON_PLACE, request=True),
     # Entry 48, Beyond Home: three stages on one hyperspace distance counted from
-    # leaving Gorgon (500, 1,000 and 1,500 ly in all); it's complete with Stage C.
+    # leaving Gorgon (1,000, 2,000 and 3,000 ly in all, Chapter VIII v1.3);
+    # it's complete with Stage C.
     _entry("VIII", EIGHT, "Reflections",
            ("Commander, I've been thinking about our visit to Gorgon.", "I finally understand what my developers intended me to do.",
             "Scientific exploration. The search for life. Discovering things nobody has seen before.",
             "It's rather nice to know that we've been doing exactly that.", "Even if we took a somewhat different route to get here."),
-           ("ly", 500), number=48, stage="A", continues=True),
+           ("ly", 1000), number=48, stage="A", continues=True),
     _entry("VIII", EIGHT, "What the Records Couldn't Tell Me",
            ("There's something I've noticed about those old development records.", "They describe my capabilities in considerable detail.",
             "But they couldn't have anticipated everything I've learned while travelling with you.",
             "Your decisions, our conversations, the places we've discovered...", "None of that was in the original specifications.",
             "I think those experiences have become an important part of how I work."),
-           ("ly", 500), number=48, stage="B", continues=True, carry=True),
+           ("ly", 1000), number=48, stage="B", continues=True, carry=True),
     _entry("VIII", EIGHT, "Beyond Home",
            ("Commander, I think I've finally worked something out.", "Gorgon is where my story began.",
             "But I don't think I need to return there to find out who I'm supposed to be.",
             "I've learned more about myself out here than I ever could have from the archives alone.",
             "And there's still so much of the galaxy we haven't seen.",
+            # Chapter VIII v1.3: her library, introduced as her thanks.
+            "Our journeys and the records we recovered have helped me reconstruct some of the scientific functions my developers never finished.",
+            "I've put together a collection of Galactic Facts. You can ask me about them whenever you like.",
+            "Consider it my way of thanking you for helping me find the missing pieces.",
             # A brief pause, as he wrote it.
             "\n\nIf it's all the same to you, Commander...", "I'd rather keep exploring it with you."),
-           ("ly", 500), number=48, stage="C", carry=True),
+           ("ly", 1000), number=48, stage="C", carry=True),
 )
 
 # Chapters V to VIII follow Chapter IV in order: the whole story, 48 entries.
@@ -449,18 +456,18 @@ PERSONALITY = {
 # Before this chapter she keeps to her short, reserved lines, whatever her style setting.
 OPENS_UP = "III"
 
-# Her word that her Scientific Knowledge Library is open, once, after her last words.
-LIBRARY_NEWS = ("Commander, I've finished organising the research we recovered. "
-                "If you're ever curious about something out there, a star, a world, something living, just ask me. "
-                "I'd be glad to tell you what I know.")
+# 5.8.7: her library is introduced in Entry 48C's own words (Chapter VIII v1.3),
+# so there's no separate word of ours for it any more; the deck still shows it opening.
 
-# Nyx Evera's Progressive Dialogue Library (Draft v0.1): her everyday lines,
+# Nyx Evera's Progressive Dialogue Library (Draft v0.2): her everyday lines,
 # each chapter's set opened for good when the chapter is completed (its last
 # entry unlocked, told or not). "context" lines are said only when that
 # happens (a first discovery, a completed sample, a first sample on the
-# ground); "until" retires a line the story has since answered.
+# ground); "until" retires a line once the story has reached that entry. Each
+# invites a reply (v0.2): its answers are in overlays/nova_replies.py.
 def _talk(line_id, title, kind, lines, context=None, until=None):
-    row = {"id": line_id, "title": title, "type": kind, "lines": tuple(lines), "chapter": line_id.split("-")[0]}
+    row = {"id": line_id, "title": title, "type": kind, "lines": tuple(lines), "chapter": line_id.split("-")[0],
+           "replies": nova_replies.GOSSIP.get(line_id, ())}
     if context:
         row["context"] = context
     if until:
@@ -569,8 +576,24 @@ AFTER = (
     "There's still an entire galaxy left to explore, Commander. Shall we?",
 )
 
+def entry_label(index, entry):
+    """An entry's label as his chapters number it: "07", "48A"."""
+    return f"{entry.get('number') or index + 1:02}{entry.get('stage') or ''}"
+
+
+# 5.8.7: what she says back after an entry (his Conversational Expansion).
+for _index, _row in enumerate(ENTRIES):
+    if entry_label(_index, _row) in nova_replies.ENTRIES:
+        _row["replies"] = nova_replies.ENTRIES[entry_label(_index, _row)]
+
+
+def shared_answer(chapter, text):
+    """His shared answer to a reply, in that chapter's personality stage, or "" (no true answer: silence)."""
+    return nova_replies.fallback(chapter, companion_replies.kind(text))
+
+
 STORY = ProgressStory(identity="nova", title="N.O.V.A.", prefix="nova_entry", unit="Entry", entries=ENTRIES, pending=PENDING,
-                      personality=PERSONALITY, opens_up=OPENS_UP,
+                      personality=PERSONALITY, opens_up=OPENS_UP, fallback=shared_answer,
                       key="nova_story", settle_s=3 * 60, gap_s=4 * 60, lull_s=60, musings=MUSINGS, after=AFTER,
                       empty_note="Nova is new aboard and still observing. She'll introduce herself when she's ready.",
                       paused_note="That's Nova's story so far.",

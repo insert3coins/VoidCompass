@@ -1339,6 +1339,25 @@ class WatcherMind:
             self.save()
 
     # -- talking and commands ------------------------------------------------
+    def _other_name(self, words):
+        """5.8.7: "you can also call me Skipper", "don't call me Skipper any more": another name it may use now and
+        then, beside the one you chose (its YOUR NAME card lists them). Its answer, or None."""
+        added = watcher_name.ALSO_CALL.match(words or "")
+        dropped = None if added else watcher_name.STOP_CALL.match(words or "")
+        if not (added or dropped):
+            return None
+        name = (added or dropped).group(1).strip()
+        with self.lock:
+            if added:
+                if watcher_name.add_also(self.memory, name):
+                    return f"{name}. I'll use it now and then."
+                if len(watcher_name.also_names(self.memory)) >= watcher_name.ALSO_LIMIT:
+                    return "That's plenty of names already. Take one off on my page first."
+                return f"I already call you {name} now and then."
+            if watcher_name.drop_also(self.memory, name):
+                return f"No more {name}, then."
+        return None
+
     def talk(self, text, voice=False):
         """Answer a typed or spoken command beside the orb and in TALK."""
         words = " ".join(str(text or "").split())[:400]
@@ -1355,6 +1374,11 @@ class WatcherMind:
             count = len(history)
         self._unsaved = True
         self._uplink = None
+        if not who:
+            named = self._other_name(self.command_words(words))
+            if named:
+                self._reply(named)
+                return True
         rng = crew_voices.CrewRandom(self.random, who) if who else self.random
         from voidcompass.overlays import watcher_chat
         from voidcompass.core import voice_commands
@@ -2517,7 +2541,7 @@ class WatcherMind:
         else:
             voice = watcher_questions.voice(personality(self.config))
             fields = {"name": row["known"], "seen": f"{max(int(self.memory.get('sessions') or 0), int(row.get('seen') or 0)):,}",
-                      "called": watcher_name.call_name(self.memory) or row["known"]}
+                      "called": watcher_name.primary_name(self.memory) or row["known"]}
             text = self.random.choice(watcher_name.ARC[step][voice]).format(**fields)
             thought = self._utter("name_lore", f"name:{step}", text, now)
             number = watcher_name.ARC_ORDER.index(step) + 1

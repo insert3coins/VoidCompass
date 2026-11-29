@@ -190,6 +190,23 @@ Systems, bodies, stations and routes come from [Spansh](https://spansh.co.uk), w
 your own flight log when you ask for it. Known Guardian sites and reported geology come from Canonn's services when a
 body's panel opens; nothing is stored or sent about you. Each source's data stays under its own terms.
 
+## Material sites and High Grade Emission states (the Materials page)
+
+The Materials page's raw material sites and its table of which faction states and allegiances give each High Grade
+Emission material (`src/voidcompass/engineering/material_sites.py`, 5.8.7) are community knowledge, gathered by
+commanders and shared on [Inara](https://inara.cz):
+
+- "Raw Materials Gathering" by Spacejock's Spares (Inara squadron document): the crystal shard sites at HIP 36601,
+  Outotz GZ-M c21-0 and Outotz JI-J d9-4, with their surface coordinates.
+- "Material Gathering" by CMDR Fyrefly (Inara logbook, December 2022): the Koli Discii crash site, the brain tree
+  sites, the HIP 36601, Outotz LS-K d8-3 and LHS 417 sites, and the High Grade Emission states.
+- "Farming Engineering Materials, a Compiled Guide" by CMDR Billy Butcher (Inara logbook, October 2021): the same
+  sites, and the High Grade Emission states.
+- A community spreadsheet of High Grade Emission materials by faction state and allegiance (Google Sheets).
+
+The systems' positions come from [EDSM](https://www.edsm.net). The search for nearby systems asks
+[Spansh](https://spansh.co.uk) for factions' current states.
+
 ## Real Sky (an example plugin): star catalogues, constellations and planets
 
 `plugin_examples/real-sky/data` is built from these catalogues, as published by the CDS (Strasbourg) through VizieR and by

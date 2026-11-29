@@ -22,6 +22,7 @@ import time
 import uuid
 from functools import lru_cache
 
+from voidcompass.engineering import material_sites
 from voidcompass.engineering import materials_reference as R
 from voidcompass.engineering.engineering_data import GRADE_CAP, MATERIALS, convertible, material_info, material_source_hint
 
@@ -1644,7 +1645,12 @@ def next_steps(state, game, here=None, nearest=None, hge=None):
     steps = []
     if game == "horizons":
         pins = {(pin["module"], pin["name"]): pin["engineer"] for pin in state.get("pins") or ()}
-        by_engineer = {}
+        # 5.8.7: one engineer for each blueprint, who can take it all the way to its grade (the route's choice), so
+        # every grade is rolled there. Choosing the nearest for each next grade sent you to three engineers for one.
+        route = engineer_route(chosen["items"], game, here, progress, state.get("pins") or ())
+        assigned = {label: stop["engineer"] for stop in route for label in stop["items"]}
+        order = {stop["engineer"]: at for at, stop in enumerate(route)}
+        by_engineer, by_module, experimental = {}, {}, []
         for item in chosen["items"]:
             if not item.get("visible", True):
                 continue
@@ -1654,16 +1660,28 @@ def next_steps(state, game, here=None, nearest=None, hge=None):
                 recipe = (entry.get("grades") or {}).get(grade)
                 if not recipe or grade > _int(item.get("grade"), 5):
                     continue
+                pin = pins.get((item["module"], item["name"]), "")
+                top = (entry.get("grades") or {}).get(_int(item.get("grade"), 5)) or recipe
+                name = assigned.get(item.get("label") or item_label(game, item)) or _engineer_for(top["engineers"], here, progress, pin)
+                if name not in recipe["engineers"]:
+                    name = _engineer_for(recipe["engineers"], here, progress, pin)
+                by_module.setdefault(item.get("module"), name)
                 if all(have.get(row["symbol"], 0) >= row["count"] for row in recipe["ingredients"]):
                     left = rolls_at(item, grade) * max(1, _int(item.get("qty"), 1)) - _int((item.get("done") or {}).get(str(grade)))
                     rolls = sum(1 for times in range(1, max(0, left) + 1)
                                 if all(have.get(row["symbol"], 0) >= row["count"] * times for row in recipe["ingredients"]))
                     if not rolls:
                         continue
-                    name = _engineer_for(recipe["engineers"], here, progress, pins.get((item["module"], item["name"]), ""))
                     by_engineer.setdefault(name, []).append(f"{item['module']}: {item['name']} G{grade} ×{rolls}")
             elif item.get("type") == "experimental" and item["ready"]:
-                by_engineer.setdefault("", []).append(item["label"])
+                experimental.append(item)
+        # An experimental goes with its module's blueprint, to the same engineer; else the nearest who works that module.
+        for item in experimental:
+            module = item.get("module")
+            works = sorted({name for blueprint in ship_blueprints().get(module, {}).values()
+                            for recipe in (blueprint.get("grades") or {}).values() for name in recipe["engineers"]})
+            by_engineer.setdefault(by_module.get(module) or _engineer_for(works, here, progress), []).append(item["label"])
+        by_engineer = dict(sorted(by_engineer.items(), key=lambda pair: (pair[0] == "", order.get(pair[0], len(order)))))
         for name, items in by_engineer.items():
             if name:
                 steps.append(_stop(name, here, "engineer", f"Take your rolls to {name}", f"{len(items)} ready to make now", items,
@@ -1698,19 +1716,35 @@ def next_steps(state, game, here=None, nearest=None, hge=None):
             else:
                 key, title = info["category"], {"raw": "Collect raw materials", "manufactured": "Collect manufactured materials",
                                                 "encoded": "Scan for encoded materials"}.get(info["category"], "Collect")
-            group = groups.setdefault(key, {"title": title, "items": [], "hints": []})
+            group = groups.setdefault(key, {"title": title, "items": [], "hints": [], "lead": 0})
             group["items"].append(f"{row['name']} ×{row['missing'] - covered.get(row['name'], 0)}")
-            hint = material_source_hint(row["symbol"])
+            hint, specific = material_source_hint(row["symbol"]), False
             if key == "hge":
                 states = sorted((name for name, tally in hge_states.items() if row["name"] in tally), key=lambda name: -hge_states[name][row["name"]])
-                hint = f"Your HGEs in {', '.join(states[:2])} gave you {row['name']}." if states else hint
+                known = material_sites.hge_hint(row["name"])
+                specific = bool(states or known)
+                hint = (f"Your HGEs in {', '.join(states[:2])} gave you {row['name']}." if states
+                        else f"{row['name']}: {known}." if known else hint)
+            elif key == "raw":
+                # 5.8.7: the nearest known site for it, if there is one.
+                site = material_sites.nearest_site(row["name"], here)
+                if site:
+                    hint, specific = f"{row['name']}: {site['kind'][:1].lower() + site['kind'][1:]} on {site['system']} {site['body']}.", True
             if hint not in group["hints"]:
-                group["hints"].append(hint)
+                # Where to go for one thing comes before the general advice (only two are shown).
+                if specific:
+                    group["hints"].insert(group["lead"], hint)
+                    group["lead"] += 1
+                else:
+                    group["hints"].append(hint)
         for key, group in groups.items():
             steps.append({"kind": "collect", "title": group["title"], "detail": f"{len(group['items'])} still short",
                           "why": " ".join(group["hints"][:2]), "items": group["items"], "system": "", "ly": None, "source": key})
         return steps
-    # On foot.
+    # On foot: each mod to the engineer the route chose for it (fewest stops), in the route's order.
+    route = engineer_route(chosen["items"], game, here, progress)
+    assigned = {label: stop["engineer"] for stop in route for label in stop["items"]}
+    order = {stop["engineer"]: at for at, stop in enumerate(route)}
     upgrades, by_engineer = [], {}
     for item in chosen["items"]:
         if not item.get("visible", True) or not item["ready"]:
@@ -1720,12 +1754,12 @@ def next_steps(state, game, here=None, nearest=None, hge=None):
         elif item.get("type") == "mod":
             model = equipment(item.get("target")) or {}
             recipe = mod_recipe(model.get("kind", ""), item.get("mod"), model.get("maker", "")) or {}
-            name = _engineer_for(recipe.get("engineers") or [], here, progress)
+            name = assigned.get(item["label"]) or _engineer_for(recipe.get("engineers") or [], here, progress)
             by_engineer.setdefault(name, []).append(item["label"])
     if upgrades:
         steps.append({"kind": "engineer", "title": "Upgrade at Pioneer Supplies", "detail": f"{len(upgrades)} ready",
                       "why": "Grade upgrades are made at any Pioneer Supplies.", "items": upgrades, "system": "", "ly": None})
-    for name, items in by_engineer.items():
+    for name, items in sorted(by_engineer.items(), key=lambda pair: order.get(pair[0], len(order))):
         steps.append(_stop(name, here, "engineer", f"Take your mods to {name}", f"{len(items)} ready to fit", items,
                            "Everything for them is in your locker."))
     short = [row for row in chosen["materials"] if row["missing"] > 0]

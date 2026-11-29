@@ -812,6 +812,12 @@
      "goal_id"
     ]
    },
+   "hge_find": {
+    "payload": [
+     "material",
+     "radius"
+    ]
+   },
    "hge_forget": {
     "payload": [
      "visit_id"
@@ -1784,6 +1790,12 @@
      "goal_id"
     ]
    },
+   "hge_find": {
+    "payload": [
+     "material",
+     "radius"
+    ]
+   },
    "hge_forget": {
     "payload": [
      "visit_id"
@@ -2032,6 +2044,11 @@
    "mute_line": {
     "payload": [
      "text"
+    ]
+   },
+   "name_also": {
+    "payload": [
+     "value"
     ]
    },
    "name_call": {

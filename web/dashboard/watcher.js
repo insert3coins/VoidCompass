@@ -1276,6 +1276,8 @@ function namePanel() {
         <select id="watcher-name-call">${option("commander", "Commander")}${option("name", "Your name")}${option("nickname", "A name you choose")}</select></label>
       <label class="studio-field"><span>A name you choose<small>Used when it calls you by a name you choose</small></span>
         <input type="text" id="watcher-name-nickname" maxlength="24" spellcheck="false" autocomplete="off"></label>
+      <label class="studio-field"><span>Other names it may use<small>Commas between them. It picks one now and then</small></span>
+        <input type="text" id="watcher-name-also" maxlength="160" spellcheck="false" autocomplete="off" placeholder="Skipper, Boss"></label>
       <label class="studio-field"><span>How it says your name<small>Write it the way it sounds. Empty, it works it out</small></span>
         <span class="watcher-name-say"><input type="text" id="watcher-name-spoken" maxlength="60" spellcheck="false" autocomplete="off">
           <button type="button" id="watcher-name-hear">HEAR IT</button></span></label>
@@ -1292,7 +1294,8 @@ function wireName(root, ui) {
   root.querySelector("#watcher-name-call").addEventListener("change", async (event) => {
     savedNote("watcher-name-saved", await send("name_call", {value: event.target.value}));
   });
-  for (const [id, operation] of [["#watcher-name-nickname", "name_nickname"], ["#watcher-name-spoken", "name_spoken"]]) {
+  for (const [id, operation] of [["#watcher-name-nickname", "name_nickname"], ["#watcher-name-spoken", "name_spoken"],
+                                 ["#watcher-name-also", "name_also"]]) {
     root.querySelector(id).addEventListener("change", async (event) => {
       savedNote("watcher-name-saved", await send(operation, {value: event.target.value}));
     });
@@ -1322,7 +1325,12 @@ function renderName(name, ui) {
       : " Write the name you'd like below.";
     else note += " It calls you Commander.";
   }
+  // 5.8.7: other names it picks from now and then.
+  const also = Array.isArray(name.also) ? name.also.map(String) : [];
+  if (known && also.length) note += ` Now and then: ${also.join(", ")}.`;
   ui.byId("watcher-name-note").textContent = note;
+  const alsoField = ui.byId("watcher-name-also");
+  if (document.activeElement !== alsoField) alsoField.value = also.join(", ");
   const select = ui.byId("watcher-name-call");
   if (document.activeElement !== select) select.value = call;
   select.disabled = !known;

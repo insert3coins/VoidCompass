@@ -39,6 +39,10 @@ MODULE_WORDS = (("lifesupport", "life support"), ("hyperdrive", "frame shift dri
                 ("powerdistributor", "power distributor"), ("sensors", "sensors"), ("fuelscoop", "fuel scoop"),
                 ("shieldgenerator", "shields"))
 MODULES_SETTLE_S = 20
+# A hyperspace jump takes about 18 s from StartJump to the arrival; a target set within this is the next hop's.
+JUMP_HOLD_S = 60
+# After an arrival, the remark about the next target waits for the arrival's own words.
+ARRIVAL_SETTLE_S = 8
 
 
 def module_rank(item):
@@ -103,6 +107,11 @@ class DashboardSmallsMixin:
         name = str(raw.get("Name") or "").strip()
         if not name or name.casefold() == str(getattr(self, "current_sys", "") or "").casefold():
             return
+        # On a plotted route the game targets the next hop about ten seconds into the jump, before we've
+        # arrived: what we'd say about it (and about leaving) waits for the arrival.
+        if time.time() - float(self.__dict__.get("_smalls_jumping") or 0) < JUMP_HOLD_S:
+            self._smalls_target_after = name
+            return
         self._smalls_leaving(name)
         mode = str(self.config.get("target_remarks") or "crew")
         if mode == "off":
@@ -111,6 +120,21 @@ class DashboardSmallsMixin:
         # Jump Info asked EDSM as you targeted it: give it a moment to answer.
         if root is not None and hasattr(root, "call_later"):
             root.call_later(2500, lambda: self._smalls_target_line(name, mode))
+        else:
+            self._smalls_target_line(name, mode)
+
+    def _smalls_arrived(self, raw):
+        """The jump's done: a target set during it is remarked on now, after the arrival's own words."""
+        self._smalls_jumping = 0
+        name, self._smalls_target_after = self.__dict__.get("_smalls_target_after") or "", ""
+        if not name or name.casefold() == str(raw.get("StarSystem") or "").casefold():
+            return
+        mode = str(self.config.get("target_remarks") or "crew")
+        if mode == "off":
+            return
+        root = getattr(self, "root", None)
+        if root is not None and hasattr(root, "call_later"):
+            root.call_later(int(ARRIVAL_SETTLE_S * 1000), lambda: self._smalls_target_line(name, mode))
         else:
             self._smalls_target_line(name, mode)
 
@@ -418,7 +442,9 @@ class DashboardSmallsMixin:
         listed_off = set()
         for module in raw.get("Modules") or ():
             item = str(module.get("Item") or "").casefold()
-            if module.get("On") is not False:
+            # The game switches the thrusters off whenever the ship is landed, so every Loadout written on the
+            # ground (boarding, the SRV back aboard, logging in) lists them off: not a repair left undone.
+            if module.get("On") is not False or item.startswith("int_engine"):
                 off.pop(item, None)
             elif module_rank(item) < len(MODULE_WORDS):
                 listed_off.add(item)
@@ -539,6 +565,12 @@ class DashboardSmallsMixin:
         if startup_replay or not isinstance(raw, dict):
             return
         try:
+            if event == "StartJump" and raw.get("JumpType") == "Hyperspace":
+                self._smalls_jumping = time.time()
+            elif event == "FSDJump":
+                self._smalls_arrived(raw)
+            elif event in ("CarrierJump", "LoadGame", "Died", "Shutdown"):
+                self._smalls_jumping, self._smalls_target_after = 0, ""
             if event == "FSDTarget":
                 self._smalls_on_target(raw)
             elif event == "Scan":

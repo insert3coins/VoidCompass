@@ -1,0 +1,65 @@
+{
+ "exported": "2026-11-29T07:00:31Z",
+ "commit": "a35d8d5ce6d4ca75cc56ea451a4886ef32339154",
+ "articles": 372,
+ "aliases": 45,
+ "words": 181141,
+ "shelves": [
+  {
+   "id": "start",
+   "title": "Getting started",
+   "count": 3
+  },
+  {
+   "id": "ships",
+   "title": "Ships, SRVs and modules",
+   "count": 79
+  },
+  {
+   "id": "engineering",
+   "title": "Engineering (reference)",
+   "count": 109
+  },
+  {
+   "id": "mining",
+   "title": "Mining",
+   "count": 42
+  },
+  {
+   "id": "exploration",
+   "title": "Exploration and exobiology",
+   "count": 53
+  },
+  {
+   "id": "missions",
+   "title": "Missions, trade and the BGS",
+   "count": 18
+  },
+  {
+   "id": "powerplay",
+   "title": "Powerplay and factions",
+   "count": 14
+  },
+  {
+   "id": "carriers",
+   "title": "Fleet carriers and colonisation",
+   "count": 4
+  },
+  {
+   "id": "xeno",
+   "title": "Thargoids and Guardians",
+   "count": 26
+  },
+  {
+   "id": "places",
+   "title": "Places and lore",
+   "count": 18
+  },
+  {
+   "id": "game",
+   "title": "The game and its tools",
+   "count": 6
+  }
+ ],
+ "made": "2026-11-30"
+}

@@ -770,7 +770,7 @@ class AsterMind(watcher_mind.WatcherMind):
                 return None
             return self._name_say("notice", self.persona.naming.words("notice", self.random, name=row["known"]), now)
         if row.get("call"):
-            if row["call"] == "commander" or watcher_name.call_name(self.memory):
+            if row["call"] == "commander" or watcher_name.primary_name(self.memory):
                 return self._name_finish(now)
             return None
         if now - passages["notice"]["at"] < self.persona.naming.GAP_S:
@@ -800,7 +800,7 @@ class AsterMind(watcher_mind.WatcherMind):
         return thought
 
     def _name_finish(self, now):
-        called = watcher_name.call_name(self.memory)
+        called = watcher_name.primary_name(self.memory)
         kind = "first" if called else "commander"
         words = self.persona.naming.words(kind, self.random, called=called)
         return self._name_say("first", words, now)
@@ -817,7 +817,7 @@ class AsterMind(watcher_mind.WatcherMind):
             self.memory["questions"]["your_name"].update(answer=key, answered=now)
             watcher_deeper.shift(self.memory, "answered")
             watcher_name.set_call(self.memory, {"yes": "name", "commander": "commander", "other": "nickname"}[key])
-        if key != "other" or watcher_name.call_name(self.memory):
+        if key != "other" or watcher_name.primary_name(self.memory):
             return self._name_finish(now)
         return self._name_say("choice", self.persona.naming.words("other", self.random), now, remember=False)
 

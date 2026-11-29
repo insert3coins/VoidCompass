@@ -1,7 +1,7 @@
 """The plugin runtime (5.8.7), as a feature of the app.
 
 It finds the plugins beside the exe (plugins/<id>/plugin.json; the examples ship beside it in
-plugin_examples, and a first run copies five in, off: voidcompass.plugins.starters), keeps which ones you turned on (and what you
+plugin_examples, and a first run copies six in, off: voidcompass.plugins.starters), keeps which ones you turned on (and what you
 allowed each: a plugin that later asks for more is switched off until you
 look again), serves them (voidcompass.plugins.server) and answers their SDK
 calls:

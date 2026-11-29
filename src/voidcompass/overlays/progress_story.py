@@ -11,6 +11,13 @@ counts, and there is no time alternative.
 Some entries ask the commander something. A reply through TALK (typed or
 spoken) within ASK_S gets her answer to it; silence gets the other one.
 
+5.8.7 (Nyx Evera's Conversational Expansion): an entry with ``replies`` opens
+a short window (REPLY_S) after it's said even when it asks nothing. A reply
+in it gets one answer: the row of ``replies`` whose phrases fit, else the
+entry's own scripted answer (``ask``), else the story's shared ``fallback``
+for that kind of reply, else nothing. Silence closes it without a word, and
+none of it holds the story back.
+
 Her first question ("Who are you?") is a gate: it never expires, and until it
 is answered she says nothing else and her story stands still (gate()). Silence
 gets its line once; the next thing said through TALK is the answer.
@@ -23,11 +30,14 @@ import re
 import time
 
 from voidcompass.core.discovery import our_first
+from voidcompass.overlays import companion_replies
 from voidcompass.overlays.companion_story import Story
 
 # How long a question waits for a reply before she lets it go: long enough to
 # finish a landing or a scan and answer (5.8.6: three minutes was too short).
 ASK_S = 600.0
+# An optional reply (an entry that invites one without asking): how long it's listened for.
+REPLY_S = 120.0
 # After docking is asked for, or arriving at a planet, she waits this long at
 # most for the docking or landing to finish before an entry may be told.
 BUSY_S = 240.0
@@ -62,11 +72,12 @@ HOW = {
     "bio_bodies": "Complete a biological sample on different planets or moons.",
     "vista_credits": "Sell biological data to Vista Genomics. Samples taken earlier count when they're sold now.",
     "nsp": "Drop in at a Notable Stellar Phenomenon (known ones count) and scan something there.",
-    "visit": "Fly there: approaching it, landing, docking or logging in there counts, whoever controls it now.",
+    "visit": "Dock or land there, or step out there, whoever controls it now. Arriving in the system or flying past doesn't count.",
 }
-# What says you're at a place: arriving at a settlement or port, docking, or
-# the game starting with you docked there.
-VISIT_EVENTS = frozenset({"ApproachSettlement", "Docked", "Location", "Touchdown", "Disembark"})
+# What says you're at a place: docking, landing at it, stepping out there, or
+# the game starting with you docked there. 5.8.7: approaching it no longer
+# counts (Nyx Evera's location rules: arrival, approach and overflight don't).
+VISIT_EVENTS = frozenset({"Docked", "Location", "Touchdown", "Disembark"})
 # Leaving wherever you were: a visit that becomes due after these needs you to come back.
 LEAVE_EVENTS = frozenset({"Undocked", "LeaveBody", "SupercruiseEntry", "FSDJump", "CarrierJump", "StartJump", "Died"})
 _HERE_FIELDS = ("MarketID", "StationName", "Name", "Name_Localised", "NearestDestination", "NearestDestination_Localised",
@@ -162,8 +173,10 @@ class ProgressStory(Story):
     """A Story whose passages are entries, each unlocked by its own requirement."""
 
     def __init__(self, *, entries, pending=(), key="story_progress", paused_note="", personality=None, opens_up=None,
-                 quiet_start=True, **kwargs):
+                 quiet_start=True, fallback=None, **kwargs):
         self.opens_up = opens_up
+        # (chapter numeral, reply) -> a shared answer, or "": for a reply no line of the entry's own fits.
+        self.fallback = fallback
         # Silent until its first entry is told (Nova's way: she watches first). A plugin companion's story chooses.
         self.quiet_start = bool(quiet_start)
         self.paused_note = paused_note or "The rest of the story is still being written."
@@ -403,9 +416,22 @@ class ProgressStory(Story):
         return not self.pending and super().complete(memory)
 
     def ask(self, memory, entry_id, now):
-        """After an entry that asks something: wait for the reply."""
-        if self.entries[entry_id].get("ask"):
+        """After an entry that asks something: wait for the reply. One that only
+        invites a reply listens for a little while."""
+        entry = self.entries[entry_id]
+        if entry.get("ask"):
             self.state(memory)["question"] = {"entry": entry_id, "at": float(now)}
+        elif "replies" in entry:
+            self.state(memory)["question"] = {"entry": entry_id, "at": float(now), "window": REPLY_S}
+
+    @staticmethod
+    def _window(question):
+        return float(question.get("window") or ASK_S)
+
+    def asking(self, memory, now):
+        """A question of hers waits (not just an optional reply)."""
+        question = self.question(memory, now)
+        return bool(question and self.entries[question["entry"]].get("ask") and self._waits(question, now))
 
     def question(self, memory, now):
         """The entry waiting on a reply, or None (one asked too long ago is let go)."""
@@ -421,7 +447,7 @@ class ProgressStory(Story):
 
     def _waits(self, question, now):
         """Still open: in time, or the gate (which never closes unanswered)."""
-        return now - float(question["at"]) <= ASK_S or bool(self.entries[question["entry"]].get("learn_name"))
+        return now - float(question["at"]) <= self._window(question) or bool(self.entries[question["entry"]].get("learn_name"))
 
     def ask_again(self, memory, now):
         """Asking the gate's question again (a new session): the clock restarts,
@@ -443,12 +469,26 @@ class ProgressStory(Story):
         question = self.question(memory, now)
         if not question or not self._waits(question, now):
             return None
-        ask = self.entries[question["entry"]]["ask"]
-        if self.entries[question["entry"]].get("learn_name"):
+        entry = self.entries[question["entry"]]
+        if entry.get("learn_name"):
             self.state(memory)["restart"] = True
-        mood = tone(text)
-        lines = ask.get("yes" if mood == "yes" else "no" if mood == "no" else "reply")
-        lines = lines if lines else ask.get("reply") or ask.get("yes") or ()
+        lines = ()
+        own = companion_replies.matched(entry.get("replies"), text)
+        if own:
+            lines = (own,)
+        elif entry.get("ask"):
+            ask = entry["ask"]
+            mood = tone(text)
+            lines = ask.get("yes" if mood == "yes" else "no" if mood == "no" else "reply")
+            if not lines and "reply" not in ask and self.fallback:
+                # Neither yes nor no, and no answer of its own for anything else: the shared one, if one fits.
+                shared = self.fallback(entry["chapter"], text)
+                lines = (shared,) if shared else ()
+            elif not lines:
+                lines = ask.get("reply") or ask.get("yes") or ()
+        elif self.fallback:
+            shared = self.fallback(entry["chapter"], text)
+            lines = (shared,) if shared else ()
         fill = {"commander": "Commander", **(fields or {})}
         lines = tuple(line.format_map(fill) if "{" in line else line for line in lines)
         return self._close(memory, question["entry"], lines, you=text)
@@ -456,9 +496,9 @@ class ProgressStory(Story):
     def lapse(self, memory, now):
         """No reply in time: her line for that, if the entry has one."""
         question = self.question(memory, now)
-        if not question or now - float(question["at"]) <= ASK_S:
+        if not question or now - float(question["at"]) <= self._window(question):
             return None
-        silent = self.entries[question["entry"]]["ask"].get("silent") or ()
+        silent = (self.entries[question["entry"]].get("ask") or {}).get("silent") or ()
         if self.entries[question["entry"]].get("learn_name"):
             # The gate stays open: its silence line once, then she waits.
             if question.get("lapsed"):
@@ -522,7 +562,7 @@ class ProgressStory(Story):
         """Where her story stands, for "what's next?": {"state": "asking" |
         "waiting" (an entry unlocked, not yet told) | "paused" | "complete" |
         "next", and for "next" the requirement rows and the entry's place}."""
-        if self.question(memory, now):
+        if self.asking(memory, now):
             return {"state": "asking"}
         if self.due(memory) is not None:
             return {"state": "waiting"}
@@ -602,14 +642,13 @@ class ProgressStory(Story):
             books.append({"name": "One", "title": self.book_title,
                           "chapters": [{"numeral": row["numeral"], "title": row["title"], "account": row["account"]}
                                        for row in chapters]})
-        question = self.question(memory, now)
         objective = self.objective(memory)
         return {"identity": self.identity, "title": self.title, "unit": self.unit, "told": self._counted(heard),
                 "objective": {"place": objective[0], "system": objective[1]} if objective else None,
                 "total": self._counted(self.order), "planned": len(self.chapters) + len(self.pending), "chapters": chapters,
                 "next": next_, "complete": complete, "paused": nxt is None and bool(self.pending),
                 "echoes": [], "echo_total": 0, "echo_labels": {}, "echo_how": {}, "books": books,
-                "asking": bool(question and self._waits(question, now)),
+                "asking": self.asking(memory, now),
                 "empty_note": self.empty_note,
                 "complete_note": self.complete_note if complete else self.paused_note}
 

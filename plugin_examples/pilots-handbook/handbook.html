@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <title>Pilot's Handbook</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="handbook.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/book.js"></script>
+  <script src="lib/render.js"></script>
+  <script src="lib/reader.js"></script>
+</head>
+<body class="vc-page">
+  <header class="hb-bar">
+    <button type="button" id="back" class="ghost" title="Back (Alt+Left)" hidden>◀ BACK</button>
+    <button type="button" id="home" class="hb-brand" title="The handbook's front page">§ PILOT'S HANDBOOK</button>
+    <input id="search" type="search" placeholder="Search: core mining, Farseer, passenger missions…" autocomplete="off" spellcheck="false" maxlength="120" aria-label="Search the handbook">
+    <button type="button" id="marks" class="ghost">★ BOOKMARKS</button>
+  </header>
+  <div id="banner" class="hb-banner" hidden></div>
+  <p id="state" class="vc-dim">Opening the handbook…</p>
+  <main id="view"></main>
+  <div id="toast" class="hb-toast" role="status" hidden></div>
+  <i id="seen" class="hb-seen" aria-hidden="true"></i>
+  <script src="handbook.js"></script>
+</body>
+</html>

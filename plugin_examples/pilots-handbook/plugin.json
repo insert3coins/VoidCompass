@@ -1,0 +1,78 @@
+{
+  "id": "pilots-handbook",
+  "name": "Pilot's Handbook",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "How to core mine, unlock an engineer, read a mission, find biology and much more: the guides of the Elite Dangerous Field Manual, inside Void Compass. It opens at what you're doing (docked at an engineer's workshop, scanning a species, mining), searches every page, keeps bookmarks, and your crew reads a page aloud. Each page is the Field Manual's, adapted under CC BY-SA 4.0 and credited on the page.",
+  "permissions": [
+    "journal",
+    "read",
+    "page",
+    "storage",
+    "speak",
+    "clipboard"
+  ],
+  "events": [
+    "Docked",
+    "Undocked",
+    "ApproachSettlement",
+    "FSDJump",
+    "CarrierJump",
+    "Location",
+    "ScanOrganic",
+    "SAASignalsFound",
+    "LaunchDrone",
+    "ProspectedAsteroid",
+    "AsteroidCracked",
+    "MiningRefined",
+    "MissionAccepted",
+    "CodexEntry",
+    "USSDrop",
+    "LaunchSRV",
+    "CarrierStats",
+    "CarrierJumpRequest",
+    "CarrierBuy",
+    "CarrierFinance",
+    "CarrierCrewServices",
+    "ColonisationConstructionDepot",
+    "ColonisationContribution",
+    "ColonisationSystemClaim",
+    "ColonisationBeaconDeployed",
+    "PowerplayJoin",
+    "PowerplayMerits",
+    "PowerplayRank",
+    "EngineerCraft",
+    "ModuleBuy"
+  ],
+  "main": "main.js",
+  "page": {
+    "file": "handbook.html",
+    "title": "Pilot's Handbook",
+    "icon": "§"
+  },
+  "settings": [
+    {
+      "key": "open_to",
+      "type": "bool",
+      "label": "Open at what I'm doing",
+      "help": "Docked at an engineer's workshop or scanning a species, the handbook opens at its page (once each time).",
+      "default": true
+    },
+    {
+      "key": "reader",
+      "type": "choice",
+      "label": "Read aloud by",
+      "choices": [
+        "Whoever is on watch",
+        "The Watcher",
+        "Aster",
+        "Axiom",
+        "Meridian",
+        "Lyra",
+        "Nova"
+      ],
+      "default": "Whoever is on watch"
+    }
+  ]
+}

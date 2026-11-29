@@ -1,9 +1,10 @@
-"""The features that became plugins, already there on a first run (5.8.7).
+"""The plugins already there on a first run (5.8.7).
 
 Void Wrapped, Your Constellation, Real Sky, Music of the Spheres and the Flight Notebook were Void Compass's own (or
-grew from it) before 5.8.7 made them plugins. So nobody loses them, the first run (when the welcome setup finishes,
-never later) copies them from plugin_examples (beside the exe in a release; in the source tree when run from source)
-into the plugins folder, switched off: Settings › Plugins turns each on. A plugin already there is left as it is.
+grew from it) before 5.8.7 made them plugins; so nobody loses them, they're there from the start, and so is the Pilot's
+Handbook. The first run (when the welcome setup finishes, never later) copies them from plugin_examples (beside the
+exe in a release; in the source tree when run from source) into the plugins folder, switched off: Settings › Plugins
+turns each on. A plugin already there is left as it is.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import logging
 from pathlib import Path
 import shutil
 
-STARTERS = ("void-wrapped", "your-constellation", "real-sky", "music-of-the-spheres", "flight-notebook")
+STARTERS = ("void-wrapped", "your-constellation", "real-sky", "music-of-the-spheres", "flight-notebook", "pilots-handbook")
 
 
 def examples_dir() -> Path:
