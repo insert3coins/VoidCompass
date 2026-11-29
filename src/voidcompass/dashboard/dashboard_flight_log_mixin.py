@@ -2,6 +2,7 @@
 night you flew, on the Captain's Log page, and a notice when you log off
 that tonight's is written."""
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import logging
 import time
@@ -12,6 +13,8 @@ from voidcompass.overlays import watcher_mind
 
 
 class DashboardFlightLogMixin:
+    features = NO_FEATURES
+
     def _flight_logs(self, sessions):
         """The Captain's Log sessions' flight logs, worked out again only when
         a session, the travel history or the Watcher's nature changes."""
@@ -38,7 +41,7 @@ class DashboardFlightLogMixin:
             with history.lock:
                 rows = list(history.rows)
         postcards = []
-        album = getattr(self, "postcard_album", None)
+        album = getattr(self.features.get("keepsakes"), "postcard_album", None)
         if callable(album):
             try:
                 postcards = album().rows()

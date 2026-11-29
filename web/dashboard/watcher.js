@@ -1,5 +1,5 @@
 import "../assets/companion-caption.js";
-import {renderCompanionChrome, COMPANIONS, renderCompanionDisplay} from "./companion-ui.js";
+import {renderCompanionChrome, COMPANIONS, renderCompanionDisplay, crewChanges} from "./companion-ui.js";
 import {companionColours} from "../assets/companion-colours.js";
 import {renderOrders} from "./orders.js";
 // The Watcher's page (5.5.3.2): its eye, live; everything it has said; what
@@ -147,13 +147,47 @@ function tips(root) {
 const panel = (title, body, note = "", extra = "") =>
   `<section class="watcher-card ${extra}" aria-label="${title}"><header><span>${title}</span><b${note ? ` id="${note}"` : ""}></b></header>${body}</section>`;
 
+// The crew, A to Z (5.8.7: with any plugin companions aboard).
+let shownCrew = -1;
+function crewButtons() {
+  const crew = Object.entries(COMPANIONS).sort(([, a], [, b]) => a.name.replace(/^The\s+/i, "").localeCompare(b.name.replace(/^The\s+/i, "")));
+  const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+  return crew.map(([id, row]) => `<button type="button" data-companion="${esc(id)}" aria-pressed="${id === activeCompanion}" title="${esc(row.description)}"><i aria-hidden="true">${COMPANION_ICONS[id] || (row.plugin ? "✦" : "◉")}</i><span><b>${esc(row.name)}</b><small>${esc(row.role)}</small></span></button>`).join("");
+}
+
+// 5.8.7: a plugin's companion on watch: its own face page over the display.
+function pluginFace(holder, identity, thought) {
+  if (!holder) return;
+  const url = identity.startsWith("plugin-") ? String(COMPANIONS[identity]?.face || "") : "";
+  let frame = holder.querySelector("iframe.plugin-face");
+  if (!url) { frame?.remove(); holder.classList.remove("plugin-face-on"); return; }
+  if (!frame || frame.dataset.url !== url) {
+    frame?.remove();
+    frame = document.createElement("iframe");
+    frame.className = "plugin-face";
+    frame.dataset.url = url;
+    frame.title = `${COMPANIONS[identity]?.name || "Companion"}'s face`;
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.addEventListener("load", () => frame.dispatchEvent(new Event("vc-state")));
+    frame.addEventListener("vc-state", () => {
+      try { frame.contentWindow?.postMessage({vc: "face", state: frame.vcState || {}}, new URL(url).origin); } catch (_error) { /* loading */ }
+    });
+    frame.src = url;
+    holder.appendChild(frame);
+  }
+  holder.classList.add("plugin-face-on");
+  frame.vcState = {name: COMPANIONS[identity]?.name || "", accent: "", mood: String(thought?.mood || ""), text: String(thought?.text || "")};
+  frame.dispatchEvent(new Event("vc-state"));
+}
+
 function shell(root, ui) {
   root.classList.remove("loading-panel");
   // 5.7.4: a compact switcher (A–Z), then BRIDGE (the display beside the
   // conversation), STORY, YOU, LOG and SETUP (its thoughts and its voice).
-  const crew = Object.entries(COMPANIONS).sort(([, a], [, b]) => a.name.replace(/^The\s+/i, "").localeCompare(b.name.replace(/^The\s+/i, "")));
+  shownCrew = crewChanges();
   root.innerHTML = `<header class="companion-bar" aria-label="Choose your companion">
-    <div class="companion-switch" role="group" aria-label="Your companion">${crew.map(([id, row]) => `<button type="button" data-companion="${id}" aria-pressed="${id === activeCompanion}" title="${row.description}"><i aria-hidden="true">${COMPANION_ICONS[id] || "◉"}</i><span><b>${row.name}</b><small>${row.role}</small></span></button>`).join("")}</div>
+    <div class="companion-switch" role="group" aria-label="Your companion">${crewButtons()}</div>
     <div class="companion-bar-side">
       <label id="aster-humour-row" hidden><span id="companion-humour-label">Officer’s commentary</span><select id="aster-humour"><option value="dry">Dry wit</option><option value="off">Restrained</option></select></label>
       <p role="status" id="companion-choice-status"></p>
@@ -335,18 +369,21 @@ function shell(root, ui) {
     }
   });
   const canvas = root.querySelector("#watcher-orb");
-  root.querySelectorAll("button[data-companion]").forEach((button) => button.addEventListener("click", async () => {
+  // On the bar, not each button: the crew changing (a plugin's companion aboard or gone) redraws the buttons.
+  root.querySelector(".companion-switch").addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-companion]");
+    if (!button || button.disabled) return;
     if (button.classList.contains("not-aboard")) {
       if (button.dataset.voice === "ready") ui.showToast(`${COMPANIONS[button.dataset.companion]?.name || "She"} isn't aboard yet`);
       else if (button.dataset.voice !== "downloading") {
-        ui.showToast(await ui.command("workspace", {page: "watcher", operation: "prologue_voice"})
+        ui.showToast(await ui.command("workspace", {page: "prologue", operation: "voice"})
           ? "Downloading her voice" : "Finish or cancel any voice download first");
       }
       return;
     }
     ui.byId("companion-choice-status").textContent = "Switching companion…";
     if (!(await ui.command("workspace", {page: "watcher", operation: "companion_identity", value: button.dataset.companion}))) ui.showToast("Finish or cancel any voice download before changing companion.");
-  }));
+  });
   root.querySelector("#aster-humour").addEventListener("change", (event) => ui.command("workspace", {page: "watcher", operation: "companion_humour", value: event.target.value}));
   if (window.HeartbeatOrb && canvas) {
     orb?.dispose?.();
@@ -700,6 +737,19 @@ export function renderWatcher(data = {}, ui) {
   if (!root) return;
   if (!root.querySelector(".watcher-page")) shell(root, ui);
   const identity = data.identity || "watcher";
+  if (shownCrew !== crewChanges() || !root.querySelector(`.companion-switch [data-companion="${CSS.escape(identity)}"]`)) {
+    shownCrew = crewChanges();
+    const group = root.querySelector(".companion-switch");
+    if (group) {
+      group.innerHTML = crewButtons();
+      group.querySelectorAll("[data-companion]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.companion === identity)));
+    }
+    const options = rotaCrew().map(([value, label]) => option(value, label)).join("");
+    ROTA_DUTIES.forEach(([duty]) => {
+      const select = root.querySelector(`select[data-watcher-setting="crew_rota_${duty}"]`);
+      if (select && select.innerHTML !== options) { const value = select.value; select.innerHTML = options; select.value = value; }
+    });
+  }
   if (identity !== activeCompanion || (data.companion_generation || 0) !== activeGeneration) { companionLive = {}; panelCaption?.clear(); lastLoreKey = ""; lastLogKey = ""; lastThought = ""; chosenChapter = null; }
   activeCompanion = identity;
   // 5.7.7: the crew's orders, in their own tab; its badge counts the ones waiting for an answer.
@@ -772,6 +822,7 @@ export function renderWatcher(data = {}, ui) {
   orb?.setSuspended?.(identity !== "watcher");
   window.AsterCompanion?.update(ui.byId("watcher-orb"), companionModel, companionLive, {reducedMotion: reduced});
   window.CrewCompanion?.update(ui.byId("watcher-orb"), companionModel, companionLive, {reducedMotion: reduced});
+  pluginFace(ui.byId("watcher-orb")?.parentElement, identity, feed.thought);
   asterSignal(ui);
   orb?.update({
     palette: {}, eye: data.eye, reducedMotion: reduced, events: feed.events || [], frameRate: data.frame_rate,
@@ -1009,6 +1060,12 @@ const ROTA_DUTIES = [["docked", "Docked"], ["scanning", "Scanning (FSS or DSS)"]
   ["route", "On a plotted route"], ["deep", "Deep space"], ["flight", "Ordinary flight"]];
 const ROTA_DEEP = [250, 500, 1000, 2000, 5000, 10000].map((ly) => [String(ly), `${ly.toLocaleString("en-GB")} ly`]);
 const ROTA_CREW = [["watcher", "The Watcher"], ["aster", "Aster"], ["axiom", "Axiom"], ["meridian", "Meridian"], ["lyra", "Lyra"], ["nova", "Nova"], ["parallax", "Parallax"], ["rivet", "Rivet"], ["keep", "Whoever's on watch"]];
+// 5.8.7: a plugin's companion can take a duty too, while its plugin is on.
+const plainText = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function rotaCrew() {
+  const guests = Object.entries(COMPANIONS).filter(([, row]) => row.plugin).map(([identity, row]) => [identity, plainText(row.name)]);
+  return [...ROTA_CREW.slice(0, -1), ...guests, ROTA_CREW.at(-1)];
+}
 // 5.7.7: crew banter, the crew talking to each other: how often, how many, and when.
 const BANTER_GROUPS = [
   ["flight", "In flight", "Fuel, a full scoop, long jump runs, heat, a narrow escape, launch, distance records, black holes and neutron stars."],
@@ -1054,7 +1111,7 @@ function settingsPanel() {
     ${toggle("heartbeat_thought_heading", "Thought heading", "A line above its words: a memory and its chapter, an echo, or simply its name.")}
     ${toggle("crew_rota", "Watch rota", "The crew changes the watch with what you're doing: within seconds of docking, under a minute for the rest. Choose who takes each duty below. Choosing a companion yourself holds it for five minutes.")}
     <p class="watcher-rota-status" id="watcher-rota-status" hidden><span></span><button type="button" data-watcher-rota-release hidden>LET THE ROTA DECIDE</button></p>
-    ${ROTA_DUTIES.map(([duty, title]) => field(`crew_rota_${duty}`, title, "", ROTA_CREW)
+    ${ROTA_DUTIES.map(([duty, title]) => field(`crew_rota_${duty}`, title, "", rotaCrew())
       + (duty === "deep" ? field("crew_rota_deep_ly", "Deep space starts", "How far from home", ROTA_DEEP) : "")).join("")}
     ${banterPanel()}
     ${field("heartbeat_thought_side", "Thought side", "Auto goes toward the middle of the screen; either side swaps if its words won't fit there",

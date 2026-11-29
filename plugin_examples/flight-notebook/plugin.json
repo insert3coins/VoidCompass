@@ -1,0 +1,203 @@
+{
+  "id": "flight-notebook",
+  "name": "Flight Notebook",
+  "version": "2.2.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "In a galaxy of 400 billion star systems, you're going to need a notepad. A commander's log with tags that remembers where you wrote each note; bookmarks for systems, bodies, stations and surface spots, with how far away they are; every system you've visited; a checklist; backups; an overlay with arrows to the spots you saved on the planet below. Your notes show on Void Compass's own overlays, Explore and the Galactic Atlas; TALK and a shortcut key take them for you.",
+  "permissions": [
+    "journal",
+    "read",
+    "page",
+    "storage",
+    "overlay",
+    "notify",
+    "clipboard",
+    "extend",
+    "net:www.edsm.net"
+  ],
+  "events": [
+    "FSDJump",
+    "CarrierJump",
+    "Location",
+    "Docked",
+    "Undocked",
+    "ApproachBody",
+    "LeaveBody",
+    "Touchdown"
+  ],
+  "main": "main.js",
+  "pages": [
+    {
+      "file": "log.html",
+      "title": "Log",
+      "icon": "✎"
+    },
+    {
+      "file": "bookmarks.html",
+      "title": "Bookmarks"
+    },
+    {
+      "file": "systems.html",
+      "title": "Systems"
+    },
+    {
+      "file": "checklist.html",
+      "title": "Checklist"
+    },
+    {
+      "file": "backup.html",
+      "title": "Backup"
+    }
+  ],
+  "overlays": [
+    {
+      "id": "here",
+      "file": "overlay.html",
+      "title": "Flight Notebook",
+      "width": 340,
+      "height": 180
+    }
+  ],
+  "settings": [
+    {
+      "key": "overlay_notes",
+      "type": "choice",
+      "label": "Notes on the overlay",
+      "help": "Your notes for the system (or body) you're at.",
+      "choices": [
+        "None",
+        "One",
+        "Two",
+        "Three"
+      ],
+      "default": "Two"
+    },
+    {
+      "key": "overlay_spots",
+      "type": "bool",
+      "label": "Arrows to your surface spots",
+      "help": "On a body where you saved spots: the way to each, turned by your heading.",
+      "default": true
+    },
+    {
+      "key": "overlay_nearest",
+      "type": "bool",
+      "label": "Nearest bookmark on the overlay",
+      "default": true
+    },
+    {
+      "key": "overlay_quiet",
+      "type": "bool",
+      "label": "Hide the overlay when there's nothing for here",
+      "default": true
+    },
+    {
+      "key": "remind",
+      "type": "bool",
+      "label": "Tell me when I arrive somewhere I left a note or bookmark",
+      "default": true
+    },
+    {
+      "key": "chime",
+      "type": "bool",
+      "label": "A chime as well",
+      "help": "When it tells you you've arrived somewhere noted.",
+      "default": false
+    },
+    {
+      "key": "edsm",
+      "type": "bool",
+      "label": "Look up coordinates on EDSM",
+      "help": "For bookmarks in systems you haven't visited, so they get a distance.",
+      "default": true
+    },
+    {
+      "key": "places",
+      "type": "bool",
+      "label": "Show my notes in Void Compass",
+      "help": "On Jump Info as you jump, on Explore, and on the Survey overlay and System Map for bodies.",
+      "default": true
+    },
+    {
+      "key": "cue",
+      "type": "bool",
+      "label": "A cue in the Mission Directive where I left notes",
+      "default": true
+    },
+    {
+      "key": "stream",
+      "type": "bool",
+      "label": "Answer !bookmarks in my stream chat",
+      "help": "How many bookmarks you keep and the nearest one, for your viewers. Your notes stay yours.",
+      "default": false
+    }
+  ],
+  "panels": [
+    {
+      "id": "here",
+      "page": "explore",
+      "file": "panel.html",
+      "title": "Flight Notebook: this system",
+      "height": 150
+    }
+  ],
+  "commands": [
+    {
+      "id": "nearest",
+      "say": [
+        "nearest bookmark",
+        "where's my nearest bookmark",
+        "closest bookmark"
+      ],
+      "help": "Your nearest bookmark, and how far"
+    },
+    {
+      "id": "note",
+      "say": [
+        "take a note",
+        "make a note",
+        "note that",
+        "note"
+      ],
+      "help": "A note for where you are: “take a note, three bio signals on A 2”"
+    },
+    {
+      "id": "bookmark",
+      "say": [
+        "bookmark this system",
+        "bookmark this spot",
+        "bookmark here",
+        "bookmark this"
+      ],
+      "help": "Bookmarks where you are"
+    },
+    {
+      "id": "here",
+      "say": [
+        "notes here",
+        "what did i note here",
+        "what's noted here",
+        "read my notes"
+      ],
+      "help": "Your notes for where you are"
+    }
+  ],
+  "hotkeys": [
+    {
+      "id": "bookmark",
+      "label": "Bookmark where you are"
+    },
+    {
+      "id": "nearest",
+      "label": "My nearest bookmark"
+    }
+  ],
+  "stream": [
+    {
+      "id": "bookmarks",
+      "command": "bookmarks",
+      "help": "The commander's bookmarks, and the nearest"
+    }
+  ]
+}

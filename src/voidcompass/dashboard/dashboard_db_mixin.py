@@ -7,6 +7,7 @@ import threading
 import time
 
 from voidcompass.core.config import get_active_profile, get_profile_dir, get_profile_file
+from voidcompass.core.discovery import own_mapping
 from voidcompass.core.journal_files import journal_sort_key
 from voidcompass.core.profile_backups import automatic_backup
 
@@ -17,7 +18,7 @@ SCAN_CACHE_FILE = "scan_cache.json"
 _SCAN_HISTORY_EVENTS = (
     "Commander", "LoadGame", "Location", "FSDJump", "CarrierJump",
     "FSSDiscoveryScan", "FSSAllBodiesFound", "NavBeaconScan", "Scan",
-    "ScanBaryCentre",
+    "ScanBaryCentre", "SAAScanComplete",
 )
 
 
@@ -81,7 +82,8 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
         conn.execute(
             "CREATE TABLE IF NOT EXISTS scan_history_meta (key TEXT PRIMARY KEY, value TEXT)"
         )
-        feature_version = 2
+        # 3 (5.8.7): your own maps from SAAScanComplete; the game's WasMapped had counted as yours.
+        feature_version = 3
         old_version = conn.execute(
             "SELECT value FROM scan_history_meta WHERE key='feature_version'"
         ).fetchone()
@@ -89,14 +91,12 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
             imported_feature_version = int(old_version[0] or 0) if old_version else 0
         except (TypeError, ValueError):
             imported_feature_version = 0
+        sweep_mapped = imported_feature_version < 3
         if imported_feature_version < feature_version:
             # One deliberate re-index adds historical ScanBaryCentre support;
-            # event-derived body totals remain idempotent.
+            # event-derived body totals remain idempotent. The new version is
+            # written with the results, so an interrupted pass runs again.
             conn.execute("DELETE FROM scan_journal_imports")
-            conn.execute(
-                "INSERT OR REPLACE INTO scan_history_meta (key, value) VALUES ('feature_version', ?)",
-                (str(feature_version),),
-            )
             conn.commit()
         imported = dict(conn.execute(
             "SELECT journal_file, signature FROM scan_journal_imports"
@@ -142,7 +142,7 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
                             continue
                         row = aggregate.setdefault(system, {
                             "total": 0, "scanned": 0, "bodies": set(), "complete": False,
-                            "barycentres": {}, "materials": {},
+                            "barycentres": {}, "materials": {}, "mapped": {},
                         })
                         if event == "FSSDiscoveryScan":
                             count = int(raw.get("BodyCount") or 0)
@@ -193,6 +193,17 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
                                         row["materials"][body_id] = composition
                                 except (TypeError, ValueError):
                                     pass
+                        elif event == "SAAScanComplete" and raw.get("BodyID") is not None:
+                            try:
+                                body_id = int(raw.get("BodyID"))
+                                probes = int(raw.get("ProbesUsed") or 0)
+                                target = int(raw.get("EfficiencyTarget") or 0)
+                            except (TypeError, ValueError):
+                                continue
+                            row["mapped"][body_id] = {
+                                "dss_probes_used": probes, "dss_efficiency_target": target,
+                                "dss_efficiency_met": bool(probes and target and probes <= target),
+                            }
                         elif event == "ScanBaryCentre" and raw.get("BodyID") is not None:
                             try:
                                 body_id = int(raw.get("BodyID"))
@@ -270,13 +281,56 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
                             "WHERE system_name=? AND body_id=?",
                             (json.dumps(payload), system, body_id),
                         )
+                for body_id, record in evidence.get("mapped", {}).items():
+                    cached = conn.execute(
+                        "SELECT data_json FROM scan_hud_items "
+                        "WHERE system_name=? AND body_id=?", (system, body_id),
+                    ).fetchone()
+                    try:
+                        payload = json.loads(cached[0]) if cached else None
+                    except (TypeError, ValueError):
+                        payload = None
+                    if not isinstance(payload, dict):
+                        continue
+                    if payload.get("dss_complete") is True and all(
+                            payload.get(key) == value for key, value in record.items()):
+                        continue
+                    payload.update(record, dss_complete=True)
+                    conn.execute(
+                        "UPDATE scan_hud_items SET data_json=? WHERE system_name=? AND body_id=?",
+                        (json.dumps(payload), system, body_id),
+                    )
+                    result["systems"].add(system)
                 if evidence.get("barycentres") or evidence.get("materials"):
                     result["systems"].add(system)
+            if sweep_mapped:
+                # Once: a world someone else had mapped before your scan stays yours only with your own map.
+                for system, body_id, data_json in conn.execute(
+                        "SELECT system_name, body_id, data_json FROM scan_hud_items "
+                        "WHERE data_json LIKE '%\"dss_complete\": true%' "
+                        "AND data_json LIKE '%\"was_mapped\": true%'").fetchall():
+                    try:
+                        payload = json.loads(data_json)
+                    except (TypeError, ValueError):
+                        continue
+                    if isinstance(payload, dict) and payload.get("dss_complete") and not own_mapping(payload):
+                        payload["dss_complete"] = False
+                        conn.execute(
+                            "UPDATE scan_hud_items SET data_json=? WHERE system_name=? AND body_id=?",
+                            (json.dumps(payload), system, body_id),
+                        )
+                        result["systems"].add(system)
+                        result["unmapped"] = result.get("unmapped", 0) + 1
             for name, signature in signatures.items():
                 conn.execute(
                     "INSERT OR REPLACE INTO scan_journal_imports "
                     "(journal_file, signature, imported_at) VALUES (?, ?, ?)",
                     (name, signature, now),
+                )
+            if imported_feature_version < feature_version:
+                conn.execute(
+                    "INSERT OR REPLACE INTO scan_history_meta (key, value) VALUES ('feature_version', ?)",
+                    (str(feature_version),),
                 )
             conn.commit()
         except Exception:
@@ -1221,31 +1275,6 @@ class DashboardDBMixin:
 
     # ── Colonization ──────────────────────────────────────────────────────────
 
-    def db_save_colonisation_project(self, proj: dict):
-        mid = proj.get("market_id")
-        if mid is None:
-            return
-        with self.db_lock:
-            try:
-                self.conn.execute(
-                    "INSERT OR REPLACE INTO colonisation_projects "
-                    "(market_id, system_name, body_name, progress, complete, failed, resources_json, last_updated) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        int(mid),
-                        proj.get("system_name", ""),
-                        proj.get("body_name", ""),
-                        float(proj.get("progress", 0)),
-                        1 if proj.get("complete") else 0,
-                        1 if proj.get("failed") else 0,
-                        json.dumps(proj.get("resources") or []),
-                        int(proj.get("last_updated") or 0),
-                    ),
-                )
-                self._db_maybe_commit(reason="colonisation")
-            except sqlite3.Error as e:
-                self.log(f"❌ DB ERROR (Colonisation): {e}")
-
     def db_record_visit(self, system_name: str, system_address, ts: float = None):
         """Record that the commander visited system_name. Called on every jump."""
         if not system_name or system_name in ("---", "Unknown"):
@@ -1267,31 +1296,3 @@ class DashboardDBMixin:
             except sqlite3.Error as e:
                 self.log(f"❌ DB ERROR (visit): {e}")
 
-    def db_load_colonisation_projects(self) -> dict:
-        projects = {}
-        try:
-            with self.db_lock:
-                cur = self.conn.cursor()
-                cur.execute(
-                    "SELECT market_id, system_name, body_name, progress, complete, failed, "
-                    "resources_json, last_updated FROM colonisation_projects ORDER BY last_updated DESC"
-                )
-                for row in cur.fetchall():
-                    mid = row[0]
-                    try:
-                        resources = json.loads(row[6] or "[]")
-                    except Exception:
-                        resources = []
-                    projects[mid] = {
-                        "market_id":    mid,
-                        "system_name":  row[1],
-                        "body_name":    row[2],
-                        "progress":     float(row[3] or 0),
-                        "complete":     bool(row[4]),
-                        "failed":       bool(row[5]),
-                        "resources":    resources,
-                        "last_updated": int(row[7] or 0),
-                    }
-        except sqlite3.Error:
-            pass
-        return projects

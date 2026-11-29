@@ -24,6 +24,7 @@ from voidcompass.core.static_assets import asset_type, read_asset
 MAX_COMMAND_BYTES = 2 * 1024 * 1024
 # A postcard drawn in the editor (5.6.3), as a PNG in base64.
 MAX_POSTCARD_BYTES = 48 * 1024 * 1024
+MAX_PLUGIN_ZIP_BYTES = 64 * 1024 * 1024      # 5.8.7: a plugin's zip, from Settings › Plugins
 # Music streams in the slices the player asks for; a file is never read whole.
 MEDIA_CHUNK_BYTES = 64 * 1024
 _MEDIA_ID = re.compile(r"[0-9a-f]{16}")
@@ -49,6 +50,12 @@ _SANDBOXED_MODULES = frozenset({
 })
 
 
+def _feature_assets():
+    """The shared web files the features' pages and overlays load (5.8.7: each feature names its own)."""
+    from voidcompass.features import catalog
+    return catalog.assets()
+
+
 def _body_read(handler):
     """The request body has been read in full: the connection may be reused."""
     handler.close_connection = not getattr(handler, "keep_after_body", False)
@@ -71,7 +78,35 @@ class _DashboardHTTPServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+class Later:
+    """Made the first time it's asked for (5.8.7): importing the albums held
+    the deck up at startup, for pages nobody had opened yet."""
+
+    def __init__(self, make):
+        self.make = make
+
+
+def _made_later(name):
+    def get(self):
+        value = self.__dict__.get(name)
+        if isinstance(value, Later):
+            with self._later_lock:
+                value = self.__dict__.get(name)
+                if isinstance(value, Later):
+                    value = value.make()
+                    self.__dict__[name] = value
+        return value
+
+    def put(self, value):
+        self.__dict__[name] = value
+    return property(get, put)
+
+
 class HtmlDashboardServer:
+    postcards = _made_later("_postcards")
+    screenshots = _made_later("_screenshots")
+    _later_lock = threading.Lock()
+
     """Serve bundled dashboard assets and one revisioned application state."""
 
     def __init__(self, static_root, *, image_root=None, command_callback=None,
@@ -105,9 +140,6 @@ class HtmlDashboardServer:
         # The screenshot album (services.screenshot_album): /media/shot/ and
         # /media/shot-thumb/, by id.
         self.screenshots = None
-        # Constellations saved as pictures (5.5.4): /media/constellation/ and
-        # /media/constellation-thumb/, by id.
-        self.constellations = None
         # Answers the deck asks for by name (5.5.10): /api/data/<name>, given
         # to data_provider(name, query) -> (content type, bytes) or None.
         self.data_provider = None
@@ -247,7 +279,9 @@ class HtmlDashboardServer:
     def _security_headers(self, handler):
         with self._condition:
             frame_sources = sorted(self._frame_sources)
-        frame_policy = " ".join(frame_sources) if frame_sources else "'none'"
+        # 5.8.7: plugins' pages and hidden hosts, each on http://<id>.localhost:<port> (the port is
+        # the plugin server's, chosen when it starts, and a policy can't change once the deck has loaded).
+        frame_policy = " ".join([*frame_sources, "http://*.localhost:*"])
         handler.send_header("X-Content-Type-Options", "nosniff")
         handler.send_header("Referrer-Policy", "no-referrer")
         handler.send_header(
@@ -340,8 +374,9 @@ class HtmlDashboardServer:
                             "/assets/companion-core.js",
                             "/assets/companion-mood.js",
                             "/assets/companion-caption.js",
-                            "/assets/music-visualizers.js", "/assets/rhino-draw.js", "/assets/pad-map.js", "/galactic_map/vendor/three.module.min.js",
+                            "/assets/pad-map.js", "/galactic_map/vendor/three.module.min.js",
                             "/galactic_map/vendor/three.core.min.js", "/assets/skins/deck-skins.css"} \
+                or request_path in _feature_assets() \
                 or _SKIN_FONT.fullmatch(request_path) or _NOVA_ART.fullmatch(request_path):
             candidate = (self.static_root.parent / request_path.lstrip("/")).resolve()
             try:
@@ -472,9 +507,6 @@ class HtmlDashboardServer:
         if path.startswith("/media/postcard"):
             self._serve_postcard(handler, path)
             return
-        if path.startswith("/media/constellation"):
-            self._serve_constellation(handler, path)
-            return
         if path.startswith("/media/shot"):
             self._serve_screenshot(handler, path)
             return
@@ -555,20 +587,31 @@ class HtmlDashboardServer:
         answer = answer or {"ok": False, "error": "not saved"}
         self._send_json(handler, answer, 200 if answer.get("ok") else 400)
 
-    def _serve_constellation(self, handler, path):
-        album = self.constellations
-        kind, _, name = path.removeprefix("/media/").partition("/")
-        identifier = name.split(".", 1)[0]
-        data, content_type = None, ""
-        if album is not None and _MEDIA_ID.fullmatch(identifier):
-            if kind == "constellation":
-                data, content_type = album.full(identifier), "image/png"
-            elif kind == "constellation-thumb":
-                data, content_type = album.thumb(identifier), "image/jpeg"
-        if not data:
-            self._send_json(handler, {"error": "not found"}, 404)
+    def _install_plugin(self, handler, parsed):
+        """5.8.7: a plugin's zip (its bytes), from Settings › Plugins › INSTALL FROM ZIP; ?replace=1 updates it."""
+        origin = str(handler.headers.get("Origin") or "")
+        if origin and origin != f"http://127.0.0.1:{self.port}":
+            _body_read(handler)
+            self._send_json(handler, {"ok": False, "message": "invalid origin"}, 403)
             return
-        self._send_bytes(handler, data, content_type, cache="no-cache")
+        try:
+            length = int(handler.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length <= 0 or length > MAX_PLUGIN_ZIP_BYTES:
+            _body_read(handler)
+            self._send_json(handler, {"ok": False, "message": f"A plugin's zip is at most {MAX_PLUGIN_ZIP_BYTES // 1048576} MB"}, 413)
+            return
+        data = handler.rfile.read(length)
+        _body_read(handler)
+        installer = getattr(self, "plugin_installer", None)
+        replace = (parse_qs(parsed.query).get("replace") or [""])[0] == "1"
+        try:
+            answer = installer(data, replace) if callable(installer) else None
+        except Exception as exc:
+            answer = {"ok": False, "message": str(exc)[:200]}
+        answer = answer or {"ok": False, "message": "Plugins aren't there"}
+        self._send_json(handler, answer, 200 if answer.get("ok") else 400)
 
     def _serve_screenshot(self, handler, path):
         album = self.screenshots
@@ -666,6 +709,9 @@ class HtmlDashboardServer:
         parsed = urlparse(handler.path)
         if parsed.path == "/api/postcard-save" and self._authorised(handler, parsed):
             self._save_postcard(handler)
+            return
+        if parsed.path == "/api/plugin-install" and self._authorised(handler, parsed):
+            self._install_plugin(handler, parsed)
             return
         if parsed.path != "/api/command" or not self._authorised(handler, parsed):
             self._send_json(handler, {"error": "unauthorised"}, 403)

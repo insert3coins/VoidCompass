@@ -1,12 +1,12 @@
 // Expeditions (5.6.1): Mission Control, rebuilt. A named trip with a route of
 // legs Spansh plots, objectives the journal ticks off, the data you carry,
-// your supplies and a streak, a day-by-day log, and at the end its own Void
-// Wrapped and a replay on the Atlas. The waypoint route stays the one route the
+// your supplies and a streak, a day-by-day log, and at the end a replay on
+// the Atlas (Void Wrapped, a plugin, tells it as a story). The waypoint route stays the one route the
 // HUD follows: FLY IT sends a leg there.
 
 import {routeMarkup} from "./explore.js";
 
-const VIEWS = [["overview", "OVERVIEW"], ["route", "ROUTE"], ["places", "PLACES"], ["objectives", "OBJECTIVES"], ["log", "LOG"], ["wrapped", "WRAPPED"]];
+const VIEWS = [["overview", "OVERVIEW"], ["route", "ROUTE"], ["places", "PLACES"], ["objectives", "OBJECTIVES"], ["log", "LOG"], ["wrapped", "REPLAY"]];
 const KINDS = [["stop", "Stop"], ["destination", "Destination"], ["home", "Home"], ["carrier", "Carrier jump"]];
 const STATUS = {active: "ACTIVE", paused: "PAUSED", completed: "COMPLETE", failed: "FAILED"};
 
@@ -175,7 +175,7 @@ function overview(row, data, esc) {
       <h3>${esc(legName(next))}</h3>${next.body ? `<p class="ex-dim">${esc(next.note ? next.body : next.system)}</p>` : ""}${landOn(live.guide, esc)}<div class="ex-notes">${legNotes(next, esc)}</div>
       <div class="ex-actions">${button("FLY IT", "use_route", {"expedition-id": row.id, "leg-id": next.id}, esc, "primary")}${button("PLOT", "plot_leg", {"expedition-id": row.id, "leg-id": next.id}, esc)}</div></section>`
     : `<section class="ex-next"><small>NEXT STOP</small><h3>${(row.legs || []).length ? "Every leg reached" : "No legs yet"}</h3>
-      <p class="ex-dim">${(row.legs || []).length ? "COMPLETE it when you're home, and it's told back as its own Void Wrapped." : "Add the stops on the way in ROUTE."}</p></section>`;
+      <p class="ex-dim">${(row.legs || []).length ? "COMPLETE it when you're home, and watch it played back." : "Add the stops on the way in ROUTE."}</p></section>`;
   const top = `<div class="ex-top">${nextCard}<div class="ex-tiles ex-figures">
     ${tile("ROUTE", progress.share != null ? `${Math.round(n(progress.share) * 100)}%` : "—", progress.total_ly ? `${ly(progress.done_ly)} of ${ly(progress.total_ly)}` : "Place the legs to measure it")}
     ${tile("AT YOUR PACE", eta ? `${whole(eta.hours)} h` : "—", eta ? `about ${whole(eta.jumps)} jumps${eta.sessions ? ` · ${eta.sessions} session${eta.sessions === 1 ? "" : "s"}` : ""}` : "after a few jumps")}
@@ -260,8 +260,8 @@ function logView(row, data, esc, ui) {
 
 function wrappedView(row, data, esc) {
   const ready = n(row.stats?.jumps) > 0;
-  return `${panel("THE TRIP, TOLD BACK", `<p class="ex-dim">The trip as Void Wrapped tells a year: the distance, the systems, the firsts, the music and your companion's verdict, one card at a time, ready to save or share.</p>
-      <div class="ex-actions">${ready ? `${button("TELL IT", "wrapped", {"expedition-id": row.id}, esc, "primary")}${button("WATCH THE REPLAY", "replay", {"expedition-id": row.id}, esc)}` : `<small>Fly a little first.</small>`}</div>`)}
+  return `${panel("THE TRIP, PLAYED BACK", `<p class="ex-dim">Every jump of the trip, played back on the Galactic Atlas with the music you had on. Void Wrapped, an example plugin, tells it as a story too.</p>
+      <div class="ex-actions">${ready ? button("WATCH THE REPLAY", "replay", {"expedition-id": row.id}, esc, "primary") : `<small>Fly a little first.</small>`}</div>`)}
     ${panel("SHARE IT", `<div class="ex-actions">${button("COPY AS A FILE'S WORTH", "export", {"expedition-id": row.id}, esc)}</div>
       <form class="ex-form" data-ex-form="import_file"><label><span>PASTE A FRIEND'S EXPEDITION</span><textarea name="text" rows="3" placeholder="What COPY gave them">${esc(field("import_file", "text"))}</textarea></label>
       <div class="ex-actions"><button type="submit">ADD IT</button></div></form>`)}`;
@@ -384,7 +384,7 @@ export function renderExpeditions(data, ui) {
   const routeUi = {...ui, number: (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback)};
   const loose = !row && last.route_tools ? `<section class="ex-panel"><header><h4>YOUR WAYPOINT ROUTE</h4></header><div class="explore-columns explore-route-grid">${routeMarkup(last.route_tools, routeUi)}</div></section>` : "";
   const detail = row ? `${hero(row, last, esc)}${tabs}<div class="ex-body">${body}</div>`
-    : `<section class="ex-empty"><h3>Plan a long trip</h3><p>Colonia, Beagle Point, a loop of biology worlds: name it, set where it goes and the way home, and Void Compass follows it from the first jump. Spansh plots the legs, the journal ticks off your objectives, and at the end the trip is told back as its own Void Wrapped.</p></section>${loose}`;
+    : `<section class="ex-empty"><h3>Plan a long trip</h3><p>Colonia, Beagle Point, a loop of biology worlds: name it, set where it goes and the way home, and Void Compass follows it from the first jump. Spansh plots the legs, the journal ticks off your objectives, and at the end you watch the whole trip played back on the Atlas.</p></section>${loose}`;
   const markup = `${tripBar(last, esc)}<div class="ex-detail">${detail}</div>`;
   // Only redraw what changed: a redraw closes a dropdown and loses focus.
   if (markup === drawn && root.firstElementChild) return;

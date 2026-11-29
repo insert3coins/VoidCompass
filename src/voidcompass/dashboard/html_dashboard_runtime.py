@@ -429,7 +429,8 @@ class HtmlDashboardRuntime:
         if action == "music_levels":
             # The visualizer's levels arrive many times a second; they are
             # kept for the music overlay here, not queued behind app work.
-            receive = getattr(self.app, "receive_music_levels", None)
+            music = self.app.features.get("music") if self.app is not None else None
+            receive = getattr(music, "receive_levels", None)
             return bool(callable(receive) and receive(payload))
         if action not in {
             "open", "copy_next", "set_auto_copy", "set_theme", "rebuild_cache",

@@ -28,10 +28,8 @@
   <link rel="stylesheet" href="postcard-editor.css">
   <link rel="stylesheet" href="screenshots.css">
   <link rel="stylesheet" href="capsules.css">
-  <link rel="stylesheet" href="constellation.css">
   <link rel="stylesheet" href="orders.css">
   <link rel="stylesheet" href="games.css">
-  <link rel="stylesheet" href="wrapped.css">
   <link rel="stylesheet" href="powerplay.css">
   <link rel="stylesheet" href="colonisation.css">
   <link rel="stylesheet" href="bgs.css">
@@ -46,6 +44,7 @@
   <link rel="stylesheet" href="focused-log.css">
   <link rel="stylesheet" href="boot.css">
   <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="plugins.css">
   <script defer src="/assets/heartbeat-life.js"></script>
   <script defer src="/assets/heartbeat-orb.js"></script>
   <script type="module" src="/assets/heartbeat-3d.js"></script>
@@ -243,18 +242,16 @@
         <button class="nav-item" data-page="ship-builder" aria-label="Ship Builder" title="Ship Builder: every hull, your ships and builds, fitted and engineered"><i>⟁</i><span>Ship Builder</span><b>16</b></button>
         <button class="nav-item" data-page="trading" aria-label="Trading" title="Trading: routes, markets and your profits"><i>⇄</i><span>Trading</span><b>17</b></button>
         <p>COCKPIT</p>
-        <button class="nav-item" data-page="constellation" aria-label="Constellation" title="Your constellation: your journey drawn in the stars"><i>✧</i><span>Constellation</span><b>18</b></button>
-        <button class="nav-item" data-page="games" aria-label="Games" title="Games: something to play while the FSD charges"><i>◆</i><span>Games</span><b>19</b></button>
-        <button class="nav-item" data-page="music" aria-label="Music" title="Music"><i>♪</i><span>Music</span><b>20</b></button>
-        <button class="nav-item" data-page="postcards" aria-label="Postcards" title="Postcards: every postcard you've kept as a picture"><i>✉</i><span>Postcards</span><b>21</b></button>
-        <button class="nav-item" data-page="screenshots" aria-label="Screenshots" title="Screenshots: every picture in your screenshot folder"><i>▣</i><span>Screenshots</span><b>22</b></button>
-        <button class="nav-item" data-page="capsules" aria-label="Time Capsules" title="Time Capsules: notes left for systems, and On this day"><i>⧗</i><span>Time Capsules</span><b>23</b></button>
-        <button class="nav-item" data-page="wrapped" aria-label="Void Wrapped" title="Void Wrapped: your year in Elite, told as a story"><i>✺</i><span>Void Wrapped</span><b>24</b></button>
-        <button class="nav-item" data-page="watcher" aria-label="The Watcher" title="The Watcher: what it has said, and what it remembers of you"><i>◉</i><span>The Watcher</span><b>25</b></button>
+        <button class="nav-item" data-page="games" aria-label="Games" title="Games: something to play while the FSD charges"><i>◆</i><span>Games</span><b>18</b></button>
+        <button class="nav-item" data-page="music" aria-label="Music" title="Music"><i>♪</i><span>Music</span><b>19</b></button>
+        <button class="nav-item" data-page="postcards" aria-label="Postcards" title="Postcards: every postcard you've kept as a picture"><i>✉</i><span>Postcards</span><b>20</b></button>
+        <button class="nav-item" data-page="screenshots" aria-label="Screenshots" title="Screenshots: every picture in your screenshot folder"><i>▣</i><span>Screenshots</span><b>21</b></button>
+        <button class="nav-item" data-page="capsules" aria-label="Time Capsules" title="Time Capsules: notes left for systems, and On this day"><i>⧗</i><span>Time Capsules</span><b>22</b></button>
+        <button class="nav-item" data-page="watcher" aria-label="The Watcher" title="The Watcher: what it has said, and what it remembers of you"><i>◉</i><span>The Watcher</span><b>23</b></button>
         <p>APPLICATION</p>
-        <button class="nav-item" data-page="about" aria-label="About" title="About"><i>ⓘ</i><span>About</span><b>26</b></button>
-        <button class="nav-item" data-page="overlay-studio" aria-label="Overlay Studio" title="Overlay Studio"><i>▦</i><span>Overlay Studio</span><b>27</b></button>
-        <button class="nav-item" data-page="settings" aria-label="Settings" title="Settings"><i>≡</i><span>Settings</span><b>28</b></button>
+        <button class="nav-item" data-page="about" aria-label="About" title="About"><i>ⓘ</i><span>About</span><b>24</b></button>
+        <button class="nav-item" data-page="overlay-studio" aria-label="Overlay Studio" title="Overlay Studio"><i>▦</i><span>Overlay Studio</span><b>25</b></button>
+        <button class="nav-item" data-page="settings" aria-label="Settings" title="Settings"><i>≡</i><span>Settings</span><b>26</b></button>
       </nav>
 
       <footer class="rail-footer">
@@ -498,7 +495,7 @@
         </section>
 
         <section class="page specialist-page" data-page-name="mission">
-          <header class="page-title"><div><p>EXPEDITIONS</p><h2>Expeditions</h2><span>Plan a long trip, fly it with Spansh routes, and keep the whole of it: the data at risk, your supplies, a streak, a day-by-day log and its own Void Wrapped</span></div><div class="title-actions"><button data-page="explore">EXPLORE &amp; SURVEY</button></div></header>
+          <header class="page-title"><div><p>EXPEDITIONS</p><h2>Expeditions</h2><span>Plan a long trip, fly it with Spansh routes, and keep the whole of it: the data at risk, your supplies, a streak, a day-by-day log and a replay of it all</span></div><div class="title-actions"><button data-page="explore">EXPLORE &amp; SURVEY</button></div></header>
           <div id="mission-workspace" class="workspace-shell loading-panel">Opening your expeditions…</div>
         </section>
 
@@ -629,20 +626,11 @@
           <div id="capsules-workspace" class="workspace-shell loading-panel">Opening the capsules…</div>
         </section>
 
-        <section class="page specialist-page" data-page-name="constellation">
-          <header class="page-title"><div><p>COCKPIT KEEPSAKES</p><h2>Your Constellation</h2><span>Each session, the place you stayed longest becomes a star. Nine stars make a constellation.</span></div><div class="title-actions"><button data-page="map">GALACTIC ATLAS</button></div></header>
-          <div id="constellation-workspace" class="workspace-shell loading-panel">Charting your sky…</div>
-        </section>
-
         <section class="page specialist-page" data-page-name="games">
           <header class="page-title"><div><p>COCKPIT DOWNTIME</p><h2>Games</h2><span>Something to play while the carrier jumps or the FSD cools. Pick a card to play.</span></div></header>
           <div id="games-workspace" class="workspace-shell loading-panel">Racking the cabinets…</div>
         </section>
 
-        <section class="page specialist-page wrapped-page-shell" data-page-name="wrapped">
-          <header class="page-title"><div><p>COCKPIT KEEPSAKES</p><h2>Void Wrapped</h2><span>Your year in the black, told as a story: how far, how long, where you lived, what you found, and what the Watcher made of it all.</span></div><div class="title-actions"><button data-page="constellation">CONSTELLATION</button></div></header>
-          <div id="wrapped-workspace" class="workspace-shell loading-panel">Gathering your year…</div>
-        </section>
 
 
         <section class="page specialist-page" data-page-name="achievements">

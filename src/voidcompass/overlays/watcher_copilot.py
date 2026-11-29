@@ -30,6 +30,12 @@ TOPICS = {
                          r"undiscovered|first discover\w*|valuable)\b", re.I),
     "ship": re.compile(r"\b((our|my|the|this) ship|ship'?s (state|condition|health)|fuel|tank|hull|jump range|credits|"
                        r"money|balance|rebuy|insurance|wanted|legal|clean)\b", re.I),
+    # 5.8.7: the ships' own stories (Ship Biographies): how far, how long, which one did most.
+    "ships": re.compile(r"\b(odometer|mileage|milage|trip meters?|biograph(y|ies)|how many ships|"
+                        r"(which|what) ship (has|have|did|is|was)|(my|our) (other |old )?ships|"
+                        r"ships? (i'?ve|i have|we'?ve|we have) (owned|had|flown|sold|lost)|(sold|lost) ships?|"
+                        r"how (far|long|old)\b.*\b(this|my|our|the) ship|(this|my|our|the) ship\b.*\b(flown|travell?ed|covered)|"
+                        r"(in|aboard) (her|this ship) (so far|all told)|since (i|we) (bought|got) (her|it|this ship))\b", re.I),
     # What's in the hold, by name: its own topic, not the whole ship readout.
     "cargo": re.compile(r"\b(cargo|carrying|inventory|limpets?|((the|our|my|cargo|ship'?s|srv'?s) )hold|in the hold)\b",
                         re.I),
@@ -110,6 +116,11 @@ def topics_for(question):
     found = {name for name, pattern in TOPICS.items() if pattern.search(text)}
     if "cargo" in found and "ship" in found and not _SHIP_ITSELF.search(text):
         found.discard("ship")
+    # "How far has this ship flown?" is her story, not the route or the fuel gauge.
+    if "ships" in found:
+        found.discard("route")
+        if not _SHIP_ITSELF.search(text):
+            found.discard("ship")
     if "materials" in found and _SOMEWHERE.search(text):
         found.discard("materials")
         found.add("planet")
@@ -1420,6 +1431,8 @@ OVERLAY_NAMES = {
     "rhino-map": ("rhino map",),
     "postcards": ("postcards", "postcard"),
     "rig-tracker": ("rig tracker", "rigs"),
+    # 5.8.7: plugins' overlays, by their slot.
+    **{f"plugin-{n}": (f"plugin overlay {n}", f"plugin {n}") for n in range(1, 5)},
     "ground-target": ("planet waypoint navigation", "planet waypoint", "waypoint navigation"),
 }
 # How each is said in a reply.

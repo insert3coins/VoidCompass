@@ -560,3 +560,52 @@
 .mt-cover-list b { color: var(--text); font: 600 12px "Segoe UI", sans-serif; }
 .mt-cover-list small { color: var(--dim); font: 10.5px Consolas, monospace; text-align: right; }
 .mt-cell.pending { color: var(--dim); }
+
+/* Ship Biographies (5.8.7): the BIOGRAPHY view and HANGAR's Hangar of Memories. */
+.sb-bay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.sbio { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@container (max-width: 900px) { .sbio { grid-template-columns: minmax(0, 1fr); } .sbio-rail { max-height: 260px; } }
+.sbio-rail { display: grid; gap: 4px; align-content: start; min-width: 0; max-height: 78vh; overflow-y: auto; }
+.sbio-rail h4 small { color: var(--dim); }
+.sbio-rail h4 + .mt-rail-item { margin-top: 4px; }
+.sbio-pick { width: 100%; }
+.sbio-pick b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sbio-flag { padding: 0 5px; border: 1px solid var(--border); color: var(--muted); font: 700 8px Consolas, monospace; font-style: normal; letter-spacing: .12em; }
+.sbio-flag.now { border-color: var(--green); color: var(--green); }
+.sbio-flag.lost { border-color: var(--red); color: var(--red); }
+.sb-badge.sbio-flag { border: 0; background: var(--muted); color: var(--panel); }
+.sb-badge.sbio-flag.lost { background: var(--red); color: var(--panel); }
+.sbio-story { display: grid; gap: 14px; min-width: 0; }
+.sbio-story section { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.sbio-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "id art" "odo odo"; gap: 10px 18px;
+  padding: 14px 16px; border: 1px solid var(--border-soft); background: radial-gradient(ellipse at 75% 40%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%), var(--panel); }
+.sbio-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
+.sbio-hero.gone .sb-hero-art { filter: grayscale(1) opacity(.55); }
+.sbio-hero.gone .sb-hull { color: var(--muted); }
+.sbio-hero .sb-hero-id p.mt-dim { font-size: 11.5px; }
+.sbio-type { margin: 0; color: var(--text); font: 600 14px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sbio-odometer { grid-area: odo; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; z-index: 1; }
+.sbio-odometer > span, .sbio-trip > span { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: .2em; }
+.sbio-odometer > small, .sbio-trip > small { color: var(--muted); font: 11px "Segoe UI", sans-serif; }
+.sbio-odo { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); background: var(--inset); }
+.sbio-odo i { display: inline-grid; place-items: center; min-width: 1.05em; padding: 2px 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--text) 8%, var(--panel)), var(--panel) 45%, color-mix(in srgb, #000 30%, var(--panel)));
+  color: var(--text); font: 600 26px/1 Consolas, monospace; font-style: normal; font-variant-numeric: tabular-nums; }
+.sbio-odo i.lead { color: var(--dim); }
+.sbio-odo b.dot { align-self: end; margin: 0 -1px; color: var(--accent); font: 700 20px/1 Consolas, monospace; }
+.sbio-trip .sbio-odo b.dot { font-size: 14px; }
+.sbio-odo i.tenth { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 35%, var(--panel)), color-mix(in srgb, var(--accent) 18%, var(--panel))); color: var(--text); }
+.sbio-trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.sbio-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--border-soft); background: var(--panel); }
+.sbio-trip .sbio-odo i { font-size: 18px; }
+.sbio-trip button { margin-left: auto; }
+.sbio-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.sbio-tiles .mt-tile small { overflow: hidden; color: var(--muted); font: 10.5px "Segoe UI", sans-serif; white-space: nowrap; text-overflow: ellipsis; }
+.sbio-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.sbio-earned .sbio-bar-cell { width: 35%; }
+.sbio-timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--border); }
+.sbio-timeline li { position: relative; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 5px 0 5px 14px; color: var(--text); font: 12px "Segoe UI", sans-serif; }
+.sbio-timeline li::before { content: ""; position: absolute; left: -4px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
+.sbio-timeline li:is(.milestone, .landmark, .anniversary)::before { background: var(--accent); }
+.sbio-timeline li:is(.bought, .first_jump, .first_discovery)::before { background: var(--green); }
+.sbio-timeline li:is(.rebuy, .lost)::before { background: var(--red); }
+.sbio-timeline time { color: var(--dim); font: 10.5px Consolas, monospace; }

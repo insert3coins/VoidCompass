@@ -632,6 +632,25 @@ def _request_json(url, payload=None, timeout=1.5):
         return json.loads(response.read() or b"{}")
 
 
+# The deck's own overlay pages (template: path under web/); the features name theirs (5.8.7).
+_DECK_TEMPLATES = {
+    "navigation": "/navigation_hud/index.html",
+    "cargo": "/cargo/index.html",
+    "carrier": "/carrier/index.html",
+    "prospector": "/prospector/index.html",
+    "heartbeat": "/heartbeat/index.html",
+    "survey": "/survey/index.html",
+    "toast": "/toast/index.html",
+    "gravity": "/gravity/index.html",
+    "ground": "/ground/index.html",
+    "station": "/station/index.html",
+    "contact_scope": "/contact_scope/index.html",
+    "jump_info": "/jump_info/index.html",
+    "stream_chat": "/stream_chat/index.html",
+    "galaxy_minimap": "/galaxy_minimap/index.html",
+    "planet-materials-overlay": "/planet-materials-overlay/index.html",
+}
+
 class _WindowController:
     def __init__(self, overlay_id, window, restore_foreground=0):
         self.overlay_id = str(overlay_id)
@@ -1021,57 +1040,12 @@ class _OverlayHost:
         return overlays if isinstance(overlays, dict) else {}
 
     def page_url(self, overlay_id, template):
-        if template == "navigation":
-            path = "/navigation_hud/index.html"
-        elif template == "cargo":
-            path = "/cargo/index.html"
-        elif template == "carrier":
-            path = "/carrier/index.html"
-        elif template == "prospector":
-            path = "/prospector/index.html"
-        elif template == "heartbeat":
-            path = "/heartbeat/index.html"
-        elif template == "galnet_ticker":
-            path = "/galnet_ticker/index.html"
-        elif template == "music_player":
-            path = "/music_player/index.html"
-        elif template == "survey":
-            path = "/survey/index.html"
-        elif template == "toast":
-            path = "/toast/index.html"
-        elif template == "gravity":
-            path = "/gravity/index.html"
-        elif template == "ground":
-            path = "/ground/index.html"
-        elif template == "station":
-            path = "/station/index.html"
-        elif template == "contact_scope":
-            path = "/contact_scope/index.html"
-        elif template == "jump_info":
-            path = "/jump_info/index.html"
-        elif template == "colony_needs":
-            path = "/colony_needs/index.html"
-        elif template == "trade_route":
-            path = "/trade_route/index.html"
-        elif template == "crew_orders":
-            path = "/crew_orders/index.html"
-        elif template == "stream_chat":
-            path = "/stream_chat/index.html"
-        elif template == "expedition":
-            path = "/expedition/index.html"
-        elif template == "rig_tracker":
-            path = "/rig_tracker/index.html"
-        elif template == "galaxy_minimap":
-            path = "/galaxy_minimap/index.html"
-        elif template == "rhino_map":
-            path = "/rhino_map/index.html"
-        elif template == "postcards":
-            path = "/postcards/index.html"
-        elif template == "planet-materials-overlay":
-            path = "/planet-materials-overlay/index.html"
-        elif template == "powerplay-overlay":
-            path = "/powerplay-overlay/index.html"
-        else:
+        """The page an overlay shows: the deck's own templates, then the features' (5.8.7)."""
+        path = _DECK_TEMPLATES.get(template)
+        if path is None:
+            from voidcompass.features import catalog
+            path = catalog.overlay_templates().get(template)
+        if path is None:
             raise ValueError(f"Unsupported semantic overlay template: {template}")
         url = self._url(path, overlay_id)
         # Visual hosting: the page says when it has drawn after being shown.

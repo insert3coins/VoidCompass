@@ -54,6 +54,8 @@ from voidcompass.exploration.contact_scope import ContactLedger
 from voidcompass.overlays.jump_info_hud import JumpInfoHUD
 from voidcompass.overlays.colony_needs_hud import ColonyNeedsHUD
 from voidcompass.overlays.trade_route_hud import TradeRouteHUD
+from voidcompass.overlays.plugin_overlay_hud import PluginOverlayHUD
+from voidcompass.overlays.html_plugin_overlay import attach_html_plugin_overlay
 from voidcompass.overlays.orders_hud import OrdersHUD
 from voidcompass.overlays.stream_chat_hud import StreamChatHUD
 from voidcompass.overlays.expedition_hud import ExpeditionHUD
@@ -99,48 +101,34 @@ from voidcompass.dashboard.dashboard_status_mixin import DashboardStatusMixin
 from voidcompass.dashboard.dashboard_survey_more_mixin import DashboardSurveyMoreMixin
 from voidcompass.dashboard.dashboard_cmdr_mixin import DashboardCmdrMixin
 from voidcompass.dashboard.dashboard_history_mixin import DashboardHistoryMixin
-from voidcompass.dashboard.dashboard_bridge_mixin import DashboardBridgeMixin
 from voidcompass.dashboard.dashboard_smalls_mixin import DashboardSmallsMixin
 from voidcompass.dashboard.dashboard_jump_info_mixin import DashboardJumpInfoMixin
 from voidcompass.dashboard.dashboard_keepsakes_mixin import DashboardKeepsakesMixin
-from voidcompass.dashboard.dashboard_capsules_mixin import DashboardCapsulesMixin
 from voidcompass.dashboard.dashboard_flight_log_mixin import DashboardFlightLogMixin
 from voidcompass.dashboard.dashboard_journey_mixin import DashboardJourneyMixin
-from voidcompass.dashboard.dashboard_expedition_mixin import DashboardExpeditionMixin
-from voidcompass.dashboard.dashboard_rigs_mixin import DashboardRigsMixin
 from voidcompass.dashboard.dashboard_overlay_groups_mixin import DashboardOverlayGroupsMixin
 from voidcompass.dashboard.dashboard_surface_pads_mixin import DashboardSurfacePadsMixin
-from voidcompass.dashboard.dashboard_stream_chat_mixin import DashboardStreamChatMixin
 from voidcompass.dashboard.dashboard_hud_pages_mixin import DashboardHudPagesMixin
 from voidcompass.dashboard.dashboard_watcher_voice_mixin import DashboardWatcherVoiceMixin
 from voidcompass.dashboard.dashboard_watcher_listen_mixin import DashboardWatcherListenMixin
 from voidcompass.dashboard.dashboard_controller_mixin import DashboardControllerMixin
 from voidcompass.dashboard.dashboard_helm_mixin import DashboardHelmMixin
 from voidcompass.dashboard.dashboard_ship_control_mixin import DashboardShipControlMixin
-from voidcompass.dashboard.dashboard_home_mixin import DashboardHomeMixin
 from voidcompass.dashboard.dashboard_api_mixin import DashboardApiMixin
-from voidcompass.dashboard.dashboard_colonisation_mixin import DashboardColonisationMixin
-from voidcompass.dashboard.dashboard_bgs_mixin import DashboardBgsMixin
-from voidcompass.dashboard.dashboard_trading_mixin import DashboardTradingMixin
-from voidcompass.dashboard.dashboard_orders_mixin import DashboardOrdersMixin
-from voidcompass.dashboard.dashboard_banter_mixin import DashboardBanterMixin
-from voidcompass.dashboard.dashboard_prologue_mixin import DashboardPrologueMixin
-from voidcompass.dashboard.dashboard_games_mixin import DashboardGamesMixin
+from voidcompass.features.core import Core as FeatureCore
+from voidcompass.features.registry import EMPTY as NO_FEATURES, Registry as FeatureRegistry
 from voidcompass.dashboard.html_dashboard import HtmlDashboardMixin
 from voidcompass.core.field_state import (
-    get_material_category, load_colonisation_data, load_engineer_materials,
-    save_colonisation_data,
+    get_material_category, load_engineer_materials,
 )
 from voidcompass.engineering.engineering_data import ready_blueprints
 from voidcompass.core import companion_features
 from voidcompass.core import operational_state
 from voidcompass.core import odyssey_kit
-from voidcompass.powerplay import powerplay_operations
 from voidcompass.core.credit_events import authoritative_balance, credit_delta
 from voidcompass.exploration.stellar_types import star_type_label
 from voidcompass.exploration.expedition_map_view import ExpeditionMapView
 from voidcompass.services.eddn_upload import UPLOADER as eddn_market_uploader
-from voidcompass.services.galnet import GalnetFeedService
 from voidcompass.exploration.achievement_engine import AchievementEngine
 from voidcompass.mining.specialist_engine import SpecialistEngine
 from voidcompass.exploration.captains_log import CaptainsLog
@@ -168,6 +156,7 @@ from voidcompass.core.theme_state import apply_ui_scale
 from voidcompass.core.profile_backups import automatic_backup
 from voidcompass.core.paths import resource_path
 from voidcompass.core.overlay_registry import (
+    PLUGIN_SLOT_ATTRS,
     HTML_OVERLAY_SPECS,
     OVERLAY_POSITION_SPECS,
     OVERLAY_SPEC_BY_ATTR,
@@ -313,39 +302,29 @@ class MainDashboard(
     DashboardSurveyMoreMixin,
     DashboardCmdrMixin,
     DashboardHistoryMixin,
-    DashboardBridgeMixin,
     DashboardSmallsMixin,
     DashboardStatusMixin,
     DashboardScanMixin,
     DashboardExplorationMixin,
     DashboardJumpInfoMixin,
     DashboardKeepsakesMixin,
-    DashboardCapsulesMixin,
     DashboardFlightLogMixin,
     DashboardJourneyMixin,
-    DashboardExpeditionMixin,
-    DashboardRigsMixin,
     DashboardOverlayGroupsMixin,
     DashboardSurfacePadsMixin,
-    DashboardStreamChatMixin,
     DashboardHudPagesMixin,
     DashboardWatcherVoiceMixin,
     DashboardWatcherListenMixin,
     DashboardControllerMixin,
     DashboardHelmMixin,
     DashboardShipControlMixin,
-    DashboardHomeMixin,
     DashboardApiMixin,
-    DashboardColonisationMixin,
-    DashboardBgsMixin,
-    DashboardTradingMixin,
-    DashboardOrdersMixin,
-    DashboardBanterMixin,
-    DashboardPrologueMixin,
-    DashboardGamesMixin,
     DashboardCoreMixin,
     DashboardDBMixin,
 ):
+    # Until the deck starts its own (and in decks made by tests): none.
+    features = NO_FEATURES
+
     _SURVEY_REFRESH_EVENTS = frozenset({
         "Location", "FSDJump", "CarrierJump", "StartJump",
         "Docked", "Undocked", "ApproachBody", "LeaveBody",
@@ -1048,6 +1027,7 @@ class MainDashboard(
             "galaxy_minimap_hud",
             "rhino_map_hud",
             "postcard_hud",
+            "plugin_hud_1", "plugin_hud_2", "plugin_hud_3", "plugin_hud_4",
         ):
             overlay = getattr(self, attr, None)
             apply_overlay_theme = getattr(overlay, "apply_theme", None)
@@ -1135,6 +1115,7 @@ class MainDashboard(
             "survey_status_hud", "toast_hud", "achievement_hud", "heartbeat_hud", "galnet_ticker_hud",
             "music_player_hud", "contact_scope_hud", "jump_info_hud", "colony_needs_hud", "trade_route_hud", "orders_hud",
             "stream_chat_hud", "expedition_hud", "rig_tracker_hud", "galaxy_minimap_hud", "rhino_map_hud", "postcard_hud",
+            "plugin_hud_1", "plugin_hud_2", "plugin_hud_3", "plugin_hud_4",
         ):
             overlay = getattr(self, attr, None)
             try:
@@ -1250,7 +1231,6 @@ class MainDashboard(
         self.current_station_services = []
         self.current_station_dist_ls = None
         self.current_station_landing_pads = None
-        self.current_colonisation_market = None
         self.current_docked = False
 
         self.hud_flight_state = "FLIGHT"
@@ -1357,7 +1337,6 @@ class MainDashboard(
         self._cargo_inventory_by_hold = {}
         self._ship_hold_partial = False
         self.operational_state = operational_state.fresh_runtime_state()
-        self.colonisation_projects = {}
         self.engineer_materials = {}
         self.companion_state = companion_features.fresh_state()
 
@@ -1638,10 +1617,8 @@ class MainDashboard(
             feed("SYSTEM", f"{name(self.config)} has forgotten everything" + (f" (its old memory is kept in {os.path.basename(backup)})" if backup else ""),
                  severity="INFO")
         # 5.8.6.1: Nova reset leaves the ship; her Prologue starts over with Lyra.
-        if hasattr(self, "_prologue_restart"):
-            from voidcompass.core.companions import identity
-            if identity(self.config) == "nova":
-                self._prologue_restart()
+        from voidcompass.core.companions import identity
+        self.features.emit("companion.reset", identity(self.config))
         return True
 
     def _crew_snapshot(self, fresh=False):
@@ -1668,9 +1645,10 @@ class MainDashboard(
                 memories[member] = {}
         flown = [member for member in crew_lore.CREW if float(memories[member].get("hours") or 0) >= crew_lore.FLOWN_HOURS]
         from voidcompass.overlays import crew_story
+        told, total = crew_lore.core_told(memories.values())
         snapshot = {"flown": flown, "memories": memories,
-                    "told": sum(len(crew_lore.told(memory)) for memory in memories.values()),
-                    "total": sum(len(arc) for arc in crew_lore.PASSAGES.values()),
+                    # 5.8.7: the crew's own accounts (a plugin companion's never hold The Night Watch back).
+                    "told": told, "total": total,
                     # 5.7.6: the crew's own story, as far as any of them has told it.
                     "story": sorted(set().union(*(crew_story.told(memory) for memory in memories.values())))}
         previous = cached[2] if cached and cached[0] == key else None
@@ -1731,19 +1709,22 @@ class MainDashboard(
                                "story": list(crew.get("story") or ())}
         except Exception:
             logging.debug("Crew snapshot skipped", exc_info=True)
-        status = getattr(self, "_music_status", None) or {}
+        features = getattr(self, "features", NO_FEATURES)
+        music = features.get("music")
+        status = (music.status if music is not None else None) or {}
         if status.get("playing") and status.get("track_id"):
             try:
-                track = self.music_library().track(status["track_id"]) or {}
+                track = music.library().track(status["track_id"]) or {}
             except Exception:
                 track = {}
             if track.get("title"):
                 context["music"] = {"title": str(track["title"])[:120], "artist": str(track.get("artist") or "")[:120]}
-        if self.config.get("galnet_enabled", True):
+        galnet = features.get("galnet")
+        if galnet is not None and galnet.enabled():
             try:
-                articles = (self._html_dashboard_galnet() or {}).get("articles") or []
-                if articles and articles[0].get("title"):
-                    context["galnet"] = str(articles[0]["title"])[:160]
+                headline = galnet.headline()
+                if headline:
+                    context["galnet"] = headline[:160]
             except Exception:
                 pass
         # Where home is (5.5.4), for "light years from home", and how far it is
@@ -1793,7 +1774,7 @@ class MainDashboard(
             context = headings(here, getattr(self, "nav_route_entries", None), getattr(self, "current_sys", ""),
                                home_anchor.home(self.config).get("pos"))
         # 5.7.7: your standing with whoever's on watch, from Crew Orders.
-        service = getattr(self, "_orders_service_level", None)
+        service = getattr(self.features.get("orders"), "_orders_service_level", None)
         if callable(service):
             try:
                 from voidcompass.core.companions import identity
@@ -1870,6 +1851,9 @@ class MainDashboard(
                     f"Survey cache checked {repaired['files']:,} changed journal files; "
                     f"repaired {len(repaired['systems']):,} system records"
                 )
+            if repaired.get("unmapped"):
+                self.log(f"Survey cache: {repaired['unmapped']:,} worlds other commanders had mapped "
+                         "no longer count as your maps")
             if repaired.get("systems"):
                 self._ui_post(
                     self._apply_scan_history_repair, repaired, profile_key,
@@ -2183,9 +2167,6 @@ class MainDashboard(
                 duration_s=15,
             )
 
-    def _save_colonisation_data(self, projects):
-        save_colonisation_data(projects, self.config.get("colonisation_data_file"))
-
     def _save_engineer_materials(self, materials):
         path = self.config.get("engineer_materials_file") or os.path.join(
             os.getcwd(), "engineer_materials.json",
@@ -2357,11 +2338,6 @@ class MainDashboard(
             self.walked_bodies.flush(wait=False)
         self.walked_bodies = WalkedBodies(get_profile_file(new_key, "walked_bodies.json"))
         self.codex_index = CodexIndex(get_profile_file(new_key, "codex_index.json"))
-        self._colony_switch_profile(new_key)
-        self._bgs_switch_profile(new_key)
-        self._trading_switch_profile(new_key)
-        self._orders_switch_profile(new_key)
-        self._banter_switch_profile(new_key)
         if getattr(self, "expedition_manager", None):
             self.expedition_manager.flush(wait=False)
         self.expedition_manager = ExpeditionManager(
@@ -2389,14 +2365,8 @@ class MainDashboard(
         self.init_db()
         self.edsm.switch_profile(self.config, self.conn, self.db_lock)
         self.carrier_tracker.set_config(self.config)
-        self.colonisation_projects = self.db_load_colonisation_projects()
-        for mid, jp in load_colonisation_data(self.config.get("colonisation_data_file")).items():
-            if mid in self.colonisation_projects:
-                for k, v in jp.items():
-                    if k not in self.colonisation_projects[mid] or not self.colonisation_projects[mid].get(k):
-                        self.colonisation_projects[mid][k] = v
-            else:
-                self.colonisation_projects[mid] = jp
+        # The features of their own hear the new commander once the main database is open.
+        self.features.profile_changed(new_key)
         self.engineer_materials = load_engineer_materials(self.config.get("engineer_materials_file"))
         self.companion_state = companion_features.load_state(self.config.get("companion_state_file"))
         self.waypoint_manager = WaypointManager(self.config.get("waypoints_file"))
@@ -2418,7 +2388,6 @@ class MainDashboard(
         ).start()
         self._persist_config()
         self._apply_runtime_feature_toggles()
-        self._restart_galnet_feed_schedule(delay_ms=250)
         self._start_eddn_market_upload()
         self._configure_overlay_hotkeys(announce=False)
         self._apply_navigation_group_state()
@@ -2501,11 +2470,8 @@ class MainDashboard(
         self.codex_index = CodexIndex(
             get_profile_file(get_active_profile(self.config), "codex_index.json")
         )
-        self._colony_init()
-        self._bgs_init()
-        self._trading_init()
-        self._orders_init()
-        self._banter_init()
+        # 5.8.7: the areas that are features of their own (voidcompass/features).
+        self.features = FeatureRegistry(FeatureCore(self)).start()
         self.expedition_manager = ExpeditionManager(
             get_profile_file(get_active_profile(self.config), "expeditions.json"),
             examples=True,
@@ -2514,11 +2480,6 @@ class MainDashboard(
         self.adaptive_command = AdaptiveCommandDeck(
             self.config.get("adaptive_command_file"), self.config,
         )
-        self.galnet_feed = GalnetFeedService(
-            application_base_dir() / "cache" / "galnet.json", APP_VERSION,
-            refresh_seconds=self._galnet_refresh_minutes() * 60,
-        )
-        self._galnet_refresh_job = None
         self._adaptive_startup_synced = False
         self.session_guard = ProfileSessionGuard(
             self._profile_path("session.active"), APP_VERSION,
@@ -2612,8 +2573,6 @@ class MainDashboard(
         self.current_body_id    = None  # from ApproachBody
         self.current_body_name  = ""
         # Colonization tracking
-        self.colonisation_projects: dict = {}  # market_id → project dict
-        self.current_colonisation_market: int | None = None
         self.current_station_name = None
         self.current_station_type = None
         self.current_station_market_id = None
@@ -2943,7 +2902,7 @@ class MainDashboard(
 
         if self._overlay_enabled("powerplay_hud"):
             self.powerplay_hud = PowerplayHUD(self.root, self.config)
-            self._refresh_powerplay_overlay()
+            self.features.emit("overlay.opened", "powerplay_hud")
         else:
             self.powerplay_hud = None
 
@@ -2985,7 +2944,7 @@ class MainDashboard(
             self.heartbeat_hud = HeartbeatHUD(self.root, self.config)
             self.heartbeat_hud.context_provider = self._watcher_context
             self.heartbeat_hud.moment_provider = self._companion_moment_context
-            self.heartbeat_hud.service_provider = getattr(self, "_orders_service_level", None)
+            self.heartbeat_hud.service_provider = getattr(self.features.get("orders"), "_orders_service_level", None)
             self.heartbeat_hud.story_listener = self._watcher_story
             self.heartbeat_hud.thought_listener = self._api_thought
             self._watcher_voice_attach(self.heartbeat_hud)
@@ -2997,13 +2956,13 @@ class MainDashboard(
         if self._overlay_enabled("galnet_ticker_hud"):
             self.galnet_ticker_hud = GalnetTickerHUD(self.root, self.config)
             # Cached dispatches show at once; the first refresh follows.
-            self._update_galnet_ticker()
+            self.features.emit("overlay.opened", "galnet_ticker_hud")
         else:
             self.galnet_ticker_hud = None
 
         if self._overlay_enabled("music_player_hud"):
             self.music_player_hud = MusicPlayerHUD(self.root, self.config)
-            self._music_update_overlay()
+            self.features.emit("overlay.opened", "music_player_hud")
         else:
             self.music_player_hud = None
 
@@ -3025,6 +2984,10 @@ class MainDashboard(
         else:
             self.colony_needs_hud = None
 
+        # 5.8.7: plugin overlay slots.
+        for attr in PLUGIN_SLOT_ATTRS:
+            setattr(self, attr, PluginOverlayHUD(self.root, self.config, attr) if self._overlay_enabled(attr) else None)
+
         if self._overlay_enabled("trade_route_hud"):
             self.trade_route_hud = TradeRouteHUD(self.root, self.config)
         else:
@@ -3045,7 +3008,7 @@ class MainDashboard(
             # Saved expeditions are already loaded from the active profile.
             # Build their overlay now instead of waiting for the next journal
             # event to make an existing trip visible.
-            self._expedition_overlay_refresh(force=True)
+            self.features.of("expeditions")._expedition_overlay_refresh(force=True)
         else:
             self.expedition_hud = None
 
@@ -3096,17 +3059,6 @@ class MainDashboard(
         self._startup_restore_ui_pending = False
         self.init_db()
         self.edsm.set_db(self.conn, self.db_lock)
-        self.colonisation_projects = self.db_load_colonisation_projects()
-        # Merge JSON store (carries notes and any extra fields the DB doesn't have)
-        _json_projects = load_colonisation_data(self.config.get("colonisation_data_file"))
-        for mid, jp in _json_projects.items():
-            if mid in self.colonisation_projects:
-                # Copy over fields present in JSON but absent in DB (e.g. notes)
-                for k, v in jp.items():
-                    if k not in self.colonisation_projects[mid] or not self.colonisation_projects[mid].get(k):
-                        self.colonisation_projects[mid][k] = v
-            else:
-                self.colonisation_projects[mid] = jp
         self.engineer_materials = load_engineer_materials(self.config.get("engineer_materials_file"))
         self.companion_state = companion_features.load_state(self.config.get("companion_state_file"))
         self.import_scan_cache_json()
@@ -3147,24 +3099,14 @@ class MainDashboard(
         # The local API (5.5.7) hears the journal too, and starts if it's on.
         self._api_attach()
         # 5.8.3: stream chat, if it's switched on.
-        self._stream_chat_sync()
+        self.features.of("stream_chat")._stream_chat_sync()
         # Let the HTML cockpit publish its cached state before journal startup
         # replay begins reducing the recent live tail.
         self.root.call_later(75, self.watcher.start)
         self._start_eddn_market_upload()
-        # Raven Colonial projects (only with a key and sync on).
-        self._colony_refresh()
-        # BGS: read the journal history into the record, and ask for the tick.
-        self._bgs_start_import()
-        self._bgs_refresh_tick()
-        # Trading: your own trades from the journal history, and the route
-        # you were following (on its overlay).
-        self._trading_start_import()
-        # Crew Orders (5.7.7): offers, reminders and campaign stages, every few seconds.
-        self._orders_schedule()
-        # An order already on the board shows in the cockpit from the start.
-        self._orders_update_overlay()
-        self._trading_update_overlay()
+        # The features of their own may begin their background work (5.8.7):
+        # the BGS reads the journal history into its record and asks for the tick.
+        self.features.ready()
         # Keep a restored capacity if no journal names the ship's hold; a
         # different ship since the snapshot doesn't keep the old one's hold.
         latest_loadout = self.watcher.get_latest_loadout()
@@ -3233,7 +3175,6 @@ class MainDashboard(
 
         self._report_last_update()
         self.check_updates()
-        self._restart_galnet_feed_schedule(delay_ms=900)
 
 
         self._configure_overlay_hotkeys(announce=False)
@@ -3262,7 +3203,6 @@ class MainDashboard(
         self._tick_overlay_position_sync()
         self._tick_overlay_hotkey_guard()
         self._tick_hud_pages()
-        self._tick_rig_ready()
         self._retire_watcher_models()
         # Helm (5.8.6): the day's silent backup of Elite's control files.
         self._helm_start()
@@ -3854,6 +3794,10 @@ class MainDashboard(
             action: self.config.get(key, "")
             for action, key, _label, _attr in OVERLAY_HOTKEY_SPECS
         }
+        # 5.8.7: the keys you chose for plugins' own shortcuts.
+        plugins = self.features.get("plugins") if hasattr(self, "features") else None
+        if plugins is not None and hasattr(plugins, "hotkey_bindings"):
+            bindings.update(plugins.hotkey_bindings())
         if not self.config.get("overlay_hotkeys_enabled", True):
             bindings = {}
         report = manager.configure(bindings)
@@ -3862,6 +3806,7 @@ class MainDashboard(
         if callable(configure):
             configure()
         labels = {action: label for action, _key, label, _attr in OVERLAY_HOTKEY_SPECS}
+        labels.update({action: f"a plugin's shortcut ({action[7:]})" for action in bindings if str(action).startswith("plugin:")})
         errors = report.get("errors") or {}
         registered = report.get("registered") or {}
         if errors:
@@ -3913,6 +3858,11 @@ class MainDashboard(
             return
         if self._ship_recording():
             return
+        if str(action).startswith("plugin:"):
+            plugins = self.features.get("plugins")
+            if plugins is not None:
+                plugins.hotkey(action)
+            return
         spec = next((item for item in OVERLAY_HOTKEY_SPECS if item[0] == action), None)
         if spec is None:
             return
@@ -3931,17 +3881,19 @@ class MainDashboard(
             return
         if action in {"orders_accept", "orders_decline"}:
             # 5.7.7: answer the waiting order from the cockpit.
-            result = self._orders_accept() if action == "orders_accept" else self._orders_decline()
-            self._orders_notice = {"text": result.get("message", ""), "ok": bool(result.get("ok")), "at": time.time()}
+            orders = self.features.get("orders")
+            if orders is not None:
+                result = orders._orders_accept() if action == "orders_accept" else orders._orders_decline()
+                orders._orders_notice = {"text": result.get("message", ""), "ok": bool(result.get("ok")), "at": time.time()}
             return
         if action == "hud_pages_mode":
             self._hud_pages_mode_key()
             return
         if action == "stream_mute":
-            self._stream_mute_toggle()
+            self.features.of("stream_chat")._stream_mute_toggle()
             return
         if action == "stream_credits":
-            self._stream_credits()
+            self.features.of("stream_chat")._stream_credits()
             return
         if action == "field_bookmark":
             self._field_bookmark()
@@ -3950,17 +3902,18 @@ class MainDashboard(
             self._overlay_group_slot(int(action[6:]))
             return
         if action.startswith("rig_") and action[4:].isdigit():
-            self._rig_mark(int(action[4:]), from_key=True)
+            self.features.of("mining")._rig_mark(int(action[4:]), from_key=True)
             return
         if action == "rig_clear":
-            self._rig_clear_here()
+            self.features.of("mining")._rig_clear_here()
             return
         if action in ("rhino_survey_centre", "rhino_survey_edge", "rhino_survey_clear"):
-            self._survey_mark(action.rsplit("_", 1)[1])
+            self.features.of("mining")._survey_mark(action.rsplit("_", 1)[1])
             return
-        rhino_keys = {"rhino_deposit_mark": self._deposit_mark_key, "rhino_deposit_mined_out": self._deposit_mined_out_key,
-                      "rhino_trace": self._rig_trace_key, "rhino_trace_forget": self._rig_forget_plan,
-                      "rhino_circle": self._rig_circle_key, "rhino_site_save": self._rhino_site_save}
+        mining = self.features.of("mining")
+        rhino_keys = {"rhino_deposit_mark": mining._deposit_mark_key, "rhino_deposit_mined_out": mining._deposit_mined_out_key,
+                      "rhino_trace": mining._rig_trace_key, "rhino_trace_forget": mining._rig_forget_plan,
+                      "rhino_circle": mining._rig_circle_key, "rhino_site_save": mining._rhino_site_save}
         if action in rhino_keys:
             rhino_keys[action]()
             return
@@ -3974,21 +3927,26 @@ class MainDashboard(
             self._watcher_answer(action.rsplit("_", 1)[-1])
             return
         if action == "colony_refresh":
-            if self._colony_refresh():
+            colony = self.features.get("colonisation")
+            if colony is not None and colony.refresh():
                 self.add_event_feed_entry("SYSTEM", "Construction Needs: refreshing from Raven Colonial", severity="INFO")
             return
         if action == "colony_fold":
-            self._colony_toggle_fold()
+            colony = self.features.get("colonisation")
+            if colony is not None:
+                colony.toggle_fold()
             return
         if action == "galaxy_minimap_view":
             self._galaxy_minimap_next_view()
             return
         if action == "rhino_map_range":
-            self._rhino_map_next_range()
+            self.features.of("mining")._rhino_map_next_range()
             return
         if action in {"music_play_pause", "music_next", "music_previous"}:
-            self.music_remote({"music_play_pause": "toggle", "music_next": "next",
-                               "music_previous": "previous"}[action])
+            music = self.features.get("music")
+            if music is not None:
+                music.remote({"music_play_pause": "toggle", "music_next": "next",
+                              "music_previous": "previous"}[action])
             return
         if action == "toggle_all":
             if self._overlay_hotkey_global_hidden:
@@ -4208,83 +4166,6 @@ class MainDashboard(
         except Exception:
             return False
 
-    def _galnet_refresh_complete(self):
-        if not self.is_running:
-            return
-        self._update_galnet_ticker()
-        self._schedule_html_dashboard_publish(immediate=True)
-
-    def _update_galnet_ticker(self):
-        """Hand the Galnet ticker overlay the relay's current dispatches."""
-        ticker = getattr(self, "galnet_ticker_hud", None)
-        if ticker is None:
-            return
-        try:
-            ticker.update_feed(
-                self._html_dashboard_galnet(),
-                enabled=bool(self.config.get("galnet_enabled", True)),
-            )
-        except Exception as exc:
-            logging.debug("Galnet ticker update skipped: %s", exc)
-
-    def _galnet_refresh_minutes(self):
-        try:
-            value = int(float(self.config.get("galnet_refresh_minutes", 30) or 30))
-        except (TypeError, ValueError):
-            value = 30
-        return max(5, min(240, value))
-
-    def _restart_galnet_feed_schedule(self, delay_ms=None):
-        job = getattr(self, "_galnet_refresh_job", None)
-        if job is not None:
-            try:
-                self.root.cancel(job)
-            except Exception:
-                pass
-        self._galnet_refresh_job = None
-        service = getattr(self, "galnet_feed", None)
-        if service is not None:
-            service.set_refresh_seconds(self._galnet_refresh_minutes() * 60)
-        if not self.is_running or not self.config.get("galnet_enabled", True):
-            self._schedule_html_dashboard_publish(immediate=True)
-            return
-        interval_ms = self._galnet_refresh_minutes() * 60 * 1000
-        try:
-            self._galnet_refresh_job = self.root.call_later(
-                interval_ms if delay_ms is None else max(0, int(delay_ms)),
-                self._tick_galnet_feed,
-            )
-        except Exception:
-            self._galnet_refresh_job = None
-
-    def refresh_galnet(self, force=False):
-        service = getattr(self, "galnet_feed", None)
-        if (
-            service is None or not self.is_running
-            or (not force and not self.config.get("galnet_enabled", True))
-        ):
-            return False
-        started = service.refresh_async(
-            lambda: self._ui_post(
-                self._galnet_refresh_complete, key="galnet:refresh-complete",
-            ),
-            force=force,
-        )
-        if started:
-            self._update_galnet_ticker()
-            self._schedule_html_dashboard_publish(immediate=True)
-        return started
-
-    def _tick_galnet_feed(self):
-        self._galnet_refresh_job = None
-        if not self.is_running:
-            return
-        if not self.config.get("galnet_enabled", True):
-            self._schedule_html_dashboard_publish(immediate=True)
-            return
-        self.refresh_galnet(force=False)
-        self._restart_galnet_feed_schedule()
-
     def _tick_runtime_trace(self):
         if not self.is_running:
             return
@@ -4434,7 +4315,6 @@ class MainDashboard(
         self._watcher_voice_close()
         clock.mark("Watcher voice")
         self._api_close()
-        self._stream_chat_close()
         clock.mark("Local API")
         inara = getattr(self, "inara", None)
         if inara is not None:
@@ -4456,7 +4336,6 @@ class MainDashboard(
             "_startup_boot_journal_timeout_job",
             "_startup_boot_history_timeout_job",
             "_startup_overlay_resync_job",
-            "_galnet_refresh_job",
         ):
             resize_job = getattr(self, resize_job_attr, None)
             if resize_job is not None:
@@ -4465,23 +4344,14 @@ class MainDashboard(
                 except Exception:
                     pass
                 setattr(self, resize_job_attr, None)
-        galnet_feed = getattr(self, "galnet_feed", None)
-        if galnet_feed is not None:
-            galnet_feed.request_stop()
-        raven_worker = getattr(self, "raven_worker", None)
-        if raven_worker is not None:
-            raven_worker.shutdown()
-        clock.mark("timers, Galnet, Raven Colonial")
-        self._bgs_close()
+        clock.mark("timers")
         clock.mark("BGS")
-        self._trading_close()
-        self._orders_close()
-        self._banter_save(immediate=True)
+        self.features.stop()
         clock.mark("Trading")
         for attr in tuple(name for name, _x, _y in self._OVERLAY_POSITION_SPECS) + (
             "gravity_warning_hud", "toast_hud", "achievement_hud", "heartbeat_hud", "galnet_ticker_hud", "music_player_hud",
             "jump_info_hud", "colony_needs_hud", "trade_route_hud", "orders_hud", "stream_chat_hud", "expedition_hud", "rig_tracker_hud", "galaxy_minimap_hud", "rhino_map_hud",
-            "postcard_hud",
+            "postcard_hud", "plugin_hud_1", "plugin_hud_2", "plugin_hud_3", "plugin_hud_4",
         ):
             window = self._overlay_window(getattr(self, attr, None))
             try:
@@ -4839,7 +4709,7 @@ class MainDashboard(
 
     def _field_bookmark(self):
         # 5.6.1: MARK THIS PLACE, kept as one of the expedition's places.
-        place = self._expedition_mark_here()
+        place = self.features.of("expeditions")._expedition_mark_here()
         if place:
             self._refresh_exploration_window()
         return place
@@ -5401,7 +5271,7 @@ class MainDashboard(
         if self._overlay_enabled("powerplay_hud"):
             if self.powerplay_hud is None:
                 self.powerplay_hud = PowerplayHUD(self.root, self.config)
-            self._refresh_powerplay_overlay()
+            self.features.emit("overlay.opened", "powerplay_hud")
         elif self.powerplay_hud:
             self.powerplay_hud.destroy()
             self.powerplay_hud = None
@@ -5468,7 +5338,7 @@ class MainDashboard(
                 self.heartbeat_hud = HeartbeatHUD(self.root, self.config)
                 self.heartbeat_hud.context_provider = self._watcher_context
                 self.heartbeat_hud.moment_provider = self._companion_moment_context
-                self.heartbeat_hud.service_provider = getattr(self, "_orders_service_level", None)
+                self.heartbeat_hud.service_provider = getattr(self.features.get("orders"), "_orders_service_level", None)
                 self.heartbeat_hud.story_listener = self._watcher_story
                 self.heartbeat_hud.thought_listener = self._api_thought
                 self._watcher_voice_attach(self.heartbeat_hud)
@@ -5479,7 +5349,7 @@ class MainDashboard(
         if self._overlay_enabled("galnet_ticker_hud"):
             if getattr(self, "galnet_ticker_hud", None) is None:
                 self.galnet_ticker_hud = GalnetTickerHUD(self.root, self.config)
-                self._update_galnet_ticker()
+                self.features.emit("overlay.opened", "galnet_ticker_hud")
         elif getattr(self, "galnet_ticker_hud", None):
             self.galnet_ticker_hud.destroy()
             self.galnet_ticker_hud = None
@@ -5487,7 +5357,7 @@ class MainDashboard(
         if self._overlay_enabled("music_player_hud"):
             if getattr(self, "music_player_hud", None) is None:
                 self.music_player_hud = MusicPlayerHUD(self.root, self.config)
-                self._music_update_overlay()
+                self.features.emit("overlay.opened", "music_player_hud")
         elif getattr(self, "music_player_hud", None):
             self.music_player_hud.destroy()
             self.music_player_hud = None
@@ -5518,15 +5388,24 @@ class MainDashboard(
         if self._overlay_enabled("colony_needs_hud"):
             if getattr(self, "colony_needs_hud", None) is None:
                 self.colony_needs_hud = ColonyNeedsHUD(self.root, self.config)
-                self._colony_update_overlay()
+                self.features.emit("overlay.opened", "colony_needs_hud")
         elif getattr(self, "colony_needs_hud", None):
             self.colony_needs_hud.destroy()
             self.colony_needs_hud = None
 
+        for attr in PLUGIN_SLOT_ATTRS:
+            if self._overlay_enabled(attr):
+                if getattr(self, attr, None) is None:
+                    setattr(self, attr, PluginOverlayHUD(self.root, self.config, attr))
+                    self.features.emit("overlay.opened", attr)
+            elif getattr(self, attr, None):
+                getattr(self, attr).destroy()
+                setattr(self, attr, None)
+
         if self._overlay_enabled("trade_route_hud"):
             if getattr(self, "trade_route_hud", None) is None:
                 self.trade_route_hud = TradeRouteHUD(self.root, self.config)
-                self._trading_update_overlay()
+                self.features.emit("overlay.opened", "trade_route_hud")
         elif getattr(self, "trade_route_hud", None):
             self.trade_route_hud.destroy()
             self.trade_route_hud = None
@@ -5534,7 +5413,7 @@ class MainDashboard(
         if self._overlay_enabled("orders_hud"):
             if getattr(self, "orders_hud", None) is None:
                 self.orders_hud = OrdersHUD(self.root, self.config)
-                self._orders_update_overlay()
+                self.features.of("orders")._orders_update_overlay()
         elif getattr(self, "orders_hud", None):
             self.orders_hud.destroy()
             self.orders_hud = None
@@ -5542,8 +5421,10 @@ class MainDashboard(
         if self._overlay_enabled("stream_chat_hud"):
             if getattr(self, "stream_chat_hud", None) is None:
                 self.stream_chat_hud = StreamChatHUD(self.root, self.config)
-                self._stream_overlay_last = None
-                self._stream_overlay_update()
+                stream = self.features.get("stream_chat")
+                if stream is not None:
+                    stream._stream_overlay_last = None
+                    stream._stream_overlay_update()
         elif getattr(self, "stream_chat_hud", None):
             self.stream_chat_hud.destroy()
             self.stream_chat_hud = None
@@ -5551,7 +5432,7 @@ class MainDashboard(
         if self._overlay_enabled("expedition_hud"):
             if getattr(self, "expedition_hud", None) is None:
                 self.expedition_hud = ExpeditionHUD(self.root, self.config)
-                self._expedition_overlay_refresh(force=True)
+                self.features.of("expeditions")._expedition_overlay_refresh(force=True)
         elif getattr(self, "expedition_hud", None):
             self.expedition_hud.destroy()
             self.expedition_hud = None
@@ -5559,7 +5440,7 @@ class MainDashboard(
         if self._overlay_enabled("rig_tracker_hud"):
             if getattr(self, "rig_tracker_hud", None) is None:
                 self.rig_tracker_hud = RigTrackerHUD(self.root, self.config)
-                self._rig_update_overlay()
+                self.features.of("mining")._rig_update_overlay()
         elif getattr(self, "rig_tracker_hud", None):
             self.rig_tracker_hud.destroy()
             self.rig_tracker_hud = None
@@ -5575,7 +5456,7 @@ class MainDashboard(
         if self._overlay_enabled("rhino_map_hud"):
             if getattr(self, "rhino_map_hud", None) is None:
                 self.rhino_map_hud = RhinoMapHUD(self.root, self.config)
-                self._update_rhino_map()
+                self.features.of("mining")._update_rhino_map()
         elif getattr(self, "rhino_map_hud", None):
             self.rhino_map_hud.destroy()
             self.rhino_map_hud = None
@@ -5699,6 +5580,10 @@ class MainDashboard(
                 )
             elif attr == "postcard_hud":
                 attach_html_postcard_overlay(
+                    overlay, overlay_id, title, enabled_key, x_key, y_key,
+                )
+            elif attr in ("plugin_hud_1", "plugin_hud_2", "plugin_hud_3", "plugin_hud_4"):
+                attach_html_plugin_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key,
                 )
             else:
@@ -8340,7 +8225,7 @@ class MainDashboard(
         vehicle_name = self._srv_toast_vehicle_name(raw, data)
         self.current_vehicle_id = vehicle_id
         self.current_vehicle_name = vehicle_name
-        self._rhino_launched(vehicle_name, when=(raw or {}).get("timestamp") if isinstance(raw, dict) else None)
+        self.features.of("mining")._rhino_launched(vehicle_name, when=(raw or {}).get("timestamp") if isinstance(raw, dict) else None)
         if vehicle_id is not None:
             self._vehicle_name_by_id[vehicle_id] = vehicle_name
         self._last_surface_vehicle_name = vehicle_name
@@ -8350,7 +8235,7 @@ class MainDashboard(
         self._refresh_cargo_consumers()
         # The Rig Tracker is up as soon as the Rhino is out (5.5.10).
         if getattr(self, "rig_tracker_hud", None) is not None:
-            self._rig_update_overlay()
+            self.features.of("mining")._rig_update_overlay()
         # Keep the ship's hold and capacity on disk as the Rhino leaves it,
         # so a restart while out on the surface still knows them.
         if vehicle_name == "RHINO" and not getattr(self, "_startup_restore_active", False):
@@ -8516,7 +8401,6 @@ class MainDashboard(
             fid = d.get("fid")
             if commander:
                 self._switch_commander_profile(commander, fid)
-        self._postcard_observe(ev, raw if isinstance(raw, dict) else d, startup_replay=startup_replay)
         self._inara_observe(ev, raw, startup_replay)
         # Jump Info learns the target before the jump phase moves on.
         self._jump_info_observe(
@@ -8530,10 +8414,7 @@ class MainDashboard(
             self._hotspot_observe(raw, startup_replay)
         # The smaller moments from Outrider: target remarks, pads, crew warnings (5.7.8).
         self._smalls_event(ev, raw if isinstance(raw, dict) else d, startup_replay)
-        # 5.8.3: stream chat's games, its figures and where you are.
-        self._stream_chat_event(ev, raw if isinstance(raw, dict) else d, startup_replay)
         # 5.8.4: the Materials page's locker, loadouts, ship and community goals.
-        self._materials_event(ev, raw if isinstance(raw, dict) else d, startup_replay)
         if ev in ("StartJump", "FSDJump", "SupercruiseEntry", "SupercruiseExit"):
             # The game sets "in danger" on every jump and supercruise entry for
             # 16-26 s with no threat (ED-Outrider's JOURNAL_REFERENCE): not a fight.
@@ -8607,7 +8488,7 @@ class MainDashboard(
             logging.warning("Specialist workflow event failed [%s]: %s", ev, exc)
         if ev == "SAASignalsFound":
             try:
-                self._record_mining_ring_signal(raw if isinstance(raw, dict) else d)
+                self.features.of("mining")._record_mining_ring_signal(raw if isinstance(raw, dict) else d)
             except Exception as exc:
                 logging.debug("Mining ring intelligence update skipped: %s", exc)
         if ev == "CargoTransfer" and at_own_carrier and not startup_replay:
@@ -8681,23 +8562,14 @@ class MainDashboard(
                     self._refresh_exploration_window()
             except Exception as exc:
                 logging.debug("Deep Survey event skipped [%s]: %s", ev, exc)
-        # Colonisation: construction sites, deliveries, fleet carrier cargo.
-        self._colony_observe(ev, raw if isinstance(raw, dict) else d, startup_replay=startup_replay)
         # Deep Space Contacts: from the journal alone, signals held until
         # their system's arrival (the game logs them just before it).
         ledger = getattr(self, "contact_ledger", None)
         if ledger is not None and isinstance(raw, dict) and ledger.observe(ev, raw) and not self.batch_mode:
             self._refresh_contact_scope()
-        # BGS: faction snapshots and the work you do (bgs.journal).
-        self._bgs_observe(raw if isinstance(raw, dict) else None, startup_replay=startup_replay)
-        # Trading: your trades, and the route you're following (trading.journal).
-        self._trading_observe(raw if isinstance(raw, dict) else None, startup_replay=startup_replay)
-        # Crew Orders: the journal finishes them (5.7.7).
-        self._orders_observe(ev, raw if isinstance(raw, dict) else d, startup_replay=startup_replay)
-        # Crew banter: the crew talking to each other at the moments that matter (5.7.7).
-        self._banter_observe(ev, raw if isinstance(raw, dict) else d, startup_replay=startup_replay)
-        # Nova's Prologue: the installation in LFT 1748 and its scan (5.8.6.1).
-        self._prologue_observe(ev, raw if isinstance(raw, dict) else d, startup_replay=startup_replay)
+        # The features of their own (5.8.7): BGS, Trading, Nova's Prologue and the rest,
+        # before Crew Orders and banter, which read their records.
+        self.features.observe(ev, raw if isinstance(raw, dict) else d, replay=startup_replay)
         if ev == "CodexEntry" and isinstance(raw, dict) and is_green_giant_codex(raw):
             self._note_green_giant_codex(raw)
         if getattr(self, "codex_index", None) and ev == "CodexEntry" and isinstance(raw, dict):
@@ -8715,16 +8587,6 @@ class MainDashboard(
                 # the jump is added (5.5.3.2).
                 if ev == "FSDJump" and not startup_replay:
                     self._watcher_travel(history_raw)
-                    # Where you were on this date (5.5.3.7): once a day;
-                    # and a constellation finished since last session.
-                    self._on_this_day_watcher(startup_replay)
-                    self._constellation_watch(startup_replay)
-                    # December: your year, wrapped (5.5.10).
-                    self._wrapped_watch(startup_replay)
-                # A note you left for this system, handed back (5.5.3.7).
-                self._capsule_arrival(ev, history_raw, startup_replay)
-                # Who lives here, for the music's deep space (5.5.3.8).
-                self._music_observe(ev, history_raw)
                 # Whose system, and your standing with them, for the Nav HUD (5.7.8).
                 self._observe_standing(ev, history_raw)
                 if ev in ("FSDJump", "CarrierJump", "Location") and not startup_replay:
@@ -8757,7 +8619,7 @@ class MainDashboard(
                     historical=startup_replay,
                 )
                 if not startup_replay and ev == "Touchdown":
-                    self._expedition_sync_route()
+                    self.features.of("expeditions")._expedition_sync_route()
                 if expedition_result:
                     self._refresh_exploration_window()
             except Exception as exc:
@@ -8765,7 +8627,7 @@ class MainDashboard(
         if not startup_replay and getattr(self, "expedition_manager", None):
             # Milestones for the Watcher and the data-at-risk nudge (5.6.1).
             try:
-                self._expedition_after_event(expedition_result or {}, ev)
+                self.features.of("expeditions")._expedition_after_event(expedition_result or {}, ev)
             except Exception as exc:
                 logging.debug("Expedition milestones skipped [%s]: %s", ev, exc)
         if expedition_result and expedition_result.get("completed") and not startup_replay:
@@ -9762,7 +9624,7 @@ class MainDashboard(
             self.hud_flight_state = "LANDED" if self.current_landed else "FLIGHT"
             # Kept while the journals are read at startup too, so a restart
             # back in the ship still shows the run's summary.
-            self._rhino_docked(vehicle_name, when=raw.get("timestamp") if isinstance(raw, dict) else None,
+            self.features.of("mining")._rhino_docked(vehicle_name, when=raw.get("timestamp") if isinstance(raw, dict) else None,
                                quiet=bool(self.batch_mode))
             # The Nomad reports its own Liftoff before docking back into the
             # mothership. Preserve that verified ascent until LeaveBody rather
@@ -10170,78 +10032,6 @@ class MainDashboard(
                         self.schedule_dashboard_refresh()
                         self._refresh_survey_status_progress()
 
-        # ── Colonization ──────────────────────────────────────────────────────────
-        if ev == "ColonisationConstructionDepot":
-            mid = d.get("market_id")
-            if mid is not None:
-                self.current_colonisation_market = mid
-                # Preserve existing notes when refreshing from depot event
-                _existing = self.colonisation_projects.get(mid, {})
-                was_complete = bool(_existing.get("complete"))
-                was_failed = bool(_existing.get("failed"))
-                self.colonisation_projects[mid] = {
-                    "market_id":    mid,
-                    "system_name":  d.get("system_name") or _existing.get("system_name") or self.current_sys or "",
-                    "body_name":    d.get("body_name") or _existing.get("body_name") or "",
-                    "site_name":    _existing.get("site_name") or self._colony_site_name(mid),
-                    "progress":     d.get("progress", 0.0),
-                    "complete":     d.get("complete", False),
-                    "failed":       d.get("failed", False),
-                    "resources":    d.get("resources", []),
-                    "last_updated": time.time(),
-                    "notes":        _existing.get("notes", ""),
-                    "activity":     list(_existing.get("activity") or []),
-                }
-                old_progress = float(_existing.get("progress") or 0)
-                new_progress = float(self.colonisation_projects[mid].get("progress") or 0)
-                project_now = self.colonisation_projects[mid]
-                if (new_progress != old_progress or project_now["complete"] != was_complete
-                        or project_now["failed"] != was_failed):
-                    activity = self.colonisation_projects[mid]["activity"]
-                    activity_type = (
-                        "COMPLETE" if project_now["complete"] else
-                        "FAILED" if project_now["failed"] else "PROGRESS"
-                    )
-                    activity.append({
-                        "timestamp": raw.get("timestamp") or time.time(),
-                        "type": activity_type,
-                        "detail": f"Depot progress {new_progress * 100:.1f}%",
-                    })
-                    self.colonisation_projects[mid]["activity"] = activity[-120:]
-                self.db_save_colonisation_project(self.colonisation_projects[mid])
-                if not self.batch_mode:
-                    self._save_colonisation_data(self.colonisation_projects)
-                    self._refresh_html_workspace()
-                    if not was_complete and self.colonisation_projects[mid]["complete"] and self.toast_hud:
-                        site = d.get("body_name") or d.get("system_name") or "construction site"
-                        self.toast_hud.push("CONSTRUCTION COMPLETE", site, severity="success", duration_s=15)
-
-        elif ev == "ColonisationContribution":
-            mid = d.get("market_id")
-            if mid in self.colonisation_projects:
-                proj = self.colonisation_projects[mid]
-                proj["last_updated"] = time.time()
-                contribs = {c["name"].lower(): c["count"] for c in (d.get("contributions") or [])}
-                for r in proj.get("resources", []):
-                    delta = contribs.get(r["name"].lower(), 0)
-                    if delta:
-                        r["provided"] = min(r["required"], r.get("provided", 0) + delta)
-                delivered = sum(int(value or 0) for value in contribs.values())
-                if delivered:
-                    detail = ", ".join(
-                        f"{name}: {int(count):,}" for name, count in contribs.items() if count
-                    )
-                    activity = proj.setdefault("activity", [])
-                    activity.append({
-                        "timestamp": raw.get("timestamp") or time.time(),
-                        "type": "DELIVERY", "detail": detail,
-                    })
-                    proj["activity"] = activity[-120:]
-                self.db_save_colonisation_project(proj)
-                if not self.batch_mode:
-                    self._save_colonisation_data(self.colonisation_projects)
-                    self._refresh_html_workspace()
-
         # ── ApproachBody / LeaveBody ──────────────────────────────────────────────
         if ev == "ApproachBody":
             self.current_body_id   = self._normalize_body_id(d.get("body_id"))
@@ -10255,10 +10045,12 @@ class MainDashboard(
                 self._refresh_survey_status_progress()
                 self.update_hud()
         elif ev == "LeaveBody":
-            self._rhino_aboard = None
+            mining = self.features.get("mining")
+            if mining is not None:
+                mining._rhino_aboard = None
             if not self.batch_mode:
                 self._check_stale_bio_scans(self.current_body_id)
-                self._rig_left_body(d.get("body_name") or self.current_body_name)
+                self.features.of("mining")._rig_left_body(d.get("body_name") or self.current_body_name)
             self.current_body_id   = None
             self.current_body_name = ""
             self.current_glide_mode = False
@@ -10370,8 +10162,8 @@ class MainDashboard(
                 self._ui_post(lambda m=mat: self.prospector_hud.add_refined(m))
         if ev == "MiningRefined" and not startup_replay and getattr(self, "current_in_srv", False):
             # Where the Rhino's drill refined, for the Rhino map's deposits.
-            if self._surface_note_pulse(raw):
-                self._ui_post(self._update_rhino_map, key="surface-minimap")
+            if self.features.of("mining")._surface_note_pulse(raw):
+                self._ui_post(self.features.of("mining")._update_rhino_map, key="surface-minimap")
 
         if (
             self.planet_materials_hud and not self.batch_mode
@@ -10445,14 +10237,6 @@ class MainDashboard(
             if ship_id is not None and isinstance(raw.get("Modules"), list):
                 state.setdefault("fleet_loadouts", {})[str(ship_id)] = dict(raw)
             changed = True
-
-        elif ev in powerplay_operations.POWERPLAY_EVENTS:
-            previous = state.get("powerplay")
-            power = powerplay_operations.reduce_event(
-                previous, ev, raw, current_system=getattr(self, "current_sys", ""),
-            )
-            state["powerplay"] = power
-            changed = power != previous
 
         elif ev in companion_features.SHIP_COMPANION_EVENTS:
             changed = companion_features.update_ship_companion_state(
@@ -10601,11 +10385,6 @@ class MainDashboard(
                         engineering["engineering_selected_ship"] = str(active_ship_id)
                         self._save_engineer_materials(engineering)
             self._save_companion_state()
-            if ev in powerplay_operations.POWERPLAY_EVENTS:
-                try:
-                    self._refresh_powerplay_overlay()
-                except Exception:
-                    pass
             if ev in {"Loadout", "ShipyardBuy", "ShipyardNew", "ShipyardSwap", "SetUserShipName"}:
                 self._schedule_html_dashboard_publish(immediate=True)
             self._refresh_companion_surfaces()
@@ -11009,7 +10788,7 @@ class MainDashboard(
             ]
         self.engineer_materials["ship_locker"] = locker
         self._save_engineer_materials(self.engineer_materials)
-        self._materials_ship_locker_file(data)
+        self.features.emit("game.ship_locker", data)
         self._refresh_html_workspace()
 
     def _sync_materials_full(self, raw_list: list, mfg_list: list, enc_list: list):
@@ -11025,7 +10804,9 @@ class MainDashboard(
                     mats[cat_key][key] = {"name": name, "count": count}
         mats["last_updated"] = time.time()
         self._save_engineer_materials(mats)
-        self._materials_ready_check()
+        materials = self.features.get("materials")
+        if materials is not None:
+            materials._materials_ready_check()
         self._refresh_html_workspace()
 
     def _adjust_material(self, cat: str, key: str, name: str, delta: int):
@@ -11107,7 +10888,9 @@ class MainDashboard(
                     -int(mat.get("Quantity") or mat.get("Count") or 0),
                 )
 
-        self._materials_ready_check()
+        materials = self.features.get("materials")
+        if materials is not None:
+            materials._materials_ready_check()
         if ev == "MaterialCollected":
             for blueprint in sorted(ready_blueprints(self.engineer_materials) - ready_before):
                 pin = next((row for row in self.engineer_materials.get("pinned_blueprints", [])
@@ -11589,7 +11372,7 @@ class MainDashboard(
                 key="cargo-hud",
             )
         if getattr(self, "rig_tracker_hud", None) is not None:
-            self._rig_update_overlay()
+            self.features.of("mining")._rig_update_overlay()
 
     def update_cargo(self, inventory, vessel="Ship"):
         incoming_vessel = self._normalise_cargo_vessel(vessel)
@@ -11605,7 +11388,7 @@ class MainDashboard(
         cache[self._cargo_hold_key(incoming_vessel)] = incoming_inventory
         if incoming_vessel == "Ship":
             self._ship_hold_partial = False
-        self._rhino_page_refresh(now=True)
+        self.features.of("mining")._rhino_page_refresh(now=True)
 
         expected_vessel = self._runtime_cargo_vessel()
         if incoming_vessel != expected_vessel:
@@ -11638,7 +11421,7 @@ class MainDashboard(
             logging.debug("Specialist cargo snapshot skipped: %s", exc)
         self.current_cargo_tons = self._cargo_inventory_total(self.current_cargo_inventory)
         self._refresh_cargo_consumers()
-        self._colony_on_cargo_file()
+        self.features.emit("game.cargo")
         self._refresh_html_workspace()
         return True
 
@@ -11660,7 +11443,7 @@ class MainDashboard(
     def update_market(self, data):
         if not isinstance(data, dict):
             return
-        self._colony_on_market_file(data)
+        self.features.emit("game.market", data)
         context = self._eddn_market_context(data)
         if not context.get("docked"):
             return

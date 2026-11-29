@@ -867,6 +867,16 @@
       marks.appendChild(flag);
     }
     if (!spansh && row.needs_dss && !bio && (row.notable || row.value_line)) marks.appendChild(node("b", "world-flag dss", "DSS"));
+    // 5.8.7: a world you've mapped says so (1ST MAP already does).
+    const mapped = !spansh && Object.prototype.hasOwnProperty.call(row, "needs_dss") && !row.needs_dss;
+    if (mapped && !row.first_mapped) {
+      const efficient = row.dss_efficiency_met === true;
+      const flag = node("b", `world-flag mapped${efficient ? " efficient" : ""}`, efficient ? "MAPPED ✓" : "MAPPED");
+      const probes = count(row.dss_probes_used);
+      const target = count(row.dss_efficiency_target);
+      flag.title = probes && target ? `Mapped by you · ${probes} probes, target ${target}` : "Mapped by you";
+      marks.appendChild(flag);
+    }
     element.appendChild(marks);
     element.appendChild(node("span", "row-end world-value", worldValue(row)));
     const source = node("b", `world-source ${spansh ? "spansh" : "you"}`, spansh ? "SPANSH" : "YOURS");
@@ -875,7 +885,8 @@
     const species = options.compact ? null : worldSpecies(row);
     if (species) element.appendChild(species);
     element.setAttribute("aria-label", [row.name || designation(row, system), shortClass(row),
-      bio ? `biology ${count(row.complete)} of ${bio}` : "", surface, worldValue(row), spansh ? "from Spansh" : "your scan"]
+      bio ? `biology ${count(row.complete)} of ${bio}` : "", surface, mapped ? "mapped" : "", worldValue(row),
+      spansh ? "from Spansh" : "your scan"]
       .filter(Boolean).join(" · "));
     return element;
   }

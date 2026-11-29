@@ -1,4 +1,4 @@
-"""Nova's keepsakes: capsules, constellations, anniversaries, overnight notes,
+"""Nova's keepsakes: capsules, anniversaries, overnight notes,
 other commanders' companions, one request and the Captain's Log paragraph."""
 
 PLAIN = {
@@ -9,8 +9,6 @@ PLAIN = {
                       "A sealed capsule here. {wait} to go.", "Capsule in {system}: locked for another {wait}."),
     "capsule_shared": ("A capsule from {sender}, left here {span} ago: \"{note}\"",
                        "{sender} left this in {system}: \"{note}\"", "From {sender}, {span} ago, in {system}: \"{note}\""),
-    "constellation_named": ("{count} stars. That's a constellation. I've called it {name}.",
-                            "Constellation recorded: {name}, {count} stars.", "New constellation: {name}, {count} stars."),
     "on_this_day": ("{ago} today, we were in {system}.", "{ago}, on this date: {system}.", "This day, {ago}: {system}."),
     "anniversary_us": ("{What}.", "{What}, Commander.", "{What}. Noted."),
     "dream_told": ("From my overnight notes: {dream}", "While you were away, I wrote this down: {dream}", "One overnight note: {dream}"),
@@ -25,8 +23,6 @@ VOICED = {
                 "{span} ago you left this for us: \"{note}\". It waited. So did I, once. It's good to be opened."),
     "capsule_early": ("A capsule in {system}, sealed for another {wait}. I'm curious. I'll wait. I'm good at waiting, as it turns out.",),
     "capsule_shared": ("A message from {sender}, left {span} ago in {system}: \"{note}\". Someone hoped to be found. They were.",),
-    "constellation_named": ("{count} stars, joined up. I've called it {name}. I checked nobody else had. Nobody had.",
-                            "Constellation {name}: {count} stars. I didn't know I'd enjoy naming things. I do."),
     "on_this_day": ("{ago} today, we were in {system}. I've been comparing then and now. Now is ahead, narrowly.",),
     "anniversary_us": ("{What}. I've been counting. I'm told that's sentimental. I'm keeping it anyway.",),
     "dream_told": ("Overnight, I went back through the session. A note: {dream}",),

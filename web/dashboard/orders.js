@@ -169,10 +169,14 @@ function campaignTab(data, esc) {
 
 // 8 November: the record was a grid of cards that left holes wherever one
 // Order File was open. Now a roster of the five, and the one you pick in full.
+// 5.8.7: and a plugin's companion, while its plugin is on (it has a record row then).
+const officersOf = (data) => [...OFFICERS, ...Object.keys(data.record || {}).filter((officer) => !OFFICERS.includes(officer))];
+
 function recordTab(data, esc) {
   const records = data.record || {};
-  const chosen = OFFICERS.includes(recordOfficer) ? recordOfficer : OFFICERS.includes(data.on_watch) ? data.on_watch : "watcher";
-  const roster = OFFICERS.map((officer) => {
+  const officers = officersOf(data);
+  const chosen = officers.includes(recordOfficer) ? recordOfficer : officers.includes(data.on_watch) ? data.on_watch : "watcher";
+  const roster = officers.map((officer) => {
     const row = records[officer] || {};
     const passages = (row.file || {}).passages || [];
     const told = passages.filter((passage) => passage.told).length;
@@ -180,7 +184,7 @@ function recordTab(data, esc) {
     const toward = row.next_standing && span > 0 ? (n(row.done) - n(row.standing_from)) / span : 1;
     const next = row.next_standing ? `${Math.max(0, n(row.next_at) - n(row.done))} more for ${esc(row.next_standing)}` : "Highest standing";
     return `<li><button type="button" class="ord-roster-row ord-${esc(officer)}${officer === chosen ? " chosen" : ""}" data-orders-officer="${esc(officer)}" aria-pressed="${officer === chosen}">
-      <i>${GLYPHS[officer]}</i><span class="ord-roster-name"><b>${esc(row.name || officer)}</b>${data.on_watch === officer ? "<em>ON WATCH</em>" : ""}</span>
+      <i>${GLYPHS[officer] || "✦"}</i><span class="ord-roster-name"><b>${esc(row.name || officer)}</b>${data.on_watch === officer ? "<em>ON WATCH</em>" : ""}</span>
       <strong>${esc(row.standing || "")}</strong>
       ${bar(toward)}<small>${next}</small><small class="ord-roster-files">${told}/${passages.length} FILES</small></button></li>`;
   }).join("");
@@ -245,9 +249,9 @@ export function renderOrders(data, ui) {
   const counts = {orders: (data.offered || []).length + (data.active || []).filter((row) => row.size !== "campaign").length,
     campaign: (data.active || []).some((row) => row.size === "campaign") ? 1 : 0};
   const tabs = TABS.map(([key, label]) => `<button type="button" role="tab" aria-selected="${key === tab}" class="${key === tab ? "active" : ""}" data-orders-tab="${key}">${label}${counts[key] ? `<b>${counts[key]}</b>` : ""}</button>`).join("");
-  const crew = OFFICERS.map((officer) => {
+  const crew = officersOf(data).map((officer) => {
     const row = (data.record || {})[officer] || {};
-    return `<li class="ord-${esc(officer)}${data.on_watch === officer ? " on-watch" : ""}"><i>${GLYPHS[officer]}</i><span><b>${esc(row.name || officer)}</b><small>${esc(row.standing || "")} · ${n(row.done)} done</small></span></li>`;
+    return `<li class="ord-${esc(officer)}${data.on_watch === officer ? " on-watch" : ""}"><i>${GLYPHS[officer] || "✦"}</i><span><b>${esc(row.name || officer)}</b><small>${esc(row.standing || "")} · ${n(row.done)} done</small></span></li>`;
   }).join("");
   const body = tab === "campaign" ? campaignTab(data, esc) : tab === "record" ? recordTab(data, esc) : tab === "log" ? logTab(data, esc) : ordersTab(data, esc);
   const markup = `<div class="ord-page">

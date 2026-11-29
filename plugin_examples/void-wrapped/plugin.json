@@ -1,0 +1,121 @@
+{
+  "id": "void-wrapped",
+  "name": "Void Wrapped",
+  "version": "2.1.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Your year in the black as a film across the galaxy: your route drawing itself month by month across Elite's own galaxy, chapters at the real places of your year (where it began, the furthest you went, the rarest thing you found, home, your ship, your losses, your postcards), told aloud by whoever stood watch then (or the crewmate you choose), with music composed from the year or a track from your own library, and the Watcher's verdict at the end. Save it as a film, explore the year a day at a time, and save its poster. Expeditions get their own film.",
+  "permissions": [
+    "journal",
+    "read",
+    "page",
+    "storage",
+    "speak",
+    "music",
+    "notify",
+    "extend"
+  ],
+  "events": [
+    "FSDJump",
+    "CarrierJump"
+  ],
+  "main": "main.js",
+  "pages": [
+    {
+      "file": "index.html",
+      "title": "Void Wrapped",
+      "icon": "✺"
+    }
+  ],
+  "settings": [
+    {
+      "key": "galaxy",
+      "type": "choice",
+      "label": "The galaxy it's drawn on",
+      "help": "The Galactic Atlas's own (its regions, their borders and the grid, in your theme's colours), or a starfield of the galaxy's light.",
+      "choices": ["The Galactic Atlas", "A starfield"],
+      "default": "The Galactic Atlas"
+    },
+    {
+      "key": "narrator",
+      "type": "choice",
+      "label": "Who tells the film",
+      "help": "Whoever stood watch tells each chapter, or the crew take turns, or one crewmate tells it all, each in their own words and voice. The verdict is always the Watcher's.",
+      "choices": ["Whoever stood watch", "Taking turns", "The Watcher", "Aster", "Axiom", "Meridian", "Lyra", "Nova", "Words only"],
+      "default": "Whoever stood watch"
+    },
+    {
+      "key": "crew",
+      "type": "list",
+      "label": "Who's in the film",
+      "help": "Your crewmates' names, one a line (a plugin's crewmate too). Empty: the whole crew. Whoever stood watch, or taking turns, is always one of them.",
+      "max": 20,
+      "default": []
+    },
+    {
+      "key": "soundtrack",
+      "type": "choice",
+      "label": "The film's music",
+      "help": "Composed from your year, the song you played most this year, or a track you pick from your music library on the film's page.",
+      "choices": ["Composed from your year", "My song of the year", "A track from my library", "None"],
+      "default": "Composed from your year"
+    },
+    {
+      "key": "volume",
+      "type": "number",
+      "label": "Music volume",
+      "default": 70,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "voice_volume",
+      "type": "number",
+      "label": "Voices volume",
+      "default": 90,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "key": "crew_display",
+      "type": "bool",
+      "label": "Show who's speaking",
+      "help": "The crewmate speaking, in the corner of the film, as their overlay shows them (a saved film has them too).",
+      "default": true
+    },
+    {
+      "key": "notice",
+      "type": "bool",
+      "label": "Tell me in December when my year is wrapped",
+      "default": true
+    },
+    {
+      "key": "stream",
+      "type": "bool",
+      "label": "Answer !year in my stream chat",
+      "help": "Your year so far, in a line.",
+      "default": false
+    }
+  ],
+  "commands": [
+    {
+      "id": "year",
+      "say": [
+        "my year",
+        "how was my year",
+        "how's my year going",
+        "my year so far"
+      ],
+      "help": "Your year so far: how far, how many jumps, first discoveries and hours, and what kind of year it is"
+    }
+  ],
+  "stream": [
+    {
+      "id": "year",
+      "command": "year",
+      "help": "The commander's year so far"
+    }
+  ]
+}

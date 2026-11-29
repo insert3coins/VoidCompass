@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hello, Commander</title>
+  <!-- The SDK and Void Compass's look: always these two. -->
+  <link rel="stylesheet" href="/__void/vc.css">
+  <script src="/__void/vc.js"></script>
+</head>
+<body class="vc-page">
+  <h2>Hello, Commander</h2>
+  <p class="vc-muted">This page belongs to a plugin. It asks Void Compass where you are, and hears your jumps as they happen.</p>
+  <div class="vc-tiles">
+    <div class="vc-tile"><span>System</span><b id="system">…</b></div>
+    <div class="vc-tile"><span>Body</span><b id="body">—</b></div>
+    <div class="vc-tile"><span>Flight</span><b id="flight">—</b></div>
+  </div>
+  <h4>Jumps while this page has been open</h4>
+  <ol id="jumps"><li class="vc-dim">None yet.</li></ol>
+  <!-- No inline scripts: a plugin's scripts are files of its own. -->
+  <script src="page.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Real Sky · Real planets</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="realsky.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/sky.js"></script>
+  <script src="lib/catalog.js"></script>
+  <script src="lib/ui.js"></script>
+</head>
+<body class="vc-page">
+  <section class="vc-tiles">
+    <div class="vc-tile"><span>REAL PLANET SYSTEMS</span><b id="hosts">…</b></div>
+    <div class="vc-tile"><span>PLANETS</span><b id="planets">…</b></div>
+    <div class="vc-tile"><span>WITHIN 100 LY OF YOU</span><b id="near">…</b></div>
+    <div class="vc-tile"><span>THE NEAREST</span><b id="nearest" class="rs-small">…</b></div>
+  </section>
+  <p class="rs-small vc-dim">Every planet NASA has confirmed within 3,260 light years of Sol, around the star it orbits, placed in the
+    galaxy as the game places real stars. Most of these stars are in the game, by one of their catalogue names: FIND IN THE GAME tries them.</p>
+  <div class="rs-filters">
+    <input id="search" type="search" placeholder="A star or planet: TRAPPIST-1, 51 Peg, HD 189733…">
+    <select id="within">
+      <option value="0">Anywhere</option><option value="50">Within 50 ly of you</option><option value="100">Within 100 ly</option>
+      <option value="250">Within 250 ly</option><option value="1000">Within 1,000 ly</option>
+    </select>
+    <select id="sort">
+      <option value="you">Nearest you</option><option value="sol">Nearest Sol</option><option value="count">Most planets</option><option value="new">Newest find</option>
+    </select>
+    <label><input type="checkbox" id="temperate"> Temperate planets</label>
+    <label><input type="checkbox" id="earthlike"> Earth-sized planets</label>
+    <label><input type="checkbox" id="catalogued"> HIP or HD stars</label>
+  </div>
+  <table>
+    <thead><tr><th>Star</th><th class="num">From you</th><th class="num">From Sol</th><th>Planets</th><th>Its star</th><th>Found</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="vc-dim">Reading NASA's list…</td></tr></tbody>
+  </table>
+  <p class="rs-row"><small id="more" class="vc-dim"></small><small id="source" class="vc-dim"></small></p>
+  <script src="worlds.js"></script>
+</body>
+</html>

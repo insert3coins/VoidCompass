@@ -1,5 +1,6 @@
 """Jump Info overlay: follows the hyperspace jump phase and EDSM's facts."""
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import time
 
@@ -14,6 +15,8 @@ _INTEL_CACHE_SIZE = 48
 
 
 class DashboardJumpInfoMixin:
+    features = NO_FEATURES
+
     def _jump_info_observe(self, event, raw, startup_replay=False):
         """FSDTarget names the next hop before the drive charges, so EDSM is
         asked then; StartJump confirms (or changes) the target."""
@@ -57,7 +60,7 @@ class DashboardJumpInfoMixin:
         if walked is not None and walked.before(raw):
             return True
         try:
-            return int(getattr(self, "_music_population", 0) or 0) > 0
+            return int(getattr(self.features.get("music"), "population", 0) or 0) > 0
         except (TypeError, ValueError):
             return False
 
@@ -126,12 +129,14 @@ class DashboardJumpInfoMixin:
         if not target.get("name"):
             return None
         cached = (getattr(self, "_jump_info_intel", None) or {}).get(target["name"].casefold())
+        from voidcompass.plugins import places
         return build_jump_info_model(
             phase, target,
             route_entries=getattr(self, "nav_route_entries", None) or (),
             intel=cached[1] if cached else None,
             current_region=self._jump_info_current_region(),
             find_region=find_region,
+            notes=places.for_system(target["name"]),
         )
 
     def _update_jump_info(self):

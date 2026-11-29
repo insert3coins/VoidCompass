@@ -11,6 +11,8 @@ there yourself, so a step outside needs its own check.
 from __future__ import annotations
 
 NAV_BEACON_SCANS = {"navbeacondetail", "navbeacon"}
+# What your own SAAScanComplete leaves on a body.
+DSS_RECORD = ("dss_probes_used", "dss_efficiency_target", "dss_efficiency_met")
 
 # The deck sets these.
 # (raw Scan) -> True when EDSM names another commander.
@@ -53,3 +55,15 @@ def new_ground(raw):
     if raw.get("Taxi") or raw.get("Multicrew") or raw.get("OnStation") or raw.get("StationName"):
         return False
     return _no(WALKED_BEFORE, raw)
+
+
+def own_mapping(item):
+    """Whether a saved body's DSS mapping is the commander's own.
+
+    The game's WasMapped only says somebody has sold a map of it, and until
+    5.8.7 that counted as yours. A body mapped before your scan is yours only
+    with the probe count your own SAAScanComplete leaves on it.
+    """
+    return bool(item.get("dss_complete")) and (
+        item.get("was_mapped") is not True or item.get("dss_probes_used") is not None
+    )

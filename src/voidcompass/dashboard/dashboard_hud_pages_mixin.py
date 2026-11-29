@@ -6,6 +6,7 @@ the pages themselves and the rules for which one shows).
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import logging
 import time
@@ -28,6 +29,8 @@ CONTACT_ROWS = 60
 
 
 class DashboardHudPagesMixin:
+    features = NO_FEATURES
+
     # -- what the journal tells only the pages ------------------------------------------
     def _hud_pages_observe(self, event, raw, startup_replay=False):
         """Your target in a fight, and the rock you last prospected."""
@@ -75,26 +78,27 @@ class DashboardHudPagesMixin:
         prospect = getattr(self, "_hud_prospect", None)
         hold = float((getattr(self, "config", None) or {}).get("prospector_hud_timeout_s") or hud_pages.PROSPECT_HOLD_S)
         # Rigs out on this planet count from the ship or on foot too.
-        place = self._rig_place() if getattr(self, "on_planet", False) else None
-        rigs_here = bool(place and self.rig_store().rigs(place[0], place[1]))
+        place = self.features.of("mining")._rig_place() if getattr(self, "on_planet", False) else None
+        rigs_here = bool(place and self.features.of("mining").rig_store().rigs(place[0], place[1]))
         phase = str(getattr(self, "_navigation_jump_phase", "") or "")
         colony = False
-        if docked and getattr(self, "colony", None) is not None:
+        feature = self.features.get("colonisation")
+        if docked and feature is not None and feature.colony is not None:
             try:
-                colony = bool(self._colony_overlay_wanted(self._colony_overlay_model()))
+                colony = bool(feature.overlay_wanted(feature.overlay_model()))
             except Exception:
                 colony = False
         carrier = getattr(getattr(self, "carrier_tracker", None), "carrier_data", None) or {}
         own_carrier = bool(docked and carrier.get("carrier_id") is not None
                            and str(getattr(self, "current_station_market_id", "")) == str(carrier.get("carrier_id")))
-        route = getattr(self, "trading_route", None)
+        route = getattr(self.features.get("trading"), "route", None)
         try:
             waypoint = bool(getattr(self, "on_planet", False) and self._ground_target_configured()
                             and self._ground_target_matches_current_body())
         except Exception:
             waypoint = False
         return {
-            "docked": docked, "on_planet": surface, "waypoint": waypoint, "in_rhino": self._rig_in_rhino(), "rigs_here": rigs_here,
+            "docked": docked, "on_planet": surface, "waypoint": waypoint, "in_rhino": self.features.of("mining")._rig_in_rhino(), "rigs_here": rigs_here,
             "at_colony": colony, "on_own_carrier": own_carrier,
             "prospecting": bool(prospect and time.monotonic() - prospect["at"] < hold),
             "target": bool(getattr(self, "_hud_target", None)),
@@ -239,7 +243,7 @@ class DashboardHudPagesMixin:
 
     def _hud_order(self, page):
         """5.7.7: the crew order that belongs on this page, or None."""
-        pick = getattr(self, "_orders_page_line", None)
+        pick = getattr(self.features.get("orders"), "_orders_page_line", None)
         try:
             return pick(page) if callable(pick) else None
         except Exception:
@@ -247,22 +251,22 @@ class DashboardHudPagesMixin:
 
     def _hud_page_rhino(self):
         from voidcompass.overlays.rig_tracker import rig_spacing_m, rig_warn_m
-        place = self._rig_place()
+        place = self.features.of("mining")._rig_place()
         # Each hold the page has a bar for, and what's in it: the Rhino's
         # while you drive it, and the ship's as it was last seen.
         inventory = getattr(self, "current_cargo_inventory", None) or []
         if str(getattr(self, "current_cargo_vessel", "Ship") or "Ship").strip().casefold() == "srv":
             kept = (getattr(self, "_cargo_inventory_by_hold", None) or {}).get("Ship") or []
-            contents = self._hud_hold_contents(("IN THE RHINO", inventory if self._rig_in_rhino() else []), ("IN THE SHIP", kept))
+            contents = self._hud_hold_contents(("IN THE RHINO", inventory if self.features.of("mining")._rig_in_rhino() else []), ("IN THE SHIP", kept))
         else:
             contents = self._hud_hold_contents(("IN THE SHIP", inventory))
         try:
-            surface = self._surface_map_model() if place else None
+            surface = self.features.of("mining")._surface_map_model() if place else None
         except Exception:
             logging.debug("HUD Rhino page: map model skipped", exc_info=True)
             surface = None
-        return hud_pages.rhino_page(self._rig_model(), self._rig_holds(),
-                                    self._surface_mining_signals(place[1]) if place else 0,
+        return hud_pages.rhino_page(self.features.of("mining")._rig_model(), self.features.of("mining")._rig_holds(),
+                                    self.features.of("mining")._surface_mining_signals(place[1]) if place else 0,
                                     rig_spacing_m(self.config), rig_warn_m(self.config), contents, surface=surface)
 
     def _hud_page_mining(self):
@@ -286,15 +290,16 @@ class DashboardHudPagesMixin:
         from voidcompass.trading import route as trade_route
         if not getattr(self, "current_docked", False):
             return None
-        route = getattr(self, "trading_route", None)
+        route = getattr(self.features.get("trading"), "route", None)
         inventory = self._cargo_hold_snapshot()[0]
         return hud_pages.station_page(build_station_model(self), trade_route.next_step(route) if route else None,
                                       self._hud_hold_contents(("ABOARD", inventory)))
 
     def _hud_page_colony(self):
-        if getattr(self, "colony", None) is None:
+        feature = self.features.get("colonisation")
+        if feature is None or feature.colony is None:
             return None
-        return hud_pages.colony_page(self._colony_overlay_model())
+        return hud_pages.colony_page(feature.overlay_model())
 
     def _hud_page_carrier(self):
         from voidcompass.overlays.carrier_hud import build_carrier_hud_model
@@ -304,7 +309,7 @@ class DashboardHudPagesMixin:
     def _hud_page_trade(self):
         from voidcompass.overlays.cargo_hud import build_cargo_model
         from voidcompass.trading import route as trade_route
-        route = getattr(self, "trading_route", None)
+        route = getattr(self.features.get("trading"), "route", None)
         if not route:
             return None
         inventory, capacity, vessel, owner = self._cargo_hold_snapshot()
@@ -313,7 +318,10 @@ class DashboardHudPagesMixin:
 
     def _hud_page_powerplay(self):
         from voidcompass.overlays.powerplay_hud import build_powerplay_overlay_model
-        return hud_pages.powerplay_page(build_powerplay_overlay_model(self._html_powerplay_workspace()))
+        powerplay = self.features.get("powerplay")
+        if powerplay is None:
+            return None
+        return hud_pages.powerplay_page(build_powerplay_overlay_model(powerplay.workspace()))
 
     # -- the page shown ---------------------------------------------------------------------------
     def _hud_pages_payload(self):
@@ -365,7 +373,7 @@ class DashboardHudPagesMixin:
         if active != "rhino" and getattr(self, "on_planet", False):
             from voidcompass.overlays.rig_tracker import rig_advice, rig_spacing_m, rig_warn_m
             try:
-                model = self._rig_model()
+                model = self.features.of("mining")._rig_model()
             except Exception:
                 model = None
             if model:

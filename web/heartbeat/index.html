@@ -13,6 +13,8 @@
 <body>
   <main id="heartbeat" class="heartbeat" data-window-shape="circle" role="img" aria-label="Journal watcher" title="Journal watcher">
     <canvas id="orb" aria-hidden="true"></canvas>
+    <!-- 5.8.7: a guest companion from a plugin: its own face page, while it speaks. -->
+    <iframe id="guest-face" class="guest-face" title="Guest companion" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
     <!-- Listening to you (5.7.1): push to talk. -->
     <span id="hearing" class="hearing" aria-hidden="true" hidden></span>
   </main>

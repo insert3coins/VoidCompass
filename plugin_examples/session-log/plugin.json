@@ -1,0 +1,17 @@
+{
+  "id": "session-log",
+  "name": "Session Log",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Each play session in numbers: jumps, light years, bodies scanned and mapped, data and samples sold. An overlay for this session and a page with the ones before.",
+  "permissions": ["journal", "overlay", "page", "storage"],
+  "events": ["LoadGame", "FSDJump", "Scan", "SAAScanComplete", "SellExplorationData", "MultiSellExplorationData", "SellOrganicData"],
+  "main": "main.js",
+  "page": {"file": "page.html", "title": "Session Log", "icon": "▤"},
+  "overlays": [{"id": "session", "file": "overlay.html", "title": "Session Log", "width": 300, "height": 120}],
+  "settings": [
+    {"key": "overlay", "type": "choice", "label": "The overlay shows", "choices": ["Everything", "Jumps and light years"], "default": "Everything"},
+    {"key": "keep", "type": "number", "label": "Sessions kept", "help": "Older sessions are let go.", "default": 20, "min": 1, "max": 200}
+  ]
+}

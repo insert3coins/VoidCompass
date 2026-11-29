@@ -162,8 +162,10 @@ class ProgressStory(Story):
     """A Story whose passages are entries, each unlocked by its own requirement."""
 
     def __init__(self, *, entries, pending=(), key="story_progress", paused_note="", personality=None, opens_up=None,
-                 **kwargs):
+                 quiet_start=True, **kwargs):
         self.opens_up = opens_up
+        # Silent until its first entry is told (Nova's way: she watches first). A plugin companion's story chooses.
+        self.quiet_start = bool(quiet_start)
         self.paused_note = paused_note or "The rest of the story is still being written."
         chapters, order = [], []
         for entry in entries:

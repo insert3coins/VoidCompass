@@ -65,7 +65,13 @@ OVERLAY_SPECS = (
     # Rhino mining (5.5.10): the rigs you've set down, after SrvSurvey's rig tracker.
     OverlaySpec("rig_tracker_hud", "rig-tracker", "Void Compass Rig Tracker", "rig_tracker_overlay_enabled", "rig_tracker_hud_x", "rig_tracker_hud_y", (1320, 400), (420, 155), "Rig Tracker", "RIGS", True, "rig_tracker", "overlay_hotkey_rig_tracker", "Rig Tracker"),
     OverlaySpec("ground_popup", "ground-target", "Void Compass Planet Waypoint Navigation", "ground_popup_enabled", "ground_popup_x", "ground_popup_y", (1320, 160), (420, 208), "Planet Waypoint Navigation", "SURFACE NAV", True, "planet_waypoint", "overlay_hotkey_planet_waypoint", "Planet Waypoint Navigation"),
+    # 5.8.7: plugins' overlays, each in a slot bound to it when its plugin is turned on (Settings › Plugins).
+    # Overlay Studio lists a slot only while it's bound, under its plugin's title.
+    *(OverlaySpec(f"plugin_hud_{n}", f"plugin-{n}", f"Void Compass Plugin Overlay {n}", f"plugin_overlay_{n}_enabled",
+                  f"plugin_hud_{n}_x", f"plugin_hud_{n}_y", (80 + 40 * n, 200 + 70 * n), (320, 160), f"Plugin overlay {n}",
+                  f"PLUGIN {n}", False, f"plugin_{n}", f"overlay_hotkey_plugin_{n}", f"Plugin overlay {n}") for n in range(1, 5)),
 )
+PLUGIN_SLOT_ATTRS = tuple(f"plugin_hud_{n}" for n in range(1, 5))
 
 OVERLAY_SPEC_BY_ATTR = {spec.attr: spec for spec in OVERLAY_SPECS}
 DEFAULT_POSITIONS = {spec.attr: spec.default_position for spec in OVERLAY_SPECS}
@@ -157,6 +163,7 @@ OVERLAY_HOTKEY_SPECS = (
     # 5.7.1: talk to it by voice (hold or tap, chosen on the MIND page).
     ("watcher_talk", "overlay_hotkey_watcher_talk", "Companion: talk (push to talk)", None),
     _overlay_hotkey("planet_waypoint"),
+    *(_overlay_hotkey(f"plugin_{n}") for n in range(1, 5)),
     # 5.6.1: marks the spot as one of the expedition's places.
     ("field_bookmark", "overlay_hotkey_field_bookmark", "Expedition: mark this place", None),
 )
@@ -200,6 +207,7 @@ TEXT_SIZE_KEYS = {
     "rhino_map_hud": "rhino_map_text_scale_percent",
     "postcard_hud": "postcard_text_scale_percent",
     "ground_popup": "ground_text_scale_percent",
+    **{f"plugin_hud_{n}": f"plugin_{n}_text_scale_percent" for n in range(1, 5)},
 }
 OVERLAY_ATTR_BY_ENABLED = {spec.enabled_key: spec.attr for spec in OVERLAY_SPECS}
 

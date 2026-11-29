@@ -1,0 +1,108 @@
+/* Plugins (5.8.7): a plugin's page on the deck, and Settings › Plugins. */
+.plugin-page { display: none; }
+.plugin-page.active { display: flex; flex-direction: column; height: 100%; }
+.plugin-page .plugin-frame { flex: 1 1 auto; width: 100%; min-height: 70vh; border: 1px solid var(--border-soft); background: var(--bg); }
+/* The plugins' hidden hosts (their main.js runs in each, in a Worker). Kept rendered (1 px, invisible) rather than
+   display: none, which Chromium counts as a hidden cross-origin frame and slows the timers of. */
+#plugin-hosts { position: fixed; right: 0; bottom: 0; z-index: -1; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+#plugin-hosts iframe { width: 1px; height: 1px; border: 0; }
+
+.plugins-host { display: grid; gap: 14px; }
+.plg-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px;
+  border: 1px solid var(--border-soft); background: var(--panel); }
+.plg-bar p { margin: 0; color: var(--muted); font: 12px/1.5 "Segoe UI", sans-serif; }
+.plg-bar code { color: var(--text); font: 11px Consolas, monospace; overflow-wrap: anywhere; }
+.plg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.plg-card { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border: 1px solid var(--border-soft); border-left: 2px solid var(--border);
+  background: var(--panel); }
+.plg-card.on { border-left-color: var(--green); }
+.plg-card.warn { border-left-color: var(--yellow); }
+.plg-card.bad { border-left-color: var(--red); }
+.plg-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.plg-card h5 { margin: 0; color: var(--text); font: 600 15px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .03em; }
+.plg-card h5 small { color: var(--dim); font: 10px Consolas, monospace; }
+.plg-card header p, .plg-desc { margin: 0; color: var(--muted); font: 11.5px/1.5 "Segoe UI", sans-serif; }
+.plg-state { padding: 1px 6px; border: 1px solid var(--border); color: var(--muted); font: 700 8.5px Consolas, monospace; font-style: normal; letter-spacing: .14em; white-space: nowrap; }
+.plg-card.on .plg-state { border-color: var(--green); color: var(--green); }
+.plg-card.warn .plg-state { border-color: var(--yellow); color: var(--yellow); }
+.plg-card.bad .plg-state { border-color: var(--red); color: var(--red); }
+.plg-problems { margin: 0; padding-left: 16px; color: var(--red); font: 11.5px/1.5 "Segoe UI", sans-serif; }
+.plg-note { margin: 0; color: var(--yellow); font: 11.5px/1.5 "Segoe UI", sans-serif; }
+.plg-asks summary { color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .12em; cursor: pointer; }
+.plg-asks ul, .plg-confirm ul { margin: 6px 0 0; padding-left: 16px; color: var(--muted); font: 11.5px/1.5 "Segoe UI", sans-serif; }
+.plg-confirm { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.plg-confirm b { color: var(--text); font: 600 13px "Segoe UI", sans-serif; }
+.plg-confirm p { margin: 0; color: var(--muted); font: 11.5px "Segoe UI", sans-serif; }
+.plg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.plg-settings { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.plg-setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--text); font: 12px "Segoe UI", sans-serif; }
+.plg-setting small { display: block; color: var(--dim); font-size: 10.5px; }
+.plg-setting input[type="number"] { width: 90px; }
+.plg-log { display: grid; gap: 2px; max-height: 220px; margin: 0; padding: 6px 8px; overflow: auto; list-style: none; border: 1px solid var(--border-soft); background: var(--inset);
+  font: 10.5px/1.45 Consolas, monospace; }
+.plg-log li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; color: var(--muted); }
+.plg-log li.error { color: var(--red); }
+.plg-log li.warn { color: var(--yellow); }
+.plg-log time { color: var(--dim); }
+.plg-log span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.plg-empty, .plg-foot { margin: 0; color: var(--dim); font: 12px/1.5 "Segoe UI", sans-serif; }
+.plugins-host button { min-height: 28px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font: 700 9.5px Consolas, monospace; letter-spacing: .1em; cursor: pointer; }
+.plugins-host button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.plugins-host button.ghost { border-color: var(--border); background: transparent; color: var(--muted); }
+.plugins-host button.ghost:hover { color: var(--text); border-color: var(--accent); }
+.plugins-host input[type="number"], .plugins-host input[type="text"], .plugins-host select { min-height: 28px; padding: 0 8px; border: 1px solid var(--border);
+  background: var(--input); color: var(--text); font: 12px "Segoe UI", sans-serif; }
+.plugin-page .plugin-frame[hidden] { display: none; }
+.plugin-tabs { margin-bottom: 12px; }
+.plg-voice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.plg-voice > span { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.plg-voice > b { color: var(--text); font: 600 12px "Segoe UI", sans-serif; }
+.plg-voice > small { grid-column: 1 / -1; color: var(--dim); font: 10.5px "Segoe UI", sans-serif; }
+.plg-voice > .plg-actions { grid-column: 1 / -1; }
+/* 5.8.7: what it may do, ticked; its keys, activity, updates and the rest. */
+.plg-grants { display: grid; gap: 3px; margin: 4px 0 6px; padding: 0; list-style: none; }
+.plg-grants label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; color: var(--text); font: 11.5px/1.45 "Segoe UI", sans-serif; cursor: pointer; }
+.plg-grants input { margin: 2px 0 0; accent-color: var(--accent); }
+.plg-label { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.plg-hotkeys { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.plg-hotkey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text); font: 12px "Segoe UI", sans-serif; }
+.plg-hotkey > span { flex: 1 1 140px; min-width: 0; }
+.plg-refused { flex-basis: 100%; color: var(--yellow); font: 10.5px "Segoe UI", sans-serif; }
+.plg-secret { display: flex; align-items: center; gap: 6px; }
+.plugins-host input[type="password"], .plugins-host textarea { min-height: 28px; padding: 4px 8px; border: 1px solid var(--border);
+  background: var(--input); color: var(--text); font: 12px "Segoe UI", sans-serif; }
+.plugins-host textarea { width: 180px; resize: vertical; }
+.plugins-host input[type="password"] { width: 180px; }
+.plugins-host input[type="color"] { width: 44px; height: 28px; padding: 2px; border: 1px solid var(--border); background: var(--input); cursor: pointer; }
+.plg-calls { align-self: center; margin-left: auto; color: var(--dim); font: 10px Consolas, monospace; }
+.plugins-host button.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
+.plugins-host button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.plg-dev { display: flex; align-items: center; gap: 6px; color: var(--dim); font: 10.5px "Segoe UI", sans-serif; cursor: pointer; }
+.plg-dev input { margin: 0; accent-color: var(--accent); }
+.plg-activity { display: grid; gap: 2px; max-height: 220px; margin: 0; padding: 6px 8px; overflow: auto; list-style: none; border: 1px solid var(--border-soft); background: var(--inset);
+  font: 10.5px/1.45 Consolas, monospace; }
+.plg-activity li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--muted); }
+.plg-activity li.you b { color: var(--accent); }
+.plg-activity li.undone span { text-decoration: line-through; color: var(--dim); }
+.plg-activity time { color: var(--dim); }
+.plg-activity span { overflow-wrap: anywhere; }
+.plg-activity button { min-height: 22px; padding: 0 8px; }
+.plg-update { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--green) 45%, var(--border)); background: color-mix(in srgb, var(--green) 6%, var(--panel)); }
+.plg-update b { color: var(--text); font: 600 12.5px "Segoe UI", sans-serif; }
+.plg-update small { color: var(--muted); font: 11px/1.45 "Segoe UI", sans-serif; white-space: pre-wrap; }
+.plg-note.ok { color: var(--green); }
+.plg-new input[type="text"] { flex: 1 1 200px; }
+/* 5.8.7: a plugin companion's face on its page, over the display. */
+.watcher-eye { position: relative; }
+.watcher-eye iframe.plugin-face { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 50%; background: transparent; pointer-events: none; }
+.watcher-eye.plugin-face-on canvas { visibility: hidden; }
+
+/* 5.8.7: plugins' panels at the foot of the deck's own pages. */
+.plugin-panels { display: grid; gap: 10px; margin-top: 14px; }
+.plugin-panel { display: grid; gap: 0; border: 1px solid var(--border-soft); border-left: 2px solid var(--accent); background: var(--panel); }
+.plugin-panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 12px;
+  border-bottom: 1px solid var(--border-soft); }
+.plugin-panel header b { color: var(--text); font: 600 13px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .04em; }
+.plugin-panel header small { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.plugin-panel-frame { display: block; width: 100%; border: 0; background: transparent; }

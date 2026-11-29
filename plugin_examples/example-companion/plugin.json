@@ -1,0 +1,64 @@
+{
+  "id": "example-companion",
+  "name": "Sable (example companion)",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "An example companion to build your own from. Sable joins your crew: choose them on the companion page or in the rota and they take the watch, with their own callouts, story, face and name for you. Off watch, they still remark on your flying and answer when you talk to them by name (\"Sable, where are we?\"). Add a Piper voice and they speak it.",
+  "permissions": [
+    "journal",
+    "read",
+    "companion",
+    "storage"
+  ],
+  "events": [
+    "LoadGame",
+    "FSDJump",
+    "Docked",
+    "Touchdown"
+  ],
+  "main": "main.js",
+  "companion": {
+    "name": "Sable",
+    "role": "Navigator's mate (an example)",
+    "description": "Dry, curious, keeps count of everything.",
+    "accent": "#c9a0ff",
+    "face": "face.html",
+    "watch": true,
+    "lines": "persona/lines.json",
+    "story": "persona/story.json",
+    "crew": "persona/crew.json",
+    "fallback": "plain"
+  },
+  "settings": [
+    {
+      "key": "face",
+      "type": "choice",
+      "label": "Sable's face",
+      "help": "Two ways to draw a companion: pictures, or a 3D head.",
+      "choices": [
+        "Pictures (PNG)",
+        "3D (Three.js)"
+      ],
+      "default": "Pictures (PNG)"
+    },
+    {
+      "key": "chatty",
+      "type": "choice",
+      "label": "How often Sable speaks up",
+      "choices": [
+        "Now and then",
+        "Often",
+        "Only when asked"
+      ],
+      "default": "Now and then"
+    },
+    {
+      "key": "aloud",
+      "type": "bool",
+      "label": "Out loud",
+      "help": "Needs a voice in the plugin (see main.js) and your companion's voice on.",
+      "default": true
+    }
+  ]
+}

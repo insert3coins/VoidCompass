@@ -284,7 +284,7 @@ for _plain, _voiced in (route_lines.persona_banks("aster"), survey_report.person
         RESTRAINED_EVENTS[topic] = tuple(dict.fromkeys(RESTRAINED_EVENTS.get(topic, ()) + plain))
         EVENTS[topic] = tuple(dict.fromkeys(EVENTS.get(topic, ()) + plain + voiced))
 
-# Keepsakes: capsules, constellations, anniversaries, watch notes, a request.
+# Keepsakes: capsules, anniversaries, watch notes, a request.
 for topic, lines in aster_keepsakes.PLAIN.items():
     RESTRAINED_EVENTS[topic] = tuple(dict.fromkeys(RESTRAINED_EVENTS.get(topic, ()) + lines))
     EVENTS[topic] = tuple(dict.fromkeys(EVENTS.get(topic, ()) + lines + aster_keepsakes.VOICED.get(topic, ())))

@@ -1,0 +1,2247 @@
+{
+ "_about": "Every topic the crew speak to: the fields its lines may use, and a plain line to show the idea. \"borrowed\": false means the plain callouts don't cover it (a companion's own story, handovers, wishes): write your own or it stays quiet.",
+ "topics": {
+  "achievement": {
+   "fields": [
+    "title"
+   ],
+   "example": "Achievement: {title}.",
+   "borrowed": true
+  },
+  "after_death": {
+   "fields": [],
+   "example": "Welcome back, Commander. The ship is replaced. We can plan the next departure carefully.",
+   "borrowed": true
+  },
+  "analysed": {
+   "fields": [
+    "species"
+   ],
+   "example": "{species}: analysis complete.",
+   "borrowed": true
+  },
+  "anniversary": {
+   "fields": [
+    "years"
+   ],
+   "example": "{years} years in the record.",
+   "borrowed": true
+  },
+  "anniversary_us": {
+   "fields": [
+    "What"
+   ],
+   "example": "{What}. I have checked the date. It is correct.",
+   "borrowed": true
+  },
+  "arrival": {
+   "fields": [
+    "star",
+    "system"
+   ],
+   "example": "{system}. Primary: {star}.",
+   "borrowed": true
+  },
+  "aster_after": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "aster_lore_recall": {
+   "fields": [
+    "cI",
+    "cII",
+    "cIII",
+    "cIV",
+    "cV",
+    "cVI",
+    "cVII",
+    "cVIII"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "aster_recall": {
+   "fields": [
+    "When",
+    "system",
+    "when"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "best_patch": {
+   "fields": [
+    "pulses"
+   ],
+   "example": "Densest patch: {pulses} pulses.",
+   "borrowed": true
+  },
+  "big_sale": {
+   "fields": [
+    "credits"
+   ],
+   "example": "Sale recorded: {credits} credits.",
+   "borrowed": true
+  },
+  "boarded_ship": {
+   "fields": [],
+   "example": "Commander aboard.",
+   "borrowed": true
+  },
+  "boarded_srv": {
+   "fields": [
+    "srv"
+   ],
+   "example": "{srv} boarded.",
+   "borrowed": true
+  },
+  "bounty": {
+   "fields": [
+    "reward"
+   ],
+   "example": "Bounty: {reward}.",
+   "borrowed": true
+  },
+  "capsule": {
+   "fields": [
+    "note",
+    "span",
+    "system"
+   ],
+   "example": "A capsule from {span} ago, in {system}. You wrote: \"{note}\"",
+   "borrowed": true
+  },
+  "capsule_early": {
+   "fields": [
+    "system",
+    "wait"
+   ],
+   "example": "There is a capsule in {system}. It opens in {wait}.",
+   "borrowed": true
+  },
+  "capsule_shared": {
+   "fields": [
+    "note",
+    "sender",
+    "span",
+    "system"
+   ],
+   "example": "A capsule from {sender}, left here {span} ago: \"{note}\"",
+   "borrowed": true
+  },
+  "carrier_bought": {
+   "fields": [
+    "callsign",
+    "system"
+   ],
+   "example": "Carrier: {callsign}.",
+   "borrowed": true
+  },
+  "carrier_decommission": {
+   "fields": [],
+   "example": "Decommission scheduled.",
+   "borrowed": true
+  },
+  "carrier_fuelled": {
+   "fields": [
+    "tonnes",
+    "total"
+   ],
+   "example": "Tritium: {tonnes} tonnes.",
+   "borrowed": true
+  },
+  "carrier_jump": {
+   "fields": [
+    "system"
+   ],
+   "example": "Carrier arrived at {system}.",
+   "borrowed": true
+  },
+  "carrier_jump_cancelled": {
+   "fields": [],
+   "example": "Carrier jump cancelled.",
+   "borrowed": true
+  },
+  "carrier_jump_set": {
+   "fields": [
+    "system"
+   ],
+   "example": "Carrier jump: {system}.",
+   "borrowed": true
+  },
+  "carrier_kept": {
+   "fields": [],
+   "example": "Decommission cancelled.",
+   "borrowed": true
+  },
+  "carrier_order": {
+   "fields": [
+    "Order",
+    "commodity",
+    "order"
+   ],
+   "example": "{Order}: {commodity}.",
+   "borrowed": true
+  },
+  "carrier_renamed": {
+   "fields": [
+    "name"
+   ],
+   "example": "Carrier name: {name}.",
+   "borrowed": true
+  },
+  "cg_joined": {
+   "fields": [
+    "goal",
+    "system"
+   ],
+   "example": "Joined: {goal}.",
+   "borrowed": true
+  },
+  "cg_left": {
+   "fields": [
+    "goal"
+   ],
+   "example": "Left: {goal}.",
+   "borrowed": true
+  },
+  "cg_reward": {
+   "fields": [
+    "credits",
+    "goal"
+   ],
+   "example": "Reward: {credits}.",
+   "borrowed": true
+  },
+  "cmdr_carrier": {
+   "fields": [
+    "carrier"
+   ],
+   "example": "Carrier: {carrier}.",
+   "borrowed": true
+  },
+  "cmdr_power": {
+   "fields": [
+    "power",
+    "rank"
+   ],
+   "example": "Pledged to {power}.",
+   "borrowed": true
+  },
+  "cmdr_record": {
+   "fields": [
+    "jumps",
+    "played",
+    "systems"
+   ],
+   "example": "Your record: {systems} systems visited.",
+   "borrowed": true
+  },
+  "cmdr_squadron": {
+   "fields": [
+    "rank",
+    "squadron"
+   ],
+   "example": "Squadron: {squadron}.",
+   "borrowed": true
+  },
+  "cockpit_breached": {
+   "fields": [],
+   "example": "Canopy breach.",
+   "borrowed": true
+  },
+  "codex_logged": {
+   "fields": [
+    "name"
+   ],
+   "example": "Codex: {name}.",
+   "borrowed": true
+  },
+  "codex_new": {
+   "fields": [
+    "body"
+   ],
+   "example": "New Codex finding at {body}.",
+   "borrowed": true
+  },
+  "colony_beacon": {
+   "fields": [],
+   "example": "Beacon deployed.",
+   "borrowed": true
+  },
+  "colony_claimed": {
+   "fields": [
+    "system"
+   ],
+   "example": "Claimed: {system}.",
+   "borrowed": true
+  },
+  "colony_contribution": {
+   "fields": [
+    "commodity",
+    "tonnes"
+   ],
+   "example": "{tonnes} tonnes delivered.",
+   "borrowed": true
+  },
+  "colony_released": {
+   "fields": [
+    "system"
+   ],
+   "example": "Released: {system}.",
+   "borrowed": true
+  },
+  "combat_win": {
+   "fields": [],
+   "example": "Target destroyed. Check remaining resources.",
+   "borrowed": true
+  },
+  "combat_zone": {
+   "fields": [],
+   "example": "Combat zone. Confirm your side before engaging.",
+   "borrowed": true
+  },
+  "companion_wish": {
+   "fields": [
+    "place"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "companion_wish_reached": {
+   "fields": [
+    "Place",
+    "place"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "cracked": {
+   "fields": [],
+   "example": "Core cracked. Check the fragments.",
+   "borrowed": true
+  },
+  "crime_committed": {
+   "fields": [
+    "Crime",
+    "Penalty",
+    "crime"
+   ],
+   "example": "Crime logged: {crime}.",
+   "borrowed": true
+  },
+  "crime_victim": {
+   "fields": [
+    "Crime",
+    "Offender",
+    "crime",
+    "offender"
+   ],
+   "example": "Offender: {offender}.",
+   "borrowed": true
+  },
+  "danger": {
+   "fields": [],
+   "example": "Threat detected. Keep an escape vector open.",
+   "borrowed": true
+  },
+  "danger_over": {
+   "fields": [],
+   "example": "Threat cleared. Check the ship before continuing.",
+   "borrowed": true
+  },
+  "died": {
+   "fields": [],
+   "example": "Ship lost. Take the time you need. I will be here.",
+   "borrowed": true
+  },
+  "died_foot": {
+   "fields": [],
+   "example": "Suit failure recorded. Recover first. Objectives can wait.",
+   "borrowed": true
+  },
+  "docked_away": {
+   "fields": [
+    "station"
+   ],
+   "example": "Docked.",
+   "borrowed": true
+  },
+  "docked_home": {
+   "fields": [],
+   "example": "Home port.",
+   "borrowed": true
+  },
+  "docking_cancelled": {
+   "fields": [],
+   "example": "Docking cancelled.",
+   "borrowed": true
+  },
+  "docking_denied": {
+   "fields": [
+    "Reason",
+    "reason"
+   ],
+   "example": "Denied: {reason}.",
+   "borrowed": true
+  },
+  "docking_granted": {
+   "fields": [
+    "pad"
+   ],
+   "example": "Pad {pad}.",
+   "borrowed": true
+  },
+  "docking_requested": {
+   "fields": [
+    "station"
+   ],
+   "example": "Docking requested: {station}.",
+   "borrowed": true
+  },
+  "docking_timeout": {
+   "fields": [],
+   "example": "Clearance expired.",
+   "borrowed": true
+  },
+  "dream_told": {
+   "fields": [
+    "dream"
+   ],
+   "example": "From my overnight notes: {dream}",
+   "borrowed": true
+  },
+  "dropship": {
+   "fields": [],
+   "example": "Deployment recorded. Confirm objective and extraction.",
+   "borrowed": true
+  },
+  "dropship_deployed": {
+   "fields": [
+    "body"
+   ],
+   "example": "Deployed: {body}.",
+   "borrowed": true
+  },
+  "echo_brass": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_cargo": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_close": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_count": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_dark": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_edge": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_entry": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_far": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_harbour": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_hauler": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_home": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_homeward": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_landfall": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_remnant": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_rescue": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_reserve": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_return": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_returning": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_seam": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_sounding": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_stride": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_survey": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_trouble": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "echo_visitor": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "engineer_contribution": {
+   "fields": [
+    "Item",
+    "count",
+    "engineer",
+    "item"
+   ],
+   "example": "{count} {item} delivered.",
+   "borrowed": true
+  },
+  "engineer_experimental": {
+   "fields": [
+    "Effect",
+    "Module",
+    "effect",
+    "engineer",
+    "module"
+   ],
+   "example": "Experimental: {effect}.",
+   "borrowed": true
+  },
+  "engineer_grade5": {
+   "fields": [
+    "Blueprint",
+    "Module",
+    "blueprint",
+    "engineer",
+    "module"
+   ],
+   "example": "Grade 5: {blueprint}.",
+   "borrowed": true
+  },
+  "engineer_grade_done": {
+   "fields": [
+    "Blueprint",
+    "Module",
+    "blueprint",
+    "engineer",
+    "grade",
+    "module"
+   ],
+   "example": "Grade {grade}: {blueprint}.",
+   "borrowed": true
+  },
+  "engineer_invited": {
+   "fields": [
+    "engineer"
+   ],
+   "example": "Invited: {engineer}.",
+   "borrowed": true
+  },
+  "engineer_rank": {
+   "fields": [
+    "engineer",
+    "rank"
+   ],
+   "example": "{engineer}: rank {rank}.",
+   "borrowed": true
+  },
+  "engineer_unlocked": {
+   "fields": [
+    "engineer"
+   ],
+   "example": "Unlocked: {engineer}.",
+   "borrowed": true
+  },
+  "expedition_close_call": {
+   "fields": [
+    "name"
+   ],
+   "example": "Close call recorded. Please slow down.",
+   "borrowed": true
+  },
+  "expedition_furthest": {
+   "fields": [
+    "ly",
+    "name"
+   ],
+   "example": "New expedition distance: {ly}.",
+   "borrowed": true
+  },
+  "expedition_halfway": {
+   "fields": [
+    "name"
+   ],
+   "example": "Halfway through {name}.",
+   "borrowed": true
+  },
+  "expedition_home": {
+   "fields": [
+    "name"
+   ],
+   "example": "Expedition complete: {name}.",
+   "borrowed": true
+  },
+  "expedition_marked": {
+   "fields": [
+    "name",
+    "place"
+   ],
+   "example": "Expedition place marked: {place}.",
+   "borrowed": true
+  },
+  "expedition_place_reached": {
+   "fields": [
+    "name",
+    "place"
+   ],
+   "example": "Reached {place}.",
+   "borrowed": true
+  },
+  "expedition_region": {
+   "fields": [
+    "region"
+   ],
+   "example": "Expedition entering {region}.",
+   "borrowed": true
+  },
+  "expedition_risk": {
+   "fields": [
+    "value"
+   ],
+   "example": "Unsold data at risk: {value}.",
+   "borrowed": true
+  },
+  "expedition_set_out": {
+   "fields": [
+    "name"
+   ],
+   "example": "Expedition started: {name}.",
+   "borrowed": true
+  },
+  "fighter_docked": {
+   "fields": [],
+   "example": "Fighter recovered.",
+   "borrowed": true
+  },
+  "first_discovery_streak": {
+   "fields": [
+    "count"
+   ],
+   "example": "{count} first discoveries in a row.",
+   "borrowed": true
+  },
+  "foot_danger": {
+   "fields": [],
+   "example": "Threat on the surface. Find cover.",
+   "borrowed": true
+  },
+  "foot_danger_over": {
+   "fields": [],
+   "example": "Surface threat cleared. Check your suit.",
+   "borrowed": true
+  },
+  "foot_win": {
+   "fields": [],
+   "example": "Engagement on foot concluded. Check suit and ammunition.",
+   "borrowed": true
+  },
+  "footfall_first": {
+   "fields": [
+    "body"
+   ],
+   "example": "First footfall on {body}.",
+   "borrowed": true
+  },
+  "fss_complete": {
+   "fields": [
+    "system"
+   ],
+   "example": "{system}: all bodies found.",
+   "borrowed": true
+  },
+  "fuel_low": {
+   "fields": [
+    "fuel"
+   ],
+   "example": "Fuel at {fuel}. Find a scoopable star or a station.",
+   "borrowed": true
+  },
+  "green_giant": {
+   "fields": [
+    "system"
+   ],
+   "example": "Green gas giant recorded in {system}.",
+   "borrowed": true
+  },
+  "greet_away": {
+   "fields": [],
+   "example": "Good to see you again. Instruments ready.",
+   "borrowed": true
+  },
+  "greet_bond": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "greet_new": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "greet_night": {
+   "fields": [
+    "clock"
+   ],
+   "example": "Good evening, Commander. It is {clock} locally.",
+   "borrowed": true
+  },
+  "greet_soon": {
+   "fields": [],
+   "example": "Back already. Ready to continue.",
+   "borrowed": true
+  },
+  "habit_cargo": {
+   "fields": [
+    "commodity",
+    "limpets",
+    "mined",
+    "mined_n",
+    "tonnes"
+   ],
+   "example": "{mined_n} tonnes of {mined} mined.",
+   "borrowed": true
+  },
+  "habit_combat": {
+   "fields": [
+    "bonds",
+    "bounties",
+    "bounty_cr",
+    "escaped",
+    "interdicted",
+    "target",
+    "target_n"
+   ],
+   "example": "{bounties} bounties claimed, worth {bounty_cr} credits.",
+   "borrowed": true
+  },
+  "habit_flight": {
+   "fields": [
+    "jumps",
+    "landings",
+    "longest",
+    "low_fuel",
+    "ly",
+    "scooped_t",
+    "scoops",
+    "star"
+   ],
+   "example": "Our record: {jumps} jumps over {ly} light years.",
+   "borrowed": true
+  },
+  "habit_milestone": {
+   "fields": [
+    "count",
+    "what"
+   ],
+   "example": "Milestone: {count} {what}.",
+   "borrowed": true
+  },
+  "habit_scans": {
+   "fields": [
+    "bio",
+    "bodies",
+    "efficient",
+    "firsts",
+    "mapped"
+   ],
+   "example": "{bodies} bodies scanned.",
+   "borrowed": true
+  },
+  "habit_style": {
+   "fields": [
+    "share",
+    "style"
+   ],
+   "example": "By activity, you are mostly {style}: {share} percent.",
+   "borrowed": true
+  },
+  "habit_trade": {
+   "fields": [
+    "best",
+    "best_cr",
+    "profit",
+    "sold",
+    "sold_t"
+   ],
+   "example": "{sold} is our top sale: {sold_t} tonnes.",
+   "borrowed": true
+  },
+  "handover_from_aster": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "handover_from_axiom": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "handover_from_lyra": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "handover_from_meridian": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "handover_from_nova": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "handover_from_watcher": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "heat_damage": {
+   "fields": [],
+   "example": "Heat damage.",
+   "borrowed": true
+  },
+  "heat_warning": {
+   "fields": [],
+   "example": "Heat warning. Reduce temperature.",
+   "borrowed": true
+  },
+  "hold_full": {
+   "fields": [],
+   "example": "Cargo hold full.",
+   "borrowed": true
+  },
+  "hold_full_mining": {
+   "fields": [],
+   "example": "Mining hold full.",
+   "borrowed": true
+  },
+  "hold_half_mining": {
+   "fields": [
+    "capacity",
+    "tonnes"
+   ],
+   "example": "Hold: 50%.",
+   "borrowed": true
+  },
+  "hull_critical": {
+   "fields": [
+    "hull"
+   ],
+   "example": "Hull critical: {hull}. Withdraw now if you can.",
+   "borrowed": true
+  },
+  "hull_damage": {
+   "fields": [
+    "hull"
+   ],
+   "example": "Hull at {hull}. Consider withdrawing or repairing.",
+   "borrowed": true
+  },
+  "idle_aster_lore": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_big_system": {
+   "fields": [
+    "count",
+    "system"
+   ],
+   "example": "{count} bodies in {system}. A lot to survey.",
+   "borrowed": true
+  },
+  "idle_bond_1": {
+   "fields": [
+    "hours",
+    "sessions"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_bond_2": {
+   "fields": [
+    "hours",
+    "sessions"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_bond_3": {
+   "fields": [
+    "hours",
+    "sessions"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_carrier": {
+   "fields": [
+    "station"
+   ],
+   "example": "Aboard {station}.",
+   "borrowed": true
+  },
+  "idle_crew_aster": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_crew_axiom": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_crew_lyra": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_crew_meridian": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_crew_nova": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_crew_watcher": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_deaths": {
+   "fields": [
+    "times"
+   ],
+   "example": "A careful approach on the next leg would be wise.",
+   "borrowed": true
+  },
+  "idle_docked": {
+   "fields": [
+    "station"
+   ],
+   "example": "Docked at {station}. A good time to prepare.",
+   "borrowed": true
+  },
+  "idle_far": {
+   "fields": [
+    "dist",
+    "home"
+   ],
+   "example": "We are {dist} light years from {home}.",
+   "borrowed": true
+  },
+  "idle_fighter": {
+   "fields": [
+    "system"
+   ],
+   "example": "Fighter watch. Keep the mothership in view.",
+   "borrowed": true
+  },
+  "idle_galnet": {
+   "fields": [
+    "headline"
+   ],
+   "example": "Galnet: {headline}",
+   "borrowed": true
+  },
+  "idle_home": {
+   "fields": [
+    "dist"
+   ],
+   "example": "Home is {dist} light years away.",
+   "borrowed": true
+  },
+  "idle_home_away": {
+   "fields": [
+    "dist",
+    "home"
+   ],
+   "example": "{home} is {dist} light years away.",
+   "borrowed": true
+  },
+  "idle_landed": {
+   "fields": [
+    "body"
+   ],
+   "example": "Landed on {body}. Check supplies before heading out.",
+   "borrowed": true
+  },
+  "idle_moment": {
+   "fields": [
+    "About",
+    "When",
+    "about",
+    "when"
+   ],
+   "example": "I remember {about}, {when}.",
+   "borrowed": true
+  },
+  "idle_morning": {
+   "fields": [
+    "clock"
+   ],
+   "example": "{clock} locally. Good morning.",
+   "borrowed": true
+  },
+  "idle_music": {
+   "fields": [
+    "artist",
+    "title"
+   ],
+   "example": "Now playing: {title}, by {artist}.",
+   "borrowed": true
+  },
+  "idle_near_body": {
+   "fields": [
+    "body"
+   ],
+   "example": "Near {body}. Approach carefully.",
+   "borrowed": true
+  },
+  "idle_night": {
+   "fields": [
+    "clock"
+   ],
+   "example": "It is {clock} locally. A rest may help.",
+   "borrowed": true
+  },
+  "idle_nomad": {
+   "fields": [
+    "body"
+   ],
+   "example": "Nomad watch.",
+   "borrowed": true
+  },
+  "idle_on_foot": {
+   "fields": [
+    "body"
+   ],
+   "example": "On foot at {body}. Watch the suit.",
+   "borrowed": true
+  },
+  "idle_port_company": {
+   "fields": [
+    "station"
+   ],
+   "example": "I am here at {station}, Commander, if you need anything.",
+   "borrowed": true
+  },
+  "idle_port_pause": {
+   "fields": [
+    "station"
+   ],
+   "example": "{station} is a good place to pause.",
+   "borrowed": true
+  },
+  "idle_port_preparations": {
+   "fields": [
+    "station"
+   ],
+   "example": "At {station}. A good moment to check the ship before the next leg.",
+   "borrowed": true
+  },
+  "idle_port_register": {
+   "fields": [
+    "station"
+   ],
+   "example": "{station} is in our records now.",
+   "borrowed": true
+  },
+  "idle_postcard": {
+   "fields": [
+    "When",
+    "place",
+    "when"
+   ],
+   "example": "We took a postcard at {place}, {when}.",
+   "borrowed": true
+  },
+  "idle_recall": {
+   "fields": [
+    "Thing",
+    "thing"
+   ],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_rhino": {
+   "fields": [
+    "body"
+   ],
+   "example": "Rhino watch.",
+   "borrowed": true
+  },
+  "idle_ring": {
+   "fields": [
+    "ring"
+   ],
+   "example": "Ring field at {ring}.",
+   "borrowed": true
+  },
+  "idle_scarab": {
+   "fields": [
+    "body"
+   ],
+   "example": "Scarab watch.",
+   "borrowed": true
+  },
+  "idle_scorpion": {
+   "fields": [
+    "body"
+   ],
+   "example": "Scorpion watch.",
+   "borrowed": true
+  },
+  "idle_self": {
+   "fields": [],
+   "example": "",
+   "borrowed": false
+  },
+  "idle_session": {
+   "fields": [
+    "firsts",
+    "jumps",
+    "ly"
+   ],
+   "example": "This session: {jumps} jumps, {ly}, {firsts} first discoveries.",
+   "borrowed": true
+  },
+  "idle_settlement": {
+   "fields": [
+    "settlement"
+   ],
+   "example": "Near {settlement}. Observe local rules.",
+   "borrowed": true
+  },
+  "idle_ship": {
+   "fields": [
+    "ship",
+    "ship_name"
+   ],
+   "example": "We are aboard {ship_name}.",
+   "borrowed": true
+  },
+  "idle_small_system": {
+   "fields": [
+    "system"
+   ],
+   "example": "{system} is a small system.",
+   "borrowed": true
+  },
+  "idle_srv": {
+   "fields": [
+    "body"
+   ],
+   "example": "SRV watch. Mind the terrain and fuel.",
+   "borrowed": true
+  },
+  "idle_star": {
+   "fields": [
+    "a_star",
+    "system"
+   ],
+   "example": "{system}. The primary is {a_star}.",
+   "borrowed": true
+  },
+  "idle_star_odd": {
+   "fields": [
+    "a_star",
+    "system"
+   ],
+   "example": "An unusual primary in {system}: {a_star}.",
+   "borrowed": true
+  },
+  "idle_station_foot": {
+   "fields": [
+    "station"
+   ],
+   "example": "On foot at {station}.",
+   "borrowed": true
+  },
+  "idle_supercruise": {
+   "fields": [
+    "system"
+   ],
+   "example": "In supercruise through {system}.",
+   "borrowed": true
+  },
+  "idle_taxi": {
+   "fields": [],
+   "example": "In transit. Nothing to report.",
+   "borrowed": true
+  },
+  "impound_cleared": {
+   "fields": [
+    "ship"
+   ],
+   "example": "{ship} released.",
+   "borrowed": true
+  },
+  "interdicted_them": {
+   "fields": [
+    "target"
+   ],
+   "example": "{target} interdicted.",
+   "borrowed": true
+  },
+  "interdiction_escaped": {
+   "fields": [],
+   "example": "Interdiction escaped.",
+   "borrowed": true
+  },
+  "interdiction_submitted": {
+   "fields": [],
+   "example": "Submitted to interdiction. Prepare to boost or fight.",
+   "borrowed": true
+  },
+  "jet_boost": {
+   "fields": [],
+   "example": "Neutron boost recorded. Check the drive.",
+   "borrowed": true
+  },
+  "jet_damage": {
+   "fields": [
+    "module"
+   ],
+   "example": "Cone damage.",
+   "borrowed": true
+  },
+  "jump_far": {
+   "fields": [],
+   "example": "A long way from where we began.",
+   "borrowed": true
+  },
+  "jump_long": {
+   "fields": [
+    "dist"
+   ],
+   "example": "Jump complete: {dist} light years.",
+   "borrowed": true
+  },
+  "kit_upgraded": {
+   "fields": [
+    "Item",
+    "grade",
+    "item"
+   ],
+   "example": "{Item}: grade {grade}.",
+   "borrowed": true
+  },
+  "launch_fighter": {
+   "fields": [],
+   "example": "Fighter launched. Keep the mothership in view.",
+   "borrowed": true
+  },
+  "launch_nomad": {
+   "fields": [],
+   "example": "Nomad deployed.",
+   "borrowed": true
+  },
+  "launch_rhino": {
+   "fields": [],
+   "example": "Rhino deployed. Check the hold and fuel.",
+   "borrowed": true
+  },
+  "launch_scarab": {
+   "fields": [],
+   "example": "Scarab deployed. Check fuel and terrain.",
+   "borrowed": true
+  },
+  "launch_scorpion": {
+   "fields": [],
+   "example": "Scorpion deployed. Watch the ground.",
+   "borrowed": true
+  },
+  "liftoff": {
+   "fields": [],
+   "example": "Liftoff.",
+   "borrowed": true
+  },
+  "limpets_low": {
+   "fields": [
+    "count"
+   ],
+   "example": "Limpets: {count}.",
+   "borrowed": true
+  },
+  "long_session": {
+   "fields": [
+    "hours"
+   ],
+   "example": "We have been flying for {hours} hours. A break may help.",
+   "borrowed": true
+  },
+  "mapped": {
+   "fields": [
+    "body"
+   ],
+   "example": "{body} mapped.",
+   "borrowed": true
+  },
+  "mapped_efficient": {
+   "fields": [
+    "body"
+   ],
+   "example": "{body} mapped efficiently.",
+   "borrowed": true
+  },
+  "mapped_first": {
+   "fields": [
+    "body"
+   ],
+   "example": "{body}: first mapped.",
+   "borrowed": true
+  },
+  "material_discovered": {
+   "fields": [
+    "material"
+   ],
+   "example": "New: {material}.",
+   "borrowed": true
+  },
+  "material_full": {
+   "fields": [
+    "Material",
+    "cap",
+    "material"
+   ],
+   "example": "{Material}: {cap} of {cap}.",
+   "borrowed": true
+  },
+  "material_grade5": {
+   "fields": [
+    "Material",
+    "material"
+   ],
+   "example": "Grade 5: {material}.",
+   "borrowed": true
+  },
+  "material_traded": {
+   "fields": [
+    "paid",
+    "paid_n",
+    "received",
+    "received_n"
+   ],
+   "example": "{paid} to {received}.",
+   "borrowed": true
+  },
+  "mined": {
+   "fields": [
+    "material"
+   ],
+   "example": "{material} refined.",
+   "borrowed": true
+  },
+  "mined_surface": {
+   "fields": [
+    "material"
+   ],
+   "example": "Rhino: {material}.",
+   "borrowed": true
+  },
+  "mining_summary": {
+   "fields": [
+    "ring",
+    "summary"
+   ],
+   "example": "The haul. {summary}",
+   "borrowed": true
+  },
+  "mining_tally": {
+   "fields": [
+    "material",
+    "tonnes"
+   ],
+   "example": "{tonnes} tonnes.",
+   "borrowed": true
+  },
+  "mission_abandoned": {
+   "fields": [
+    "mission"
+   ],
+   "example": "Abandoned: {mission}.",
+   "borrowed": true
+  },
+  "mission_accepted": {
+   "fields": [
+    "mission",
+    "where"
+   ],
+   "example": "Mission: {mission}.",
+   "borrowed": true
+  },
+  "mission_done": {
+   "fields": [],
+   "example": "Mission complete.",
+   "borrowed": true
+  },
+  "mission_failed": {
+   "fields": [
+    "mission"
+   ],
+   "example": "Failed: {mission}.",
+   "borrowed": true
+  },
+  "mission_redirected": {
+   "fields": [
+    "mission",
+    "station",
+    "system"
+   ],
+   "example": "Collect at {station}.",
+   "borrowed": true
+  },
+  "motherlode": {
+   "fields": [
+    "material"
+   ],
+   "example": "Core material: {material}.",
+   "borrowed": true
+  },
+  "moved": {
+   "fields": [],
+   "example": "New display position noted.",
+   "borrowed": true
+  },
+  "multicrew_joined": {
+   "fields": [
+    "captain"
+   ],
+   "example": "Crew: {captain}.",
+   "borrowed": true
+  },
+  "multicrew_left": {
+   "fields": [
+    "captain"
+   ],
+   "example": "Left: {captain}.",
+   "borrowed": true
+  },
+  "multicrew_member_joined": {
+   "fields": [
+    "name"
+   ],
+   "example": "Joined: {name}.",
+   "borrowed": true
+  },
+  "multicrew_member_left": {
+   "fields": [
+    "name"
+   ],
+   "example": "Left: {name}.",
+   "borrowed": true
+  },
+  "new_region": {
+   "fields": [
+    "region"
+   ],
+   "example": "Entering {region}.",
+   "borrowed": true
+  },
+  "no_scoop": {
+   "fields": [
+    "kind"
+   ],
+   "example": "No fuel: a {kind}.",
+   "borrowed": true
+  },
+  "npc_fired": {
+   "fields": [
+    "name"
+   ],
+   "example": "Dismissed: {name}.",
+   "borrowed": true
+  },
+  "npc_hired": {
+   "fields": [
+    "name"
+   ],
+   "example": "Hired: {name}.",
+   "borrowed": true
+  },
+  "npc_ranked": {
+   "fields": [
+    "name",
+    "rank"
+   ],
+   "example": "{name}: {rank}.",
+   "borrowed": true
+  },
+  "on_foot": {
+   "fields": [],
+   "example": "On foot. Watch your suit.",
+   "borrowed": true
+  },
+  "on_this_day": {
+   "fields": [
+    "ago",
+    "system"
+   ],
+   "example": "{ago} today, we were in {system}.",
+   "borrowed": true
+  },
+  "outfitted": {
+   "fields": [
+    "module"
+   ],
+   "example": "Fitted: {module}.",
+   "borrowed": true
+  },
+  "paid_off": {
+   "fields": [
+    "Kind",
+    "credits",
+    "kind"
+   ],
+   "example": "{Kind} paid: {credits}.",
+   "borrowed": true
+  },
+  "planet_first": {
+   "fields": [
+    "body"
+   ],
+   "example": "{body}: first discovery.",
+   "borrowed": true
+  },
+  "poked": {
+   "fields": [],
+   "example": "Yes, Commander?",
+   "borrowed": true
+  },
+  "poked_again": {
+   "fields": [],
+   "example": "Still here, Commander.",
+   "borrowed": true
+  },
+  "power_defected": {
+   "fields": [
+    "old",
+    "power"
+   ],
+   "example": "Defected: {power}.",
+   "borrowed": true
+  },
+  "power_joined": {
+   "fields": [
+    "power"
+   ],
+   "example": "Pledged: {power}.",
+   "borrowed": true
+  },
+  "power_left": {
+   "fields": [
+    "power"
+   ],
+   "example": "Left: {power}.",
+   "borrowed": true
+  },
+  "power_merits": {
+   "fields": [
+    "merits",
+    "power",
+    "total"
+   ],
+   "example": "Merits: {merits}.",
+   "borrowed": true
+  },
+  "power_salary": {
+   "fields": [
+    "credits",
+    "power"
+   ],
+   "example": "Salary: {credits}.",
+   "borrowed": true
+  },
+  "powerplay_rank": {
+   "fields": [
+    "power",
+    "rank"
+   ],
+   "example": "{power}: rank {rank}.",
+   "borrowed": true
+  },
+  "promotion": {
+   "fields": [
+    "rank"
+   ],
+   "example": "Promotion: {rank}. Congratulations.",
+   "borrowed": true
+  },
+  "prospected_depleted": {
+   "fields": [],
+   "example": "Depleted.",
+   "borrowed": true
+  },
+  "prospected_poor": {
+   "fields": [],
+   "example": "Poor.",
+   "borrowed": true
+  },
+  "prospected_rich": {
+   "fields": [
+    "material",
+    "percent"
+   ],
+   "example": "Prospector: {material} at {percent}.",
+   "borrowed": true
+  },
+  "quiet": {
+   "fields": [],
+   "example": "Nothing to report.",
+   "borrowed": true
+  },
+  "rare_world": {
+   "fields": [
+    "body",
+    "kind"
+   ],
+   "example": "{body}: {kind}. A rare find.",
+   "borrowed": true
+  },
+  "reboot_repair": {
+   "fields": [],
+   "example": "Reboot complete.",
+   "borrowed": true
+  },
+  "record_far": {
+   "fields": [
+    "dist"
+   ],
+   "example": "New distance record: {dist} light years from Sol.",
+   "borrowed": true
+  },
+  "record_firsts": {
+   "fields": [
+    "count"
+   ],
+   "example": "New session record: {count} first discoveries.",
+   "borrowed": true
+  },
+  "record_jump": {
+   "fields": [
+    "dist"
+   ],
+   "example": "New longest jump: {dist} light years.",
+   "borrowed": true
+  },
+  "refuelled": {
+   "fields": [],
+   "example": "Refuelled.",
+   "borrowed": true
+  },
+  "repaired": {
+   "fields": [
+    "module"
+   ],
+   "example": "Repaired.",
+   "borrowed": true
+  },
+  "rescue_handed_in": {
+   "fields": [
+    "count",
+    "credits",
+    "item"
+   ],
+   "example": "Delivered: {count} {item}.",
+   "borrowed": true
+  },
+  "revisit": {
+   "fields": [
+    "system",
+    "when"
+   ],
+   "example": "Back in {system}. Last visit {when}.",
+   "borrowed": true
+  },
+  "rhino_full": {
+   "fields": [],
+   "example": "Rhino hold full.",
+   "borrowed": true
+  },
+  "rig_all_collected": {
+   "fields": [],
+   "example": "All rigs collected.",
+   "borrowed": true
+  },
+  "rig_collected": {
+   "fields": [
+    "left",
+    "slot"
+   ],
+   "example": "Rig {slot} collected. {left} out.",
+   "borrowed": true
+  },
+  "rig_far": {
+   "fields": [
+    "km",
+    "slot"
+   ],
+   "example": "Rig {slot}: {km} km.",
+   "borrowed": true
+  },
+  "rig_lost": {
+   "fields": [
+    "slot"
+   ],
+   "example": "Rig {slot} lost.",
+   "borrowed": true
+  },
+  "rig_placed": {
+   "fields": [
+    "slot"
+   ],
+   "example": "Rig {slot}: placed.",
+   "borrowed": true
+  },
+  "rig_ready": {
+   "fields": [
+    "slot"
+   ],
+   "example": "Rig {slot}: ready.",
+   "borrowed": true
+  },
+  "rigs_left_behind": {
+   "fields": [
+    "body"
+   ],
+   "example": "Rigs left on {body}.",
+   "borrowed": true
+  },
+  "ring_arrival": {
+   "fields": [
+    "hotspots",
+    "ring"
+   ],
+   "example": "Ring: {ring}.",
+   "borrowed": true
+  },
+  "ring_hotspots": {
+   "fields": [
+    "hotspots",
+    "ring"
+   ],
+   "example": "{ring}: {hotspots} hotspots.",
+   "borrowed": true
+  },
+  "route_done": {
+   "fields": [],
+   "example": "Destination reached.",
+   "borrowed": true
+  },
+  "route_halfway": {
+   "fields": [
+    "left"
+   ],
+   "example": "Halfway. {left} jumps left.",
+   "borrowed": true
+  },
+  "route_last": {
+   "fields": [],
+   "example": "Last jump.",
+   "borrowed": true
+  },
+  "route_plotted": {
+   "fields": [
+    "jumps"
+   ],
+   "example": "Route: {jumps} jumps.",
+   "borrowed": true
+  },
+  "route_progress": {
+   "fields": [
+    "left"
+   ],
+   "example": "{left} jumps left.",
+   "borrowed": true
+  },
+  "sample_clear": {
+   "fields": [
+    "distance",
+    "species"
+   ],
+   "example": "Far enough for the next {species} sample: {distance} metres.",
+   "borrowed": true
+  },
+  "sample_first": {
+   "fields": [
+    "distance",
+    "species"
+   ],
+   "example": "{species}: first sample. Next one at least {distance} metres away.",
+   "borrowed": true
+  },
+  "sample_second": {
+   "fields": [
+    "distance",
+    "species"
+   ],
+   "example": "{species}: two samples. One more, {distance} metres away.",
+   "borrowed": true
+  },
+  "scanned": {
+   "fields": [
+    "kind"
+   ],
+   "example": "Scanned.",
+   "borrowed": true
+  },
+  "scooped": {
+   "fields": [],
+   "example": "Fuel scooped.",
+   "borrowed": true
+  },
+  "screenshot": {
+   "fields": [
+    "system"
+   ],
+   "example": "Image captured.",
+   "borrowed": true
+  },
+  "self_destruct": {
+   "fields": [],
+   "example": "Self destruct engaged.",
+   "borrowed": true
+  },
+  "settlement_seen": {
+   "fields": [
+    "settlement"
+   ],
+   "example": "Settlement: {settlement}.",
+   "borrowed": true
+  },
+  "shields_back": {
+   "fields": [],
+   "example": "Shields restored.",
+   "borrowed": true
+  },
+  "ship_bought": {
+   "fields": [
+    "credits",
+    "ship"
+   ],
+   "example": "Purchased: {ship}.",
+   "borrowed": true
+  },
+  "ship_farewell": {
+   "fields": [
+    "Ship",
+    "jumps",
+    "ly",
+    "ship",
+    "since",
+    "years"
+   ],
+   "example": "{Ship} sold. {ly}.",
+   "borrowed": true
+  },
+  "ship_lost": {
+   "fields": [
+    "Ship",
+    "jumps",
+    "ly",
+    "ship",
+    "since",
+    "years"
+   ],
+   "example": "{Ship} lost. {ly}.",
+   "borrowed": true
+  },
+  "ship_milestone": {
+   "fields": [
+    "Ship",
+    "ship",
+    "what"
+   ],
+   "example": "{Ship}: {what}.",
+   "borrowed": true
+  },
+  "ship_named": {
+   "fields": [
+    "name"
+   ],
+   "example": "Name: {name}.",
+   "borrowed": true
+  },
+  "ship_sold": {
+   "fields": [
+    "ship"
+   ],
+   "example": "Sold: {ship}.",
+   "borrowed": true
+  },
+  "ship_swap": {
+   "fields": [
+    "ship"
+   ],
+   "example": "Ship: {ship}.",
+   "borrowed": true
+  },
+  "ship_transfer": {
+   "fields": [
+    "minutes",
+    "ship",
+    "system"
+   ],
+   "example": "{ship} in transit.",
+   "borrowed": true
+  },
+  "sign_off": {
+   "fields": [
+    "summary"
+   ],
+   "example": "Session complete. This watch's totals: {summary}. Rest well.",
+   "borrowed": true
+  },
+  "sign_off_quiet": {
+   "fields": [],
+   "example": "A quiet session. Goodbye for now.",
+   "borrowed": true
+  },
+  "squadron_applied": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Applied: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_bookmark": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Bookmark shared.",
+   "borrowed": true
+  },
+  "squadron_created": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Created: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_demoted": {
+   "fields": [
+    "rank",
+    "squadron"
+   ],
+   "example": "Rank: {rank}.",
+   "borrowed": true
+  },
+  "squadron_disbanded": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Disbanded: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_invited": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Invitation: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_joined": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Joined: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_kicked": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Removed: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_left": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Left: {squadron}.",
+   "borrowed": true
+  },
+  "squadron_promoted": {
+   "fields": [
+    "rank",
+    "squadron"
+   ],
+   "example": "Rank: {rank}.",
+   "borrowed": true
+  },
+  "squadron_trophy": {
+   "fields": [
+    "squadron"
+   ],
+   "example": "Trophy: {squadron}.",
+   "borrowed": true
+  },
+  "srv_docked": {
+   "fields": [
+    "srv"
+   ],
+   "example": "{srv} recovered.",
+   "borrowed": true
+  },
+  "srv_fuel_low": {
+   "fields": [
+    "fuel",
+    "srv"
+   ],
+   "example": "{srv} fuel low: {fuel}.",
+   "borrowed": true
+  },
+  "srv_full": {
+   "fields": [
+    "srv"
+   ],
+   "example": "{srv} hold full.",
+   "borrowed": true
+  },
+  "srv_launch": {
+   "fields": [],
+   "example": "SRV deployed. Check fuel and terrain.",
+   "borrowed": true
+  },
+  "station_walk": {
+   "fields": [
+    "station"
+   ],
+   "example": "On the concourse.",
+   "borrowed": true
+  },
+  "suit_bought": {
+   "fields": [
+    "suit"
+   ],
+   "example": "Suit: {suit}.",
+   "borrowed": true
+  },
+  "survey_done": {
+   "fields": [
+    "body",
+    "percent"
+   ],
+   "example": "Coverage complete.",
+   "borrowed": true
+  },
+  "survey_half": {
+   "fields": [
+    "percent"
+   ],
+   "example": "Coverage {percent}%.",
+   "borrowed": true
+  },
+  "survey_marked": {
+   "fields": [
+    "km"
+   ],
+   "example": "Survey radius {km} km.",
+   "borrowed": true
+  },
+  "survey_report": {
+   "fields": [
+    "summary",
+    "system"
+   ],
+   "example": "{system}: survey complete. {summary}",
+   "borrowed": true
+  },
+  "synthesis": {
+   "fields": [
+    "Recipe",
+    "recipe"
+   ],
+   "example": "Synthesised: {recipe}.",
+   "borrowed": true
+  },
+  "systems_shutdown": {
+   "fields": [],
+   "example": "Systems offline.",
+   "borrowed": true
+  },
+  "taxi_ride": {
+   "fields": [],
+   "example": "Transport underway.",
+   "borrowed": true
+  },
+  "tech_broker": {
+   "fields": [
+    "Item",
+    "item"
+   ],
+   "example": "Unlocked: {item}.",
+   "borrowed": true
+  },
+  "touchdown": {
+   "fields": [],
+   "example": "Touchdown.",
+   "borrowed": true
+  },
+  "undiscovered_system": {
+   "fields": [],
+   "example": "No previous discovery recorded here.",
+   "borrowed": true
+  },
+  "undocked": {
+   "fields": [],
+   "example": "Undocked. Ready for the next leg.",
+   "borrowed": true
+  },
+  "unhidden": {
+   "fields": [],
+   "example": "Display restored. Observing.",
+   "borrowed": true
+  },
+  "uss_drop": {
+   "fields": [
+    "Signal",
+    "signal"
+   ],
+   "example": "Signal: {signal}.",
+   "borrowed": true
+  },
+  "valuable_world": {
+   "fields": [
+    "body"
+   ],
+   "example": "{body} is worth a detailed scan.",
+   "borrowed": true
+  },
+  "watchers_meet": {
+   "fields": [
+    "Who"
+   ],
+   "example": "{Who}. Added to the catalogue.",
+   "borrowed": true
+  },
+  "weapon_bought": {
+   "fields": [
+    "weapon"
+   ],
+   "example": "Weapon: {weapon}.",
+   "borrowed": true
+  },
+  "wing_invite": {
+   "fields": [
+    "name"
+   ],
+   "example": "Wing invite: {name}.",
+   "borrowed": true
+  },
+  "wing_left": {
+   "fields": [],
+   "example": "Wing left.",
+   "borrowed": true
+  },
+  "world_ammonia": {
+   "fields": [
+    "body"
+   ],
+   "example": "Ammonia world: {body}.",
+   "borrowed": true
+  },
+  "world_earthlike": {
+   "fields": [
+    "body"
+   ],
+   "example": "Earth-like world: {body}.",
+   "borrowed": true
+  },
+  "world_first": {
+   "fields": [
+    "body",
+    "kind_l"
+   ],
+   "example": "First recorded {kind_l}: {body}.",
+   "borrowed": true
+  },
+  "world_terraformable": {
+   "fields": [
+    "body"
+   ],
+   "example": "{body} is a terraforming candidate.",
+   "borrowed": true
+  },
+  "world_water": {
+   "fields": [
+    "body"
+   ],
+   "example": "Water world: {body}.",
+   "borrowed": true
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "hello-plugin",
+  "name": "Hello, Commander",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "The smallest plugin there is: it says hello when it starts, hears your jumps, and its page shows where you are. Copy its folder to start your own.",
+  "permissions": ["journal", "read", "notify", "page"],
+  "events": ["FSDJump"],
+  "main": "main.js",
+  "page": {"file": "page.html", "title": "Hello", "icon": "☺"}
+}

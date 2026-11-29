@@ -1,4 +1,4 @@
-"""Rivet's keepsakes: capsules, constellations, anniversaries, overnight notes,
+"""Rivet's keepsakes: capsules, anniversaries, overnight notes,
 other commanders' companions, one request and the Captain's Log paragraph."""
 
 PLAIN = {
@@ -8,8 +8,6 @@ PLAIN = {
                       "Capsule in {system}: wait {wait}."),
     "capsule_shared": ("From {sender}, {span} ago: \"{note}\"", "{sender} left this in {system}: \"{note}\"",
                        "A message from {sender}, {span} old: \"{note}\""),
-    "constellation_named": ("{count} stars. A constellation. I call it {name}.", "Constellation: {name}. {count} stars.",
-                            "{name}. {count} stars. Named."),
     "on_this_day": ("{ago} today, we were in {system}.", "{ago}: {system}.", "This day, {ago}: {system}."),
     "anniversary_us": ("{What}.", "{What}. Grand.", "{What}, Commander."),
     "dream_told": ("Overnight I dreamed: {dream}", "A note from my kip: {dream}", "While you were away: {dream}"),
@@ -23,8 +21,6 @@ VOICED = {
                 "{span} ago, in {system}, you wrote: \"{note}\". Waiting all this time to be found. I know that feeling."),
     "capsule_early": ("A capsule in {system}, sealed for another {wait}. I'll sit by it. I'm good at sitting by things.",),
     "capsule_shared": ("A message from {sender}, left {span} ago in {system}: \"{note}\". Someone left it wanting finding. Found.",),
-    "constellation_named": ("{count} stars, joined up. I've called it {name}. If you squint it looks like a stick. Everything looks like a stick.",
-                            "Constellation {name}: {count} stars. I'd fetch every one."),
     "on_this_day": ("{ago} today, we were in {system}. I remember the smell of it. Good day.",),
     "anniversary_us": ("{What}. I don't count days, Commander. I count homecomings. This is a big one.",),
     "dream_told": ("I had a kip and dreamed about the session. Legs going and everything. One bit: {dream}",),

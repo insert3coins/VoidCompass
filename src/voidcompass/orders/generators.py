@@ -526,6 +526,10 @@ GENERATORS = (lyra_bio_hunt, lyra_cash_bio, axiom_map_worlds, axiom_first_discov
               nova_phenomenon, nova_uncharted, parallax_perch, parallax_warm_star, rivet_ports, rivet_new_ground)
 
 
+# 5.8.7: kinds a plugin's companion gives (overlays/plugin_crew): theirs while they're on watch.
+CLAIMS = {}
+
+
 def candidates(facts, *, categories=DEFAULT_CATEGORIES, watcher=True, muted=lambda officer, kind: False,
                fresh=lambda key: True, on_watch=None, duty=None):
     """Every draft worth offering now, best first. The officer on watch, and
@@ -537,6 +541,8 @@ def candidates(facts, *, categories=DEFAULT_CATEGORIES, watcher=True, muted=lamb
         except Exception:
             continue
         for row in drafts:
+            if on_watch and CLAIMS.get(row["kind"]) == on_watch:
+                row["officer"] = on_watch
             if row["category"] == "watcher":
                 if not watcher:
                     continue

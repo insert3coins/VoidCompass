@@ -122,3 +122,5 @@ models/picard/installed.json
 
 # Tests stay on this PC, not in the repo.
 /tests/
+# 5.8.7: plugins installed while running from source (the examples live in plugin_examples/, not in the app)
+/plugins/

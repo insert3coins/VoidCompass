@@ -714,6 +714,11 @@ def main(argv=None):
 
     from voidcompass.core.webview_bootstrap import configure_embedded_navigation
     configure_embedded_navigation()
+    # A page's download (a CSV, a plugin's picture or sound) asks where to save it; pywebview cancels them otherwise.
+    try:
+        webview.settings["ALLOW_DOWNLOADS"] = True
+    except (AttributeError, TypeError):
+        pass
 
     width = max(980, int(state.get("width") or 1440))
     height = max(680, int(state.get("height") or 900))

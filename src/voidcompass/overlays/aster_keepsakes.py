@@ -1,4 +1,4 @@
-"""Aster's keepsakes: capsules, constellations, anniversaries, watch notes,
+"""Aster's keepsakes: capsules, anniversaries, watch notes,
 other commanders' companions, one request and the Captain's Log paragraph."""
 
 PLAIN = {
@@ -9,8 +9,6 @@ PLAIN = {
                       "Something is filed here under later. It opens in {wait}.", "Your capsule in {system} is not due for another {wait}. I shall keep it sealed."),
     "capsule_shared": ("A capsule from {sender}, left here {span} ago: \"{note}\"",
                        "{sender} left this in {system} for you: \"{note}\"", "Correspondence for you, from {sender}, left {span} ago: \"{note}\""),
-    "constellation_named": ("{count} stars recorded. That makes a constellation. I have entered it as {name}.",
-                            "A constellation completed: {name}, {count} stars.", "{name}: {count} stars, entered as one constellation."),
     "on_this_day": ("{ago} today, we were in {system}.", "{ago} on this date, the log puts us in {system}.", "This date, {ago}: {system}, according to our log."),
     "anniversary_us": ("{What}. I have noted it in the handover book.", "{What}, Commander. A date worth keeping.", "{What}. It is in the book, Commander."),
     "dream_told": ("From last watch's notes: {dream}", "I wrote this after our last watch. {dream}", "A line from last watch's notes: {dream}"),
@@ -25,8 +23,6 @@ VOICED = {
                 "A capsule, delivered on time to the minute: \"{note}\". Left in {system}, {span} ago."),
     "capsule_early": ("A capsule waits in {system}, marked not before. Another {wait}. I shall resist reading it.",),
     "capsule_shared": ("Correspondence from {sender}, left in {system} {span} ago: \"{note}\". Properly addressed, too.",),
-    "constellation_named": ("{count} stars, all accounted for. I have registered the constellation as {name}. A satisfying count.",
-                            "A new constellation, {name}. {count} stars, entered with the appropriate ceremony."),
     "on_this_day": ("{ago} today, the arrival column says {system}. I remember the entry.",),
     "anniversary_us": ("{What}. I have no salary to raise, but I did consider a small ceremony.",),
     "dream_told": ("Last watch's notes, for the record: {dream}",),

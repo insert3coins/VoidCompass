@@ -1,0 +1,87 @@
+/* Real Sky's pages, on top of Void Compass's own look (/__void/vc.css). */
+[hidden] { display: none !important; }
+button:disabled { opacity: .4; cursor: default; }
+section.vc-card { margin-bottom: 12px; }
+.rs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.rs-label { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; }
+
+.rs-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; margin-bottom: 12px; padding: 14px 16px;
+  border: 1px solid var(--border-soft); border-left: 3px solid var(--accent); background:
+  radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%), var(--panel); }
+.rs-hero h1 { margin: 2px 0 4px; font-size: 26px; }
+.rs-hero p { margin: 0; color: var(--muted); }
+.rs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rs-chip { padding: 2px 8px; border: 1px solid var(--border); color: var(--muted); font: 700 9px Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; }
+.rs-chip.real { border-color: var(--green); color: var(--green); }
+.rs-chip.planets { border-color: var(--yellow); color: var(--yellow); }
+.rs-chip.forge { border-color: var(--accent); color: var(--accent); }
+.rs-look { display: flex; gap: 6px; }
+.rs-look input { width: 270px; }
+.rs-small { font-size: 11.5px; }
+
+.rs-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .rs-grid { grid-template-columns: 1fr; } }
+.rs-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.rs-facts dt { padding-top: 2px; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; }
+.rs-facts dd { margin: 0; color: var(--text); }
+.rs-facts dd small { display: block; color: var(--muted); }
+.rs-big { color: var(--accent); font: 600 22px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.rs-verdict { color: var(--text); font: 600 15px "Segoe UI", sans-serif; }
+.rs-note { margin: 4px 0 0; padding: 8px 12px; border-left: 2px solid var(--yellow); color: var(--text); font-style: italic; }
+.rs-swatch { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; vertical-align: -1px;
+  box-shadow: 0 0 8px currentColor; }
+.rs-ids { display: flex; flex-wrap: wrap; gap: 6px; }
+.rs-ids span { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 1px solid var(--border-soft); }
+.rs-copy { min-height: 22px; padding: 0 8px; }
+.rs-chart { position: relative; width: 100%; aspect-ratio: 1 / 1; border: 1px solid var(--border-soft); background: #02060e; }
+.rs-chart canvas { display: block; width: 100%; height: 100%; }
+.rs-chart figcaption { position: absolute; left: 8px; bottom: 6px; color: var(--muted); font: 700 9px Consolas, monospace; letter-spacing: .1em; }
+.rs-compare { color: var(--muted); }
+.rs-compare b { color: var(--text); }
+tr.match td { background: color-mix(in srgb, var(--green) 8%, transparent); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rs-tag { display: inline-block; margin: 0 3px 2px 0; padding: 0 5px; border: 1px solid var(--border); color: var(--muted);
+  font: 700 8.5px Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.rs-tag.temperate { border-color: var(--green); color: var(--green); }
+.rs-tag.Earth-sized { border-color: var(--accent); color: var(--accent); }
+.rs-empty { padding: 24px; border: 1px dashed var(--border); color: var(--dim); text-align: center; }
+.rs-simbad ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+
+/* The whole sky. */
+.rs-sky { position: relative; height: calc(100vh - 128px); min-height: 420px; border: 1px solid var(--border-soft); background: #02060e; overflow: hidden; cursor: grab; }
+.rs-sky.dragging { cursor: grabbing; }
+.rs-sky canvas { display: block; width: 100%; height: 100%; }
+.rs-tip { position: absolute; z-index: 2; max-width: 280px; padding: 6px 9px; border: 1px solid var(--accent); background: var(--panel);
+  color: var(--text); font: 12px "Segoe UI", sans-serif; pointer-events: none; }
+.rs-tip b { display: block; color: var(--accent); }
+.rs-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rs-toolbar label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.rs-toolbar input[type="checkbox"] { min-height: 0; }
+.rs-toolbar input[type="range"] { width: 110px; }
+.rs-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+.rs-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; vertical-align: -1px; }
+
+/* The collection. */
+.rs-meter { height: 6px; margin: 6px 0 12px; background: var(--border-soft); }
+.rs-meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); }
+.rs-cons { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.rs-con { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border-soft); background: var(--panel); }
+.rs-con b { color: var(--muted); font: 600 14px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.rs-con small { min-height: 14px; }
+.rs-con.got { border-color: color-mix(in srgb, var(--green) 45%, var(--border)); }
+.rs-con.got b { color: var(--text); }
+.rs-con.got b::before { content: "✦ "; color: var(--green); }
+.rs-con button { justify-self: start; margin-top: 4px; min-height: 22px; padding: 0 8px; }
+.rs-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.rs-filters input[type="search"] { flex: 1 1 240px; }
+.rs-filters label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.rs-filters input[type="checkbox"] { min-height: 0; }
+tr.open td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+tr.planets td { padding: 0 10px 10px; }
+tr.planets table { margin: 0; }
+
+/* The panel on Explore. */
+.rs-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 4px 2px; }
+.rs-panel .rs-big { font-size: 17px; }
+.rs-panel p { margin: 0; color: var(--muted); }
+.rs-panel p b { color: var(--text); }

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Void Compass Plugin Overlay</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/assets/cursor.css">
+</head>
+<body>
+  <!-- A plugin's overlay (5.8.7): the plugin's own page, framed from its own origin. -->
+  <main id="slot" class="slot empty">
+    <iframe id="frame" title="Plugin overlay" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" allow=""></iframe>
+  </main>
+  <script src="/assets/frame-cap.js"></script>
+  <script src="/assets/overlay-layout.js"></script>
+  <script src="/assets/overlay-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

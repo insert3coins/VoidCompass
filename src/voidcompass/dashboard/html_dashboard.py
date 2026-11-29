@@ -27,7 +27,6 @@ from voidcompass.core import companion_features
 from voidcompass.core import odyssey_kit
 from voidcompass.core import ranks
 from voidcompass.core.journal_files import journal_sort_key
-from voidcompass.powerplay import powerplay_operations
 from voidcompass.exploration.explorer_decision_deck import (
     DOCTRINES,
     explorer_decision,
@@ -39,6 +38,9 @@ from voidcompass.core import themes
 from voidcompass.core.watcher_retirement import written_log
 from voidcompass.core import companions
 from voidcompass.core.version import APP_VERSION
+from voidcompass.features import catalog as _feature_catalog
+from voidcompass.features.galnet.feature import snapshot_of as galnet_snapshot
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 from voidcompass.mining.planet_materials import PlanetMaterialsStore, mining_material_catalogue, rhino_hidden, SURFACE_MINING_NEW, location_index
 from voidcompass.mining.rhino_intelligence import ground_intelligence, rhino_forecast, rhino_hint
 from voidcompass.core.config import get_active_profile, get_profile_dir
@@ -80,14 +82,7 @@ from voidcompass.dashboard.html_workspace_support import (
 )
 from voidcompass.dashboard.html_explore_workspace import HtmlExploreWorkspaceMixin
 from voidcompass.dashboard.html_system_map import HtmlSystemMapMixin
-from voidcompass.dashboard.html_music import HtmlMusicMixin
 from voidcompass.dashboard.html_overlay_studio import HtmlOverlayStudioMixin
-from voidcompass.dashboard.html_colonisation import HtmlColonisationMixin
-from voidcompass.dashboard.html_bgs import HtmlBgsMixin
-from voidcompass.dashboard.html_trading import HtmlTradingMixin
-from voidcompass.dashboard.html_mining import HtmlMiningMixin
-from voidcompass.dashboard.html_rhino import HtmlRhinoMixin
-from voidcompass.dashboard.html_materials import HtmlMaterialsMixin
 from voidcompass.dashboard.html_planetary import HtmlPlanetaryMixin
 
 
@@ -134,10 +129,60 @@ def dashboard_modules(config):
 
 
 _HTML_WORKSPACE_PAGES = {
-    "planet-materials", "explore", "profile", "chronicle", "mission", "ground", "mining", "rhino",
-    "powerplay", "carrier", "achievements", "settings",
-    "colonisation", "bgs", "trading", "watcher", "postcards", "screenshots", "capsules", "constellation",
-    "wrapped", "games", "system-map", "materials", "ship-builder",
+    "planet-materials", "explore", "profile", "chronicle", "ground",
+    "carrier", "achievements", "settings",
+    "watcher",
+    "system-map",
+} | _feature_catalog.pages()  # 5.8.7: and the features' own pages
+
+
+# What Settings' save takes, and as what (5.8.7: plugins' vc.config.set goes through it too).
+SETTINGS_FIELDS = {
+    "journal_path": str, "screenshots_path": str, "home_system": str,
+    "screenshots_enabled": bool, "ui_scale_percent": int,
+    "ui_text_scale_percent": int, "ui_text_min_px": int, "overlay_text_scale_percent": int,
+    "reduced_motion_enabled": bool,
+    "overlay_hotkeys_enabled": bool,
+    "controller_hotkeys_enabled": bool, "elite_game_folder": str,
+    "watcher_listen_enabled": bool, "watcher_listen_mic": str, "watcher_listen_mode": str,
+    "watcher_listen_model": str,
+    "watcher_ship_enabled": bool, "watcher_ship_macros": dict, "watcher_ship_commands": dict,
+    "edsm_cmdr_name": str,
+    "edsm_api_key": str, "edsm_upload_enabled": bool,
+    "inara_cmdr_name": str, "inara_api_key": str, "inara_upload_enabled": bool,
+    "raven_api_key": str, "raven_sync_enabled": bool,
+    "raven_share_ship_cargo": bool, "bgs_online_enabled": bool, "trading_online_enabled": bool,
+    "orders_enabled": bool, "orders_frequency": str, "orders_campaigns": bool, "start_page": str,
+    "target_remarks": str, "crew_warnings": bool, "pad_location": bool, "mining_recap": bool,
+    "canonn_reports": bool, "leave_behind_cr": int, "rhino_commodities_hidden": str,
+    "orders_kind_exobiology": bool, "orders_kind_exploration": bool, "orders_kind_travel": bool, "orders_kind_trade": bool, "orders_kind_colonisation": bool, "orders_kind_powerplay": bool,
+    "orders_watcher": bool, "orders_copy_target": bool, "orders_open_map": bool,
+    "eddn_market_upload_enabled": bool,
+    "carrier_discord_webhook_url": str,
+    "runtime_trace_enabled": bool, "crash_reporting_enabled": bool,
+    "recovery_safe_mode_enabled": bool,
+    "edsm_backfill_on_cache_rebuild": bool,
+    "automatic_profile_backups_enabled": bool,
+    "galnet_enabled": bool,
+    "galnet_auto_rotate_enabled": bool,
+    "galnet_rotation_seconds": int,
+    "galnet_refresh_minutes": int,
+    "low_fuel_threshold_pct": float,
+    "expedition_risk_cr": int,
+    "expedition_gec_enabled": bool,
+    "expedition_poi_range_ly": int,
+    "auto_copy_waypoint": bool,
+    "achievements_enabled": bool,
+    "achievement_notifications_enabled": bool,
+    "adaptive_command_enabled": bool,
+    "api_enabled": bool, "api_port": int,
+    "api_allow_lan": bool, "api_allow_control": bool,
+    "stream_chat_enabled": bool, "stream_chat_channel": str, "stream_chat_voice": bool,
+    "stream_chat_welcomes": bool, "stream_chat_naming": bool,
+    "stream_chat_where": str, "stream_chat_cooldown_s": int, "stream_chat_game_gap_min": int,
+    "stream_chat_blocked": str,
+    "materials_wanted_toast": bool, "materials_ready_toast": bool, "materials_hide_unused": bool,
+    "materials_locker_sort": str, "materials_roll": int,
 }
 
 
@@ -243,14 +288,28 @@ def _hotkey_group(action, attr):
         return "music"
     return HOTKEY_GROUP_OF.get(action, "controls")
 
-class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOverlayStudioMixin, HtmlMusicMixin, HtmlColonisationMixin, HtmlBgsMixin, HtmlTradingMixin, HtmlMiningMixin, HtmlRhinoMixin, HtmlPlanetaryMixin, HtmlMaterialsMixin):
+def _home_view(config):
+    """Settings' home when there's no Home feature (decks made in tests)."""
+    from voidcompass.core import home_anchor
+    anchor = home_anchor.home(config)
+    asked = str(config.get("home_system") or "").strip()
+    return {"name": anchor["name"], "asked": asked, "custom": anchor["custom"],
+            "status": "found" if anchor["custom"] else ("unknown" if asked else "sol"),
+            "pos": [round(value, 2) for value in anchor["pos"]]}
+
+
+class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOverlayStudioMixin, HtmlPlanetaryMixin):
     """Publish exploration state and accept private dashboard commands."""
+
+    features = NO_FEATURES
 
     def start_html_dashboard_bridge(self):
         runtime = getattr(self.root, "_voidcompass_html_dashboard_runtime", None)
         if runtime is None:
             return False
-        self._attach_music_library(runtime)
+        music, server = self.features.get("music"), getattr(runtime, "server", None)
+        if music is not None and server is not None:
+            server.music = music.library()
         attach_album = getattr(self, "_attach_postcard_album", None)
         if callable(attach_album):
             attach_album(runtime)
@@ -936,7 +995,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         first = records.get("first")
         heartbeat_model = getattr(heartbeat, "_html_render_model", None)
         heartbeat_model = heartbeat_model if isinstance(heartbeat_model, dict) else {}
-        orders = getattr(self, "_orders_snapshot", None)
+        orders = getattr(self.features.get("orders"), "_orders_snapshot", None)
         return {
             # Crew Orders (5.7.7): the companion page's ORDERS tab.
             "orders": orders() if callable(orders) else {"enabled": False},
@@ -947,6 +1006,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "companion_generation": getattr(self, "_companion_generation", 0),
             "enabled": heartbeat is not None,
             "nature": "officer" if companions.identity(self.config) != "watcher" else watcher_mind.personality(self.config),
+            # The Watcher's own nature, whoever is on watch (5.8.7: Void Wrapped, a plugin, tells the year in its voice).
+            "personality": watcher_mind.personality(self.config),
             "frequency": watcher_mind.frequency(getattr(mind, "config", self.config)),
             "eye": _text(self.config.get("heartbeat_eye_color") or "theme", 10),
             # The orb here keeps to the Watcher's Frame rate too (5.5.7).
@@ -976,12 +1037,10 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "log": log,
             "hotkey": _text(self.config.get("overlay_hotkey_watcher_poke"), 40),
             # Its long story and the echoes heard (5.5.3.5).
-            "lore": self._prologue_lore(_companion_lore_page(self.config, memory, sessions, hours))
-            if hasattr(self, "_prologue_lore") else _companion_lore_page(self.config, memory, sessions, hours),
-            # 5.8.6.1: Nova's Prologue on the BRIDGE while it's under way, and who isn't aboard yet.
-            "prologue": self._prologue_page() if hasattr(self, "_prologue_page") else None,
+            "lore": self.features.pipe("companion.lore", _companion_lore_page(self.config, memory, sessions, hours)),
+            # 5.8.6.1: who isn't aboard yet; the features add theirs (Nova's Prologue on the BRIDGE).
             "locked_companions": sorted(companions.LOCKED),
-            "locked_voice": self._prologue_locked_view() if hasattr(self, "_prologue_locked_view") else {},
+            **self.features.merge("companion.page"),
             # 5.8.6: Nova's Scientific Knowledge Library, only once her story has opened it.
             "library": mind.library_page() if callable(getattr(mind, "library_page", None)) else None,
             # 5.7.4: how each of the crew came aboard, from each one's memory.
@@ -1041,13 +1100,15 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         arcs = []
         for member in crew_lore.CREW:
             page = crew_lore.arc_page(member, snapshot["memories"].get(member) or {}, flown)
-            page.update(role=companions.PROFILES[member]["role"], flown=member in flown)
+            page.update(role=(companions.PROFILES.get(member) or {}).get("role", "Crew"), flown=member in flown)
             arcs.append(page)
         from voidcompass.overlays import crew_story
         told, total = sum(arc["told"] for arc in arcs), sum(arc["total"] for arc in arcs)
+        # 5.8.7: The Night Watch waits on the crew's own accounts, never a plugin companion's.
+        core_told, core_total = crew_lore.core_told(snapshot["memories"].values())
         return {"title": "Coming Aboard", "arcs": arcs, "told": told, "total": total, "flown": len(flown),
                 # 5.7.6: the crew's own story, once every account is told.
-                "ensemble": crew_story.page(snapshot.get("story") or (), bool(total) and told >= total)}
+                "ensemble": crew_story.page(snapshot.get("story") or (), bool(core_total) and core_told >= core_total)}
 
     def _companion_deeper(self, mind):
         """Aster, Axiom and Meridian (5.7.4): their own readings of you, their
@@ -1102,9 +1163,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         mind = self._watcher_mind()
         memory = mind.memory
         label = companions.name(self.config)
-        lore = _companion_lore_page(self.config, memory, int(memory.get("sessions") or 0), float(memory.get("hours") or 0))
-        if hasattr(self, "_prologue_lore"):
-            lore = self._prologue_lore(lore)
+        lore = self.features.pipe("companion.lore", _companion_lore_page(
+            self.config, memory, int(memory.get("sessions") or 0), float(memory.get("hours") or 0)))
         deeper = self._html_watcher_deeper(mind)
         esc = html_module.escape
         parts = [f"<h1>{esc(label)}</h1><p class='sub'>{esc(str(self.config.get('active_commander_name') or ''))} · "
@@ -1178,24 +1238,29 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         if codex.get("system") and codex.get("system") == getattr(self, "current_sys", None):
             facts["codex_new"] = {"body": codex.get("body")}
         try:
-            step = trade_route.next_step(getattr(self, "trading_route", None))
+            step = trade_route.next_step(getattr(self.features.get("trading"), "route", None))
             if step:
                 facts["trade"] = step
         except Exception:
             pass
         try:
-            colony = self._colony_overlay_model() if getattr(self, "colony", None) is not None else None
+            feature = self.features.get("colonisation")
+            colony = feature.overlay_model() if feature is not None and feature.colony is not None else None
             if colony and not colony.get("complete"):
                 facts["colony"] = {"header": colony.get("header"), "remaining": colony.get("remaining"),
                                    "trips": colony.get("trips"), "at_site": colony.get("at_site")}
         except Exception:
             pass
         try:
-            order = self._orders_field_cue() if hasattr(self, "_orders_field_cue") else None
+            order = self.features.of("orders")._orders_field_cue() if callable(getattr(self.features.get("orders"), "_orders_field_cue", None)) else None
             if order:
                 facts["order"] = order
         except Exception:
             pass
+        # 5.8.7: plugins' cues (vc.cues.add).
+        plugins = self.features.get("plugins") if hasattr(self, "features") else None
+        if plugins is not None and hasattr(plugins, "cues"):
+            facts["plugin_cues"] = plugins.cues()
         return facts
 
     def _html_dashboard_priorities(self, intelligence, route, survey, cues=()):
@@ -1761,71 +1826,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         }
 
 
-    def _html_mission_workspace(self):
-        # 5.6.1: Mission Control is the Expeditions page (dashboard_expedition_mixin).
-        if hasattr(self, "_html_expedition_workspace"):
-            return self._html_expedition_workspace()
-        manager = getattr(self, "expedition_manager", None)
-        expeditions = []
-        active_id = ""
-        if manager is not None:
-            try:
-                active = manager.active() or {}
-                active_id = _text(active.get("id"), 40)
-                expeditions = manager.expeditions()
-            except Exception:
-                expeditions = []
-        rendered = []
-        for row in expeditions[:80]:
-            if not isinstance(row, dict):
-                continue
-            stats = row.get("stats") or {}
-            objectives = []
-            for objective in row.get("objectives") or []:
-                if not isinstance(objective, dict):
-                    continue
-                objectives.append({
-                    "id": _text(objective.get("id"), 50),
-                    "title": _text(objective.get("title") or objective.get("name") or objective.get("kind"), 180),
-                    "detail": _text(objective.get("detail") or objective.get("description"), 260),
-                    "complete": str(objective.get("status") or "").casefold() == "complete",
-                    "kind": _text(objective.get("kind"), 40),
-                })
-            rendered.append({
-                "id": _text(row.get("id"), 40),
-                "name": _text(row.get("name") or "Expedition", 140),
-                "description": _text(row.get("description"), 400),
-                "status": _text(row.get("status") or "paused", 30),
-                "started": _text(row.get("started"), 40),
-                "destination": _text(row.get("destination"), 140),
-                "return_system": _text(row.get("return_system"), 140),
-                "objectives": objectives,
-                "stats": {
-                    "jumps": _integer(stats.get("jumps")),
-                    "distance": round(_number(stats.get("distance_ly"), 0) or 0, 1),
-                    "systems": len(stats.get("systems") or []),
-                    "fss": _integer(stats.get("fss_scans")),
-                    "dss": _integer(stats.get("dss_maps")),
-                    "bio": _integer(stats.get("bio_analyses")),
-                    "codex": _integer(stats.get("codex")),
-                },
-            })
-        waypoint_manager = getattr(self, "waypoint_manager", None)
-        return {
-            "active_id": active_id,
-            "expeditions": rendered,
-            "route": [_text(item, 140) for item in (getattr(self, "route_list", None) or [])[:160]],
-            "waypoints": [
-                {
-                    "name": _text(row.get("name"), 140),
-                    "visited": bool(row.get("visited")),
-                    "notes": _text(row.get("note") or row.get("notes"), 240),
-                }
-                for row in (getattr(waypoint_manager, "waypoints", None) or [])[:160]
-                if isinstance(row, dict)
-            ],
-        }
-
     def _html_ground_workspace(self):
         try:
             target_configured = bool(self._ground_target_configured())
@@ -1929,273 +1929,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 ],
             },
         }
-
-    def _html_mining_store(self):
-        path = os.path.abspath(self.config.get("mining_db_file") or "mining_data.db")
-        store = getattr(self, "_html_mining_data_store", None)
-        if store is None or os.path.abspath(store.db_path) != path:
-            store = MiningDataStore(path)
-            self._html_mining_data_store = store
-        return store
-
-    def _record_mining_ring_signal(self, raw):
-        """Persist a journal-confirmed ring hotspot in the active profile."""
-        raw = raw if isinstance(raw, dict) else {}
-        body = _text(raw.get("BodyName"), 180)
-        if "ring" not in body.casefold():
-            return False
-        signals = [row for row in raw.get("Signals") or [] if isinstance(row, dict)]
-        if not signals:
-            return False
-        coords = getattr(self, "current_coords", None) or ()
-        if not isinstance(coords, (list, tuple)):
-            coords = ()
-        changed = False
-        store = self._html_mining_store()
-        for signal in signals:
-            material = normalize_material_name(
-                signal.get("Type_Localised") or signal.get("Type")
-            )
-            if not material or material.casefold() in {"biological", "geological", "human"}:
-                continue
-            store.upsert_hotspot({
-                "system_name": getattr(self, "current_sys", None),
-                "body_name": body, "material_name": material,
-                "hotspot_count": _integer(signal.get("Count")),
-                "x_coord": coords[0] if len(coords) >= 3 else None,
-                "y_coord": coords[1] if len(coords) >= 3 else None,
-                "z_coord": coords[2] if len(coords) >= 3 else None,
-                "data_source": "Commander DSS",
-                "scan_date": raw.get("timestamp"),
-            })
-            changed = True
-        return changed
-
-    @staticmethod
-    def _html_mining_missions(companion):
-        missions = (companion or {}).get("missions") or {}
-        rows = missions.values() if isinstance(missions, dict) else missions
-        mining_names = {name.casefold() for name in MINING_MATERIALS}
-        result = []
-        for mission in rows or []:
-            if not isinstance(mission, dict):
-                continue
-            internal = str(mission.get("internal_name") or mission.get("name") or "")
-            commodity = _text(
-                mission.get("commodity") or mission.get("commodity_symbol"), 100,
-            )
-            if "mining" not in internal.casefold() and commodity.casefold() not in mining_names:
-                continue
-            required = _integer(mission.get("to_deliver") or mission.get("count"))
-            delivered = _integer(mission.get("delivered"))
-            result.append({
-                "commodity": commodity or "Mining commodity",
-                "required": required, "delivered": delivered,
-                "remaining": max(0, required - delivered),
-                "destination": _text(
-                    mission.get("destination_station") or mission.get("destination_system"), 160,
-                ),
-                "expiry": mission.get("expiry"),
-            })
-        return result[:20]
-
-    def _html_mining_workspace(self):
-        engine = getattr(self, "specialist_engine", None)
-        try:
-            snapshot = engine.mining_snapshot() if engine is not None else {}
-        except Exception:
-            snapshot = {}
-        session = snapshot.get("session") or {}
-        plan = snapshot.get("plan") or {}
-        readiness = snapshot.get("readiness") or {}
-        current = session.get("current_prospect") or {}
-        tool = self._html_profile_transient(
-            "_html_mining_tool_state",
-            {
-                "ring_status": "ready", "ring_detail": "Search commander and Spansh ring intelligence.",
-                "ring_results": [], "buyer_status": "ready",
-                "buyer_detail": "Find a market for the planned mining haul.",
-                "buyer_results": [],
-            },
-        )
-        try:
-            bookmarks = self._html_mining_store().list_bookmarks()
-        except Exception:
-            bookmarks = []
-        companion = getattr(self, "companion_state", None) or {}
-        return {
-            "active": bool(snapshot.get("active")),
-            "system": _text(getattr(self, "current_sys", None), 140),
-            "materials": sorted(MINING_MATERIALS),
-            "plan": {
-                "target": _text(plan.get("target_material"), 100),
-                "minimum": _number(plan.get("minimum_percent"), 20),
-                "cargo_goal": _integer(plan.get("cargo_goal_t")),
-                "method": _text(plan.get("method") or "auto", 30),
-            },
-            "readiness": {
-                "ready": bool(readiness.get("ready")),
-                "method": _text(readiness.get("method") or "auto", 30),
-                "ship": _text(readiness.get("ship"), 100),
-                "cargo_capacity": _integer(readiness.get("cargo_capacity")),
-                "limpets": _integer(readiness.get("limpets")),
-                "missing": [_text(row, 100) for row in readiness.get("missing") or []],
-                "equipment": dict(readiness.get("equipment") or {}),
-                "dss_recommended": bool(readiness.get("dss_recommended")),
-                "surface_vehicle": bool(readiness.get("surface_vehicle")),
-            },
-            "session": {
-                "mode": _text(session.get("mode") or "asteroid", 30),
-                "vehicle": _text(session.get("vehicle"), 100),
-                "vehicle_id": session.get("vehicle_id"),
-                "cargo_capacity": _integer(session.get("cargo_capacity")),
-                "started": session.get("started_ts"),
-                "duration": _integer(session.get("duration_s")),
-                "prospected": _integer(session.get("asteroids_prospected")),
-                "cracked": _integer(session.get("asteroids_cracked")),
-                "refined_t": _integer(session.get("refined_t")),
-                "processing_events": _integer(session.get("processing_events")),
-                "cargo_current_t": _integer(session.get("cargo_current_t")),
-                "cargo_removed_t": _integer(session.get("cargo_removed_t")),
-                "tons_per_hour": _number(session.get("tons_per_hour")),
-                "tons_per_asteroid": _number(session.get("tons_per_asteroid")),
-                "asteroids_per_hour": _number(session.get("asteroids_per_hour")),
-                "revenue": _number(session.get("attributed_revenue_cr")),
-                "net": _number(session.get("net_after_limpet_cash_cr")),
-                "revenue_per_hour": _number(session.get("revenue_per_hour_cr")),
-                "hit_rate": _number(session.get("target_hit_rate")),
-                "qualified_rate": _number(session.get("qualified_rate")),
-                "target_average": _number(session.get("target_average_pct")),
-                "target_best": _number(session.get("target_best_pct"), 0),
-                "cargo_goal": _integer(session.get("cargo_goal_t")),
-                "cargo_goal_remaining": _integer(session.get("cargo_goal_remaining_t")),
-                "cargo_goal_percent": _number(session.get("cargo_goal_percent")),
-                "goal_minutes": _integer(session.get("estimated_goal_minutes")),
-                "limpets": session.get("limpets") or {},
-                "current": {
-                    "decision": _text(current.get("decision") or "AWAITING", 30),
-                    "target": _text(current.get("target"), 100),
-                    "target_percent": _number(current.get("target_pct"), 0),
-                    "content": _text(current.get("content"), 100),
-                    "remaining": _number(current.get("remaining")),
-                    "motherlode": _text(current.get("motherlode"), 100),
-                    "refined_since_prospect": _integer(current.get("refined_since_prospect")),
-                    "materials": [
-                        {"name": _text(row.get("name"), 100), "percent": _number(row.get("percent"), 0)}
-                        for row in current.get("materials") or [] if isinstance(row, dict)
-                    ],
-                },
-                "prospects": [
-                    {
-                        "decision": _text(row.get("decision"), 30),
-                        "target": _text(row.get("target"), 100),
-                        "target_percent": _number(row.get("target_pct"), 0),
-                        "motherlode": _text(row.get("motherlode"), 100),
-                        "refined": _integer(row.get("refined_since_prospect")),
-                        "timestamp": row.get("timestamp"),
-                    }
-                    for row in reversed((session.get("prospect_log") or [])[-20:])
-                    if isinstance(row, dict)
-                ],
-                "materials": [
-                    {
-                        "name": _text(row.get("name") or row.get("symbol"), 100),
-                        "sightings": _integer(row.get("sightings")),
-                        "best": _number(row.get("best_pct"), 0),
-                        "average": _number(row.get("average_pct"), 0),
-                    }
-                    for row in (session.get("prospected_materials") or [])[:80]
-                ],
-                "yield": [
-                    {
-                        "name": _text(row.get("name") or row.get("symbol"), 100),
-                        "count": _integer(row.get("count")),
-                        "cargo_delta": _integer(row.get("cargo_delta")),
-                        "sold": _integer(row.get("sold_t")),
-                    }
-                    for row in (session.get("cargo_yield") or [])[:80]
-                ],
-            },
-            "history": [
-                {
-                    "started": row.get("started_ts"),
-                    "ended": row.get("ended_ts"),
-                    "system": _text(row.get("system"), 140),
-                    "refined": _integer(row.get("refined_t")),
-                    "prospected": _integer(row.get("asteroids_prospected")),
-                    "revenue": _number(row.get("attributed_revenue_cr")),
-                    "duration": _integer(row.get("duration_s")),
-                    "tons_per_hour": _number(row.get("tons_per_hour")),
-                    "hit_rate": _number(row.get("target_hit_rate")),
-                    "qualified_rate": _number(row.get("qualified_rate")),
-                    "target_best": _number(row.get("target_best_pct"), 0),
-                    "target": _text((row.get("plan") or {}).get("target_material"), 100),
-                }
-                for row in (snapshot.get("history") or [])[:80] if isinstance(row, dict)
-            ],
-            "ring_scans": [
-                {
-                    "system": _text(row.get("system"), 140),
-                    "body": _text(row.get("body"), 180),
-                    "timestamp": row.get("timestamp"),
-                    "signals": [
-                        {"name": _text(signal.get("name"), 100), "count": _integer(signal.get("count"))}
-                        for signal in row.get("signals") or [] if isinstance(signal, dict)
-                    ],
-                }
-                for row in (snapshot.get("ring_scans") or [])[:30] if isinstance(row, dict)
-            ],
-            "surface_scans": [
-                {
-                    "system": _text(row.get("system"), 140),
-                    "body": _text(row.get("body"), 180),
-                    "body_id": row.get("body_id"),
-                    "timestamp": row.get("timestamp"),
-                    "mining_locations": _integer(row.get("mining_locations")),
-                    "signals": [
-                        {"name": _text(signal.get("name"), 100), "count": _integer(signal.get("count"))}
-                        for signal in row.get("signals") or [] if isinstance(signal, dict)
-                    ],
-                }
-                for row in (snapshot.get("surface_scans") or [])[:30] if isinstance(row, dict)
-            ],
-            "bookmarks": [
-                {
-                    "id": _integer(row.get("id")), "system": _text(row.get("system_name"), 140),
-                    "body": _text(row.get("body_name"), 180),
-                    "material": _text(row.get("material_name"), 100),
-                    "notes": _text(row.get("notes"), 500), "created": row.get("created_at"),
-                }
-                for row in bookmarks[:100] if isinstance(row, dict)
-            ],
-            "missions": self._html_mining_missions(companion),
-            # 5.5.12: everything the rebuilt page shows around the run.
-            **self._mining_extras(),
-            "tools": {
-                "ring_status": _text(tool.get("ring_status") or "ready", 30),
-                "ring_detail": _text(tool.get("ring_detail"), 500),
-                "ring_results": list(tool.get("ring_results") or [])[:250],
-                "buyer_status": _text(tool.get("buyer_status") or "ready", 30),
-                "buyer_detail": _text(tool.get("buyer_detail"), 500),
-                "buyer_results": list(tool.get("buyer_results") or [])[:250],
-            },
-        }
-
-    def _html_powerplay_workspace(self):
-        companion = getattr(self, "companion_state", None) or {}
-        return powerplay_operations.build_workspace(
-            companion.get("powerplay") or {},
-            session_started=getattr(self, "session_start_ts", None),
-        )
-
-    def _refresh_powerplay_overlay(self):
-        overlay = getattr(self, "powerplay_hud", None)
-        if overlay is None:
-            return
-        try:
-            overlay.update(self._html_powerplay_workspace())
-        except Exception as exc:
-            logging.warning("Powerplay overlay refresh failed: %s", exc)
 
     def _html_carrier_workspace(self):
         tracker = getattr(self, "carrier_tracker", None)
@@ -2589,14 +2322,14 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             # 5.7.3: talking to the Watcher by voice, and the ship commands it can press.
             "voice": self._html_settings_voice(),
             # Your home system (5.5.4): the one in use and how its lookup went.
-            "home": self._home_settings(),
+            "home": self.features.of("home")._home_settings() or _home_view(self.config),
             # Inara (5.5.4): what it has sent this session.
             "inara": dict(getattr(getattr(self, "inara", None), "stats", {}) or {},
                           pending=getattr(self, "inara", None).pending() if getattr(self, "inara", None) else 0),
             "galnet": self._html_dashboard_galnet(),
             # The local API (5.5.7): listening where, or why not.
             "api": self._api_state(),
-            "stream": self._stream_chat_settings() if hasattr(self, "_stream_chat_settings") else {},
+            "stream": self.features.of("stream_chat")._stream_chat_settings() if callable(getattr(self.features.get("stream_chat"), "_stream_chat_settings", None)) else {},
             "profile": {
                 "key": profile,
                 "name": _text(self.config.get("active_commander_name") or "Unknown Commander", 120),
@@ -2696,8 +2429,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 pass
         if "ui_scale_percent" in changed:
             apply_ui_scale(self.root, self.config.get("ui_scale_percent", 100))
-        if "home_system" in changed:
-            self._home_resolve()
         if changed & {"inara_api_key", "inara_cmdr_name", "inara_upload_enabled"}:
             inara = getattr(self, "inara", None)
             if inara is not None:
@@ -2718,9 +2449,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             self._watcher_listen_model_changed()
         elif "watcher_listen_enabled" in changed and callable(getattr(self, "_watcher_listen_switched", None)):
             self._watcher_listen_switched()
-        if changed & {"galnet_enabled", "galnet_refresh_minutes"}:
-            self._restart_galnet_feed_schedule(delay_ms=250)
-            self._update_galnet_ticker()
         if "achievements_enabled" in changed:
             engine = getattr(self, "achievement_engine", None)
             if engine is not None:
@@ -2733,8 +2461,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             self.update_hud()
         if changed & {"api_enabled", "api_port", "api_allow_lan", "api_allow_control"}:
             self._api_sync()
-        if any(key.startswith("stream_chat_") for key in changed) and hasattr(self, "_stream_chat_sync"):
-            self._stream_chat_sync()
+        if any(key.startswith("stream_chat_") for key in changed) and callable(getattr(self.features.get("stream_chat"), "_stream_chat_sync", None)):
+            self.features.of("stream_chat")._stream_chat_sync()
         self._html_settings_paths_cache = None
 
     def _planet_materials_store(self):
@@ -2861,37 +2589,16 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "explore": lambda: {**self._html_explore_workspace(intelligence), "archive": self._html_analytics_workspace()},
             "profile": self._html_profile_workspace,
             "chronicle": lambda: {"history": True},
-            "mission": self._html_mission_workspace,
             "ground": self._html_ground_workspace,
-            "mining": self._html_mining_workspace,
             # The Rhino page: surface mining round one big map.
-            "rhino": self._html_rhino_workspace,
             # The Materials page (5.8.4): on-foot and ship engineering.
-            "materials": self._html_materials_workspace,
             # The Ship Builder page (5.8.5): its own page, on the Materials page's ship data.
-            "ship-builder": self._html_ship_builder_workspace,
-            "powerplay": self._html_powerplay_workspace,
             "carrier": self._html_carrier_workspace,
             "achievements": self._html_achievements_workspace,
             "settings": self._html_settings_workspace,
-            "colonisation": self._html_colonisation_workspace,
-            "bgs": self._html_bgs_workspace,
-            "trading": self._html_trading_workspace,
             "watcher": self._html_watcher_workspace,
-            # The postcard album (5.5.3.7, dashboard_keepsakes_mixin).
-            "postcards": getattr(self, "_html_postcards_workspace", None),
-            # The screenshot album (5.5.3.7, dashboard_keepsakes_mixin).
-            "screenshots": getattr(self, "_html_screenshots_workspace", None),
-            # Time capsules and On this day (5.5.3.7, dashboard_capsules_mixin).
-            "capsules": getattr(self, "_html_capsules_workspace", None),
-            # Your constellation (5.5.3.7, dashboard_capsules_mixin).
-            "constellation": getattr(self, "_html_constellation_workspace", None),
-            # Void Wrapped (5.5.10, dashboard_journey_mixin).
-            "wrapped": getattr(self, "_html_wrapped_workspace", None),
-            # Games (5.6.3, dashboard_games_mixin).
-            "games": getattr(self, "_html_games_workspace", None),
         }
-        builder = builders.get(page)
+        builder = builders.get(page) or self.features.workspace_builder(page)
         if builder is None:
             return {"page": page, "ready": False}
         try:
@@ -2917,52 +2624,9 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
 
 
     def _html_dashboard_galnet(self):
-        service = getattr(self, "galnet_feed", None)
-        if service is None:
-            return {
-                "enabled": bool(self.config.get("galnet_enabled", True)),
-                "auto_rotate": bool(self.config.get("galnet_auto_rotate_enabled", True)),
-                "rotation_seconds": max(4, min(60, _integer(self.config.get("galnet_rotation_seconds"), 7))),
-                "refresh_minutes": max(5, min(240, _integer(self.config.get("galnet_refresh_minutes"), 30))),
-                "status": "waiting", "detail": "Awaiting Galnet relay",
-                "busy": False, "source": "Frontier Galnet",
-                "updated_at": "", "articles": [],
-            }
-        try:
-            snapshot = service.snapshot()
-        except Exception:
-            return {
-                "enabled": bool(self.config.get("galnet_enabled", True)),
-                "auto_rotate": bool(self.config.get("galnet_auto_rotate_enabled", True)),
-                "rotation_seconds": max(4, min(60, _integer(self.config.get("galnet_rotation_seconds"), 7))),
-                "refresh_minutes": max(5, min(240, _integer(self.config.get("galnet_refresh_minutes"), 30))),
-                "status": "error", "detail": "Galnet relay unavailable",
-                "busy": False, "source": "Frontier Galnet",
-                "updated_at": "", "articles": [],
-            }
-        articles = []
-        for row in (snapshot.get("articles") or [])[:16]:
-            if not isinstance(row, dict):
-                continue
-            articles.append({
-                "id": _text(row.get("id"), 300),
-                "title": _text(row.get("title"), 300),
-                "body": _text(row.get("body"), 20_000),
-                "published": _text(row.get("published"), 80),
-                "stamp": _text(row.get("stamp"), 40),
-            })
-        return {
-            "enabled": bool(self.config.get("galnet_enabled", True)),
-            "auto_rotate": bool(self.config.get("galnet_auto_rotate_enabled", True)),
-            "rotation_seconds": max(4, min(60, _integer(self.config.get("galnet_rotation_seconds"), 7))),
-            "refresh_minutes": max(5, min(240, _integer(self.config.get("galnet_refresh_minutes"), 30))),
-            "status": _text(snapshot.get("status") or "waiting", 30).casefold(),
-            "detail": _text(snapshot.get("detail") or "Awaiting Galnet relay", 180),
-            "busy": bool(snapshot.get("busy")),
-            "source": "Frontier Galnet",
-            "updated_at": _text(snapshot.get("updated_at"), 80),
-            "articles": articles,
-        }
+        """Galnet for the deck's pages (the Galnet feature's snapshot, or an empty relay)."""
+        galnet = self.features.get("galnet")
+        return galnet.snapshot() if galnet is not None else galnet_snapshot(None, self.config)
 
     def _html_release_installer(self, release_update):
         """What the update dialog can offer: install in place (packaged app,
@@ -3130,7 +2794,9 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             # The status tiles across every page (5.7.8).
             "tiles": self._status_tiles() if hasattr(self, "_status_tiles") else {},
             # The Dashboard as the whole ship: panels in the order what you're doing wants (5.7.8).
-            "activity": self._html_dashboard_activity() if hasattr(self, "_html_dashboard_activity") else {},
+            "activity": self.features.of("bridge").activity() or {},
+            # 5.8.7: the plugins on, their hidden hosts and pages.
+            "plugins": self.features.of("plugins").deck_state() or {"rev": 0, "port": 0, "plugins": []},
             # The Route page refreshes when Plot Route's state moves on (5.7.8).
             "survey_rev": int((self._survey() or {}).get("rev") or 0) if hasattr(self, "_survey") else 0,
             "survey": survey,
@@ -3154,7 +2820,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "galnet": self._html_dashboard_galnet(),
             # The player runs behind every page, so its state is always here;
             # the library itself is fetched from /api/music/library on change.
-            "music": self._html_music_snapshot(),
+            "music": self.features.get("music").snapshot() if self.features.get("music") is not None else {},
             "dashboard_layout": {
                 "module_order": module_order,
                 "hidden_modules": hidden_modules,
@@ -3247,6 +2913,11 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         # 5.7.7: Crew Orders is the companion page's ORDERS tab, not a page of its
         # own, but its buttons still send commands as "orders".
         # 5.8.6: Settings › Helm's buttons send theirs as "helm".
+        # 5.8.7: a feature of its own answers its own buttons.
+        if self.features.handles(page) and operation != "copy":
+            result = self.features.command(page, operation, payload)
+            self._schedule_html_dashboard_publish(immediate=True)
+            return result
         if page not in _HTML_WORKSPACE_PAGES and page not in ("orders", "helm"):
             return False
         changed = False
@@ -3254,53 +2925,9 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         if operation == "copy":
             return self._html_copy_text(_text(payload.get("text"), 20000))
 
-        if page == "colonisation":
-            result = self._handle_colonisation_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
-
-        if page == "orders":
-            result = self._orders_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
-
-        if page == "bgs":
-            result = self._handle_bgs_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
-
-        if page == "trading":
-            result = self._handle_trading_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
-
-        if page == "constellation":
-            return self._handle_constellation_command(operation, payload)
-
-        if page == "games":
-            return self._handle_games_command(operation, payload)
-
-        if page == "wrapped":
-            return self._handle_wrapped_command(operation, payload)
-
         if page == "flight_log":
             return self._handle_flight_log_command(operation, payload)
 
-
-        if page == "capsules":
-            result = self._handle_capsules_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
-
-        if page == "screenshots":
-            result = self._handle_screenshots_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
-
-        if page == "postcards":
-            result = self._handle_postcards_command(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return result
 
         if page == "watcher":
             handled = self._handle_watcher_settings_command(operation, payload)
@@ -3424,45 +3051,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 return self._recorder_open(_text(payload.get("id"), 40))
             return False
 
-        elif page == "mission":
-            manager = getattr(self, "expedition_manager", None)
-            if manager is None:
-                return False
-            handled = self._handle_expedition_command(operation, payload) if hasattr(self, "_handle_expedition_command") else None
-            if handled is not None:
-                self._schedule_html_dashboard_publish(immediate=True)
-                return bool(handled)
-            expedition_id = _text(payload.get("expedition_id"), 50)
-            if operation == "create":
-                created = manager.create(
-                    _text(payload.get("name"), 100),
-                    description=_text(payload.get("description"), 1000),
-                    start_system=_text(payload.get("start_system") or getattr(self, "current_sys", ""), 120),
-                    destination=_text(payload.get("destination"), 120),
-                    return_system=_text(payload.get("return_system"), 120),
-                )
-                changed = bool(created)
-            elif operation == "status":
-                changed = manager.set_status(expedition_id, payload.get("status"))
-            elif operation == "delete":
-                changed = bool(payload.get("confirmed") and manager.delete(expedition_id))
-            elif operation == "add_objective":
-                changed = bool(manager.add_objective(
-                    expedition_id,
-                    _text(payload.get("kind") or "manual", 50),
-                    target=_text(payload.get("target"), 200),
-                    system=_text(payload.get("system"), 120),
-                    body=_text(payload.get("body"), 160),
-                    count=max(1, _integer(payload.get("count"), 1)),
-                    notes=_text(payload.get("notes"), 1000),
-                ))
-            elif operation == "toggle_objective":
-                changed = manager.toggle_objective(expedition_id, _text(payload.get("objective_id"), 50))
-            elif operation == "remove_objective":
-                changed = bool(payload.get("confirmed") and manager.remove_objective(
-                    expedition_id, _text(payload.get("objective_id"), 50),
-                ))
-
         elif page == "ground":
             if operation == "set":
                 lat = _number(payload.get("lat"))
@@ -3529,267 +3117,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             done = self._html_helm_operation(operation, payload)
             self._schedule_html_dashboard_publish(immediate=True)
             return done
-        elif page in ("materials", "ship-builder"):
-            done = self._html_materials_operation(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return done
-        elif page == "rhino":
-            done = self._html_rhino_operation(operation, payload)
-            self._schedule_html_dashboard_publish(immediate=True)
-            return done
-        elif page == "mining":
-            handled = self._html_mining_operation(operation, payload)
-            if handled is not None:
-                return handled
-            engine = getattr(self, "specialist_engine", None)
-            if engine is None:
-                return False
-            if operation == "save_plan":
-                engine.configure_mining(
-                    _text(payload.get("target"), 100),
-                    _number(payload.get("minimum"), 20),
-                    _integer(payload.get("cargo_goal")),
-                    _text(payload.get("method") or "auto", 30),
-                )
-                changed = True
-            elif operation == "start_run":
-                changed = engine.start_mining({
-                    "system": getattr(self, "current_sys", None),
-                    "body": getattr(self, "current_body_name", None),
-                })
-            elif operation == "end_run":
-                changed = engine.end_mining("manual")
-            elif operation == "ring_search":
-                reference = _text(payload.get("reference") or getattr(self, "current_sys", ""), 140)
-                material = _text(payload.get("material"), 100)
-                ring_type = _text(payload.get("ring_type"), 50)
-                max_distance = max(1, min(5000, _integer(payload.get("range"), 300)))
-                if not reference:
-                    return False
-                profile = get_active_profile(self.config)
-                generation = time.time_ns()
-                tool = self._html_profile_transient("_html_mining_tool_state", {})
-                tool.update({
-                    "ring_generation": generation, "ring_status": "working",
-                    "ring_detail": f"Searching ring intelligence near {reference}…",
-                    "ring_results": [],
-                })
-                self._schedule_html_dashboard_publish(immediate=True)
-
-                def worker():
-                    try:
-                        store = self._html_mining_store()
-                        current = str(getattr(self, "current_sys", "") or "")
-                        coords = getattr(self, "current_coords", None) if reference.casefold() == current.casefold() else None
-                        local_rows = store.search_hotspots(
-                            material=material or None, ring_type=ring_type or None,
-                            reference_coords=coords,
-                            max_distance=max_distance if coords else None,
-                            limit=250,
-                        )
-                        if not coords:
-                            local_rows = [
-                                row for row in local_rows
-                                if str(row.get("system_name") or "").casefold() == reference.casefold()
-                            ]
-                        remote_rows = search_spansh_rings(
-                            reference, material=material or None,
-                            ring_type=ring_type or None, max_results=200,
-                            max_distance=max_distance,
-                        )
-                        combined = []
-                        seen = set()
-                        for source, rows in (("COMMANDER DSS", local_rows), ("SPANSH", remote_rows)):
-                            for row in rows:
-                                if not isinstance(row, dict):
-                                    continue
-                                clean = {
-                                    "system": _text(row.get("system_name"), 140),
-                                    "body": _text(row.get("body_name"), 180),
-                                    "material": _text(row.get("material_name") or material, 100),
-                                    "hotspots": _integer(row.get("hotspot_count")),
-                                    "ring_type": _text(row.get("ring_type"), 60),
-                                    "distance": _number(row.get("distance_ly")),
-                                    "arrival": _number(row.get("ls_distance")),
-                                    "reserve": _text(row.get("reserve_level"), 60),
-                                    "updated": row.get("updated_at") or row.get("scan_date"),
-                                    "source": source,
-                                    "body_id64": row.get("body_id64"),
-                                }
-                                key = (
-                                    clean["system"].casefold(), clean["body"].casefold(),
-                                    clean["material"].casefold(),
-                                )
-                                if not clean["system"] or key in seen:
-                                    continue
-                                seen.add(key)
-                                combined.append(clean)
-                        combined.sort(key=lambda row: (
-                            row.get("distance") is None,
-                            row.get("distance") if row.get("distance") is not None else 0,
-                            -_integer(row.get("hotspots")),
-                        ))
-                        result, error = combined[:250], None
-                    except Exception as exc:
-                        result, error = [], exc
-
-                    def finish():
-                        active = self._html_profile_transient("_html_mining_tool_state", {})
-                        if active.get("profile") != profile or active.get("ring_generation") != generation:
-                            return
-                        if error:
-                            active.update({"ring_status": "failed", "ring_detail": str(error), "ring_results": []})
-                        else:
-                            active.update({
-                                "ring_status": "ready", "ring_results": result,
-                                "ring_detail": f"Found {len(result):,} ring records near {reference}.",
-                            })
-                        self._schedule_html_dashboard_publish(immediate=True)
-
-                    self._ui_post(finish, key="html-mining-rings")
-
-                threading.Thread(target=worker, name="HtmlMiningRings", daemon=True).start()
-                return True
-            elif operation == "buyer_search":
-                reference = _text(payload.get("reference") or getattr(self, "current_sys", ""), 140)
-                commodity = _text(payload.get("commodity"), 100)
-                quantity = max(1, min(100000, _integer(payload.get("quantity"), 1)))
-                max_distance = max(1, min(5000, _integer(payload.get("range"), 500)))
-                max_ls = max(1, min(10000000, _integer(payload.get("max_ls"), 10000)))
-                if not reference or not commodity:
-                    return False
-                profile = get_active_profile(self.config)
-                generation = time.time_ns()
-                tool = self._html_profile_transient("_html_mining_tool_state", {})
-                tool.update({
-                    "buyer_generation": generation, "buyer_status": "working",
-                    "buyer_detail": f"Finding {commodity} demand around {reference}…",
-                    "buyer_results": [],
-                })
-                self._schedule_html_dashboard_publish(immediate=True)
-
-                def worker():
-                    try:
-                        rows = search_spansh_buyers(
-                            commodity, reference_system=reference,
-                            max_distance=max_distance, max_results=200,
-                            exclude_carriers=bool(payload.get("exclude_carriers", True)),
-                            quantity=quantity, large_pad=bool(payload.get("large_pad")),
-                            max_ls=max_ls, min_demand=quantity,
-                        )
-                        result = [
-                            {
-                                "system": _text(row.get("system_name"), 140),
-                                "station": _text(row.get("station_name"), 180),
-                                "station_type": _text(row.get("station_type"), 80),
-                                "distance": _number(row.get("distance_ly")),
-                                "arrival": _number(row.get("ls_distance")),
-                                "price": _integer(row.get("price")),
-                                "demand": _integer(row.get("demand")),
-                                "updated": row.get("updated_at"),
-                                "large_pad": bool(row.get("large_pad")),
-                                "planetary": bool(row.get("planetary")),
-                                "market_id": row.get("market_id"),
-                            }
-                            for row in rows[:200] if isinstance(row, dict)
-                        ]
-                        error = None
-                    except Exception as exc:
-                        result, error = [], exc
-
-                    def finish():
-                        active = self._html_profile_transient("_html_mining_tool_state", {})
-                        if active.get("profile") != profile or active.get("buyer_generation") != generation:
-                            return
-                        if error:
-                            active.update({"buyer_status": "failed", "buyer_detail": str(error), "buyer_results": []})
-                        else:
-                            active.update({
-                                "buyer_status": "ready", "buyer_results": result,
-                                "buyer_detail": f"Found {len(result):,} markets with demand for {quantity:,} T of {commodity}.",
-                            })
-                        self._schedule_html_dashboard_publish(immediate=True)
-
-                    self._ui_post(finish, key="html-mining-buyers")
-
-                threading.Thread(target=worker, name="HtmlMiningBuyers", daemon=True).start()
-                return True
-            elif operation in {"ring_copy", "ring_open", "ring_bookmark"}:
-                tool = self._html_profile_transient("_html_mining_tool_state", {})
-                index = _integer(payload.get("result_index"), -1)
-                rows = tool.get("ring_results") or []
-                if not 0 <= index < len(rows):
-                    return False
-                row = rows[index]
-                if operation == "ring_copy":
-                    return self._html_copy_text(row.get("system"))
-                if operation == "ring_open":
-                    body_id64 = row.get("body_id64")
-                    webbrowser.open_new_tab(
-                        f"https://spansh.co.uk/body/{body_id64}" if body_id64 else "https://spansh.co.uk/bodies"
-                    )
-                    return True
-                self._html_mining_store().add_bookmark(
-                    row.get("system"), row.get("body"), row.get("material"),
-                    f"{row.get('ring_type') or 'Ring'} · {row.get('reserve') or 'reserve unknown'}",
-                )
-                changed = True
-            elif operation in {"buyer_copy", "buyer_open"}:
-                tool = self._html_profile_transient("_html_mining_tool_state", {})
-                index = _integer(payload.get("result_index"), -1)
-                rows = tool.get("buyer_results") or []
-                if not 0 <= index < len(rows):
-                    return False
-                row = rows[index]
-                if operation == "buyer_copy":
-                    return self._html_copy_text(row.get("system"))
-                market_id = row.get("market_id")
-                webbrowser.open_new_tab(
-                    f"https://spansh.co.uk/station/{market_id}" if market_id else "https://spansh.co.uk/stations"
-                )
-                return True
-            elif operation == "delete_bookmark":
-                if not payload.get("confirmed"):
-                    return False
-                changed = self._html_mining_store().remove_bookmark(
-                    _integer(payload.get("bookmark_id")),
-                )
-
-        elif page == "powerplay":
-            if operation == "copy_system":
-                return self._html_copy_text(_text(payload.get("system"), 140))
-            companion = getattr(self, "companion_state", None)
-            if not isinstance(companion, dict):
-                return False
-            state = companion.get("powerplay") or {}
-            if operation == "add_objective":
-                state, changed = powerplay_operations.add_objective(state, payload)
-            elif operation in {"select_objective", "toggle_objective", "delete_objective", "step_objective"}:
-                if operation == "delete_objective" and not payload.get("confirmed"):
-                    return False
-                # step_objective moves a hand-counted assignment by the
-                # button's data-offset (the journal can't count those).
-                state, changed = powerplay_operations.change_objective(
-                    state, payload.get("objective_id"), operation,
-                    step=payload.get("offset") or 0,
-                )
-            elif operation == "select_dossier":
-                state, changed = powerplay_operations.select_dossier(
-                    state, payload.get("dossier"),
-                )
-            else:
-                return False
-            if not changed:
-                return False
-            companion["powerplay"] = state
-            self._save_companion_state()
-            try:
-                self._refresh_powerplay_overlay()
-            except Exception:
-                pass
-            self._schedule_html_dashboard_publish(immediate=True)
-            return True
-
         elif page == "carrier":
             tracker = getattr(self, "carrier_tracker", None)
             if tracker is None:
@@ -4124,10 +3451,10 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 self._apply_active_profile_theme()
                 changed = True
             elif operation == "stream_test":
-                self._stream_chat_test(str(payload.get("text") or "!where"))
+                self.features.of("stream_chat")._stream_chat_test(str(payload.get("text") or "!where"))
                 changed = True
             elif operation == "stream_credits":
-                self._stream_credits()
+                self.features.of("stream_chat")._stream_credits()
                 changed = True
             elif operation == "export_pads":
                 written = self._surface_pads_export(payload.get("path")) if hasattr(self, "_surface_pads_export") else None
@@ -4158,13 +3485,15 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                         tool.update({"status": "failed", "detail": "Raven Colonial did not recognise that key."})
                     elif found.casefold() == cmdr.casefold():
                         tool.update({"status": "ready", "detail": f"Raven Colonial key belongs to {found}: this commander."})
-                        self._colony_refresh()
+                        if self.features.get("colonisation") is not None:
+                            self.features.get("colonisation").refresh()
                     else:
                         tool.update({"status": "failed", "detail": f"That key belongs to {found}, not {cmdr or 'this commander'}."})
                     self._schedule_html_dashboard_publish(immediate=True)
 
                 def worker():
-                    found = self.raven.commander_for_key(api_key) if api_key else None
+                    raven = getattr(self.features.get("colonisation"), "raven", None)
+                    found = raven.commander_for_key(api_key) if api_key and raven is not None else None
                     self._ui_post(checked, found, key="raven-key-test")
 
                 threading.Thread(target=worker, name="RavenKeyTest", daemon=True).start()
@@ -4291,53 +3620,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                     self._html_settings_last_save = {"id": save_id, "ok": False, "detail": "The commander changed. Record this sequence again for the current commander."}
                     self._schedule_html_dashboard_publish(immediate=True)
                     return False
-                allowed = {
-                    "journal_path": str, "screenshots_path": str, "home_system": str,
-                    "screenshots_enabled": bool, "ui_scale_percent": int,
-                    "ui_text_scale_percent": int, "ui_text_min_px": int, "overlay_text_scale_percent": int,
-                    "reduced_motion_enabled": bool,
-                    "overlay_hotkeys_enabled": bool,
-                    "controller_hotkeys_enabled": bool, "elite_game_folder": str,
-                    "watcher_listen_enabled": bool, "watcher_listen_mic": str, "watcher_listen_mode": str,
-                    "watcher_listen_model": str,
-                    "watcher_ship_enabled": bool, "watcher_ship_macros": dict, "watcher_ship_commands": dict,
-                    "edsm_cmdr_name": str,
-                    "edsm_api_key": str, "edsm_upload_enabled": bool,
-                    "inara_cmdr_name": str, "inara_api_key": str, "inara_upload_enabled": bool,
-                    "raven_api_key": str, "raven_sync_enabled": bool,
-                    "raven_share_ship_cargo": bool, "bgs_online_enabled": bool, "trading_online_enabled": bool,
-                    "orders_enabled": bool, "orders_frequency": str, "orders_campaigns": bool, "start_page": str,
-                    "target_remarks": str, "crew_warnings": bool, "pad_location": bool, "mining_recap": bool,
-                    "canonn_reports": bool, "leave_behind_cr": int, "rhino_commodities_hidden": str,
-                    "orders_kind_exobiology": bool, "orders_kind_exploration": bool, "orders_kind_travel": bool, "orders_kind_trade": bool, "orders_kind_colonisation": bool, "orders_kind_powerplay": bool,
-                    "orders_watcher": bool, "orders_copy_target": bool, "orders_open_map": bool,
-                    "eddn_market_upload_enabled": bool,
-                    "carrier_discord_webhook_url": str,
-                    "runtime_trace_enabled": bool, "crash_reporting_enabled": bool,
-                    "recovery_safe_mode_enabled": bool,
-                    "edsm_backfill_on_cache_rebuild": bool,
-                    "automatic_profile_backups_enabled": bool,
-                    "galnet_enabled": bool,
-                    "galnet_auto_rotate_enabled": bool,
-                    "galnet_rotation_seconds": int,
-                    "galnet_refresh_minutes": int,
-                    "low_fuel_threshold_pct": float,
-                    "expedition_risk_cr": int,
-                    "expedition_gec_enabled": bool,
-                    "expedition_poi_range_ly": int,
-                    "auto_copy_waypoint": bool,
-                    "achievements_enabled": bool,
-                    "achievement_notifications_enabled": bool,
-                    "adaptive_command_enabled": bool,
-                    "api_enabled": bool, "api_port": int,
-                    "api_allow_lan": bool, "api_allow_control": bool,
-                    "stream_chat_enabled": bool, "stream_chat_channel": str, "stream_chat_voice": bool,
-                    "stream_chat_welcomes": bool, "stream_chat_naming": bool,
-                    "stream_chat_where": str, "stream_chat_cooldown_s": int, "stream_chat_game_gap_min": int,
-                    "stream_chat_blocked": str,
-                    "materials_wanted_toast": bool, "materials_ready_toast": bool, "materials_hide_unused": bool,
-                    "materials_locker_sort": str, "materials_roll": int,
-                }
+                allowed = SETTINGS_FIELDS
                 updates = {}
                 if "rhino_commodities_hidden" in values:
                     # Only the surface commodities, by their own names.
@@ -4444,14 +3727,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 self.config.update(updates)
                 self._persist_config()
                 self._apply_settings_changes(changed_keys)
-                if {"raven_api_key", "raven_sync_enabled"} & changed_keys:
-                    # Colonisation: a new key or sync switch takes effect now.
-                    raven = getattr(self, "raven", None)
-                    if raven is not None:
-                        raven.set_api_key(self.config.get("raven_api_key"))
-                    self._colony_refresh()
-                if "bgs_online_enabled" in changed_keys and self.config.get("bgs_online_enabled", True):
-                    self._bgs_refresh_tick(reschedule=False)
+                self.features.settings_changed(changed_keys)
                 self._html_settings_last_save = {"id": save_id, "ok": True, "detail": ""}
                 recording_saved = getattr(self, "_ship_recording_saved", None)
                 if callable(recording_saved):
@@ -4540,7 +3816,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         if action == "workspace":
             return self._handle_html_workspace_command(payload)
         if action == "music":
-            return self._handle_html_music_command(payload)
+            music = self.features.get("music")
+            return bool(music is not None and music.page_command(payload))
         if action == "quit":
             self.on_close()
             return True
@@ -4556,15 +3833,13 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             self._schedule_html_dashboard_publish(immediate=True)
             return True
         if action == "refresh_galnet":
-            self.refresh_galnet(force=True)
+            galnet = self.features.get("galnet")
+            if galnet is not None:
+                galnet.refresh(force=True)
             return True
         if action == "clear_galnet_cache":
-            service = getattr(self, "galnet_feed", None)
-            if service is None or not service.clear_cache():
-                return False
-            self._update_galnet_ticker()
-            self._schedule_html_dashboard_publish(immediate=True)
-            return True
+            galnet = self.features.get("galnet")
+            return bool(galnet is not None and galnet.clear_cache())
         if action == "check_updates":
             self.check_updates(manual=True)
             return True
@@ -4683,7 +3958,9 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             path = str(self.config.get("journal_path") or "")
             return bool(path) and open_path(path)
         if action == "open_postcards":
-            self.open_postcards_folder()
+            keepsakes = self.features.get("keepsakes")
+            if keepsakes is not None:
+                keepsakes.open_postcards_folder()
             return True
         if action == "open_logs":
             path = application_base_dir() / "logs"

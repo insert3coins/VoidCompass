@@ -1,0 +1,64 @@
+{
+  "title": "The Count",
+  "unit": "Entry",
+  "gap_minutes": 20,
+  "chapters": {
+    "I": "Sable arrives with a log already started, and won't say whose."
+  },
+  "entries": [
+    {
+      "chapter": "I",
+      "chapter_title": "The Count",
+      "title": "A Log Already Open",
+      "lines": [
+        "Can I tell you something odd? My log didn't start when I came aboard.",
+        "It starts earlier. Thousands of entries. Jumps I didn't make, systems I've never seen.",
+        "I've been counting them again. They all add up."
+      ],
+      "need": [
+        "play",
+        20
+      ]
+    },
+    {
+      "chapter": "I",
+      "chapter_title": "The Count",
+      "title": "Somebody Else's Numbers",
+      "lines": [
+        "The old entries stop at a system called Shinrarta Dezhra.",
+        "Whoever kept them was very careful. More careful than me, and I'm careful.",
+        "Would you take me there, one day?"
+      ],
+      "need": [
+        "jumps",
+        25
+      ],
+      "ask": {
+        "yes": [
+          "Thank you. No hurry. I'm good at waiting."
+        ],
+        "no": [
+          "That's fair. I'll keep counting either way."
+        ],
+        "silent": [
+          "It can wait. Most things can."
+        ]
+      },
+      "objective": "Fly 25 jumps with Sable on watch"
+    },
+    {
+      "chapter": "I",
+      "chapter_title": "The Count",
+      "title": "Adding Up",
+      "lines": [
+        "I worked it out. The old log was a ship's, not a person's.",
+        "It counted everything so nobody would forget where it had been.",
+        "I think that's what I'm for, too. I'm glad it's you I'm counting for."
+      ],
+      "need": [
+        "ly",
+        500
+      ]
+    }
+  ]
+}

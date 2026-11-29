@@ -5,6 +5,9 @@
 // game's own engineered figures. Builds are saved with the commander, can be
 // compared, and their engineering goes onto the ship wishlist in one click.
 // Hulls and modules come from /materials-ships.json, loaded once.
+// 5.8.7: BIOGRAPHY is each ship's life story (ship-biography.js).
+
+import {biographyView, biographyClick, biographySelect, biographyRefresh, memoriesShelf, biographyReset} from "./ship-biography.js";
 
 const STANDARD_LABELS = ["Power Plant", "Thrusters", "Frame Shift Drive", "Life Support", "Power Distributor", "Sensors", "Fuel Tank"];
 const STANDARD_SLOTS = ["PowerPlant", "MainEngines", "FrameShiftDrive", "LifeSupport", "PowerDistributor", "Radar", "FuelTank"];
@@ -25,7 +28,7 @@ let openNewest = null;
 let importedAt = 0;
 const OPENED_AT = Date.now() / 1000 - 2;
 let shipFilter = "";
-let mode = "outfit";   // the Ship Builder page (5.8.5): "outfit", "yard" or "hangar"
+let mode = "outfit";   // the Ship Builder page (5.8.5): "outfit", "yard" or "hangar"; 5.8.7: "story" (BIOGRAPHY)
 let signature = "";
 let host = null;
 let ui = null;
@@ -75,6 +78,7 @@ export function shipBuilderReset() {
   build = null;
   mode = "outfit";
   signature = "";
+  biographyReset();
 }
 
 // -- builds --------------------------------------------------------------------
@@ -813,6 +817,11 @@ function loadArt() {
 
 const artUrl = (ship, file) => ui.apiUrl(`/ship-art/${encodeURIComponent(ship.symbol)}/${file}.webp`);
 const artMask = (ship, file, cls) => `<i class="mt-art ${cls}" style="--art: url('${artUrl(ship, file)}')" aria-hidden="true"></i>`;
+// A hull's illustration by the journal's ship symbol (any case), or nothing.
+const artFor = (symbol, cls = "sb-hero-illustration") => {
+  const hull = ships && Object.values(ships.ships).find((ship) => String(ship.symbol).toLowerCase() === String(symbol || "").toLowerCase());
+  return hull && art?.[hull.symbol] ? artMask(hull, "illustration", cls) : "";
+};
 
 function hullSlots(ship) {
   const hp = (ship.slots.hardpoints || []).map((x) => (typeof x === "object" ? x.class : x));
@@ -1058,21 +1067,22 @@ function modeBar() {
   const count = (data.fleet || []).length + (data.ship_builds || []).length;
   const tab = (key, op, label, extra = "") => `<button type="button" class="sb-mode${mode === key ? " on" : ""}" data-ms-op="${op}"${key === "outfit" && !build ? " disabled" : ""}>${label}${extra}</button>`;
   return `<nav class="sb-modes">${tab("outfit", "pick_close", "OUTFITTING")}${tab("yard", "pick", "SHIPYARD", ` <small>${Object.keys(ships.ships).length}</small>`)}
-    ${tab("hangar", "hangar", "HANGAR", count ? ` <small>${count}</small>` : "")}
+    ${tab("hangar", "hangar", "HANGAR", count ? ` <small>${count}</small>` : "")}${tab("story", "story", "BIOGRAPHY")}
     <span class="sb-modes-right">${savedList()}${fleetList()}</span></nav>`;
 }
 
 // Your ships and your saved builds, each a card with its hull's illustration.
 function hangar() {
-  const card = (ship, title, lines, op, id, badge = "") => `<article class="sb-bay">
+  const card = (ship, title, lines, op, id, badge = "", story = false) => `<article class="sb-bay">
     <div class="sb-bay-art">${ship && art?.[ship.symbol] ? artMask(ship, "illustration", "sb-bay-illustration") : ""}${badge}</div>
     <h3>${esc(title)}</h3><p>${lines.filter(Boolean).map(esc).join(" · ")}</p>
-    <button type="button" class="ghost" data-ms-op="${op}" data-id="${esc(id)}">OPEN</button></article>`;
+    <div class="sb-bay-actions"><button type="button" class="ghost" data-ms-op="${op}" data-id="${esc(id)}">OPEN</button>${
+      story ? `<button type="button" class="ghost" data-ms-op="story" data-id="${esc(id)}">HER STORY</button>` : ""}</div></article>`;
   const hullOf = (symbol) => Object.values(ships.ships).find((ship) => ship.symbol === symbol);
   const fleet = sortedFleet().map((row) => {
     const ship = hullOf(row.ship);
     return card(ship, String(row.name || "").trim() || ship?.name || row.ship, [ship?.name || (data.ship_names || {})[row.ship] || row.ship, row.ident, row.at ? `last flown ${String(row.at).slice(0, 10)}` : ""],
-      "open_ship", row.id, row.now ? `<span class="sb-badge">FLYING</span>` : "");
+      "open_ship", row.id, row.now ? `<span class="sb-badge">FLYING</span>` : "", true);
   }).join("");
   const builds = sortedBuilds().map((row) => {
     const ship = ships.ships[row.ship];
@@ -1082,7 +1092,8 @@ function hangar() {
     <section><h4>YOUR SHIPS <small>${(data.fleet || []).length}</small></h4>${fleet ? `<div class="sb-bays">${fleet}</div>`
       : `<p class="mt-dim">Your ships appear here as you fly them: each one's latest loadout from your journal.</p>`}</section>
     <section><h4>SAVED BUILDS <small>${(data.ship_builds || []).length}</small></h4>${builds ? `<div class="sb-bays">${builds}</div>`
-      : `<p class="mt-dim">Builds you SAVE (and shared codes you import) are kept here, each a file in your profile's ship_builds folder.</p>`}</section></div>`;
+      : `<p class="mt-dim">Builds you SAVE (and shared codes you import) are kept here, each a file in your profile's ship_builds folder.</p>`}</section>
+    ${memoriesShelf(ui, esc, artFor, draw)}</div>`;
 }
 
 function strip() {
@@ -1125,6 +1136,10 @@ function draw() {
     if (current) { build = current; build.fleet = data.ship_loadout.ShipID != null ? String(data.ship_loadout.ShipID) : ""; }
     else mode = "yard";
   }
+  if (mode === "story") {
+    host.innerHTML = `<div class="sb-page">${modeBar()}${biographyView(ui, esc, artFor, draw)}</div>`;
+    return;
+  }
   host.innerHTML = `<div class="sb-page">${build ? hero() : ""}${modeBar()}${importBar()}
     ${mode === "yard" ? shipyard() : mode === "hangar" ? hangar() : outfitting()}</div>`;
 }
@@ -1152,6 +1167,8 @@ export function renderShipBuilder(element, snapshot, reference, deckUi, fresh) {
   }
   const sig = JSON.stringify([(data.ship_builds || []).map((row) => [row.id, row.name, row.updated]), data.ship_loadout?.timestamp || "", data.options?.roll,
     Object.keys(data.seen_hulls || {}), (data.fleet || []).map((row) => [row.id, row.name, row.ident, row.at, row.now])]);
+  // BIOGRAPHY and HANGAR fetch the ships' stories themselves (and redraw when they change).
+  if (ships && (mode === "story" || mode === "hangar")) biographyRefresh(ui, draw);
   if (!fresh && sig === signature) return;
   const focused = document.activeElement;
   if (!fresh && host?.contains(focused) && focused.matches("input, select")) return;
@@ -1167,6 +1184,8 @@ export function handleShipClick(event, deckUi, snapshot, reference) {
   const action = control.dataset.msOp;
   if (action === "pick") { mode = "yard"; yardPick = build ? build.ship : yardPick; }
   else if (action === "hangar") { mode = "hangar"; }
+  else if (action === "story") { mode = "story"; biographySelect(control.dataset.id || build?.fleet || ""); }
+  else if (action === "sbio_pick" || action === "sbio_trip") { biographyClick(action, control.dataset, ui, draw).then(draw); }
   else if (action === "open_ship") { openShip(control.dataset.id); return true; }
   else if (action === "open_saved") { openSaved(control.dataset.id); }
   else if (action === "yard_pick") { yardPick = control.dataset.ship; }

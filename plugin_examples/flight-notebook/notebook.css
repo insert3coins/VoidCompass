@@ -1,0 +1,77 @@
+/* Flight Notebook's pages, on top of Void Compass's own look (/__void/vc.css). */
+textarea { width: 100%; padding: 8px; resize: vertical; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+#add input { flex: 1 1 260px; }
+[hidden] { display: none !important; }
+button:disabled { opacity: .4; cursor: default; }
+button.danger { color: var(--red); }
+
+.nb-here { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+  padding: 10px 14px; border: 1px solid var(--border-soft); border-left: 3px solid var(--accent); background: var(--panel); }
+.nb-here span { display: block; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.nb-here b { color: var(--text); font: 600 17px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.nb-stats { display: flex; gap: 14px; color: var(--muted); }
+.nb-stats b { color: var(--accent); font-size: 15px; }
+.nb-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.nb-compose { margin-bottom: 12px; }
+.nb-compose-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.nb-compose-head h3 { margin: 0; }
+.nb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.nb-grid label { display: grid; gap: 3px; }
+.nb-grid label.wide { grid-column: span 2; }
+.nb-grid label span { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.nb-grid input, .nb-grid select { width: 100%; }
+.nb-checks, .nb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nb-check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.nb-check input { min-height: 0; }
+
+.nb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
+.nb-toolbar input[type="search"] { flex: 1 1 260px; }
+.nb-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.nb-chip { min-height: 22px; padding: 2px 8px; border: 1px solid var(--border); background: transparent; color: var(--muted);
+  font: 700 9px Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
+button.nb-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+.nb-list { display: grid; gap: 8px; }
+.nb-note { display: grid; gap: 4px; padding: 10px 14px; border: 1px solid var(--border-soft); background: var(--panel); }
+.nb-note.pinned { border-color: color-mix(in srgb, var(--yellow) 50%, var(--border)); }
+.nb-note.here { border-left: 3px solid var(--accent); }
+.nb-note header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.nb-note h3 { margin: 0; }
+.nb-note h3 i { font-style: normal; }
+.nb-place { margin: 0; color: var(--accent); font: 600 12px "Segoe UI", sans-serif; }
+.nb-place em { padding: 0 5px; border: 1px solid var(--accent); font: 700 8.5px Consolas, monospace; font-style: normal; letter-spacing: .1em; }
+.nb-text { margin: 0; color: var(--text); white-space: pre-wrap; }
+.nb-note .nb-actions { justify-content: flex-end; }
+.nb-empty { padding: 24px; border: 1px dashed var(--border); color: var(--dim); text-align: center; }
+
+td.nb-kind { width: 28px; color: var(--accent); font-size: 15px; text-align: center; }
+td.nb-actions { justify-content: flex-end; white-space: nowrap; }
+td i { color: var(--accent); font-style: normal; }
+.nb-sub { display: block; color: var(--muted); }
+tr.here td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.nb-small { font-size: 14px !important; }
+
+.nb-meter { height: 4px; margin: 8px 0 14px; background: var(--border-soft); }
+.nb-meter i { display: block; height: 100%; width: 0; background: var(--accent); }
+.nb-meter i.high { background: var(--yellow); }
+section.vc-card { margin-bottom: 12px; }
+
+.checklist { display: grid; gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; }
+.checklist li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border-soft); background: var(--panel); }
+.checklist li.done span { color: var(--dim); text-decoration: line-through; }
+.checklist input { min-height: 0; }
+
+/* The panel on Explore: compact, on the deck's panel colour. */
+body.vc-panel-page { padding: 8px 12px 10px; background: var(--panel); }
+.nb-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); gap: 14px; align-items: start; }
+.nb-panel-where { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; }
+.nb-panel-where b { color: var(--text); font: 600 14px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.nb-panel-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.nb-panel-list li { display: flex; align-items: baseline; gap: 8px; }
+.nb-panel-list i { width: 14px; color: var(--accent); font-style: normal; text-align: center; }
+.nb-panel-list small { color: var(--muted); }
+.nb-panel-quick { display: flex; gap: 6px; }
+.nb-panel-quick input { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 640px) { .nb-panel { grid-template-columns: 1fr; } }

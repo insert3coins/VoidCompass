@@ -269,6 +269,16 @@ def field_cues(facts):
             "title": f"{order['officer']}'s order: {order['title']}",
             "detail": (order.get("next") or "Under way") + (f" · {order['system']}" if order.get("system") else ""),
         })
+    # 5.8.7: what plugins ask you to do now (vc.cues.add), never above a fuel warning.
+    for cue in facts.get("plugin_cues") or ():
+        cues.append({
+            "id": f"plugin:{cue.get('plugin')}:{cue.get('id')}", "kind": "plugin",
+            "score": max(10, min(150, _integer(cue.get("score")) or 60)),
+            "severity": "WARN" if cue.get("severity") == "warn" else "INFO",
+            "title": str(cue.get("title") or "")[:120], "detail": str(cue.get("detail") or "")[:240],
+            "by": str(cue.get("by") or ""),
+            **({"body": str(cue["body"])[:80]} if cue.get("body") else {}),
+        })
     return cues
 
 

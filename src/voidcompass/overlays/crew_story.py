@@ -68,6 +68,8 @@ from voidcompass.overlays import crew_pets as _pets  # noqa: E402
 
 SCENES = tuple((scene_id, title, tuple(lines) + _pets.NIGHT_WATCH.get(scene_id, ())) for scene_id, title, lines in SCENES)
 IDS = tuple(scene[0] for scene in SCENES)
+# 5.8.7: the scenes as the crew tell them; a plugin's companion seated adds its line to each (overlays/plugin_crew).
+BASE_SCENES = SCENES
 
 
 def told(memory):
@@ -86,6 +88,11 @@ def due(memory, shared, unlocked, now):
     return next((scene for scene in SCENES if scene[0] not in heard), None)
 
 
+def _name(speaker):
+    from voidcompass.core import companions
+    return companions.NAMES.get(speaker, speaker)
+
+
 def heading(scene_id):
     index = IDS.index(scene_id)
     return f"{TITLE} · {SCENES[index][1].upper()} · {index + 1} OF {len(SCENES)}"
@@ -98,5 +105,6 @@ def page(shared, unlocked):
              "parallax": "Parallax", "rivet": "Rivet"}
     return {"title": "The Night Watch", "unlocked": bool(unlocked), "told": len(heard & set(IDS)), "total": len(SCENES),
             "scenes": [{"id": scene_id, "title": title, "heard": scene_id in heard,
-                        "lines": [{"speaker": names[speaker], "text": text} for speaker, text in lines] if scene_id in heard else []}
+                        "lines": [{"speaker": names.get(speaker) or _name(speaker), "text": text} for speaker, text in lines]
+                        if scene_id in heard else []}
                        for scene_id, title, lines in SCENES]}

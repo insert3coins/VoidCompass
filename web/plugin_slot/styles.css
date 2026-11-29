@@ -1,0 +1,5 @@
+/* A plugin overlay slot (5.8.7): nothing of its own but the frame; the plugin draws everything. */
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+.slot { width: 100%; }
+.slot.empty { display: none; }
+#frame { display: block; width: 100%; height: 0; border: 0; background: transparent; }

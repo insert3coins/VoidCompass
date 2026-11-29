@@ -161,6 +161,9 @@ class DashboardWatcherListenMixin:
             if expected is not None and expected != (get_active_profile(self.config), companions.identity(self.config), getattr(self, "_companion_generation", 0)):
                 return
             mind = getattr(getattr(self, "heartbeat_hud", None), "mind", None)
+            features = getattr(self, "features", None)
+            if features is not None and features.of("plugins").guest_talk(text, True):
+                return
             if mind is None or not mind.talk(text, voice=True):
                 self._watcher_listen_tell(f"It heard “{text}”, but the Watcher is off: turn its orb on in "
                                           "Overlay Studio.", feed=True)

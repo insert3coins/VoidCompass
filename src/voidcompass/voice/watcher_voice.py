@@ -268,13 +268,25 @@ class WatcherSpeaker:
         return SPEEDS.get(str(self._voice_settings(voice).get("watcher_voice_speed") or "standard"), 1.0)
 
     def _ensure_engine(self, voice=None):
-        model = companions.identity(self._voice_settings(voice))
-        ready = voice_assets.installed(self.base, model=model) if model != "watcher" else voice_assets.installed(self.base)
-        if self._closed or not ready:
-            return None
+        from voidcompass.overlays import guest_crew
+        speaker = voice if guest_crew.is_guest(voice) else companions.identity(self._voice_settings(voice))
+        guest = guest_crew.voice_model(speaker) if guest_crew.is_guest(speaker) else None
+        if guest is None and guest_crew.is_guest(speaker):
+            return None             # a plugin's companion without its voice (yet)
+        if guest is not None:
+            # 5.8.7: a guest's own Piper model, from its plugin's folder (the engine is ours).
+            if self._closed or not voice_assets.engine_exe(self.base).is_file():
+                return None
+            model_file = guest
+            model_signature = (str(speaker), str(guest), guest.stat().st_mtime)
+        else:
+            model = companions.identity(self._voice_settings(voice))
+            ready = voice_assets.installed(self.base, model=model) if model != "watcher" else voice_assets.installed(self.base)
+            if self._closed or not ready:
+                return None
+            model_file = voice_assets.model_path(self.base, model)
+            model_signature = (model, str(model_file), tuple(row["sha256"] for row in voice_assets.manifest(model)[1]))
         speed = self._speed(voice)
-        model_file = voice_assets.model_path(self.base, model)
-        model_signature = (model, str(model_file), tuple(row["sha256"] for row in voice_assets.manifest(model)[1]))
         proc = self._proc
         if proc is not None and proc.poll() is None and self._proc_speed == speed and self._proc_model == model_signature:
             return proc
@@ -327,9 +339,27 @@ class WatcherSpeaker:
         self._wake.set()
         return True
 
+    def render(self, text, voice=None, timeout=60.0):
+        """5.8.7: a line made in a crewmate's voice (``voice``, or the companion on watch) and handed back as a WAV's
+        bytes instead of played: a plugin's film carries its narration. None when that voice can't be made."""
+        words = speakable(text)
+        if not words or self._closed:
+            return None
+        done = threading.Event()
+        job = {"text": words, "key": None, "serial": None, "feel": {"voice": voice} if voice else {}, "render": {"done": done, "wav": None}}
+        self._start_worker()
+        with self._lock:
+            self._pending.append(job)
+        self._wake.set()
+        done.wait(timeout)
+        return job["render"]["wav"]
+
     def stop(self):
         """Hush: whatever is playing stops, and nothing waiting is said."""
         with self._lock:
+            for job in self._pending:
+                if job.get("render"):
+                    job["render"]["done"].set()
             self._pending.clear()
             for key, state in self._states.items():
                 if state in {"queued", "preparing", "playing"}:
@@ -439,7 +469,9 @@ class WatcherSpeaker:
             voice = (job.get("feel") or {}).get("voice")
             proc = self._ensure_engine(voice) if voice else self._ensure_engine()
             if proc is None:
-                if not job.get("warm"):
+                if job.get("render"):
+                    job["render"]["done"].set()
+                elif not job.get("warm"):
                     self._job_state(job, "failed")
                 continue
             self._last_used = time.time()
@@ -455,8 +487,19 @@ class WatcherSpeaker:
                     raise OSError("the voice engine stopped")
             except (OSError, ValueError) as exc:
                 logging.warning("The Watcher's voice failed: %s", exc)
-                self._job_state(job, "failed")
+                if job.get("render"):
+                    job["render"]["done"].set()
+                else:
+                    self._job_state(job, "failed")
                 self._stop_engine()
+                continue
+            if job.get("render"):
+                # Made, not said: its bytes go back to whoever asked (a plugin's film).
+                try:
+                    job["render"]["wav"] = raw.read_bytes()
+                except OSError as exc:
+                    logging.warning("A rendered line couldn't be read: %s", exc)
+                job["render"]["done"].set()
                 continue
             if job.get("silent") or self._closed:
                 continue

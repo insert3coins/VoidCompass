@@ -61,11 +61,10 @@ import {renderPostcards} from "./postcards.js";
 import {renderScreenshots} from "./screenshots.js";
 import {renderCapsules} from "./capsules.js";
 import {handleOrdersClick} from "./orders.js";
-import {renderConstellation} from "./constellation.js";
 import {renderGames} from "./games.js";
 import {renderJournalLog} from "./explore-log.js";
-import {renderWrapped} from "./wrapped.js";
 import {renderAbout} from "./about.js";
+import {mountPluginSettings, syncPlugins} from "./plugins.js";
 import {installSystemMap,renderSystemMap,setSystemMapActive,resetSystemMap,openSystemMap,systemMapState} from "./system-map.js";
 
 const query = new URLSearchParams(window.location.search);
@@ -208,8 +207,7 @@ const STRUCTURAL_BUTTON_SELECTOR = [
   ".bgs-star", ".bgs-link", ".bgs-row-main", ".bgs-card", ".bgs-ranges button",
   ".tr-ranges button", ".tr-station-row", ".tools-filter button", ".tools-segments button",
   ".pc-tabs button", ".pc-filter button", ".pc-look", ".pc-grid button", ".pc-step",
-  ".sky-views button", ".sky-stars button", ".sky-saved ol button",
-  ".wrapped-years button", ".wrapped-index button", ".wrapped-start", ".game-card",
+  ".game-card",
   ".pe button", ".pc-show button", ".pc-hero-card", ".pc-timeline li button",
   ".companion-switch button", ".talk-prompt", ".talk-send", ".talk-mic", ".talk-link",
   ".bf-slot", ".bf-link", ".bf-tab", ".bf-chip", ".bf-pick",
@@ -2853,6 +2851,8 @@ const SETTINGS_SECTIONS = [
   {id: "integrations", title: "Integrations", heading: "Connections you choose", category: "EXTERNAL SERVICES", detail: "Manage community services, sharing and your local API. Each connection has its own controls."},
   {id: "diagnostics", title: "Diagnostics & recovery", heading: "Keep the compass steady", category: "SYSTEM CARE", detail: "Check the runtime, collect a useful report and look after this commander's local history."},
   {id: "updates", title: "Updates", heading: "Ready for the next leg", category: "RELEASE CHANNEL", detail: "Your installed version, the latest check and a clear path to the next release."},
+  // 5.8.7: plugins, turned on and off here, each showing what it asks for first.
+  {id: "plugins", title: "Plugins", heading: "Bring your own", category: "EXTENSIONS", detail: "Plugins add their own pages, overlays and crew lines. Each runs sandboxed and does only what you allow it."},
 ].sort((a, b) => a.title.localeCompare(b.title, "en"));
 let settingsSection = "journal";
 let settingsSaveSequence = 0;
@@ -2866,6 +2866,7 @@ function settingsIcon(id) {
     journal: '<path d="M6 3h10l3 3v15H6zM15 3v5h4M9 12h7M9 16h5"/>',
     appearance: '<path d="M3 6h18M3 12h18M3 18h18"/><path d="M7 3v6M16 9v6M10 15v6" stroke-width="3"/>',
     flight: '<path d="m12 2 9 18-9-4-9 4zM12 2v14"/>',
+    plugins: '<path d="M9 3v4M15 3v4M6 7h12v5a6 6 0 0 1-12 0zM12 18v3"/>',
     hotkeys: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h2m3 0h2m3 0h2M5 13h2m3 0h2m3 0h4M7 16h10"/>',
     controls: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
     galnet: '<path d="M12 5v15M7 20h10M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="10" r="2"/>',
@@ -3256,6 +3257,10 @@ function settingsSectionBody(id, data) {
     }).join("");
     return hearing + commands + settingGroup("SEQUENCE RECORDER", `<section id="sequence-recorder" class="sequence-recorder">${sequenceRecorderContent()}</section>`) + toolbar + catalogue;
   }
+  if (id === "plugins") {
+    // Plugins draw themselves (plugins.js) from /api/data/plugins; Settings' redraws leave them be.
+    return `<div id="plugins-workspace" class="plugins-host" data-morph-keep data-search="${settingSearchText("plugins plugin extensions add-ons addons mods scripts sdk examples install permissions")}"></div>`;
+  }
   if (id === "controls") {
     // Helm draws itself (helm.js) and refreshes on its own; Settings' redraws leave it be.
     return `<div id="helm-workspace" class="helm-host" data-morph-keep data-search="${settingSearchText("helm hotkeys shortcuts keyboard controller buttons elite bindings keybinds binds controls presets crew keys backup restore conflicts joystick hotas pad")}"></div>`;
@@ -3514,6 +3519,7 @@ function renderSettingsWorkspace(data) {
   paintSequenceRecorder();
   if (!sequenceUi.timer) sequenceLive();
   mountHelm(HELM_UI);
+  mountPluginSettings(WORKSHOP_UI);
 }
 
 // Brings an element in line with a freshly built copy, touching only what
@@ -4011,9 +4017,7 @@ function renderWorkspace(state) {
     postcards: (data) => renderPostcards(data, WORKSHOP_UI),
     screenshots: (data) => renderScreenshots(data, WORKSHOP_UI),
     capsules: (data) => renderCapsules(data, WORKSHOP_UI),
-    constellation: (data) => renderConstellation(data, WORKSHOP_UI),
     games: (data) => renderGames(data, WORKSHOP_UI),
-    wrapped: (data) => renderWrapped(data, WORKSHOP_UI),
   };
   renderers[page]?.(workspace.data || {});
   preparePageLayout(page);
@@ -4088,6 +4092,8 @@ function renderDashboard(state) {
     showPage(document.querySelector(`[data-page-name="${CSS.escape(savedPage)}"]`) ? savedPage : "overview");
   }
   renderHeader(model);
+  // 5.8.7: the plugins on: their hidden hosts, their pages in the sidebar.
+  syncPlugins(model.plugins, {ui: WORKSHOP_UI, solo: Boolean(SOLO_PAGE), theme: model.theme, showPage});
   renderAdaptive(model);
   renderFlightLog(model);
   if (currentPage === "overview" && !model.ui?.flight_log_mode) renderOverview(model);

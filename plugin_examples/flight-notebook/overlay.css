@@ -1,0 +1,19 @@
+/* The overlay's panel: Void Compass's look (vc-panel), your theme's colours. */
+.nb-overlay { width: 100%; }
+.nb-overlay header small { color: var(--muted); letter-spacing: .06em; text-transform: none; font: 600 11px "Segoe UI", sans-serif; }
+.spots { display: grid; gap: 3px; margin: 0 0 6px; padding: 0; list-style: none; }
+.spots li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; padding: 3px 6px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--panel) 70%, transparent); }
+.spots li.close { border-left-color: var(--green); }
+.spots li.close b, .spots li.close span { color: var(--green); }
+.spots .arrow { display: inline-block; color: var(--accent); font-style: normal; text-align: center; transition: transform .4s ease-out; }
+.spots b { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.spots span { color: var(--muted); font: 600 11px Consolas, monospace; font-variant-numeric: tabular-nums; }
+.notes { display: grid; gap: 5px; margin-bottom: 4px; }
+.notes article b { color: var(--text); font-weight: 600; }
+.notes article p { display: -webkit-box; margin: 1px 0 0; overflow: hidden; color: var(--muted); font-size: 12px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.notes em, .line em { font-style: normal; }
+.line { margin: 4px 0 0; color: var(--text); font-size: 12px; }
+.line span { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.line small { color: var(--accent); }
+.line.quiet { color: var(--dim); }

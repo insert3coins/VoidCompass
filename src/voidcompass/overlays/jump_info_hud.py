@@ -165,7 +165,7 @@ def intel_lines(intel):
     return lines
 
 
-def build_jump_info_model(phase, target, route_entries=(), intel=None, current_region=None, find_region=None):
+def build_jump_info_model(phase, target, route_entries=(), intel=None, current_region=None, find_region=None, notes=()):
     """The renderer-neutral Jump Info model, or None without a target.
 
     ``target`` is ``{'name', 'address', 'star_class'}`` from the journal.
@@ -187,6 +187,10 @@ def build_jump_info_model(phase, target, route_entries=(), intel=None, current_r
     if entering:
         lines.append({"key": "entering", "tone": "accent", "source": "",
                       "items": [{"label": "NOW ENTERING", "value": entering.upper()}]})
+    # 5.8.7: what a plugin noted about this system (plugins/places), in its name.
+    for index, note in enumerate(list(notes or ())[:3]):
+        lines.append({"key": f"note:{index}:{note.get('id', '')}", "tone": "accent", "source": str(note.get("by") or ""),
+                      "items": [{"label": "NOTE", "value": str(note.get("text") or "")}]})
     if route:
         route = {key: value for key, value in route.items() if key not in {"position", "star_class"}}
     return {

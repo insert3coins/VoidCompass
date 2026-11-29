@@ -417,7 +417,7 @@ class HeartbeatHUD:
         level = str(companions.settings(self.config).get('watcher_voice_level') or 'every').casefold()
         if thought.get('topic') == 'voice_found':
             return True
-        if thought.get('topic') == 'relay':
+        if thought.get('topic') in ('relay', 'plugin_guest'):
             return bool(thought.get('speak'))
         need = {'important': 2, 'sometimes': 1}.get(level, 0)
         return int(thought.get('importance') or 0) >= need
@@ -479,6 +479,8 @@ class HeartbeatHUD:
             'events': list(self._events),
             'orb': {'size': orb_size(self.config), 'eye': eye_color(self.config),
                     'identity': companions.identity(self.config),
+                    # 5.8.7: a plugin's companion on watch: its own face page.
+                    **self._plugin_face(companions.identity(self.config)),
                     'accent': display['companion_accent'],
                     'motion': display['companion_motion'],
                     'focus_movement': display['companion_focus'],
@@ -619,10 +621,24 @@ class HeartbeatHUD:
                 # a story moment the eye shows once.
                 'question': thought.get('question'), 'effect': thought.get('effect') or ''}
 
+    @staticmethod
+    def _plugin_face(identity):
+        from voidcompass.overlays import guest_crew
+        info = guest_crew.get(identity) if guest_crew.is_guest(identity) else None
+        if not info:
+            return {}
+        return {'face': info.get('face_url') or '', 'face_name': info.get('name') or '', 'face_accent': info.get('accent') or ''}
+
     def _guest(self, thought):
         """5.7.7: a crewmate off watch speaking. The overlay shows their own
         display while they talk, in their colour, with their service pips."""
         speaker = str(thought.get('speaker') or '')
+        from voidcompass.overlays import guest_crew
+        if guest_crew.is_guest(speaker):
+            # 5.8.7: a guest from a plugin: its own face page, colour and name.
+            info = guest_crew.get(speaker) or {}
+            return {'speaker': speaker, 'speaker_name': info.get('name') or '', 'speaker_accent': info.get('accent') or '',
+                    'speaker_face': info.get('face_url') or ''}
         if not speaker or speaker == companions.identity(self.config) or speaker not in companions.IDENTITIES:
             return {}
         key = 'heartbeat_eye_color' if speaker == 'watcher' else f'{speaker}_hud_accent'

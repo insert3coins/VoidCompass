@@ -1,0 +1,485 @@
+{
+"677": {
+"name": "Alpheratz",
+"hd": 358,
+"note": "Shared by Andromeda and the Great Square of Pegasus."
+},
+"746": {
+"name": "Caph",
+"hd": 432
+},
+"1475": {
+"name": "Groombridge 34",
+"hd": 1326
+},
+"2081": {
+"name": "Ankaa",
+"hd": 2261
+},
+"3179": {
+"name": "Schedar",
+"hd": 3712
+},
+"3419": {
+"name": "Diphda",
+"hd": 4128
+},
+"3829": {
+"name": "Van Maanen's Star",
+"hd": null,
+"note": "The nearest lone white dwarf to the Sun. Metals in its atmosphere are thought to be what's left of rocky bodies that fell in."
+},
+"5447": {
+"name": "Mirach",
+"hd": 6860
+},
+"7588": {
+"name": "Achernar",
+"hd": 10144,
+"note": "One of the most flattened stars known: it spins so fast that its equator bulges far out. In the game it's spelt Achenar, the Empire's capital."
+},
+"8102": {
+"name": "Tau Ceti",
+"hd": 10700,
+"note": "One of the nearest stars like the Sun. In 1960 Project Ozma, the first modern search for alien radio signals, listened to it."
+},
+"9884": {
+"name": "Hamal",
+"hd": 12929
+},
+"10826": {
+"name": "Mira",
+"hd": 14386,
+"note": "The first variable star (other than a nova) to be found: it swells and fades over about 11 months, from easy to see to invisible to the naked eye."
+},
+"11767": {
+"name": "Polaris",
+"hd": 8890,
+"note": "Earth's North Star, less than a degree from the north celestial pole. A Cepheid variable: it pulses in brightness every four days."
+},
+"14576": {
+"name": "Algol",
+"hd": 19356,
+"note": "The Demon Star: an eclipsing binary that dims for a few hours every 2.87 days, as its dimmer companion passes in front."
+},
+"15863": {
+"name": "Mirfak",
+"hd": 20902
+},
+"16537": {
+"name": "Epsilon Eridani",
+"hd": 22049,
+"note": "One of the nearest Sun-like stars: young, with rings of dust. Project Ozma listened to it in 1960, too."
+},
+"17489": {
+"name": "Celaeno",
+"hd": 23288,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"17499": {
+"name": "Electra",
+"hd": 23302,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"17531": {
+"name": "Taygeta",
+"hd": 23338,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"17573": {
+"name": "Maia",
+"hd": 23408,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"17608": {
+"name": "Merope",
+"hd": 23480,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"17702": {
+"name": "Alcyone",
+"hd": 23630,
+"note": "The brightest star of the Pleiades, the Seven Sisters."
+},
+"17847": {
+"name": "Atlas",
+"hd": 23850,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"17851": {
+"name": "Pleione",
+"hd": 23862,
+"note": "One of the Pleiades, the Seven Sisters."
+},
+"21421": {
+"name": "Aldebaran",
+"hd": 29139,
+"note": "The red eye of Taurus. Pioneer 10 is drifting in its general direction; it would take about two million years to get there."
+},
+"24186": {
+"name": "Kapteyn's Star",
+"hd": 33793,
+"note": "One of the oldest stars near the Sun; it may once have belonged to a small galaxy that the Milky Way swallowed."
+},
+"24436": {
+"name": "Rigel",
+"hd": 34085,
+"note": "A blue supergiant, usually the brightest star in Orion."
+},
+"24608": {
+"name": "Capella",
+"hd": 34029,
+"note": "Two yellow giants in a tight orbit, with a pair of red dwarfs further out: four stars in all."
+},
+"25336": {
+"name": "Bellatrix",
+"hd": 35468
+},
+"25428": {
+"name": "Elnath",
+"hd": 35497
+},
+"25930": {
+"name": "Mintaka",
+"hd": 36486,
+"note": "One of the three stars of Orion's Belt."
+},
+"26311": {
+"name": "Alnilam",
+"hd": 37128,
+"note": "The middle star of Orion's Belt."
+},
+"26727": {
+"name": "Alnitak",
+"hd": 37742,
+"note": "One of the three stars of Orion's Belt."
+},
+"27366": {
+"name": "Saiph",
+"hd": 38771
+},
+"27989": {
+"name": "Betelgeuse",
+"hd": 39801,
+"note": "A red supergiant near the end of its life, expected to explode as a supernova within about 100,000 years. In 2019 and 2020 it dimmed noticeably: the Great Dimming."
+},
+"28360": {
+"name": "Menkalinan",
+"hd": 40183
+},
+"30324": {
+"name": "Mirzam",
+"hd": 44743
+},
+"30438": {
+"name": "Canopus",
+"hd": 45348,
+"note": "The second-brightest star in Earth's night sky, and a favourite guide star for spacecraft star trackers."
+},
+"31681": {
+"name": "Alhena",
+"hd": 47105
+},
+"32349": {
+"name": "Sirius",
+"hd": 48915,
+"note": "The brightest star in Earth's night sky. Its faint companion, Sirius B, was one of the first white dwarfs ever found."
+},
+"33579": {
+"name": "Adhara",
+"hd": 52089
+},
+"34444": {
+"name": "Wezen",
+"hd": 54605
+},
+"36208": {
+"name": "Luyten's Star",
+"hd": null,
+"note": "In 2017 a radio message, 'Sónar Calling GJ 273b', was sent towards it; it should arrive around 2030."
+},
+"36850": {
+"name": "Castor",
+"hd": 60179,
+"note": "Six stars in one: three pairs of stars, orbiting each other."
+},
+"37279": {
+"name": "Procyon",
+"hd": 61421,
+"note": "Like Sirius, it has a white dwarf companion, Procyon B."
+},
+"37826": {
+"name": "Pollux",
+"hd": 62509,
+"note": "The nearest giant star to the Sun, with a confirmed giant planet."
+},
+"39429": {
+"name": "Naos",
+"hd": 66811
+},
+"41037": {
+"name": "Avior",
+"hd": 71129
+},
+"44816": {
+"name": "Suhail",
+"hd": 78647
+},
+"45238": {
+"name": "Miaplacidus",
+"hd": 80007
+},
+"45556": {
+"name": "Aspidiske",
+"hd": 80404
+},
+"46390": {
+"name": "Alphard",
+"hd": 81797,
+"note": "'The solitary one': the only bright star in its stretch of Hydra."
+},
+"49669": {
+"name": "Regulus",
+"hd": 87901,
+"note": "It spins so fast that it's close to flying apart."
+},
+"50583": {
+"name": "Algieba",
+"hd": 89484
+},
+"53910": {
+"name": "Merak",
+"hd": 95418,
+"note": "One of the Pointers: a line from Merak through Dubhe leads to Polaris."
+},
+"54035": {
+"name": "Lalande 21185",
+"hd": 95735,
+"note": "One of the brightest red dwarfs in Earth's sky, yet still too faint to see without binoculars."
+},
+"54061": {
+"name": "Dubhe",
+"hd": 95689,
+"note": "One of the Pointers: a line from Merak through Dubhe leads to Polaris."
+},
+"57548": {
+"name": "Ross 128",
+"hd": null,
+"note": "A quiet red dwarf with a temperate planet, Ross 128 b (2017)."
+},
+"57632": {
+"name": "Denebola",
+"hd": 102647
+},
+"58001": {
+"name": "Phecda",
+"hd": 103287
+},
+"59774": {
+"name": "Megrez",
+"hd": 106591
+},
+"60718": {
+"name": "Acrux",
+"hd": 108248,
+"note": "The brightest star of the Southern Cross."
+},
+"61084": {
+"name": "Gacrux",
+"hd": 108903,
+"note": "One of the nearest red giants to the Sun, the top of the Southern Cross."
+},
+"62434": {
+"name": "Mimosa",
+"hd": 111123
+},
+"62956": {
+"name": "Alioth",
+"hd": 112185,
+"note": "The brightest star of the Plough (the Big Dipper). In the game, the Alliance's capital."
+},
+"65378": {
+"name": "Mizar",
+"hd": 116656,
+"note": "With Alcor, a famous naked-eye double. Mizar was the first double star photographed (1857) and the first spectroscopic binary found (1889)."
+},
+"65474": {
+"name": "Spica",
+"hd": 116658,
+"note": "Two hot stars so close together that they pull each other into egg shapes."
+},
+"65477": {
+"name": "Alcor",
+"hd": 116842,
+"note": "Mizar's companion in the sky: seeing both was said to be a test of good eyesight."
+},
+"67301": {
+"name": "Alkaid",
+"hd": 120315
+},
+"68702": {
+"name": "Hadar",
+"hd": 122451
+},
+"68756": {
+"name": "Thuban",
+"hd": 123299,
+"note": "Earth's pole star around 2,700 BCE, when the first Egyptian pyramids were built."
+},
+"68933": {
+"name": "Menkent",
+"hd": 123139
+},
+"69673": {
+"name": "Arcturus",
+"hd": 124897,
+"note": "An orange giant, the brightest star north of Earth's celestial equator."
+},
+"70890": {
+"name": "Proxima Centauri",
+"hd": null,
+"note": "The nearest star to the Sun: a small red dwarf, with a confirmed planet, Proxima b, in its habitable zone (2016)."
+},
+"71681": {
+"name": "Toliman",
+"hd": 128621,
+"note": "Alpha Centauri B: a slightly smaller, cooler partner to Rigil Kentaurus."
+},
+"71683": {
+"name": "Rigil Kentaurus",
+"hd": 128620,
+"note": "With Toliman and Proxima, the nearest star system to the Sun. Alpha Centauri A is very like the Sun."
+},
+"72105": {
+"name": "Izar",
+"hd": 129988
+},
+"72607": {
+"name": "Kochab",
+"hd": 131873
+},
+"72622": {
+"name": "Zubenelgenubi",
+"hd": 130841
+},
+"76267": {
+"name": "Alphecca",
+"hd": 139006
+},
+"77070": {
+"name": "Unukalhai",
+"hd": 140573
+},
+"80763": {
+"name": "Antares",
+"hd": 148478,
+"note": "A red supergiant. Its name means 'rival of Mars', for its colour."
+},
+"82273": {
+"name": "Atria",
+"hd": 150798
+},
+"85927": {
+"name": "Shaula",
+"hd": 158926
+},
+"86032": {
+"name": "Rasalhague",
+"hd": 159561
+},
+"86228": {
+"name": "Sargas",
+"hd": 159532
+},
+"87833": {
+"name": "Eltanin",
+"hd": 164058,
+"note": "James Bradley's observations of it revealed the aberration of starlight (published 1729)."
+},
+"87937": {
+"name": "Barnard's Star",
+"hd": null,
+"note": "It moves across Earth's sky faster than any other star: the width of the Moon in under two centuries."
+},
+"90185": {
+"name": "Kaus Australis",
+"hd": 169022
+},
+"91262": {
+"name": "Vega",
+"hd": 172167,
+"note": "The first star after the Sun to be photographed (1850). Around 12,000 BCE it was Earth's pole star, and it will be again around 13,700 CE."
+},
+"92855": {
+"name": "Nunki",
+"hd": 175191
+},
+"95947": {
+"name": "Albireo",
+"hd": 183912,
+"note": "A celebrated double star: a gold star and a blue one, a fine sight in a small telescope."
+},
+"97649": {
+"name": "Altair",
+"hd": 187642,
+"note": "It spins once in about nine hours, fast enough to flatten it, and was the first ordinary star beyond the Sun to have its surface imaged (2007)."
+},
+"100453": {
+"name": "Sadr",
+"hd": 194093
+},
+"100751": {
+"name": "Peacock",
+"hd": 193924
+},
+"102098": {
+"name": "Deneb",
+"hd": 197345,
+"note": "One of the most luminous stars you can see with the naked eye, tens of thousands of times brighter than the Sun; a corner of the Summer Triangle."
+},
+"104214": {
+"name": "61 Cygni",
+"hd": 201091,
+"note": "The first star beyond the Sun to have its distance measured, by Friedrich Bessel in 1838."
+},
+"107315": {
+"name": "Enif",
+"hd": 206778
+},
+"108859": {
+"name": "HD 209458",
+"hd": 209458,
+"note": "Its planet was the first seen passing in front of its star (1999), and the first whose atmosphere was detected."
+},
+"108870": {
+"name": "Epsilon Indi",
+"hd": 209100,
+"note": "A Sun-like star with a giant planet, and a pair of brown dwarfs orbiting far out."
+},
+"109268": {
+"name": "Alnair",
+"hd": 209952
+},
+"113357": {
+"name": "51 Pegasi",
+"hd": 217014,
+"note": "51 Pegasi b (1995) was the first planet found around a Sun-like star, a discovery that won the 2019 Nobel Prize in Physics."
+},
+"113368": {
+"name": "Fomalhaut",
+"hd": 216956,
+"note": "Surrounded by a wide ring of dust, imaged by Hubble and later by JWST."
+},
+"113881": {
+"name": "Scheat",
+"hd": 217906
+},
+"113963": {
+"name": "Markab",
+"hd": 218045
+},
+"114046": {
+"name": "Lacaille 9352",
+"hd": 217987
+}
+}

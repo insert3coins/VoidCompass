@@ -181,13 +181,57 @@ def installed(base=None, model="watcher") -> bool:
 def _engine_installed(base=None):
     if not engine_exe(base).is_file():
         return False
-    for selected in companions.IDENTITIES:
+    receipts = [_receipt(base, selected) for selected in companions.IDENTITIES]
+    # 5.8.7: or a plugin companion's voice download brought it.
+    receipts += list((voice_dir(base) / "plugins").glob("*/installed.json"))
+    for receipt in receipts:
         try:
-            if json.loads(_receipt(base, selected).read_text(encoding="utf-8")).get("engine") == ENGINE["sha256"]:
+            if json.loads(receipt.read_text(encoding="utf-8")).get("engine") == ENGINE["sha256"]:
                 return True
         except (OSError, ValueError, AttributeError):
             pass
     return False
+
+
+# -- 5.8.7: a plugin companion's own voice ---------------------------------------------------
+# A plugin names where its Piper voice lives (its own GitHub, Hugging Face...) with each file's
+# SHA-256 and size; it's downloaded (when you ask, in Settings › Plugins) into models/plugins/<id>/
+# and checked like the crew's voices. Piper itself comes with it if it isn't here yet.
+PLUGIN_VOICE_NAMES = ("voice.onnx", "voice.onnx.json")
+
+
+def plugin_voice_dir(base=None, plugin_id="") -> Path:
+    return voice_dir(base) / "plugins" / str(plugin_id)
+
+
+def plugin_voice_model(base=None, plugin_id="") -> Path:
+    return plugin_voice_dir(base, plugin_id) / PLUGIN_VOICE_NAMES[0]
+
+
+def plugin_voice_installed(base=None, plugin_id="", files=()) -> bool:
+    """Engine and both files in place, with the hashes the plugin names now."""
+    try:
+        receipt = json.loads((plugin_voice_dir(base, plugin_id) / "installed.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(receipt, dict) or receipt.get("engine") != ENGINE["sha256"]:
+        return False
+    if receipt.get("model") != [row["sha256"] for row in files]:
+        return False
+    folder = plugin_voice_dir(base, plugin_id)
+    return engine_exe(base).is_file() and all((folder / name).is_file() for name in PLUGIN_VOICE_NAMES)
+
+
+def remove_plugin_voice(base=None, plugin_id="") -> bool:
+    """Its voice files (Piper stays: the crew may use it)."""
+    try:
+        shutil.rmtree(plugin_voice_dir(base, plugin_id), ignore_errors=False)
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError as exc:
+        logging.warning("Couldn't remove a plugin's voice: %s", exc)
+        return False
 
 
 class Cancelled(Exception):
@@ -266,6 +310,18 @@ class VoiceDownload:
         with _INSTALL_LOCK:
             self._run_serial(on_done)
 
+    # What it fetches and where: the crew's model from our models/ (a plugin's voice changes these).
+    def _model_files(self):
+        """(folder, [(url, file name, sha256, size)])."""
+        _folder, files, url = manifest(self.model)
+        return model_path(self.base, self.model).parent, [(url + row["name"], row["name"], row["sha256"], row["size"]) for row in files]
+
+    def _receipt_path(self):
+        return _receipt(self.base, self.model)
+
+    def _total(self):
+        return download_bytes(self.model)
+
     def _run_serial(self, on_done):
         folder = voice_dir(self.base)
         try:
@@ -273,7 +329,7 @@ class VoiceDownload:
                 raise Cancelled()
             folder.mkdir(parents=True, exist_ok=True)
             engine_ready = _engine_installed(self.base)
-            _receipt(self.base, self.model).unlink(missing_ok=True)
+            self._receipt_path().unlink(missing_ok=True)
             counted = 0
             if engine_ready:
                 counted = ENGINE["size"]
@@ -300,18 +356,18 @@ class VoiceDownload:
                 os.replace(unpack / "piper", engine)
                 shutil.rmtree(unpack, ignore_errors=True)
             self._set(stage="model")
-            model_folder = model_path(self.base, self.model).parent
-            _folder, files, url = manifest(self.model)
-            for row in files:
-                counted = self._fetch(url + row["name"], model_folder / row["name"], row["sha256"], row["size"], counted)
+            model_folder, files = self._model_files()
+            for url, name, sha, size in files:
+                counted = self._fetch(url, model_folder / name, sha, size, counted)
             if self._cancel.is_set():
                 raise Cancelled()
             if not engine_exe(self.base).is_file():
                 raise RuntimeError("piper.exe wasn't in the engine archive")
-            _receipt(self.base, self.model).write_text(json.dumps({
-                "engine": ENGINE["sha256"], "model": [row["sha256"] for row in files],
+            self._receipt_path().parent.mkdir(parents=True, exist_ok=True)
+            self._receipt_path().write_text(json.dumps({
+                "engine": ENGINE["sha256"], "model": [sha for _url, _name, sha, _size in files],
             }), encoding="utf-8")
-            self._set(stage="done", done=download_bytes(self.model))
+            self._set(stage="done", done=self._total())
         except Cancelled:
             self._set(stage="cancelled", error="")
         except Exception as exc:
@@ -319,8 +375,8 @@ class VoiceDownload:
             self._set(stage="failed", error=str(exc) or exc.__class__.__name__)
         finally:
             leftovers = [folder / "piper_windows_amd64.zip.part"]
-            leftovers.extend(model_path(self.base, self.model).parent / (row["name"] + ".part")
-                             for row in manifest(self.model)[1])
+            model_folder, files = self._model_files()
+            leftovers.extend(model_folder / (name + ".part") for _url, name, _sha, _size in files)
             for leftover in leftovers:
                 leftover.unlink(missing_ok=True)
         if callable(on_done):
@@ -351,3 +407,25 @@ def remove(base=None, model="watcher") -> bool:
             logging.warning("Couldn't remove %s: %s", target, exc)
             ok = False
     return ok
+
+
+class PluginVoiceDownload(VoiceDownload):
+    """A plugin companion's voice: ``files`` are its model and config, each {"url", "sha256", "size"}
+    (https only; plugin.json gives them), saved as voice.onnx and voice.onnx.json."""
+
+    def __init__(self, plugin_id, files, base=None, opener=None):
+        super().__init__(base, opener, model="watcher")
+        self.plugin_id = str(plugin_id)
+        self.files = [dict(row) for row in files]
+        with self._lock:
+            self._state.update(total=self._total(), model=f"plugin:{self.plugin_id}")
+
+    def _model_files(self):
+        return plugin_voice_dir(self.base, self.plugin_id), [
+            (row["url"], name, row["sha256"], int(row["size"])) for name, row in zip(PLUGIN_VOICE_NAMES, self.files)]
+
+    def _receipt_path(self):
+        return plugin_voice_dir(self.base, self.plugin_id) / "installed.json"
+
+    def _total(self):
+        return (0 if _engine_installed(self.base) else ENGINE["size"]) + sum(int(row["size"]) for row in self.files)

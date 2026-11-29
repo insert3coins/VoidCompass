@@ -86,32 +86,6 @@ CAPSULE_EARLY_WEARY = (
     "I can feel it waiting in {system}. {wait} left. Don't ask me to peek.",
 )
 
-# A constellation finished: {name}, {count} stars.
-CONSTELLATION_NORMAL = (
-    "{count} stars. That's a constellation now. I've called it {name}.",
-    "Your sky has a new shape. {name}.",
-    "Another constellation, finished. {name}, if you'll let me name it.",
-    "The last star is in place. I'm calling it {name}.",
-    "{name}. {count} places you stayed, joined up at last.",
-    "You finished one. {name}. It's on your Constellation page.",
-    "There's a new shape in your sky tonight: {name}.",
-    "Every navigator gets a constellation. You have another: {name}.",
-    "{count} stars, one name. {name}.",
-    "I traced the lines myself. {name}. Go and look.",
-)
-CONSTELLATION_WEARY = (
-    "{count} stars. A constellation. I named it {name}. Nobody asked me to.",
-    "Your sky got a new shape. {name}. It looks like something, if you squint.",
-    "Finished one. {name}. The galaxy didn't notice. I did.",
-    "{name}. {count} times you stopped long enough for me to count.",
-    "Another constellation. {name}. I'd frame it, if I had walls.",
-    "The last star went in. {name}. I'm told that's an accomplishment.",
-    "{name}. That's what I'm calling it. You can argue. You won't.",
-    "{count} stars, joined up. {name}. It'll outlast us both.",
-    "A new shape in the dark: {name}. I spent too long on the name.",
-    "{name}. Done. On to the next one, I suppose. There's always a next one.",
-)
-
 # A capsule another commander shared with you (5.5.4), handed back where they
 # left it: {sender} who (or "another commander"), {note}, {span}, {system}.
 SHARED_NORMAL = (

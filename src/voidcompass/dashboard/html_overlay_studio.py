@@ -1,6 +1,7 @@
 """Overlay Layout Studio model and command controller."""
 
 import threading
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 from voidcompass.core.display_scale import monitor_bounds, monitor_handle_scale, monitor_scale
 from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR, TEXT_SIZE_KEYS, TEXT_SIZES, text_size_choice
@@ -60,9 +61,11 @@ def overlay_frame_rate(config):
     return rate if rate in OVERLAY_FRAME_RATES else 30
 
 class HtmlOverlayStudioMixin:
+    features = NO_FEATURES
+
     def _stream_studio_look(self):
         """The Stream Chat overlay's look, for the inspector (5.8.3)."""
-        look = self._stream_look() if hasattr(self, "_stream_look") else {}
+        look = self.features.of("stream_chat")._stream_look() if callable(getattr(self.features.get("stream_chat"), "_stream_look", None)) else {}
         return {"stream_chat_style": look.get("style", "neon"), "stream_chat_card": look.get("card", "synthwave"),
                 "stream_chat_accent": look.get("accent", "#FF2BD6"), "stream_chat_height": look.get("height", 480),
                 "stream_chat_show_chat": bool(look.get("show_chat", True))}
@@ -211,6 +214,10 @@ class HtmlOverlayStudioMixin:
         for attr, x_key, y_key in self._OVERLAY_POSITION_SPECS:
             if not OVERLAY_SPEC_BY_ATTR[attr].available:
                 continue
+            # 5.8.7: a plugin overlay slot, only while a plugin's overlay is in it.
+            plugin_label = self.features.of("plugins").slot_label(attr) if attr.startswith("plugin_hud_") else None
+            if attr.startswith("plugin_hud_") and not plugin_label:
+                continue
             default_x, default_y = DEFAULT_POSITIONS.get(attr, (30, 30))
             default_width, default_height = DEFAULT_SIZES.get(attr, (320, 160))
             x = _integer(self.config.get(x_key), default_x)
@@ -258,8 +265,8 @@ class HtmlOverlayStudioMixin:
             html_ready = bool(getattr(overlay, "_html_ready", False))
             records.append({
                 "id": attr,
-                "label": companions.name(self.config) if attr == "heartbeat_hud" else OVERLAY_LABELS.get(attr, attr.replace("_", " ").title()),
-                "short_label": companions.name(self.config).upper() if attr == "heartbeat_hud" else OVERLAY_CARD_LABELS.get(attr, attr.upper()),
+                "label": plugin_label[0] if plugin_label else companions.name(self.config) if attr == "heartbeat_hud" else OVERLAY_LABELS.get(attr, attr.replace("_", " ").title()),
+                "short_label": plugin_label[1] if plugin_label else companions.name(self.config).upper() if attr == "heartbeat_hud" else OVERLAY_CARD_LABELS.get(attr, attr.upper()),
                 "x": x, "y": y, "width": width, "height": height,
                 **({"thought": thought} if thought else {}),
                 "enabled": enabled,
@@ -652,7 +659,7 @@ class HtmlOverlayStudioMixin:
         groups_hidden = getattr(self, "_overlay_groups_hidden", None)
         if callable(groups_hidden):
             hidden |= groups_hidden()
-        if self.config.get("colony_hide_other_overlays", False) and getattr(self, "_colony_overlay_showing", False):
+        if self.config.get("colony_hide_other_overlays", False) and getattr(self.features.get("colonisation"), "overlay_showing", False):
             # While the Construction Needs panel is up: it, the Navigation
             # HUD, notifications, gravity warnings and the heartbeat stay.
             hidden |= {spec.overlay_id for attr, spec in OVERLAY_SPEC_BY_ATTR.items() if attr not in self._COLONY_FOCUS_KEEP}
@@ -873,11 +880,11 @@ class HtmlOverlayStudioMixin:
             if music is not None:
                 music.apply_settings()
         elif key in ("stream_chat_hint", "stream_chat_show_chat"):
-            update_stream = getattr(self, "_stream_overlay_update", None)
+            update_stream = getattr(self.features.get("stream_chat"), "_stream_overlay_update", None)
             if callable(update_stream):
                 update_stream()
         elif key.startswith("rig_tracker_"):
-            update_rigs = getattr(self, "_rig_update_overlay", None)
+            update_rigs = getattr(self.features.get("mining"), "_rig_update_overlay", None)
             if callable(update_rigs):
                 update_rigs()
         elif key in {"galnet_ticker_show_date", "galnet_ticker_crt_motion", "galnet_ticker_glitch_on_news"}:
@@ -885,9 +892,9 @@ class HtmlOverlayStudioMixin:
             if ticker is not None:
                 ticker.apply_settings()
         elif key.startswith("colony_"):
-            update_colony = getattr(self, "_colony_update_overlay", None)
-            if callable(update_colony):
-                update_colony()
+            colony = self.features.get("colonisation")
+            if colony is not None:
+                colony.update_overlay()
             if key == "colony_hide_other_overlays":
                 self._apply_map_overlay_hiding()
         elif key in {"survey_status_show_all_bodies", "survey_codex_flags", "survey_spansh_bodies", "survey_species_lists"}:
@@ -990,7 +997,7 @@ class HtmlOverlayStudioMixin:
             labels = _text(payload.get("hud_label_size"), 20).casefold()
             self.config["hud_label_size"] = labels if labels in HUD_LABEL_SIZES else "standard"
         # 5.8.3: the Stream Chat overlay's look.
-        from voidcompass.dashboard.dashboard_stream_chat_mixin import ACCENTS, CARD_STYLES, HEIGHTS, STYLES
+        from voidcompass.features.stream_chat.feature import ACCENTS, CARD_STYLES, HEIGHTS, STYLES
         looked = False
         for key, allowed, default in (("stream_chat_style", STYLES, "neon"), ("stream_chat_card", CARD_STYLES, "synthwave"),
                                       ("stream_chat_accent", ACCENTS, "#FF2BD6")):
@@ -1003,8 +1010,10 @@ class HtmlOverlayStudioMixin:
             self.config["stream_chat_height"] = height if height in HEIGHTS else 480
             looked = True
         if looked:
-            self._stream_overlay_last = None
-            update_stream = getattr(self, "_stream_overlay_update", None)
+            stream = self.features.get("stream_chat")
+            if stream is not None:
+                stream._stream_overlay_last = None
+            update_stream = getattr(stream, "_stream_overlay_update", None)
             if callable(update_stream):
                 update_stream()
         # Galnet ticker: its length, scroll speed and how much it reads.
@@ -1146,7 +1155,7 @@ class HtmlOverlayStudioMixin:
         if {"hud_pages", "hud_pages_text_percent"} & set(payload):
             self._hud_pages_apply_settings()
         if {"rhino_map_show", "rhino_map_up", "rhino_map_range", "rhino_map_size"} & set(payload):
-            surface = getattr(self, "_update_rhino_map", None)
+            surface = getattr(self.features.get("mining"), "_update_rhino_map", None)
             if callable(surface):
                 surface()
         self.update_hud()

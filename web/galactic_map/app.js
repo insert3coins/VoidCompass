@@ -16,7 +16,7 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
 const ORIENTATION = 'galactic-north-up-east-right-v3';
 const FOV_HALF = 17.5 * Math.PI / 180;
 const LAYERS = ['Regions', 'Travel', 'Planned', 'Expedition', 'Return', 'Sectors', 'Valuable', 'Biology', 'Codex',
-  'Photos', 'Recon', 'Revisit', 'Bookmarks', 'Orders', 'Annotations'];
+  'Photos', 'Recon', 'Revisit', 'Bookmarks', 'Orders', 'Plugins', 'Annotations'];
 const LAYER_INFO = {
   Regions: {label: 'Codex regions', shape: 'hexagon', tone: 'border'},
   Travel: {label: 'Where you have been', shape: 'line', tone: 'accent'},
@@ -33,6 +33,8 @@ const LAYER_INFO = {
   Bookmarks: {label: 'Bookmarks', shape: 'star', tone: 'orange'},
   // 5.7.7: where the crew's orders point.
   Orders: {label: 'Crew orders', shape: 'triangle', tone: 'yellow'},
+  // 5.8.7: what your plugins marked (a notebook's bookmarks...).
+  Plugins: {label: 'From your plugins', shape: 'diamond', tone: 'accent'},
   Annotations: {label: 'Your map marks', shape: 'cross', tone: 'text'},
 };
 const MARK_TONES = {Note: 'text', Danger: 'red', 'Region of Interest': 'yellow', 'Survey Target': 'green', Waypoint: 'accent'};

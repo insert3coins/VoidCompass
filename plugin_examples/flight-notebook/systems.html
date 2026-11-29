@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flight Notebook · Systems</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="notebook.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/notebook.js"></script>
+</head>
+<body class="vc-page">
+  <section class="vc-tiles">
+    <div class="vc-tile"><span>SYSTEMS VISITED</span><b id="visited">…</b></div>
+    <div class="vc-tile"><span>BOOKMARKED</span><b id="marked">0</b></div>
+    <div class="vc-tile"><span>WITH NOTES</span><b id="noted">0</b></div>
+    <div class="vc-tile"><span>YOU ARE AT</span><b id="here" class="nb-small">…</b></div>
+  </section>
+  <section class="nb-toolbar">
+    <input id="search" type="search" placeholder="Find a system you've visited…">
+    <small class="vc-dim">From your journals, newest first. ✦ bookmarked · ✎ has notes</small>
+  </section>
+  <table>
+    <thead><tr><th>System</th><th class="num">Visits</th><th>Last there</th><th class="num">From here</th><th>Star</th><th class="num">Bodies</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="vc-dim">Reading your travels…</td></tr></tbody>
+  </table>
+  <p class="row"><small id="more" class="vc-dim"></small></p>
+  <script src="systems.js"></script>
+</body>
+</html>

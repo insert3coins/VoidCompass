@@ -13,6 +13,7 @@ Plot Route: one route at a time, from any plotter, followed as you fly it.
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import json
 import logging
@@ -150,6 +151,8 @@ def _now_iso():
 
 
 class DashboardSurveyMoreMixin:
+    features = NO_FEATURES
+
 
     # -- the profile's scan cache, parsed once per change ---------------------------------------------
     def _survey_all_items(self):
@@ -909,7 +912,7 @@ class DashboardSurveyMoreMixin:
             text = f"Refuel here: scoop before the next jump to {rows[index + 1]['system']}."
         else:
             return
-        mind = getattr(self, "_orders_mind", lambda: None)()
+        mind = self.features.of("orders")._orders_mind()
         if mind is not None and hasattr(mind, "crew_say"):
             try:
                 from voidcompass.core import companions

@@ -16,6 +16,28 @@
   // 5.7.7: whose display is showing; a crewmate off watch takes it while they speak.
   let shownIdentity = null;
   const thoughtBox = document.getElementById("thought");
+  // 5.8.7: a guest companion from a plugin speaks with its own face page.
+  const guestFace = document.getElementById("guest-face");
+  let guestFaceUrl = "";
+  let guestFaceOrigin = "";
+  let guestFaceState = null;
+  function postGuestFace() {
+    if (!guestFaceUrl || !guestFaceOrigin || !guestFace.contentWindow || !guestFaceState) return;
+    try { guestFace.contentWindow.postMessage({vc: "face", state: guestFaceState}, guestFaceOrigin); } catch (_error) { /* loading */ }
+  }
+  guestFace.addEventListener("load", postGuestFace);
+  function showGuestFace(url, state) {
+    if (url !== guestFaceUrl) {
+      guestFaceUrl = url;
+      try { guestFaceOrigin = url ? new URL(url).origin : ""; } catch (_error) { guestFaceOrigin = ""; }
+      if (url) guestFace.src = url;
+      else guestFace.removeAttribute("src");
+    }
+    guestFace.hidden = !url;
+    root.classList.toggle("plugin-guest", Boolean(url));
+    guestFaceState = url ? state : null;
+    postGuestFace();
+  }
   const thoughtFrame = thoughtBox.querySelector(".thought-box");
   const thoughtHead = thoughtBox.querySelector(".thought-head");
   const thoughtText = thoughtBox.querySelector(".thought-words");
@@ -106,7 +128,18 @@
     // display takes the overlay while they talk, then it's back to whoever
     // has the watch. Live voice levels still come for the one on watch.
     const speaker = String(model.thought?.speaker || "");
-    const guest = speaker && speaker !== identity ? speaker : "";
+    // 5.8.7: a guest from a plugin draws its own face (its page); the display under it stays whoever's on watch.
+    const pluginGuest = speaker.startsWith("plugin-") && speaker !== identity ? speaker : "";
+    // A plugin's companion on watch shows its face all the time; a plugin guest's takes over while it speaks.
+    const pluginWatch = identity.startsWith("plugin-") ? identity : "";
+    const faceUrl = pluginGuest ? String(model.thought.speaker_face || "") : pluginWatch ? String(model.orb?.face || "") : "";
+    const speaking = model.thought && (!speaker || speaker === identity || pluginGuest) ? model.thought : null;
+    showGuestFace(faceUrl, faceUrl ? {
+      name: String((pluginGuest ? model.thought.speaker_name : model.orb?.face_name) || ""),
+      accent: String((pluginGuest ? model.thought.speaker_accent : model.orb?.face_accent) || ""),
+      mood: String(speaking?.mood || ""), text: String(speaking?.text || ""), speaking: Boolean(speaking?.voice),
+    } : null);
+    const guest = speaker && speaker !== identity && !pluginGuest ? speaker : "";
     const guestEye = guest ? model.thought.speaker_accent || (guest === "watcher" ? model.orb?.eye : "signature") : "";
     const shown = guest ? {...model, orb: {...(model.orb || {}), identity: guest, accent: guestEye, ...(guest === "watcher" ? {eye: guestEye} : {})},
       moment: {...(model.moment || {}), service: Number(model.thought.speaker_service) || 0}} : model;
@@ -171,7 +204,8 @@
       }).then((response) => response.arrayBuffer()).catch(() => {});
     });
     showThought(model.thought, asterReduced, showing !== "watcher" ? shown.orb.accent : shown.orb?.eye, model.personality, showing);
-    const companionLabel = {aster:"Aster",axiom:"Axiom",meridian:"Meridian",lyra:"Lyra",nova:"Nova",parallax:"Parallax",rivet:"Rivet"}[showing] || "Journal watcher";
+    const companionLabel = {aster:"Aster",axiom:"Axiom",meridian:"Meridian",lyra:"Lyra",nova:"Nova",parallax:"Parallax",rivet:"Rivet"}[showing]
+      || (showing.startsWith("plugin-") && shown.orb?.face_name) || "Journal watcher";
     const label = stalled ? `${companionLabel}: feed quiet`
       : orb.lastEvent ? `${companionLabel}: ${orb.lastEvent}` : companionLabel;
     root.setAttribute("aria-label", label);

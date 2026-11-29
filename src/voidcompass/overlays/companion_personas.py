@@ -48,6 +48,16 @@ _SPEC = {
 }
 IDENTITIES = tuple(_SPEC)
 _CACHE = {}
+# 5.8.7: plugin companions' personas, built from their plugins' files (plugins/persona.py).
+_PLUGINS = {}
+
+
+def register_plugin(identity, persona):
+    _PLUGINS[identity] = persona
+
+
+def unregister_plugin(identity):
+    _PLUGINS.pop(identity, None)
 
 
 def _module(name):
@@ -78,6 +88,8 @@ def _modules():
 
 def get(identity):
     """The persona for an identity, or None for the Watcher/unknown IDs."""
+    if identity in _PLUGINS:
+        return _PLUGINS[identity]
     if identity not in _SPEC:
         return None
     if identity not in _CACHE:

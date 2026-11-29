@@ -388,6 +388,11 @@ PERSONAS = {
 }
 
 
+def ship_history_moments():
+    """Ship Biographies' moments (merged in below)."""
+    return frozenset(_ships.IMPORTANCE)
+
+
 def persona_banks(identity):
     banks = PERSONAS[identity]
     return banks["plain"], banks["voiced"]
@@ -425,6 +430,16 @@ IMPORTANCE.update(_boarding.IMPORTANCE)
 WATCHER_NORMAL.update(_boarding.WATCHER_NORMAL)
 WATCHER_WEARY.update(_boarding.WATCHER_WEARY)
 for _identity, _banks in _boarding.PERSONAS.items():
+    PERSONAS[_identity]["plain"].update(_banks["plain"])
+    PERSONAS[_identity]["voiced"].update(_banks["voiced"])
+
+# 5.8.7: Ship Biographies: a ship's milestones and goodbyes (that feature raises them).
+from voidcompass.overlays import ship_history_talk as _ships  # noqa: E402
+
+IMPORTANCE.update(_ships.IMPORTANCE)
+WATCHER_NORMAL.update(_ships.WATCHER_NORMAL)
+WATCHER_WEARY.update(_ships.WATCHER_WEARY)
+for _identity, _banks in _ships.PERSONAS.items():
     PERSONAS[_identity]["plain"].update(_banks["plain"])
     PERSONAS[_identity]["voiced"].update(_banks["voiced"])
 

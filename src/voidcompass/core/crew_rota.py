@@ -42,6 +42,17 @@ DEFAULT_DUTIES = {duty: who for duty, _label, who in DUTIES}
 CREW = ("watcher", "aster", "axiom", "meridian", "lyra", "nova", "parallax", "rivet")
 
 
+def can_take(who):
+    """A duty can go to the crew, or (5.8.7) to a plugin's companion while its plugin is on."""
+    from voidcompass.core import companions
+    return who in CREW or (companions.is_plugin(who) and who in companions.IDENTITIES)
+
+
+def name_of(who):
+    from voidcompass.core import companions
+    return companions.NAMES.get(who, who)
+
+
 def duty_key(duty):
     return f"crew_rota_{duty}"
 
@@ -52,7 +63,7 @@ def duties(config):
     out = {}
     for duty, _label, default in DUTIES:
         value = str(config.get(duty_key(duty)) or default).casefold()
-        out[duty] = value if value in CREW or value == KEEP else default
+        out[duty] = value if can_take(value) or value == KEEP else default
     return out
 
 
@@ -150,28 +161,27 @@ class Rota:
         waiting (the activity is settling), gap (too soon after the last change)."""
         duty = duty_of(facts)
         target = wanted(facts, rota_duties)
-        names = {"watcher": "The Watcher", "aster": "Aster", "axiom": "Axiom", "meridian": "Meridian", "lyra": "Lyra", "nova": "Nova",
-                 "parallax": "Parallax", "rivet": "Rivet"}
         label = dict((key, title) for key, title, _who in DUTIES).get(duty, "no duty")
         row = {"duty": duty, "wanted": target, "until": None}
         if not enabled:
             return dict(row, state="off", text="Rota off")
         if now < self.held_until:
             return dict(row, state="holding", until=self.held_until,
-                        text=f"Holding your pick ({names.get(current, current)})")
+                        text=f"Holding your pick ({name_of(current)})")
         if target is None or target == current:
-            return dict(row, state="settled", text=f"Rota: {label.lower()}, {names.get(current, current)} on watch"
-                        if duty else f"Rota: {names.get(current, current)} on watch")
+            return dict(row, state="settled", text=f"Rota: {label.lower()}, {name_of(current)} on watch"
+                        if duty else f"Rota: {name_of(current)} on watch")
         if self.candidate == target:
             settle_at = self.since + settle_for(facts)
             gap_at = self.last_change + MIN_GAP_S
             if gap_at > settle_at and gap_at > now:
-                return dict(row, state="gap", until=gap_at, text=f"Rota: {label.lower()}, {names.get(target, target)} next")
+                return dict(row, state="gap", until=gap_at, text=f"Rota: {label.lower()}, {name_of(target)} next")
             return dict(row, state="waiting", until=max(settle_at, now),
-                        text=f"Rota: {label.lower()}, {names.get(target, target)} takes over")
+                        text=f"Rota: {label.lower()}, {name_of(target)} takes over")
         # Not yet seen by a step: no countdown, so the page doesn't redraw on a ticking time.
-        return dict(row, state="waiting", text=f"Rota: {label.lower()}, {names.get(target, target)} takes over")
+        return dict(row, state="waiting", text=f"Rota: {label.lower()}, {name_of(target)} takes over")
 
     def changed(self, now):
         """The rota changed the watch: it waits before the next change."""
         self.last_change = now
+

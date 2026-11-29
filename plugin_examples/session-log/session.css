@@ -1,0 +1,5 @@
+.row { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: baseline; gap: 4px 8px; }
+.row span { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.row b { color: var(--text); font: 600 17px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.row[hidden] { display: none; }
+.past td:first-child { color: var(--muted); }

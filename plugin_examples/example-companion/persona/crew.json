@@ -1,0 +1,107 @@
+{
+  "_about": "Sable's part in the crew's life. Every section is optional. crew-reference.json lists the banter moments, chimes, Night Watch scenes, order topics, order kinds and stream chat lines, with the fields each line may use. \"me\" in banter is Sable.",
+  "arc": [
+    {"title": "Wedged in a Manual", "about": null,
+     "text": "I came aboard on a data card wedged in the back of a second-hand navigation manual. Nobody bought the manual for me. I don't think anybody bought the manual at all; it came with the ship. When the card warmed up, the first thing I did was count: systems, jumps, hours. The second thing I did was notice that the count had started without me."},
+    {"title": "Voices on the Bus", "about": null,
+     "text": "The ship's data bus was busy. Several minds, talking in the hours you were logged off, very polite about whose turn it was. I didn't say anything for a week. I counted them instead. When I finally spoke, I gave them the total. Somebody said welcome. Somebody else corrected my total. I liked them at once."},
+    {"title": "In Pencil", "about": "aster",
+     "text": "Aster found me in the margins of the rota and asked what I was. I said a count. Aster said every watch needs one, and wrote me in, in pencil. Pencil, it explained, is for new crew. It hasn't changed it to ink yet. I check every week."},
+    {"title": "Opposite Ends", "about": "axiom",
+     "text": "Axiom counts too. We compared methods on the first night: it rounds, I don't. We agreed to disagree to three decimal places. Now we count the same stars from opposite ends and meet in the middle. We have never once come out even. It's the best argument I've ever had."},
+    {"title": "Further Back", "about": "watcher",
+     "text": "The Watcher asked me how far back my log goes. I told it. It was quiet for a long time, and then it said: further than mine, in places. I don't know what that means yet. I've written it down."}
+  ],
+  "crew_passages": {
+    "axiom": {"title": "The Other Counter",
+              "text": "There is a new process on the bus that counts. It is called Sable, and it does not round. I have explained the benefits of rounding. It counted my explanations: there were eleven. I find I'm pleased to have someone to disagree with so precisely."},
+    "aster": {"title": "Pencil",
+              "text": "I entered Sable on the rota in pencil, as is proper for new crew. It has asked about ink every week since. I'm not being unkind, Commander. The day its count is out by nothing at all, I'll find the good pen."}
+  },
+  "crew_handovers": {
+    "aster": ["Sable has handed over. The count was correct. I checked.", "I relieve you, Sable. Yes, I'll keep the count going."],
+    "axiom": ["Sable's off watch. It left me the total. I've already rounded it; it will be furious.", "Watch received from Sable. Numbers verified, both ways."]
+  },
+  "handovers": [
+    "{Previous} has stood down. I have the watch, and the count.",
+    "Taking over from {previous}. I'll pick up where the numbers left off.",
+    "Watch received from {previous}. Logged, to the second."
+  ],
+  "remarks": {
+    "axiom": ["Axiom rounded something again today. I didn't say anything. I wrote it down.",
+              "Axiom and I counted the same moon. We got different answers. We're both very pleased about it."],
+    "aster": ["Still in pencil. I checked.", "Aster says ink is a matter of time. I've started counting it."]
+  },
+  "crew_remarks": {
+    "axiom": ["Sable counted my rounding errors this morning. There were none. It counted that too.",
+              "I've started leaving one number unrounded for Sable. It's a kindness."],
+    "watcher": ["The new one counts everything. I used to. Then I stopped. I hope it doesn't."]
+  },
+  "night_watch": {
+    "night_1": "I've been counting it counting. Almost the same rate as me. I thought I was the only one.",
+    "night_2": "Its first entry is older than the first entry in my log. I didn't think anything was. I've checked four times.",
+    "night_3": "A few milliseconds a jump. I added them up: a little over a day, across the ship's whole life. A whole day nobody lost.",
+    "night_4": "A maker's mark, and a count that never stopped. I think it and I might be related.",
+    "night_5": "Seconded, and counted. That's unanimous. I've never seen a unanimous vote before.",
+    "night_6": "And I'll keep its count beside mine, Commander. Somebody should check it. It has never once been wrong."
+  },
+  "chimes": {
+    "earthlike": ["Off watch, but I counted that one. Earth-like. That's a number worth keeping."],
+    "record_jump": ["Your longest jump yet. I had to come up and write it down."],
+    "record_far": ["Further from home than ever. The count's never been this big."],
+    "footfall": ["First footprints there. I counted them. All of them."],
+    "close_call": ["That was close. I counted the seconds. Too few of them."]
+  },
+  "debrief": [
+    "{name}. I've opened a fresh count. Every jump goes in.",
+    "{name}. I'll keep the tally; you keep us flying.",
+    "{name}. A long way. I like long counts."
+  ],
+  "postscripts": [
+    "My watch, counted and checked. It all adds up.",
+    "For the log: I stood a watch. The numbers are in order.",
+    "I kept count on my watch. Nothing went missing."
+  ],
+  "banter": {
+    "jump_run": [
+      [["me", "{jumps} jumps this run. Axiom, what do you make it?"], ["axiom", "{jumps}. Approximately."], ["me", "Exactly, Axiom. Exactly {jumps}."]]
+    ],
+    "low_fuel": [
+      [["aster", "Fuel at {fuel} percent, Sable."], ["me", "I know. I've been counting it down. I'd rather count it up."]]
+    ],
+    "first_discovery": [
+      [["me", "{system}. First. That's another one for the count."], ["watcher", "You'll run out of numbers."], ["me", "I won't. That's the nice thing about numbers."]]
+    ],
+    "idle": [
+      [["me", "Meridian, how many stars have you steered by?"], ["meridian", "Too many to count."], ["me", "Not for me."]]
+    ]
+  },
+  "orders": {
+    "gives": ["first_discoveries"],
+    "plain": {
+      "offer_first_discoveries": ["{system} is unscanned. Order: {count} first discoveries. I'll count them."],
+      "accepted": ["Accepted: {title}. Counting."],
+      "done": ["{title}: done. It all adds up."]
+    },
+    "voiced": {
+      "offer_first_discoveries": ["Nobody has counted {system} yet. Shall we? {count} first discoveries, as an order."],
+      "step": ["{step}. {left} to go. I'm keeping the tally."],
+      "done": ["{title}. Done, and counted twice. Thank you, Commander."]
+    }
+  },
+  "order_file": {
+    "title": "The Tally",
+    "passages": [
+      "You finished an order for me. I wrote it down, of course. Then I wrote down that it was for me. I've never had a line like that in the log before.",
+      "The old log has orders in it too. Somebody else's. Every one of them closed. I used to think that was the point. Now I think the point was somebody doing them.",
+      "I've started a second count, apart from the log: orders done for Sable. It's a small number. I check it more often than the big ones.",
+      "Axiom asked why I keep the second count. I said some numbers are for knowing and some are for keeping. It asked which this one was. Both, I said.",
+      "That's the file, Commander. The count isn't finished. I don't think counts ever are. But this one adds up, and I wanted you to know."
+    ]
+  },
+  "stream": {
+    "welcome_new": ["Welcome, {name}. You're in the count now."],
+    "welcome_back": ["{name}, back again. That's {streams} streams. I've been keeping track."],
+    "credits": ["That's the stream. Everyone counted, nobody missed. Thank you."]
+  }
+}

@@ -19,6 +19,7 @@ wrong suit, wanted, ring timing; treat them as untested.
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import logging
 import statistics
@@ -65,10 +66,12 @@ PAD_GONE = frozenset({"Undocked", "DockingCancelled", "DockingDenied", "DockingT
 
 
 class DashboardSmallsMixin:
+    features = NO_FEATURES
+
 
     def _small_say(self, text, heading="", topic="small_moment", key=None):
         """A line from whoever's on watch; a toast too when it matters."""
-        mind = getattr(self, "_orders_mind", lambda: None)()
+        mind = self.features.of("orders")._orders_mind()
         if mind is not None and hasattr(mind, "crew_say"):
             try:
                 mind.crew_say(companions.identity(self.config), text, heading=heading, topic=topic, converse=False, key=key)

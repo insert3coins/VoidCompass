@@ -1,4 +1,4 @@
-"""Meridian's keepsakes: capsules, constellations, anniversaries, the night log,
+"""Meridian's keepsakes: capsules, anniversaries, the night log,
 other commanders' companions, one request and the Captain's Log paragraph."""
 
 PLAIN = {
@@ -9,8 +9,6 @@ PLAIN = {
                       "There is something sealed here. It will keep another {wait}.", "A capsule is sealed here in {system} for another {wait}."),
     "capsule_shared": ("A capsule from {sender}, left here {span} ago: \"{note}\"",
                        "{sender} left word for you in {system}: \"{note}\"", "A message from {sender}, left in port {span} ago: \"{note}\""),
-    "constellation_named": ("{count} stars charted. That is a constellation now: {name}.",
-                            "A new constellation on the chart: {name}, {count} stars.", "Charted: constellation {name}, {count} stars."),
     "on_this_day": ("{ago} today, we were in {system}.", "{ago} on this day, the log has us in {system}.", "This date, {ago}: {system}, by the log."),
     "anniversary_us": ("{What}. A date worth marking in the log.", "{What}, Commander. Well sailed.", "{What}. Entered in the log."),
     "dream_told": ("From the night log: {dream}", "I wrote this in the night log after our last watch: {dream}", "Night log, last watch: {dream}"),
@@ -25,8 +23,6 @@ VOICED = {
                 "{span} ago you dropped a line over the side here. It has come back up: \"{note}\""),
     "capsule_early": ("A capsule in {system}, sealed for another {wait}. Patience, Commander. It will keep.",),
     "capsule_shared": ("Word from {sender}, left in {system} {span} ago: \"{note}\". A letter at a distant port. Always welcome.",),
-    "constellation_named": ("{count} stars, joined on the chart. I have named it {name}. Old sailors named their stars too.",
-                            "Constellation {name}: {count} stars. A fine addition to the chart."),
     "on_this_day": ("{ago} today, we were in {system}. The log remembers so we need not.",),
     "anniversary_us": ("{What}. Captains used to mark these with a toast. I shall settle for a log entry.",),
     "dream_told": ("The night log, last watch: {dream}",),

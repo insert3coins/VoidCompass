@@ -7,6 +7,7 @@ UI thread, kept until a journal file changes. The page asks for them by name
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import json
 import logging
@@ -29,6 +30,8 @@ def _num(value):
 
 
 class DashboardCmdrMixin:
+    features = NO_FEATURES
+
 
     def _cmdr_signature(self):
         path = str(self.config.get("journal_path") or "")
@@ -105,7 +108,7 @@ class DashboardCmdrMixin:
         what = names.get(ring) or "This ring"
         rate = f", {record['best_tph']:.0f} t/h at best" if record.get("best_tph") else ""
         text = f"{what}: {record['stints']} stint{'s' if record['stints'] != 1 else ''} before{rate}."
-        mind = getattr(self, "_orders_mind", lambda: None)()
+        mind = self.features.of("orders")._orders_mind()
         if mind is not None and hasattr(mind, "crew_say"):
             try:
                 from voidcompass.core import companions

@@ -8,7 +8,7 @@ Everything is plain HTTP and JSON, so any language works, and there's no key to 
 http://127.0.0.1:7380/api/v1
 ```
 
-> The API is version 1. Within version 1, fields and endpoints are only ever added, never removed or renamed, so what you build keeps working.
+> The API is version 1. Within version 1, fields and endpoints are added, never renamed or changed in meaning, so what you build keeps working. One goes only when the feature it reads leaves Void Compass, and the release notes say so: in 5.8.7, Void Wrapped (`/api/v1/wrapped`) and the Constellation page became example plugins.
 
 <!-- group: Start here -->
 
@@ -973,6 +973,8 @@ Who you are, where you are, and the ship you're in, as the game last told Void C
 | GET | `/api/v1/commander/location` | Where you are: system, body, station, docked or landed, on foot, surface position |
 | GET | `/api/v1/commander/ship` | Your ship now: fuel, hull, cargo, frame shift drive, heat |
 | GET | `/api/v1/commander/fleet` | Your stored ships, and the loadout of each ship you've flown |
+| GET | `/api/v1/ships` | Ship Biographies: every ship you've owned (sold and lost ones too), each with its odometer, trip meters, time aboard, earnings, firsts, kills, scars, places and timeline |
+| GET | `/api/v1/ships/{id}` | One ship's story (`id` from `/api/v1/ships`) |
 | GET | `/api/v1/commander/earnings` | What you've earned, by kind and month, where you sold most, the species that paid most and each ship's record (`period`: `all`, a year `2026` or a month `2026-11`). Mining counts only ore you mined |
 | GET | `/api/v1/history` | History's books: a row per session, the summary rows, trips from sale to sale, your top 25 finds and records (`period`: `all` or a year) |
 | GET | `/api/v1/statistics` | The game's own statistics for you (the Statistics journal event), and when they last came in |
@@ -1007,6 +1009,33 @@ GET /api/v1/commander/location
 
 To put where you are on your stream, see [OBS Studio](#obs-studio).
 
+### Ship Biographies
+
+```http
+GET /api/v1/ships/126
+```
+
+```json
+{
+  "id": "126", "ship": "explorer_nx", "type": "Caspian Explorer", "display": "the Wanderer",
+  "names": ["Wanderer"], "ident": "WR-01", "now": true,
+  "bought": {"at": 1779772800, "price": 102394100, "station": "Jameson Memorial", "system": "Shinrarta Dezhra"},
+  "gone": null,
+  "ly": 65210.4, "jumps": 912, "boosted": 140, "carried_ly": 0.0, "hours": 212.5,
+  "furthest": {"ly": 65279.4, "system": "Beagle Point", "at": 1786000000},
+  "trips": {"A": {"ly": 1204.2, "jumps": 22, "since": 1795000000}, "B": {"ly": 65210.4, "jumps": 912, "since": null}},
+  "earned": {"exploration": 412000000, "exobiology": 1830000000, "trade": 0, "mining": 0, "bounties": 0, "bonds": 0, "missions": 0},
+  "earned_total": 2242000000,
+  "firsts": {"discovered": 3120, "mapped": 210, "footfalls": 14},
+  "kills": {"bounties": 0, "bonds": 0, "commanders": 0}, "kills_total": 0,
+  "rebuys": 1, "rebuy_cost": 4875368, "lowest_hull": {"value": 0.41, "at": 1790000000, "system": "Col 285 Sector AB-C d1"},
+  "landmarks": {"Sagittarius A*": 1783000000, "Beagle Point": 1786000000},
+  "timeline": [{"at": 1786000000, "kind": "landmark", "text": "Reached Beagle Point"}]
+}
+```
+
+Times are seconds since 1970 (UTC). `gone` is `null` while the ship is yours, else when and how it left (`sold`, `lost`, or `unknown` when the journal never said). `trips` are the two trip meters you can reset in the Ship Builder; `since` is `null` until you first do. The game reuses a sold ship's ID for the next ship you buy, so an old ship's `id` can carry a suffix (`136-1794092920`). The timeline is newest first.
+
 ## Journal
 
 `GET /api/v1/journal/log` gives every journal event as one readable line, newest first (`q` to search, `days`, default 7): the ARCHIVE tab's Journal Log.
@@ -1018,7 +1047,7 @@ The game writes everything you do to its journal. Void Compass reads it as it's 
 | GET | `/api/v1/journal/events` | The newest live events since Void Compass started (up to 2000 kept) |
 | GET | `/api/v1/journal/history` | Search the journal files on disk, newest first |
 | GET | `/api/v1/journal/log` | Every journal event as one readable line, newest first (`q`, `days`): the ARCHIVE tab's Journal Log |
-| GET | `/api/v1/journal/files` | The journal files, newest first |
+| GET | `/api/v1/journal/files` | The journal files, newest first: each one's `name`, `started` and `bytes`. `limit` (default 50, up to 1,000) and `offset` page through them all, and `total` says how many there are |
 | GET | `/api/v1/journal/status` | `Status.json` now: flags, fuel, position, heading, legal state |
 | GET | `/api/v1/journal/cargo` | `Cargo.json` now |
 | GET | `/api/v1/journal/navroute` | `NavRoute.json`: the route you plotted |
@@ -1060,6 +1089,8 @@ Ask again with `since=812` to get only what's new. For events the moment they ha
 | `files` | `20` | Look in at most this many journal files, newest first (1 to 200) |
 | `after` | | Only events after this time, for example `2026-10-01T00:00:00Z` |
 | `before` | | Only events before this time |
+| `file` | | Every event in this one journal file (a `name` from `/journal/files`), oldest first, up to 100,000. With it, `limit`, `files`, `after` and `before` don't apply, and the answer gives the file's `bytes` (5.8.7: read a year a file at a time, and only the files that grew since) |
+| `fields` | all | With `file`: only these fields of each event (`timestamp` and `event` always come), comma separated |
 
 ```http
 GET /api/v1/journal/history?event=Died&files=200&limit=10
@@ -1094,8 +1125,8 @@ Everything you've found, kept by Void Compass across every session: the value yo
 | GET | `/api/v1/exploration` | Unsold data you're carrying (cartographic and organic, in credits), your last sales, your records, and organic sampling in progress |
 | GET | `/api/v1/exploration/bodies` | Bodies you've scanned, newest first, filtered as you like (below) |
 | GET | `/api/v1/exploration/survey` | The system you're in, body by body, in the survey order the board, the Survey overlay and the Nav HUD share: biology still to do first, then geology and mining, then value. Each has `bio_signals`, `bio_done`, `geo_signals`, `mining_sites`, the `rhino` ground hint, `needs_mapping` and `value_cr` |
-| GET | `/api/v1/exploration/systems` | Systems you've been to: visits, first and last arrival, position, star class, bodies found (`query`, `limit`) |
-| GET | `/api/v1/exploration/route` | Your arrivals, newest first: jumps, carrier jumps and logins (`limit`, default 100) |
+| GET | `/api/v1/exploration/systems` | Systems you've been to, most recent first: visits, first and last arrival, position, star class, bodies found (`query`, `limit` up to 1000, `offset` for the next page; `total` says how many) |
+| GET | `/api/v1/exploration/route` | Your arrivals, newest first: jumps, carrier jumps and logins (`limit`, default 100, up to 5000; `offset` for the next page; `total` says how many) |
 | GET | `/api/v1/exploration/regions` | The galaxy's regions you've been to, with your first and last arrival in each |
 | GET | `/api/v1/explore/nearby` | Explore & Survey's Nearby list: every known system round its centre, with status, main star, bodies, notable worlds and value (the first ask fetches it from Spansh: `status` says `working` until then) |
 | GET | `/api/v1/explore/system` | One system's body table, yours laid over Spansh's (`name`; the system you're in without one): class, distance, gravity, biology and geology, rings, firsts, value now and max |
@@ -1164,7 +1195,7 @@ The Captain's log keeps each session: where it started and ended, jumps and dist
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/v1/log` | Your sessions, newest first, each with its numbers and highlights (`limit`, default 20) |
+| GET | `/api/v1/log` | Your sessions, newest first, each with its numbers and highlights (`limit`, default 20, up to 200; `offset` for the next page; `total` says how many) |
 | POST | `/api/v1/log` | Add a note to this session's log: `{"title": "Found a crashed ship", "detail": "Under the ice"}` |
 
 **Example: a log note from a Stream Deck key** (PowerShell)
@@ -1307,33 +1338,23 @@ Invoke-RestMethod -Method Post http://127.0.0.1:7380/api/v1/capsules -ContentTyp
 
 ## Your journey
 
-Void Wrapped and the Flight Recorder, from outside the deck.
+The Flight Recorder, and everything a year is made of, a page at a time. (Void Wrapped, an example plugin since 5.8.7, tells a year from these.)
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/v1/wrapped` | The years Void Wrapped can tell, newest first, with their jumps and sessions |
-| GET | `/api/v1/wrapped/{year}` | That year's story, card by card, with a `summary` (light years, jumps, systems, hours, first discoveries, credits, the year's title) |
 | GET | `/api/v1/recorder` | The sessions the Flight Recorder can play, newest first |
 | GET | `/api/v1/recorder/tape` | One session's tape (`session` = its `id` from `/recorder`): every arrival, every moment and every track, in seconds from its start |
+| GET | `/api/v1/exploration/scans` | Every body you scanned from `since` to `until`, as the scan record keeps it: `system`, `name`, `full_name`, `class`, `planet_class`, `star_type`, `is_star`, `was_discovered`, `dss_complete`, `first_footfall`, `terraformable`, `green_giant`, `reward`, `dss_reward` and `when`. Up to `limit` (5000) a page: give the answer's `next` as `after` for the next, until `done` |
+| GET | `/api/v1/music/diary` | Every track started from `since` to `until`: `[time, track id, title, artist, album]` |
+| GET | `/api/v1/trading/trades` | Every trade from `since` to `until`, bought and sold: `kind`, `commodity`, `count`, `price`, `total`, `avg_paid`, `profit`, `system`, `station`, `from_system`, `ts` and the rest. `offset` for the next page, `done` at the end |
+| GET | `/api/v1/bgs/work` | Everything you did for a faction from `since` to `until`: `ts`, `kind`, `faction`, `system`, `amount`, `count`. Pages as trades do |
+| GET | `/api/v1/codex/log` | Every Codex entry logged from `since` to `until`: `timestamp`, `entry`, `name`, `region` |
+| GET | `/api/v1/crew/diary` | Each of the crew, in their order, with their `name` and what they kept from `since` to `until`: the passages of their story told (`lore`, `crew_lore`: `[id, time]`), what they said (`log`: `[time, topic, words]`) and their scenes of the crew's own story (`crew_story`: `[scene, time]`) |
+| GET | `/api/v1/orders/history` | The crew's orders closed from `since` to `until` (done, declined, abandoned), and every ribbon earned, in the order earned (`id`, `name`, `at`) |
 
-A year takes a moment to gather the first time: until it's ready, `/wrapped/{year}` answers `{"working": true, "retry_after_s": 2}`. Ask again and the story is there. Years are calendar years on your PC's clock (`2026` is 3312 in the game).
+`since` and `until` are Unix seconds; leave either out for "from the start" or "to now". The journals themselves, a file at a time, are `/api/v1/journal/history?file=` (below).
 
 The tape's `moments` have a `kind`: `first`, `footfall`, `rare`, `valuable`, `codex`, `bio`, `survey`, `sale`, `loss`, `photo`, `postcard`, `material`, `data`, `note` or `debrief`. Its `music` comes from the music diary, which began in 5.5.10.
-
-**Example: your year's headline, posted to Discord** (PowerShell)
-
-```powershell
-$webhook = "https://discord.com/api/webhooks/..."
-$year = (Get-Date).Year
-do {
-  $story = Invoke-RestMethod "http://127.0.0.1:7380/api/v1/wrapped/$year"
-  if ($story.working) { Start-Sleep -Seconds 2 }
-} while ($story.working)
-$s = $story.summary
-$text = "**$($s.title)**`n{0:N0} light years, {1:N0} jumps, {2:N0} first discoveries, {3:N0} hours in the cockpit." -f $s.ly, $s.jumps, $s.firsts, $s.hours
-$json = @{ username = "Void Wrapped $($story.elite_year)"; content = $text } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri $webhook -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($json)) | Out-Null
-```
 
 ## Expeditions
 
@@ -1343,6 +1364,7 @@ The Expeditions page's trips: the one you're on, followed live, and every one yo
 |---|---|---|
 | GET | `/api/v1/expedition` | The active expedition: its `legs` (each `system`, `kind` stop, destination, home or carrier, `coords`, `reached`, its Spansh `plot`, `fuel_runs` with no star to scoop, and for a stop on a planet its `body` and `lat`/`lon`), `places` (each `kind` planet, surface, poi, station, system or note, `title`, `system`, `body`, `lat`/`lon`, `notes`, `visited`, `on_route`, `pictures`), the trip's unkept `finds`, `objectives` with `progress`, `stats`, the `streak` since the last death or hull scare, `days` (a line a day, with your notes), recent `events`, and `live`: `progress` (`share`, `done_ly`, `to_go_ly`, `next`), `pace` and `eta`, `risk` (unsold data `value`, `hull`, distance home) `supplies` (`rows`, and the ones running `low`) and `surface` (when the next stop is on a planet: its `body`, and on it a `target` with `distance_m`, `bearing` and `turn`). 404 when none is active |
 | GET | `/api/v1/expeditions` | Every expedition: `id`, `name`, `status` (active, paused, completed or failed), `started`, `ended`, `destination`, `ironman` and its `stats`, and the `active_id` |
+| GET | `/api/v1/expeditions/{id}` | One expedition, active or not, as `/expedition` gives the active one (`id` from `/expeditions`) |
 
 ## Crew Orders
 
@@ -1492,6 +1514,7 @@ Everything the command deck shows is yours to read: one page at a time, or the w
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/api/v1/dashboard` | The whole deck's state, exactly as the deck draws it (large) |
+| GET | `/api/v1/plugins/places` | What plugins noted about systems and bodies (`system` for one system and its bodies): `system`, `body`, `text`, `label`, `by` (the plugin's name) |
 | GET | `/api/v1/dashboard/pages` | The pages: `data` (readable with the call below) and `open` (any page you can open) |
 | GET | `/api/v1/dashboard/pages/{page}` | One page's data, for example `explore`, `trading`, `bgs`, `powerplay` |
 | POST | `/api/v1/dashboard/page` | Open a page on the deck: `{"page": "explore"}` |
@@ -1500,7 +1523,7 @@ Everything the command deck shows is yours to read: one page at a time, or the w
 | GET | `/api/v1/themes` | The active theme, its colours, its `skin` (the fonts and shapes it wears, or empty), and every theme you can use |
 | POST | `/api/v1/dashboard/theme` | Switch theme: `{"name": "Void Cyan"}` |
 
-The pages you can read are: `achievements`, `bgs`, `capsules`, `carrier`, `chronicle`, `colonisation`, `constellation`, `explore`, `ground`, `ledger`, `mining`, `mission`, `planet-materials`, `postcards`, `powerplay`, `profile`, `recon`, `screenshots`, `trading`, `watcher` and `wrapped`. Their data has the same shape the deck uses, so the easiest way to find a value is to look at the page first: press **TRY** on `/api/v1/dashboard/pages/{page}` above, or open `http://127.0.0.1:7380/api/v1/dashboard/pages/explore` in your browser.
+The pages you can read are: `achievements`, `bgs`, `capsules`, `carrier`, `chronicle`, `colonisation`, `explore`, `ground`, `ledger`, `mining`, `mission`, `planet-materials`, `postcards`, `powerplay`, `profile`, `recon`, `screenshots`, `trading` and `watcher`. Their data has the same shape the deck uses, so the easiest way to find a value is to look at the page first: press **TRY** on `/api/v1/dashboard/pages/{page}` above, or open `http://127.0.0.1:7380/api/v1/dashboard/pages/explore` in your browser.
 
 **Example: a feed line and a page switch from a script** (curl, Windows Command Prompt)
 
@@ -1851,6 +1874,10 @@ The overlay ids are:
 | `rhino-map` | Rhino Map |
 | `rig-tracker` | Rig Tracker |
 | `postcards` | Postcards |
+| `plugin-1` | Plugin overlay 1: a plugin's overlay, while one is in this slot (Settings › Plugins) |
+| `plugin-2` | Plugin overlay 2: a plugin's overlay, while one is in this slot (Settings › Plugins) |
+| `plugin-3` | Plugin overlay 3: a plugin's overlay, while one is in this slot (Settings › Plugins) |
+| `plugin-4` | Plugin overlay 4: a plugin's overlay, while one is in this slot (Settings › Plugins) |
 | `ground-target` | Planet Waypoint Navigation |
 
 `GET /api/v1/overlays` has the full list for your version, including any overlays added later. Studio's own ids (`survey_status_hud` and so on) work too.

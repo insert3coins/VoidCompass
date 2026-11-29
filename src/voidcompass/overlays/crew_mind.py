@@ -84,7 +84,8 @@ class CrewMind(AsterMind):
         """Still watching, before her first words, or waiting on "Who are you?":
         Nova says nothing else until she's been answered (5.8.6)."""
         story = self._progress
-        return bool(story) and (story.order[0] not in story.told(self.memory) or story.gate(self.memory) is not None)
+        return bool(story) and bool(story.order) and ((getattr(story, "quiet_start", True) and story.order[0] not in story.told(self.memory))
+                                                      or story.gate(self.memory) is not None)
 
     def _while_asking(self, story, now):
         """"Who are you?" unanswered: asked again in a new session, its silence
@@ -105,7 +106,7 @@ class CrewMind(AsterMind):
                                       story.words(self.memory, entry_id), now)
                 if thought:
                     thought.update(kind="", heading="")
-                return thought
+                return self._asking_who(thought)
         return None
 
     def _utter(self, topic, key, script, now):
@@ -381,7 +382,7 @@ class CrewMind(AsterMind):
         if thought and story.entries[row[0]].get("plain"):
             # Her first words come without an announcement.
             thought.update(kind="", heading="")
-        return thought
+        return self._asking_who(thought)
 
     def _follow(self, entry_id, words, now):
         """Her answer to a reply (or to silence), under the entry's heading."""
@@ -415,6 +416,66 @@ class CrewMind(AsterMind):
             if first and (first not in story.told(self.memory) or story.question(self.memory, now)):
                 return None
         return super()._name_step(now)
+
+    # -- "Who are you?" answered with a button or an answer key ------------------
+    def _who_question(self):
+        """Her first question while it waits, as a question with answers (the
+        page's buttons and the answer keys): your commander's name, Commander,
+        or another name typed in TALK. None while nothing waits on it."""
+        story = self._progress
+        now = self.clock()
+        if not story or not story.asks_name(self.memory, now):
+            return None
+        entry_id = story.question(self.memory, now)["entry"]
+        known = watcher_name.record(self.memory).get("known") or ""
+        answers = ([{"key": "name", "label": f"Commander {known}"}] if known else []) + [
+            {"key": "commander", "label": "Just Commander"}, {"key": "other", "label": "Another name (type it in TALK)"}]
+        return {"id": f"{self.identity}_who", "text": story.entries[entry_id]["lines"][-1], "answers": answers}
+
+    def pending_question(self):
+        return super().pending_question() or self._who_question()
+
+    def answer(self, answer):
+        if super().pending_question():
+            return super().answer(answer)
+        asked = self._who_question()
+        if not asked:
+            return None
+        keys = [row["key"] for row in asked["answers"]]
+        key = str(answer) if str(answer) in keys else None
+        if key is None and str(answer).isdigit() and 1 <= int(answer) <= len(keys):
+            key = keys[int(answer) - 1]
+        if key is None:
+            return None
+        now = self.clock()
+        if key == "other":
+            # The name itself comes through TALK; she keeps waiting for it.
+            return self._utter("talk", f"story:who_other:{round(now, 1)}", "Then tell me in TALK. I'll wait.", now) or None
+        known = watcher_name.record(self.memory).get("known") or ""
+        named = key == "name" and known
+        watcher_name.set_call(self.memory, "name" if named else "commander")
+        said_as = f"Commander {known}" if named else "Commander"
+        answered = self._progress.reply(self.memory, said_as, now, {"commander": said_as})
+        if not answered:
+            return None
+        entry_id, said = answered
+        with self.lock:
+            history = self.memory.setdefault("talk", [])
+            history.append({"at": round(now, 1), "you": said_as, "it": said})
+            del history[:-50]
+        self._profile_from_introduction(entry_id, said, now)
+        thought = self._follow(entry_id, said, now) if said else None
+        self._story_changed = True
+        self._unsaved = True
+        self.save()
+        return thought or {"text": said}
+
+    def _asking_who(self, thought):
+        """Her first question as it's said: its answers on the overlay too (1, 2, 3)."""
+        asked = self._who_question()
+        if thought and asked:
+            thought["question"] = {"id": asked["id"], "answers": asked["answers"]}
+        return thought
 
     def _profile_from_introduction(self, entry_id, reply, now):
         """Her first question answered: the user profile is filled in. Its
@@ -456,8 +517,9 @@ class CrewMind(AsterMind):
             self._unsaved = True
             self._reply(status)
             return True
+        # (Her own "Who are you?" is answered here too, so only the parent's question goes up.)
         if not (story and words and story.question(self.memory, now)) or crew_voices.addressed(words, self.identity) \
-                or self.pending_question():
+                or super().pending_question():
             return super().talk(text, voice)
         # A command still does its job (tried once, here); a lookup still gets
         # its answer. Anything else answers her question.

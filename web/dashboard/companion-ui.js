@@ -1,4 +1,4 @@
-import {SIGNATURES} from "../assets/companion-colours.js";
+import {SIGNATURES, addSignature} from "../assets/companion-colours.js";
 
 export const COMPANIONS = {
   watcher: {name:"The Watcher",role:"Journal companion",description:"Patient company · an ancient eye"},
@@ -10,6 +10,28 @@ export const COMPANIONS = {
   parallax: {name:"Parallax",role:"Ship's cat",description:"A Devon Rex with a gyroscope collar · curious, superior, unhurried"},
   rivet: {name:"Rivet",role:"Ship's dog",description:"A podenco with a receiver · eager, loyal, nose for a signal"},
 };
+// 5.8.7: companions that came aboard with a plugin, from the deck's snapshot. True when the crew changed.
+let crewRevision = 0;
+export const crewChanges = () => crewRevision;
+export function registerPluginCompanions(list = []) {
+  const wanted = new Map((Array.isArray(list) ? list : []).filter((row) => String(row.identity || "").startsWith("plugin-")).map((row) => [row.identity, row]));
+  let changed = false;
+  for (const identity of Object.keys(COMPANIONS)) {
+    if (identity.startsWith("plugin-") && !wanted.has(identity)) { delete COMPANIONS[identity]; changed = true; }
+  }
+  for (const [identity, row] of wanted) {
+    const next = {name: String(row.name || identity), role: String(row.role || "Guest companion"), description: String(row.description || ""),
+      face: String(row.face || ""), plugin: true};
+    if (JSON.stringify(COMPANIONS[identity]) !== JSON.stringify(next)) {
+      COMPANIONS[identity] = next;
+      addSignature(identity, row.accent, `${next.name}'s colour`);
+      changed = true;
+    }
+  }
+  if (changed) crewRevision += 1;
+  return changed;
+}
+
 export function companionInfo(source = {}) {
   const selected = source.identity || source.companion_identity;
   const identity = Object.hasOwn(COMPANIONS, selected) ? selected : "watcher";
@@ -25,7 +47,7 @@ export function renderCompanionChrome(source = {}) {
     nav.querySelector("span").textContent = name;
     nav.setAttribute("aria-label", name);
     nav.title = `${name}: replies, story and companion settings`;
-    if (nav.querySelector("i")) nav.querySelector("i").textContent = {watcher:"◉",aster:"⬡",axiom:"◌",meridian:"◇",lyra:"✧",nova:"✦",parallax:"❂",rivet:"⚙"}[identity];
+    if (nav.querySelector("i")) nav.querySelector("i").textContent = {watcher:"◉",aster:"⬡",axiom:"◌",meridian:"◇",lyra:"✧",nova:"✦",parallax:"❂",rivet:"⚙"}[identity] || "✦";
   }
   const heading = document.querySelector('[data-page-name="watcher"] .page-title h2');
   if (heading) heading.textContent = name;

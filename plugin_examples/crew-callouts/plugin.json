@@ -1,0 +1,16 @@
+{
+  "id": "crew-callouts",
+  "name": "Crew Callouts",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Your companion on watch calls out a long jump and a full tank, in lines you can change in its main.js. Out loud too, if you like and their voice is on.",
+  "permissions": ["journal", "read", "speak"],
+  "events": ["FSDJump", "FuelScoop", "Loadout"],
+  "main": "main.js",
+  "settings": [
+    {"key": "long_jump", "type": "number", "label": "A long jump is at least (light years)", "default": 60, "min": 5, "max": 1000},
+    {"key": "full_tank", "type": "bool", "label": "Say when scooping fills the tank", "default": true},
+    {"key": "aloud", "type": "bool", "label": "Out loud", "help": "When your companion's voice is on.", "default": false}
+  ]
+}

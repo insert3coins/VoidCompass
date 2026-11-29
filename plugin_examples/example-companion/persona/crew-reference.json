@@ -1,0 +1,513 @@
+{
+  "_about": "What a companion's crew file (crew.json) can speak to, and the fields ({name}) each line may use. Generated from Void Compass; see PLUGINS.md.",
+  "banter": {
+    "low_fuel": {
+      "group": "flight",
+      "fields": [
+        "fuel"
+      ]
+    },
+    "scooped": {
+      "group": "flight",
+      "fields": []
+    },
+    "jump_run": {
+      "group": "flight",
+      "fields": [
+        "jumps"
+      ]
+    },
+    "heat": {
+      "group": "flight",
+      "fields": []
+    },
+    "escaped": {
+      "group": "flight",
+      "fields": []
+    },
+    "launch": {
+      "group": "flight",
+      "fields": []
+    },
+    "far_record": {
+      "group": "flight",
+      "fields": [
+        "distance"
+      ]
+    },
+    "black_hole": {
+      "group": "flight",
+      "fields": []
+    },
+    "neutron": {
+      "group": "flight",
+      "fields": []
+    },
+    "first_discovery": {
+      "group": "exploring",
+      "fields": [
+        "system"
+      ]
+    },
+    "worthy_world": {
+      "group": "exploring",
+      "fields": [
+        "body"
+      ]
+    },
+    "codex": {
+      "group": "exploring",
+      "fields": []
+    },
+    "bio_done": {
+      "group": "exploring",
+      "fields": [
+        "species"
+      ]
+    },
+    "landing": {
+      "group": "exploring",
+      "fields": [
+        "body"
+      ]
+    },
+    "footfall": {
+      "group": "exploring",
+      "fields": [
+        "body"
+      ]
+    },
+    "data_sold": {
+      "group": "exploring",
+      "fields": [
+        "credits"
+      ]
+    },
+    "docked": {
+      "group": "port",
+      "fields": [
+        "station"
+      ]
+    },
+    "trade_profit": {
+      "group": "port",
+      "fields": [
+        "credits"
+      ]
+    },
+    "mined": {
+      "group": "port",
+      "fields": []
+    },
+    "order_done": {
+      "group": "crew",
+      "fields": [
+        "title"
+      ]
+    },
+    "ship_lost": {
+      "group": "crew",
+      "fields": []
+    },
+    "long_session": {
+      "group": "crew",
+      "fields": [
+        "hours"
+      ]
+    },
+    "idle": {
+      "group": "quiet",
+      "fields": []
+    }
+  },
+  "chimes": [
+    "close_call",
+    "earthlike",
+    "footfall",
+    "record_far",
+    "record_jump"
+  ],
+  "night_watch": {
+    "night_1": {
+      "title": "A Fifth Clock",
+      "what_happens": "Axiom finds a process on the data bus that isn't one of the crew, counting. The Watcher has heard it for years."
+    },
+    "night_2": {
+      "title": "Older Than All of Us",
+      "what_happens": "Its clock runs back further than any of them, older even than the Watcher."
+    },
+    "night_3": {
+      "title": "Small Corrections",
+      "what_happens": "Every jump it nudges the ship's clock by a few milliseconds: it has been keeping them all honest."
+    },
+    "night_4": {
+      "title": "The Maker's Mark",
+      "what_happens": "A maker's mark in its header: it's the ship's chronometer, wound once and forgotten."
+    },
+    "night_5": {
+      "title": "A Place on the Rota",
+      "what_happens": "The crew vote to put it on the rota, permanently."
+    },
+    "night_6": {
+      "title": "The Fifth Watch",
+      "what_happens": "The crew speak to you together: it keeps the time, they keep everything else, and you keep them."
+    }
+  },
+  "order_topics": {
+    "floor": [
+      "Officer",
+      "officer"
+    ],
+    "accepted": [
+      "Title",
+      "title"
+    ],
+    "declined": [],
+    "muted": [
+      "What",
+      "what"
+    ],
+    "later": [
+      "Title",
+      "title"
+    ],
+    "step": [
+      "Left",
+      "Step",
+      "left",
+      "step"
+    ],
+    "halfway": [
+      "Title",
+      "title"
+    ],
+    "done": [
+      "Title",
+      "title"
+    ],
+    "abandoned": [
+      "Title",
+      "title"
+    ],
+    "paused": [
+      "Title",
+      "title"
+    ],
+    "lapsed": [
+      "Title",
+      "title"
+    ],
+    "waiting": [
+      "Title",
+      "title"
+    ],
+    "stage": [
+      "Campaign",
+      "Title",
+      "campaign",
+      "title"
+    ],
+    "ribbon": [
+      "Ribbon",
+      "ribbon"
+    ],
+    "full": [],
+    "reminder": [
+      "Count",
+      "Title",
+      "count",
+      "title"
+    ],
+    "standing": [
+      "Standing",
+      "standing"
+    ],
+    "overtaken": [
+      "Body",
+      "Title",
+      "body",
+      "title"
+    ],
+    "relay_offer": [
+      "Officer",
+      "Title",
+      "officer",
+      "title"
+    ],
+    "relay_done": [
+      "Officer",
+      "Title",
+      "officer",
+      "title"
+    ],
+    "relay_news": [
+      "Officer",
+      "Title",
+      "officer",
+      "title"
+    ]
+  },
+  "order_kinds": {
+    "bio_hunt": {
+      "usually": "lyra",
+      "category": "exobiology",
+      "what": "species hunts",
+      "fields": [
+        "Body",
+        "Count",
+        "Distance",
+        "Genus",
+        "Species",
+        "body",
+        "count",
+        "distance",
+        "genus",
+        "species"
+      ]
+    },
+    "cash_bio": {
+      "usually": "lyra",
+      "category": "exobiology",
+      "what": "reminders to cash in samples",
+      "fields": [
+        "Rebuy",
+        "Value",
+        "rebuy",
+        "value"
+      ]
+    },
+    "map_worlds": {
+      "usually": "axiom",
+      "category": "exploration",
+      "what": "mapping orders",
+      "fields": [
+        "Body",
+        "Count",
+        "System",
+        "Value",
+        "body",
+        "count",
+        "system",
+        "value"
+      ]
+    },
+    "first_discoveries": {
+      "usually": "axiom",
+      "category": "exploration",
+      "what": "discovery counts",
+      "fields": [
+        "Count",
+        "System",
+        "count",
+        "system"
+      ]
+    },
+    "finish_system": {
+      "usually": "axiom",
+      "category": "exploration",
+      "what": "full system surveys",
+      "fields": [
+        "Count",
+        "Left",
+        "System",
+        "count",
+        "left",
+        "system"
+      ]
+    },
+    "neutron": {
+      "usually": "meridian",
+      "category": "travel",
+      "what": "neutron routes",
+      "fields": [
+        "Faster",
+        "Hours",
+        "Jumps",
+        "Percent",
+        "Saved",
+        "System",
+        "faster",
+        "hours",
+        "jumps",
+        "percent",
+        "saved",
+        "system"
+      ]
+    },
+    "new_region": {
+      "usually": "meridian",
+      "category": "travel",
+      "what": "new regions",
+      "fields": [
+        "Distance",
+        "Region",
+        "distance",
+        "region"
+      ]
+    },
+    "record_far": {
+      "usually": "meridian",
+      "category": "travel",
+      "what": "distance records",
+      "fields": [
+        "Distance",
+        "Home",
+        "Record",
+        "distance",
+        "home",
+        "record"
+      ]
+    },
+    "sell_price": {
+      "usually": "aster",
+      "category": "trade",
+      "what": "price tips",
+      "fields": [
+        "Commodity",
+        "Count",
+        "Distance",
+        "Percent",
+        "Price",
+        "Station",
+        "System",
+        "commodity",
+        "count",
+        "distance",
+        "percent",
+        "price",
+        "station",
+        "system"
+      ]
+    },
+    "cash_carto": {
+      "usually": "aster",
+      "category": "exploration",
+      "what": "reminders to sell cartographic data",
+      "fields": [
+        "Value",
+        "value"
+      ]
+    },
+    "colony": {
+      "usually": "aster",
+      "category": "colonisation",
+      "what": "construction deliveries",
+      "fields": [
+        "Commodity",
+        "Count",
+        "Station",
+        "commodity",
+        "count",
+        "station"
+      ]
+    },
+    "merits": {
+      "usually": "aster",
+      "category": "powerplay",
+      "what": "merit targets",
+      "fields": [
+        "Count",
+        "Power",
+        "count",
+        "power"
+      ]
+    },
+    "place": {
+      "usually": "watcher",
+      "category": "watcher",
+      "what": "long journeys",
+      "fields": [
+        "Distance",
+        "Place",
+        "Words",
+        "distance",
+        "place"
+      ]
+    },
+    "errand": {
+      "usually": "watcher",
+      "category": "watcher",
+      "what": "errands",
+      "fields": []
+    },
+    "new_codex": {
+      "usually": "nova",
+      "category": "exploration",
+      "what": "Codex searches",
+      "fields": [
+        "Count",
+        "count"
+      ]
+    },
+    "closer_look": {
+      "usually": "nova",
+      "category": "exploration",
+      "what": "closer looks",
+      "fields": [
+        "Body",
+        "System",
+        "body",
+        "system"
+      ]
+    },
+    "phenomenon": {
+      "usually": "nova",
+      "category": "exploration",
+      "what": "phenomena",
+      "fields": [
+        "System",
+        "system"
+      ]
+    },
+    "uncharted": {
+      "usually": "nova",
+      "category": "exploration",
+      "what": "uncharted systems",
+      "fields": [
+        "Count",
+        "count"
+      ]
+    }
+  },
+  "stream": {
+    "asked": [
+      "name"
+    ],
+    "welcome_new": [
+      "name"
+    ],
+    "welcome_back": [
+      "name",
+      "streams"
+    ],
+    "welcome_anon": [],
+    "raid": [
+      "name",
+      "viewers"
+    ],
+    "sub": [
+      "months",
+      "name"
+    ],
+    "gift": [
+      "count",
+      "name"
+    ],
+    "bits": [
+      "bits",
+      "name"
+    ],
+    "name_open": [
+      "world"
+    ],
+    "name_vote": [],
+    "name_won": [
+      "by"
+    ],
+    "rank_up": [
+      "name",
+      "rank"
+    ],
+    "credits": []
+  }
+}

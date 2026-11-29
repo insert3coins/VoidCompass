@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flight Notebook · Backup</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="notebook.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/notebook.js"></script>
+</head>
+<body class="vc-page">
+  <section class="vc-tiles">
+    <div class="vc-tile"><span>NOTES</span><b id="notes">0</b></div>
+    <div class="vc-tile"><span>BOOKMARKS</span><b id="bookmarks">0</b></div>
+    <div class="vc-tile"><span>CHECKLIST</span><b id="checklist">0</b></div>
+    <div class="vc-tile"><span>NOTEBOOK USED</span><b id="used">0%</b></div>
+  </section>
+  <div class="nb-meter" aria-hidden="true"><i id="meter"></i></div>
+
+  <section class="vc-card">
+    <h3>Backups kept by Void Compass</h3>
+    <p class="vc-muted">A copy of this commander's notebook, kept with their profile. Restore one to merge it back in.</p>
+    <div class="row"><small id="kept-state" class="vc-dim"></small><button type="button" id="keep">KEEP A BACKUP NOW</button></div>
+    <table>
+      <thead><tr><th>Backup</th><th class="num">Size</th><th></th></tr></thead>
+      <tbody id="kept"><tr><td colspan="3" class="vc-dim">None yet.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="vc-card">
+    <h3>Export</h3>
+    <p class="vc-muted">Everything in this commander's notebook, as one JSON file: to keep anywhere, to move to another PC, or to share.</p>
+    <div class="row"><small id="exported" class="vc-dim">Saved in its saved folder (plugins/flight-notebook/saved/), to copy wherever you like.</small><button type="button" id="export">EXPORT BACKUP</button></div>
+  </section>
+
+  <section class="vc-card">
+    <h3>Import</h3>
+    <p class="vc-muted">A Flight Notebook backup. <b>Merge</b> adds its notes and bookmarks to yours (the same ones are updated);
+      <b>replace</b> clears this notebook first.</p>
+    <div class="row">
+      <input type="file" id="file" accept=".json,application/json">
+      <div class="nb-actions"><button type="button" id="merge" disabled>MERGE</button><button type="button" id="replace" class="ghost danger" disabled>REPLACE</button></div>
+    </div>
+    <small id="state" class="vc-dim"></small>
+  </section>
+  <script src="backup.js"></script>
+</body>
+</html>

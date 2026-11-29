@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Real Sky · Sky</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="realsky.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/sky.js"></script>
+  <script src="lib/catalog.js"></script>
+  <script src="lib/chart.js"></script>
+  <script src="lib/ui.js"></script>
+</head>
+<body class="vc-page">
+  <div class="rs-toolbar">
+    <b class="rs-label">EARTH'S NIGHT SKY</b>
+    <label><input type="checkbox" data-layer="journey" checked> Where you've been</label>
+    <label><input type="checkbox" data-layer="worlds" checked> Real planet systems</label>
+    <label><input type="checkbox" data-layer="landmarks" checked> Landmarks</label>
+    <label><input type="checkbox" data-layer="stars" checked> Stars</label>
+    <label><input type="checkbox" data-layer="borders" checked> Borders</label>
+    <label><input type="checkbox" data-layer="names" checked> Names</label>
+    <label><input type="checkbox" data-layer="milkyway" checked> Milky Way</label>
+    <label><input type="checkbox" data-layer="grid"> Grid</label>
+    <label>Stars to <input type="range" id="limit" min="2" max="6.5" step="0.5" value="5.5"> <span id="limit-text">5.5</span></label>
+    <button type="button" id="me">WHERE I AM</button>
+    <button type="button" id="zoom-in" class="ghost">+</button>
+    <button type="button" id="zoom-out" class="ghost">−</button>
+    <button type="button" id="reset" class="ghost">WHOLE SKY</button>
+  </div>
+  <div class="rs-sky" id="sky"><canvas id="chart"></canvas><div class="rs-tip" id="tip" hidden></div></div>
+  <div class="rs-legend">
+    <span><i style="background: var(--accent)"></i>Where you've been, seen from Earth (nearer Sol brighter)</span>
+    <span><i style="border: 1.5px solid var(--yellow)"></i>Stars with planets NASA has confirmed (brighter within 100 ly; the dense patch in Cygnus is the Kepler telescope's field)</span>
+    <span><i style="border: 1.5px solid var(--orange)"></i>Landmarks</span>
+    <span id="summary" class="vc-dim"></span>
+  </div>
+  <script src="sky.js"></script>
+</body>
+</html>

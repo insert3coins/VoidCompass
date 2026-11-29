@@ -154,13 +154,22 @@ def _cached_body_facts(item, is_star):
         key = _facts_key(item, is_star)
         hash(key)
     except TypeError:
-        return _body_facts(item, is_star)
+        return _with_plugin_notes(_body_facts(item, is_star), item)
     facts = _FACTS_CACHE.get(key)
     if facts is None:
         if len(_FACTS_CACHE) >= _FACTS_CACHE_LIMIT:
             _FACTS_CACHE.clear()
         facts = _FACTS_CACHE[key] = _body_facts(item, is_star)
-    return dict(facts)
+    return _with_plugin_notes(dict(facts), item)
+
+
+def _with_plugin_notes(facts, item):
+    """5.8.7: a plugin's notes on this body (plugins/places), after the scan's own."""
+    from voidcompass.plugins import places
+    labels = places.labels_for_body(item.get("name"))
+    if labels:
+        facts["notes"] = [*(facts.get("notes") or ()), *labels]
+    return facts
 
 
 def _body_facts(item, is_star):

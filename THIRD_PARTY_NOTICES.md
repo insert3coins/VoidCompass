@@ -18,7 +18,8 @@ Frontier Developments plc and are used here by an unofficial fan project.
 
 The offline HTML Galactic Atlas bundles three.js 0.185.1 from
 [three.js](https://threejs.org/). It provides the local WebGL 2 renderer; Void
-Compass does not load the library from a CDN.
+Compass does not load the library from a CDN. The same copy draws the crew's 3D
+displays, and plugins may use it (Void Compass serves it to them).
 
 MIT License
 
@@ -48,7 +49,9 @@ The 42 Codex region boundaries used to name a position's region, and drawn by
 the Galactic Atlas, come from `RegionMapData.json` in Ben Peddell's
 [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap)
 at commit 6c1191a58e1e593966f44f16235ab39d1ad24d84, stored compressed but
-otherwise unchanged.
+otherwise unchanged. The Void Wrapped example plugin draws its galaxy from the
+same map (`plugin_examples/void-wrapped/data`: each region's glow, softened, and
+where each region lies).
 
 MIT License
 
@@ -158,6 +161,18 @@ Michroma, Orbitron, Oxanium, Rajdhani, Russo One, Saira Semi Condensed and
 Share Tech Mono. Each is licensed under the SIL Open Font License 1.1, and its
 licence (with its copyright holders) is beside it as `OFL-<Name>.txt`.
 
+## Elite Dangerous: game data and ship art
+
+The game data behind the Materials page and the ship builder (materials, blueprints, engineers, ships and modules)
+is the intellectual property of Frontier Developments plc and is used under Frontier's terms, as by the other Elite
+Dangerous community tools. The ship illustrations and schematics represent ships of Elite Dangerous and are the
+property of Frontier Developments plc, used under Frontier's
+[media-usage rules](https://forums.frontier.co.uk/threads/elite-dangerous-media-usage-rules.510879/):
+
+    VoidCompass was created using assets and imagery from Elite Dangerous, with the permission of Frontier
+    Developments plc, for non-commercial purposes. It is not endorsed by nor reflects the views or opinions of
+    Frontier Developments and no employee of Frontier Developments was involved in the making of it.
+
 ## BGS-Tally: how BGS work is counted
 
 The v5.5.2.4 BGS tab counts the work you do for factions the way
@@ -175,6 +190,22 @@ Systems, bodies, stations and routes come from [Spansh](https://spansh.co.uk), w
 your own flight log when you ask for it. Known Guardian sites and reported geology come from Canonn's services when a
 body's panel opens; nothing is stored or sent about you. Each source's data stays under its own terms.
 
+## Real Sky (an example plugin): star catalogues, constellations and planets
+
+`plugin_examples/real-sky/data` is built from these catalogues, as published by the CDS (Strasbourg) through VizieR and by
+the NASA Exoplanet Archive:
+
+- **The Hipparcos Catalogue** (ESA, 1997; VizieR I/239): positions, magnitudes, colours, parallaxes and spectral types.
+- **The Yale Bright Star Catalogue, 5th revised edition** (Hoffleit and Warren, 1991; VizieR V/50).
+- **Identification of a Constellation From Position** (Roman, 1987, PASP 99, 695; VizieR VI/42), and the constellation
+  boundaries of Davenport, with Bill J. Gray's ordered boundaries (VizieR VI/49), after the IAU's boundaries (Delporte, 1930).
+- **The NASA Exoplanet Archive**: confirmed planets (the Planetary Systems Composite Parameters table). This research has
+  made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract
+  with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.
+
+When you ask, the plugin also looks a star up in **SIMBAD** through CDS's Sesame name resolver: this research has made use
+of the SIMBAD database, operated at CDS, Strasbourg, France. Its **FIND ONE** asks [EDSM](https://www.edsm.net) for systems
+near a point.
 
 ## Piper voices for Parallax and Rivet
 

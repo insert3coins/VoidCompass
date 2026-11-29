@@ -17,7 +17,7 @@ import threading
 
 MAX_SHOWN = 300
 THUMB_WIDTH = 420
-# A postcard, or a constellation saved from its page (5.5.3.7).
+# A postcard, or a constellation saved from the deck's old Constellation page (5.5.3.7).
 _NAME = re.compile(r"^(?:Postcard|Constellation) - (?P<title>.+) - (?P<stamp>\d{4}-\d\d-\d\d \d\d-\d\d-\d\d)(?: \(\d+\))?\.png$", re.I)
 
 
@@ -96,7 +96,7 @@ class PostcardAlbum:
         return str(self._folder() or "")
 
     def _wanted(self, name):
-        # Constellations have their own page and folder since 5.5.4.
+        # A constellation saved before 5.5.4 isn't a postcard (Your Constellation, a plugin since 5.8.7, keeps its own).
         return not name.casefold().startswith("constellation - ")
 
     def _files(self):
@@ -295,14 +295,6 @@ class PostcardAlbum:
         except (ImportError, OSError, ValueError):
             return False
         return copy_dib(out.getvalue()[14:])  # a BMP without its file header is a DIB
-
-
-class ConstellationAlbum(PostcardAlbum):
-    """Constellations saved as pictures (5.5.4), in their own folder, for
-    the Constellation page: ``Constellation - <name> - <stamp>.png``."""
-
-    def _wanted(self, name):
-        return name.casefold().startswith("constellation - ")
 
 
 def recycle(paths):

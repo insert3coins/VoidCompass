@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flight Notebook · this system</title>
+  <!-- A panel: it sits at the foot of one of Void Compass's own pages (Explore, here), and grows with what it shows. -->
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="notebook.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/notebook.js"></script>
+</head>
+<body class="vc-panel-page">
+  <div class="nb-panel">
+    <div class="nb-panel-notes">
+      <p class="nb-panel-where"><b id="where">…</b><small id="counts" class="vc-dim"></small></p>
+      <ul id="notes" class="nb-panel-list"></ul>
+    </div>
+    <form id="quick" class="nb-panel-quick" autocomplete="off">
+      <input id="text" maxlength="400" placeholder="A note for this system…">
+      <button>NOTE</button>
+      <button type="button" id="mark" class="ghost">BOOKMARK</button>
+    </form>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>

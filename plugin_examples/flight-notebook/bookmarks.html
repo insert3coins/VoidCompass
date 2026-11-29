@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flight Notebook · Bookmarks</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="notebook.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/notebook.js"></script>
+</head>
+<body class="vc-page">
+  <header class="nb-here">
+    <div><span>YOU ARE AT</span><b id="here">…</b><small id="surface" class="vc-dim"></small></div>
+    <div class="nb-quick" aria-label="Bookmark where you are">
+      <button type="button" data-quick="system">✦ THIS SYSTEM</button>
+      <button type="button" data-quick="body">◐ THIS BODY</button>
+      <button type="button" data-quick="station">⬡ THIS STATION</button>
+      <button type="button" data-quick="surface">⌖ THIS SPOT</button>
+    </div>
+  </header>
+
+  <form id="form" class="vc-card nb-compose" autocomplete="off">
+    <div class="nb-compose-head"><h3 id="form-title">New bookmark</h3><small id="form-state" class="vc-dim"></small></div>
+    <div class="nb-grid">
+      <label><span>KIND</span><select id="kind">
+        <option value="system">System</option><option value="body">Body</option><option value="station">Station</option><option value="surface">Surface spot</option>
+      </select></label>
+      <label class="wide"><span>NAME</span><input id="label" maxlength="120" placeholder="What to call it"></label>
+      <label><span>SYSTEM</span><input id="system" maxlength="80" placeholder="Sol"></label>
+      <label data-for="body surface station"><span>BODY</span><input id="body" maxlength="80" placeholder="Earth"></label>
+      <label data-for="station"><span>STATION</span><input id="station" maxlength="80" placeholder="Abraham Lincoln"></label>
+      <label data-for="surface"><span>LATITUDE</span><input id="lat" inputmode="decimal" placeholder="-12.3456"></label>
+      <label data-for="surface"><span>LONGITUDE</span><input id="lon" inputmode="decimal" placeholder="45.6789"></label>
+      <label class="wide"><span>TAGS</span><input id="tags" maxlength="200" placeholder="biology, carrier, to visit"></label>
+    </div>
+    <textarea id="note" rows="2" maxlength="2000" placeholder="A note: why it's worth coming back to."></textarea>
+    <div class="row"><small id="coords" class="vc-dim"></small>
+      <div class="nb-actions"><button type="button" id="cancel" class="ghost" hidden>CANCEL</button><button id="save">SAVE BOOKMARK</button></div></div>
+  </form>
+
+  <section class="nb-toolbar">
+    <input id="search" type="search" placeholder="Search bookmarks…">
+    <select id="sort" aria-label="Order"><option value="near">Nearest first</option><option value="new">Newest first</option><option value="name">By name</option></select>
+  </section>
+  <div id="kinds" class="nb-chips"></div>
+  <table>
+    <thead><tr><th></th><th>Bookmark</th><th>Where</th><th class="num">Distance</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="5" class="vc-dim">No bookmarks yet. The buttons above keep where you are.</td></tr></tbody>
+  </table>
+  <script src="bookmarks.js"></script>
+</body>
+</html>

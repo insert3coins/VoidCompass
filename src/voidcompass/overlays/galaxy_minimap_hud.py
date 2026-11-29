@@ -225,6 +225,16 @@ def spansh_trip(waypoints=None, plot=None, position=None, system=""):
     }
 
 
+def _places_revision():
+    from voidcompass.plugins import places
+    return places.revision()
+
+
+def _plugin_marks():
+    from voidcompass.plugins import places
+    return [{"x": row["coords"][0], "z": row["coords"][2], "label": row["label"]} for row in places.markers(60)]
+
+
 def build_minimap_model(rows, position=None, system="", route_entries=None, options=None, regions_visited=0, trip=None,
                         capsules=None, home=None, orders=None):
     """The page's model. ``rows`` are this session's travel-history rows
@@ -255,6 +265,8 @@ def build_minimap_model(rows, position=None, system="", route_entries=None, opti
         "capsules": [list(point) for point in (capsules or ())][:200] if options.get("capsules", True) else [],
         "orders": [{"x": row["coords"][0], "z": row["coords"][2], "officer": row.get("officer") or "",
                     "offered": row.get("status") == "offered"} for row in (orders or ())][:8] if options.get("orders", True) else [],
+        # 5.8.7: what plugins marked (notes on places with coordinates).
+        "marks": _plugin_marks(),
         "regions_visited": int(regions_visited or 0),
         "regions_total": len(region_names()),
         "options": options,
@@ -309,7 +321,8 @@ class GalaxyMinimapHUD:
                      route_key, tuple(sorted(options.items())),
                      (trip["source"], trip["name"], trip["stops"], len(trip["points"])) if trip else None,
                      tuple(tuple(point) for point in (capsules or ())), home["name"], tuple(home["pos"]),
-                     tuple((row.get("id"), row.get("status"), tuple(row["coords"])) for row in orders or ()))
+                     tuple((row.get("id"), row.get("status"), tuple(row["coords"])) for row in orders or ()),
+                     _places_revision())
         self._last = (session_rows, all_rows, revision, position, system, route_entries, trip, capsules, orders)
         if signature == self._signature:
             return False

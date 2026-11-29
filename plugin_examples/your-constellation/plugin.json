@@ -1,0 +1,215 @@
+{
+  "id": "your-constellation",
+  "name": "Your Constellation",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Your journey, drawn in the stars. Each session, the place you stayed longest becomes a star; nine stars make a constellation, named and given a legend. Stand under a planetarium of every one you've made, each where it really lies from Sol; open one to see the nights behind its stars; save it as a plate from an old star atlas.",
+  "permissions": [
+    "journal",
+    "read",
+    "page",
+    "storage",
+    "speak",
+    "notify",
+    "clipboard",
+    "extend"
+  ],
+  "events": [
+    "FSDJump",
+    "CarrierJump",
+    "Location"
+  ],
+  "main": "main.js",
+  "pages": [
+    {
+      "file": "index.html",
+      "title": "Your Constellation",
+      "icon": "✧"
+    }
+  ],
+  "settings": [
+    {
+      "key": "stars",
+      "type": "number",
+      "label": "Stars in a constellation",
+      "help": "How many stars before one is finished and the next begins.",
+      "default": 9,
+      "min": 5,
+      "max": 12,
+      "step": 1
+    },
+    {
+      "key": "linger_min",
+      "type": "number",
+      "label": "A star is a stay of (minutes)",
+      "help": "How long you must stay somewhere for it to count.",
+      "default": 10,
+      "min": 5,
+      "max": 60,
+      "step": 5
+    },
+    {
+      "key": "source",
+      "type": "choice",
+      "label": "Stars come from",
+      "choices": [
+        "The longest stay each session",
+        "Every stay"
+      ],
+      "default": "The longest stay each session"
+    },
+    {
+      "key": "shape",
+      "type": "choice",
+      "label": "Shape",
+      "help": "Your own branching shape, or the stars where they really are, seen from above the galaxy.",
+      "choices": [
+        "Branching",
+        "True to the map"
+      ],
+      "default": "Branching"
+    },
+    {
+      "key": "lines",
+      "type": "choice",
+      "label": "Lines",
+      "help": "The colour the stars are joined in.",
+      "choices": [
+        "Your theme's accent",
+        "Starlight white",
+        "Old gold"
+      ],
+      "default": "Your theme's accent"
+    },
+    {
+      "key": "names",
+      "type": "bool",
+      "label": "Star names",
+      "help": "Each star's system name beside it.",
+      "default": true
+    },
+    {
+      "key": "designations",
+      "type": "bool",
+      "label": "Designations",
+      "help": "Greek letters by brightness, as astronomers name stars: α is where you stayed longest.",
+      "default": true
+    },
+    {
+      "key": "legends",
+      "type": "choice",
+      "label": "Legends",
+      "help": "The short story under each name.",
+      "choices": [
+        "As your companion would tell them",
+        "Weary",
+        "Plain"
+      ],
+      "default": "As your companion would tell them"
+    },
+    {
+      "key": "picture_style",
+      "type": "choice",
+      "label": "Saved pictures look like",
+      "choices": [
+        "A plate from an old star atlas",
+        "The night sky"
+      ],
+      "default": "A plate from an old star atlas"
+    },
+    {
+      "key": "picture",
+      "type": "choice",
+      "label": "Saved picture size",
+      "choices": [
+        "1600 × 1000",
+        "2560 × 1600",
+        "3840 × 2400"
+      ],
+      "default": "2560 × 1600"
+    },
+    {
+      "key": "picture_legend",
+      "type": "bool",
+      "label": "Name and legend on the picture",
+      "help": "Its name, epithet, legend and dates in a cartouche.",
+      "default": true
+    },
+    {
+      "key": "companion",
+      "type": "bool",
+      "label": "Your companion names new ones",
+      "help": "When a constellation is finished, your companion tells you its name.",
+      "default": true
+    },
+    {
+      "key": "atlas",
+      "type": "choice",
+      "label": "Its stars on the Galactic Atlas and the minimap",
+      "choices": [
+        "Your newest constellation",
+        "Every constellation",
+        "None"
+      ],
+      "default": "Your newest constellation"
+    },
+    {
+      "key": "drift",
+      "type": "bool",
+      "label": "The sky turns slowly while you watch",
+      "help": "Never with reduced motion.",
+      "default": true
+    },
+    {
+      "key": "stream",
+      "type": "bool",
+      "label": "Answer !constellation in my stream chat",
+      "help": "Your newest constellation, and tonight's star so far.",
+      "default": false
+    }
+  ],
+  "commands": [
+    {
+      "id": "newest",
+      "say": [
+        "my constellation",
+        "my newest constellation",
+        "newest constellation",
+        "latest constellation"
+      ],
+      "help": "Your newest constellation: its name, how far along it is, its brightest star"
+    },
+    {
+      "id": "tonight",
+      "say": [
+        "tonight's star",
+        "this session's star",
+        "my next star",
+        "where's my next star"
+      ],
+      "help": "Where you've stayed longest this session: your next star, so far"
+    },
+    {
+      "id": "count",
+      "say": [
+        "my constellations",
+        "how many of my constellations"
+      ],
+      "help": "How many constellations you've made"
+    }
+  ],
+  "hotkeys": [
+    {
+      "id": "tonight",
+      "label": "Tonight's star, and your newest constellation"
+    }
+  ],
+  "stream": [
+    {
+      "id": "constellation",
+      "command": "constellation",
+      "help": "The commander's newest constellation"
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 import logging
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 import math
 import time
 import threading
 
-from voidcompass.core.discovery import beacon_read, unclaimed
+from voidcompass.core.discovery import DSS_RECORD, beacon_read, own_mapping, unclaimed
 from voidcompass.exploration import bio_values
 from voidcompass.core import operational_state
 from voidcompass.core.config import COLOR_ACCENT, COLOR_TEXT
@@ -11,6 +12,8 @@ from voidcompass.exploration.stellar_types import star_type_label
 
 
 class DashboardScanMixin:
+    features = NO_FEATURES
+
     _STATUS_SHIELDS_UP = 0x00000008
     _STATUS_SUPERCRUISE = 0x00000010
     _STATUS_FLIGHT_ASSIST_OFF = 0x00000020
@@ -545,9 +548,7 @@ class DashboardScanMixin:
         if callable(observer):
             observer(was_navigation_readiness[-1], self.current_destination_details)
         if was_navigation_readiness[-1] != self.current_destination_details:
-            on_destination = getattr(self, "_colony_on_destination", None)
-            if callable(on_destination):
-                on_destination(dict(self.current_destination_details))
+            self.features.emit("game.destination", dict(self.current_destination_details))
         if data.get("Cargo") is not None:
             try:
                 self.current_cargo_tons = int(data.get("Cargo") or 0)
@@ -597,7 +598,7 @@ class DashboardScanMixin:
                 "body": getattr(self, "current_body_name", None) or getattr(self, "current_body_id", None),
             })
         # 5.6.1: reaching an expedition's surface sites.
-        on_position = getattr(self, "_expedition_on_position", None)
+        on_position = getattr(self.features.get("expeditions"), "_expedition_on_position", None)
         if callable(on_position):
             on_position()
         # 5.8.6: callouts closing on a learnt surface pad.
@@ -911,9 +912,9 @@ class DashboardScanMixin:
                 self._map_music = False
             self._apply_map_overlay_hiding()
             # Construction Needs shows in station services and on the right panel.
-            update_colony = getattr(self, "_colony_update_overlay", None)
-            if callable(update_colony):
-                update_colony()
+            colony = self.features.get("colonisation")
+            if colony is not None:
+                colony.update_overlay()
         if (gui_focus_changed or fss_changed) and not self.batch_mode:
             self.update_hud()
         if fss_changed and not self.batch_mode:
@@ -950,7 +951,7 @@ class DashboardScanMixin:
             self._ground_ui_needs_update = True
         if (moved or on_planet_changed) and getattr(self, "rig_tracker_hud", None) is not None:
             # The rig dials turn and count down as you drive (5.5.10).
-            self._rig_update_overlay()
+            self.features.of("mining")._rig_update_overlay()
         vehicle_state_changed = (
             was_landed != bool(getattr(self, "current_landed", False))
             or was_docked != bool(getattr(self, "current_docked", False))
@@ -962,31 +963,31 @@ class DashboardScanMixin:
             or was_on_carrier_deck != self._navigation_on_carrier_deck()
         )
         if vehicle_state_changed and getattr(self, "rig_tracker_hud", None) is not None:
-            self._rig_update_overlay()  # into the Rhino, or out of it
+            self.features.of("mining")._rig_update_overlay()  # into the Rhino, or out of it
         if moved and self.on_planet and getattr(self, "current_in_srv", False):
             # 5.7.6: the survey covers what the scanner reaches as you drive.
-            survey = self._survey_tick()
+            survey = self.features.of("mining")._survey_tick()
             if survey and survey[0] and getattr(self, "rig_tracker_hud", None) is not None:
-                self._rig_update_overlay()
-            self._rig_trace_tick()
+                self.features.of("mining")._rig_update_overlay()
+            self.features.of("mining")._rig_trace_tick()
         if (moved or on_planet_changed or vehicle_state_changed) and (
                 getattr(self, "rhino_map_hud", None) is not None or getattr(self, "rig_tracker_hud", None) is not None):
             # The Rhino map follows you as you drive (5.5.17).
-            self._update_rhino_map()
+            self.features.of("mining")._update_rhino_map()
         if moved or on_planet_changed or vehicle_state_changed:
             # The Rhino page follows you too, and changes with you into the ship and out.
-            self._rhino_page_refresh(now=on_planet_changed or vehicle_state_changed)
+            self.features.of("mining")._rhino_page_refresh(now=on_planet_changed or vehicle_state_changed)
         # Overlay groups tied to what you're doing follow it (5.8.1).
         self._overlay_groups_watch(force=vehicle_state_changed or on_planet_changed)
         if moved and self.on_planet:
             # Rigs left too far behind are lost at 5 km: say so in time.
-            self._rig_range_watch()
+            self.features.of("mining")._rig_range_watch()
             # 5.8.1: far from the survey, you're at another mining location.
-            self._rhino_location_watch()
+            self.features.of("mining")._rhino_location_watch()
             # A deposit or site the Rhino page sent you to clears as you arrive.
-            self._rhino_target_watch()
+            self.features.of("mining")._rhino_target_watch()
             # Near a worked-out deposit that's due a look: say so.
-            self._deposit_due_watch()
+            self.features.of("mining")._deposit_due_watch()
         if vehicle_state_changed:
             # Cargo.json can remain on its final SRV snapshot after DockSRV.
             # Select the hold from verified Status state immediately, then ask
@@ -1271,10 +1272,13 @@ class DashboardScanMixin:
                         or previous_signals.get("body_name")
                         or ""
                     ),
+                    # A world mapped before your scan isn't yours on the signals' word alone (5.8.7).
                     "dss_complete": bool(
                         item.get("dss_complete")
-                        or previous_signals.get("dss_complete")
+                        or (previous_signals.get("dss_complete") and item.get("was_mapped") is not True)
                     ),
+                    **{key: item.get(key, previous_signals.get(key)) for key in DSS_RECORD
+                       if item.get(key, previous_signals.get(key)) is not None},
                 }
 
             item_complete = 0
@@ -1589,9 +1593,7 @@ class DashboardScanMixin:
                 not was_discovered, True, not was_mapped, False,
             )
 
-        dss_complete = item.get("dss_complete")
-        if dss_complete is None:
-            dss_complete = was_mapped
+        dss_complete = own_mapping({**item, "was_mapped": was_mapped})
 
         bio_count = item.get("bio_count")
         if bio_count is None:
@@ -1769,7 +1771,7 @@ class DashboardScanMixin:
         # Note: populated systems never paid the x5 first-footfall bonus in
         # Outrider's sales (0 of 8 runs, 208 of 208 elsewhere), so no estimate
         # counts it there.
-        populated = int(getattr(self, "_music_population", 0) or 0) > 0
+        populated = int(getattr(self.features.get("music"), "population", 0) or 0) > 0
         first_footfall = bool(landable and was_footfalled is False and not populated)
 
         if not was_discovered:
@@ -1806,11 +1808,17 @@ class DashboardScanMixin:
         dss_reward = self._get_body_value(planet_class, star_type, terraformable, mass, is_first_discoverer, True, is_first_mapped, True)
         dss_reward_plain = self._get_body_value(planet_class, star_type, terraformable, mass, is_first_discoverer, True, is_first_mapped, False)
         signal_state = self.body_signals.get(body_id, {}) if body_id is not None else {}
-        dss_complete = (
-            was_mapped
-            or (body_id in self.body_dss_complete)
-            or bool(signal_state.get("dss_complete"))
+        previous = self.scan_items_by_id.get(body_id) if body_id is not None else None
+        # Mapped by you (5.8.7): the game's WasMapped is anybody's map, and still leaves this one's pay to you.
+        dss_complete = bool(
+            (body_id in self.body_dss_complete)
+            or signal_state.get("dss_complete")
+            or (previous or {}).get("dss_complete")
         )
+        # Your SAAScanComplete's probe count: what marks a map of an already-mapped world as yours.
+        dss_record = {key: value for key in DSS_RECORD
+                      if (value := next((found for found in ((previous or {}).get(key), signal_state.get(key))
+                                         if found is not None), None)) is not None}
 
         bio_count = 0
         if "BioSignals" in data:
@@ -1900,6 +1908,7 @@ class DashboardScanMixin:
             "dss_reward_plain": dss_reward_plain,
             "value_table": self._value_table(planet_class, star_type, terraformable, mass),
             "dss_complete": dss_complete,
+            **dss_record,
             "bio_count": bio_count,
             "geo_count": signal_state.get("geo", 0),
             "sites": dict(signal_state.get("sites") or {}),

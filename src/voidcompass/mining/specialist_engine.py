@@ -1475,6 +1475,12 @@ class SpecialistEngine:
         with self._lock:
             return self._combat_snapshot()
 
+    def combat_active(self):
+        """A fight on, without waiting for a save in progress: the Bridge asks on
+        every publish, and combat_snapshot held the UI up to 0.85 s at startup (5.8.7)."""
+        session = (self.state.get("combat") or {}).get("session") or {}
+        return bool(session.get("active"))
+
     def carrier_snapshot(self, carrier_data=None):
         """Return only Carrier workflow state without rebuilding every Specialist view."""
         with self._lock:

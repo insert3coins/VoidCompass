@@ -1,4 +1,4 @@
-"""Axiom's keepsakes: capsules, constellations, anniversaries, overnight notes,
+"""Axiom's keepsakes: capsules, anniversaries, overnight notes,
 other commanders' companions, one request and the Captain's Log paragraph."""
 
 PLAIN = {
@@ -9,8 +9,6 @@ PLAIN = {
                       "A sealed capsule is here. Time remaining: {wait}.", "A capsule waits in {system}. It is sealed for another {wait}."),
     "capsule_shared": ("A capsule from {sender}, left here {span} ago: \"{note}\"",
                        "{sender} left this in {system}: \"{note}\"", "A message from {sender}, recorded {span} ago in {system}: \"{note}\""),
-    "constellation_named": ("{count} stars. That is a constellation. I have named it {name}.",
-                            "Constellation complete: {name}, {count} stars.", "New entry: constellation {name}, {count} stars."),
     "on_this_day": ("{ago} today, we were in {system}.", "{ago}, on this same date: {system}.", "Matching date, {ago}: we were in {system}."),
     "anniversary_us": ("{What}. I have checked the date. It is correct.", "{What}, Commander.", "{What}. Recorded."),
     "dream_told": ("From my overnight notes: {dream}", "While you were away I wrote this down: {dream}", "One overnight note: {dream}"),
@@ -25,8 +23,6 @@ VOICED = {
                 "{span} ago you sent a message to the future. It has arrived: \"{note}\". Delivery confirmed."),
     "capsule_early": ("A capsule in {system}, sealed for another {wait}. I have measured the wait. It is precise and unhelpful.",),
     "capsule_shared": ("Incoming observation from {sender}, left {span} ago in {system}: \"{note}\". A message across time. Excellent.",),
-    "constellation_named": ("{count} stars, joined into one shape. I have named it {name}. I checked that nobody else had. Nobody had.",
-                            "Constellation {name}: {count} stars, counted once each, as is proper."),
     "on_this_day": ("{ago} today, we were in {system}. Sorted by date, our history has a pleasing shape.",),
     "anniversary_us": ("{What}. I have recounted. It is still that number. I am pleased.",),
     "dream_told": ("Overnight, I reprocessed our last session. A finding: {dream}",),

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sable</title>
+  <!-- A companion's face: shown in the companion overlay (its round window) while they speak.
+       Two ways, as Void Compass's own crew do it (Settings › Plugins › Sable › face):
+         face/*.png   pictures, frame by frame (Nova's way): face.js
+         Three.js     a 3D head drawn live (Aster's, Axiom's, Meridian's and Lyra's way): face-3d.js
+       Any HTML works: a canvas, SVG, a video. -->
+  <link rel="stylesheet" href="face.css">
+  <script src="/__void/vc.js"></script>
+</head>
+<body>
+  <div id="face" aria-hidden="true"></div>
+  <script src="face.js"></script>
+</body>
+</html>

@@ -617,6 +617,14 @@ def _merit_series(history, limit=240):
     return rows[-limit:]
 
 
+def bridge_summary(value, *, now=None):
+    """Pledged, and this cycle's merits: all the Bridge needs, without building
+    the page (its system views held the UI at startup, 5.8.7)."""
+    state = normalise_state(value)
+    cycle = ensure_cycle(state, now, state.get("power"))
+    return {"pledged": bool(state.get("pledged")), "cycle_merits": _integer(cycle.get("merits_gained"))}
+
+
 def build_workspace(value, *, now=None, session_started=None):
     state = normalise_state(value)
     cycle = ensure_cycle(state, now, state.get("power"))

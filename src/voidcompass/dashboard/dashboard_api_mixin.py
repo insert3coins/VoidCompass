@@ -15,6 +15,7 @@ import time
 
 from voidcompass.core.discovery import footfall_open, new_ground, our_first
 from voidcompass.bgs import ticks as bgs_ticks
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 from voidcompass.bgs import views as bgs_views
 from voidcompass.core import debug_tap, themes
 from voidcompass.core.config import get_active_profile
@@ -63,6 +64,8 @@ def _secret_values(config):
 
 
 class DashboardApiMixin(ApiRecordsMixin):
+    features = NO_FEATURES
+
     # -- lifecycle -------------------------------------------------------------
     def _api_server(self):
         api = getattr(self, "_local_api", None)
@@ -112,7 +115,8 @@ class DashboardApiMixin(ApiRecordsMixin):
     # -- what happens, for the event stream ----------------------------------
     def _api_publish(self, kind, data):
         api = getattr(self, "_local_api", None)
-        if api is not None and api.running:
+        # 5.8.7: published with the API off too, for plugins (the API's own bus takes it only while it runs).
+        if api is not None and (api.running or api.listeners):
             api.publish(kind, data)
 
     def _api_journal_event(self, data):
@@ -218,7 +222,7 @@ class DashboardApiMixin(ApiRecordsMixin):
         mind = getattr(hud, "mind", None)
         dispatcher = getattr(self, "ui_dispatcher", None)
         last = getattr(self, "_api_last_journal_at", 0) or 0
-        music = getattr(self, "_music_status", None) or {}
+        music = getattr(self.features.get("music"), "status", None) or {}
         in_menu = getattr(self, "_in_game_menu", None)
         return _plain({
             "deck": {"page": getattr(self, "_html_dashboard_active_page", "") or "",
@@ -340,6 +344,58 @@ class DashboardApiMixin(ApiRecordsMixin):
             return None
 
     # -- the command deck ------------------------------------------------------------
+    def _plugin_galaxy_lookup(self, kind, name, options=None):
+        """5.8.7: a system as Void Compass looks it up, for a plugin (vc.galaxy): EDSM through the app's own client
+        (its pace and cache), Spansh for positions and stations. Waits up to 20 s; raises TimeoutError."""
+        import threading
+        from voidcompass.services import spansh
+        options = options or {}
+        if kind == "position":
+            found = spansh.system_position(name)
+            if not found:
+                raise LookupError(f"Spansh doesn't know {name}")
+            return found if isinstance(found, dict) else {"system": name, "position": found}
+        if kind == "stations":
+            if not options.get("service"):
+                raise LookupError("Which service? (Interstellar Factors, Material Trader...)")
+            size = max(1, min(20, int(options.get("size") or 8)))
+            return {"stations": spansh.service_stations(name, options["service"], size=size)}
+        edsm = getattr(self, "edsm", None)
+        if edsm is None:
+            raise LookupError("EDSM isn't there")
+        done, box = threading.Event(), {}
+
+        def answer(*values):
+            box["value"] = values
+            done.set()
+
+        if kind == "system":
+            edsm.fetch_system_details(name, answer)
+        elif kind == "bodies":
+            edsm.fetch_system_bodies(name, answer)
+        elif kind == "traffic":
+            edsm.fetch_traffic(name, answer)
+        if not done.wait(20):
+            raise TimeoutError(kind)
+        values = box.get("value") or (None,)
+        value = values[-1] if kind != "traffic" else values[0]
+        if value is None:
+            raise LookupError(f"EDSM has nothing on {name}")
+        return value if isinstance(value, dict) else {"value": value}
+
+    def _plugin_stream_reply(self, who, asked, text):
+        stream = self.features.get("stream_chat")
+        if stream is None or not hasattr(stream, "_stream_reply"):
+            return False
+        stream._stream_reply(who, asked, text)
+        return True
+
+    def api_plugin_places(self, system=""):
+        """5.8.7: what plugins noted about systems and bodies (plugins/places): one system's, or every one."""
+        from voidcompass.plugins import places
+        rows = places.for_system(system, with_bodies=True) if system else places.every()
+        return {"notes": [{key: row[key] for key in ("system", "body", "text", "label", "by", "plugin")} for row in rows]}
+
     def api_dashboard(self):
         runtime = getattr(self.root, "_voidcompass_html_dashboard_runtime", None)
         server = getattr(runtime, "server", None)
@@ -350,6 +406,11 @@ class DashboardApiMixin(ApiRecordsMixin):
         workspace = snapshot.get("workspace") if isinstance(snapshot, dict) else None
         if isinstance(workspace, dict) and workspace.get("page") in API_HIDDEN_PAGES:
             snapshot["workspace"] = {"page": workspace["page"], "ready": False, "shared": False}
+        # 5.8.7: which plugins are on, but not their frames' addresses: each carries that plugin's token,
+        # and a plugin that reads the API could act as another with it.
+        if isinstance(snapshot, dict) and isinstance(snapshot.get("plugins"), dict):
+            snapshot["plugins"] = {"plugins": [{"id": row.get("id"), "name": row.get("name")}
+                                               for row in snapshot["plugins"].get("plugins") or () if isinstance(row, dict)]}
         return snapshot
 
     def api_pages(self):
@@ -595,6 +656,14 @@ class DashboardApiMixin(ApiRecordsMixin):
                 "spoken": bool(speak and self._watcher_voice_on() and not self._watcher_voice_hushed()),
                 "companion": self._api_companion_tag()}
 
+    def api_narrate(self, text, who=""):
+        """5.8.7: a plugin's words read aloud (a film's narration), in that crewmate's own voice, or not at all:
+        nothing on the overlay. {spoken, voice}; the voice events say when it's finished."""
+        from voidcompass.core import companions
+        who = who if who in companions.IDENTITIES else companions.identity(self.config)
+        said = bool(self._watcher_voice_say(text, key=f"narrate-{time.time():.3f}", feel={"voice": who}))
+        return {"spoken": said, "voice": who if said else None}
+
     def api_watcher_poke(self, expect=None):
         self._api_expect(expect)
         self._api_require("poke")
@@ -670,10 +739,11 @@ class DashboardApiMixin(ApiRecordsMixin):
 
     # -- music ---------------------------------------------------------------------------
     def api_music(self):
-        status = dict(getattr(self, "_music_status", None) or {})
+        music = self.features.get("music")
+        status = dict(getattr(music, "status", None) or {})
         track = None
         if status.get("track_id"):
-            found = self.music_library().track(status["track_id"]) or {}
+            found = music.library().track(status["track_id"]) or {}
             track = {"id": status["track_id"], "title": found.get("title") or "", "artist": found.get("artist") or "",
                      "album": found.get("album") or "", "duration": found.get("duration")}
         runtime = getattr(self.root, "_voidcompass_html_dashboard_runtime", None)
@@ -684,19 +754,29 @@ class DashboardApiMixin(ApiRecordsMixin):
                 # The music plays inside the command deck's page.
                 "deck_open": bool(seen and time.monotonic() - seen < 30)}
 
+    def api_music_diary(self, since=0.0, until=1e11):
+        """5.8.7: every track started from ``since`` to ``until``: [unix time, track id, title, artist, album]."""
+        return {"plays": self.music_diary().between(since, until)}
+
+    api_music_diary.off_main = True
+
     def api_music_library(self):
-        return self.music_library().payload()
+        music = self.features.get("music")
+        if music is None:
+            raise ApiError(409, "Music isn't ready yet")
+        return music.library().payload()
 
     def api_music_control(self, operation):
         op = {"play-pause": "toggle", "next": "next", "previous": "previous"}[operation]
-        return {"ok": bool(self.music_remote(op)), "note": "Carried out by the command deck, which must be open"}
+        music = self.features.get("music")
+        return {"ok": bool(music is not None and music.remote(op)), "note": "Carried out by the command deck, which must be open"}
 
     def api_galnet(self):
         return _plain(self._html_dashboard_galnet())
 
     # -- the BGS (5.5.7): straight from bgs.db, whichever tab the deck has open ----
     def _api_bgs_store(self):
-        store = getattr(self, "bgs_store", None)
+        store = getattr(self.features.get("bgs"), "store", None)
         if store is None:
             raise ApiError(409, "The BGS record isn't open yet (the BGS page)")
         return store
@@ -711,7 +791,7 @@ class DashboardApiMixin(ApiRecordsMixin):
                               "estimated": estimated}
 
     def api_bgs(self):
-        from voidcompass.dashboard.html_bgs import HtmlBgsMixin
+        from voidcompass.features.bgs.feature import faction_brief
 
         store = self._api_bgs_store()
         known, start, tick = self._api_bgs_tick(store)
@@ -720,7 +800,7 @@ class DashboardApiMixin(ApiRecordsMixin):
         address = getattr(self, "current_system_address", None)
         return _plain({
             "tick": tick,
-            "tracked_factions": [HtmlBgsMixin._bgs_faction_brief(store, name, alerts) for name in tracked],
+            "tracked_factions": [faction_brief(store, name, alerts) for name in tracked],
             "tracked_systems": [str(item) for item in store.tracked("system")],
             "alerts": alerts,
             "current_system": bgs_views.system_picture(store, address, tracked) if address is not None else None,
@@ -763,3 +843,34 @@ class DashboardApiMixin(ApiRecordsMixin):
     def api_bgs_activity(self, tick=None):
         store = self._api_bgs_store()
         return _plain(bgs_views.activity(store, tick, store.ticks()))
+
+    def api_bgs_work(self, since=0.0, until=1e11, offset=0, limit=2000):
+        """5.8.7: everything you did for a faction from ``since`` to ``until``, one row each, oldest first."""
+        store = self._api_bgs_store()
+        with store.lock:
+            rows = [dict(row) for row in store.conn.execute(
+                "SELECT ts, kind, faction, system, amount, count FROM activity WHERE ts >= ? AND ts < ? ORDER BY ts LIMIT ? OFFSET ?",
+                (float(since), float(until), int(limit), int(offset))).fetchall()]
+        return _plain({"work": rows, "offset": offset, "done": len(rows) < limit})
+
+    api_bgs_work.off_main = True
+
+    def api_crew_diary(self, since=0.0, until=1e11):
+        """5.8.7: each of the crew, in the crew's order, with what they kept from ``since`` to ``until``: the passages
+        of their story told (``lore``, ``crew_lore``: [id, unix time]), what they said (``log``: [unix time, topic,
+        words]) and their scenes of the crew's own story (``crew_story``: [scene, unix time])."""
+        from voidcompass.core import companions
+        from voidcompass.overlays import crew_lore
+        memories = self._crew_snapshot(fresh=True)["memories"]
+
+        def within(rows, at):
+            return [list(row) for row in rows or () if isinstance(row, (list, tuple)) and len(row) > at
+                    and isinstance(row[at], (int, float)) and since <= float(row[at]) < until]
+
+        crew = []
+        for who in (*crew_lore.CREW, *companions.plugin_identities()):
+            memory = memories.get(who) or {}
+            crew.append({"id": who, "name": "The Watcher" if who == "watcher" else companions.NAMES.get(who) or who.title(),
+                         "lore": within(memory.get("lore"), 1), "crew_lore": within(memory.get("crew_lore"), 1),
+                         "log": within(memory.get("log"), 0), "crew_story": within(memory.get("crew_story"), 1)})
+        return _plain({"crew": crew})

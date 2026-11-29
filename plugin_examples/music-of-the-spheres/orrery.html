@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Music of the Spheres · Orrery</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="music.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/synth.js"></script>
+  <script src="lib/spheres.js"></script>
+  <script src="lib/player.js"></script>
+</head>
+<body class="vc-page">
+  <header class="ms-hero">
+    <div>
+      <span class="ms-label" id="kicker">THE SYSTEM YOU'RE IN</span>
+      <h1 id="name">…</h1>
+      <p id="key">Listening…</p>
+    </div>
+    <form id="look" class="ms-look" autocomplete="off">
+      <input id="look-name" maxlength="80" placeholder="Any system EDSM knows…">
+      <button>LISTEN</button>
+      <button type="button" id="back" class="ghost" hidden>WHERE I AM</button>
+    </form>
+  </header>
+  <div class="ms-controls">
+    <button type="button" id="play">▶ PLAY</button>
+    <button type="button" id="signature" class="ghost">ITS SIGNATURE</button>
+    <label>Tempo <input type="range" id="tempo" min="60" max="180" step="4" value="96"> <span id="tempo-text">96</span></label>
+    <label><input type="checkbox" id="keep-time" checked> Keep time</label>
+    <label>Volume <input type="range" id="volume" min="0" max="100" step="5" value="55"></label>
+    <button type="button" id="wav" class="ghost">SAVE A MINUTE AS WAV</button>
+    <button type="button" id="keep" class="ghost">KEEP IN ALBUM</button>
+    <small id="state" class="vc-dim"></small>
+  </div>
+  <div class="ms-grid">
+    <figure class="ms-orrery"><canvas id="orrery"></canvas><figcaption id="caption"></figcaption></figure>
+    <div>
+      <section class="vc-card" id="harmonies-card" hidden><h4>Harmonies in its orbits</h4><ul id="harmonies" class="ms-harmonies"></ul></section>
+      <section class="vc-card">
+        <h4>Its voices <small class="vc-dim">· click one to quiet it</small></h4>
+        <table class="ms-voices">
+          <thead><tr><th></th><th>World</th><th>Plays</th><th>Note</th><th class="num">Its year</th><th></th></tr></thead>
+          <tbody id="voices"></tbody>
+        </table>
+        <p id="empty" class="vc-dim" hidden>Nothing to play yet. Scan the system (the FSS) and its worlds join in, or listen to a system EDSM knows.</p>
+      </section>
+    </div>
+  </div>
+  <script src="orrery.js"></script>
+</body>
+</html>

@@ -21,7 +21,7 @@ from voidcompass.exploration.galactic_regions import find_region, region_labels,
 from voidcompass.core.theme_state import THEME
 from voidcompass.core.paths import resource_path
 ANNOTATION_TYPES = ('Note', 'Danger', 'Region of Interest', 'Survey Target', 'Waypoint')
-LAYER_NAMES = ('Regions', 'Travel', 'Planned', 'Expedition', 'Return', 'Sectors', 'Valuable', 'Biology', 'Codex', 'Photos', 'Recon', 'Revisit', 'Bookmarks', 'Orders', 'Annotations')
+LAYER_NAMES = ('Regions', 'Travel', 'Planned', 'Expedition', 'Return', 'Sectors', 'Valuable', 'Biology', 'Codex', 'Photos', 'Recon', 'Revisit', 'Bookmarks', 'Orders', 'Plugins', 'Annotations')
 SCOPES = ('All History', 'Current Session', 'Active Expedition')
 GALACTIC_CENTRE = (0.0, 0.0, 25899.0)
 GALAXY_RADIUS_LY = 51500.0
@@ -250,6 +250,11 @@ class ExpeditionMapView:
             add('Orders', 'Order', row.get('system'), f"{row.get('officer_name') or 'Crew'}'s order: {row.get('title') or ''}",
                 'Waiting for your answer' if row.get('status') == 'offered' else 'Under way', position=row.get('coords'),
                 officer=row.get('officer'), order_id=row.get('id'))
+        # 5.8.7: what plugins marked (notes on places with coordinates), in their names.
+        from voidcompass.plugins import places
+        for row in places.markers():
+            add('Plugins', row['by'], row['system'], row['label'], f"{row['text']} · {row['by']}", position=row['coords'],
+                plugin=row['plugin'])
         return markers
 
     def _build_snapshot(self):

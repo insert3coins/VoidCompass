@@ -1,4 +1,4 @@
-"""Lyra's keepsakes: capsules, constellations, anniversaries, overnight notes,
+"""Lyra's keepsakes: capsules, anniversaries, overnight notes,
 other commanders' companions, one request and the Captain's Log paragraph."""
 
 PLAIN = {
@@ -9,8 +9,6 @@ PLAIN = {
                       "A sealed capsule is here. Time remaining: {wait}.", "Capsule in {system}: locked for another {wait}."),
     "capsule_shared": ("A capsule from {sender}, left here {span} ago: \"{note}\"",
                        "{sender} left this in {system}: \"{note}\"", "Message from {sender}, stored {span} ago in {system}: \"{note}\""),
-    "constellation_named": ("{count} stars. That is a constellation. I have named it {name}.",
-                            "Constellation registered: {name}, {count} stars.", "New entry: constellation {name}, {count} stars."),
     "on_this_day": ("{ago} today, we were in {system}.", "{ago}, on this date: {system}.", "Date match, {ago}: {system}."),
     "anniversary_us": ("{What}. Date verified.", "{What}, Commander.", "{What}. Logged."),
     "dream_told": ("From my overnight logs: {dream}", "While you were away I wrote this down: {dream}", "One overnight entry: {dream}"),
@@ -25,8 +23,6 @@ VOICED = {
                 "{span} ago you sent this to the future. It arrived intact: \"{note}\". Delivery confirmed, Commander."),
     "capsule_early": ("A capsule in {system}, sealed for another {wait}. I have set a timer. I am very good at timers.",),
     "capsule_shared": ("A message from {sender}, left {span} ago in {system}: \"{note}\". Someone wanted to be found. I approve.",),
-    "constellation_named": ("{count} stars, joined up. I have named it {name}. I checked the registry. The name is free, and now it is ours.",
-                            "Constellation {name}: {count} stars, every one of them a scoopable star, metaphorically."),
     "on_this_day": ("{ago} today, we were in {system}. I sorted the log by date. It is a good log.",),
     "anniversary_us": ("{What}. I have verified the date twice and the feeling once. Both check out.",),
     "dream_told": ("Overnight, I ran the session again at low power. A finding: {dream}",),

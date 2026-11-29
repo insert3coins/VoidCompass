@@ -28,6 +28,59 @@ ASTER_KEYS = {"heartbeat_thoughts": "aster_thoughts", "watcher_voice_enabled": "
               "watcher_voice_level": "aster_voice_level"}
 
 
+# 5.8.7: companions that come aboard with a plugin ("plugin-<plugin id>"): in these tables while their
+# plugin is on (register_plugin / unregister_plugin, from the plugin runtime), gone when it's off.
+PLUGIN_PREFIX = "plugin-"
+_BUILT_IN = tuple(PROFILES)
+
+
+def is_plugin(selected):
+    return str(selected or "").startswith(PLUGIN_PREFIX)
+
+
+def register_plugin(selected, name, role="", description="", voice=False):
+    """A plugin's companion comes aboard: a member of the crew, chosen like the rest."""
+    global IDENTITIES
+    if not is_plugin(selected):
+        raise ValueError("A plugin's companion is plugin-<its plugin's id>")
+    PROFILES[selected] = {"name": str(name), "role": str(role or "Guest companion"), "description": str(description or ""),
+                          "story": True, "plugin": True, **({} if voice else {"voice": False})}
+    NAMES[selected] = str(name)
+    DISPLAY_SIZES[selected] = (54, 72, 96, 120, 144, 192, 256)
+    DISPLAY_DEFAULTS[selected] = 144
+    IDENTITIES = tuple(PROFILES)
+
+
+def unregister_plugin(selected):
+    global IDENTITIES
+    if not is_plugin(selected):
+        return False
+    found = PROFILES.pop(selected, None) is not None
+    for table in (NAMES, DISPLAY_SIZES, DISPLAY_DEFAULTS):
+        table.pop(selected, None)
+    IDENTITIES = tuple(PROFILES)
+    return found
+
+
+def plugin_identities():
+    return tuple(selected for selected in PROFILES if is_plugin(selected))
+
+
+def defaults_for(selected):
+    """A companion's own settings and their defaults (Aster's keys, named for it)."""
+    return {f"{selected}_thoughts": "occasional", f"{selected}_hud_accent": "signature",
+            f"{selected}_hud_liveliness": "standard", f"{selected}_hud_focus": "tracking",
+            f"{selected}_voice_speed": "standard", f"{selected}_voice_level": "every",
+            f"{selected}_voice_enabled": False, f"{selected}_hud_motion": True,
+            f"{selected}_voice_volume": 80, f"{selected}_hud_size": 144,
+            f"{selected}_humour": "dry"}
+
+
+def plugin_setting_keys():
+    """The settings of the plugin companions aboard: each commander's own, as the crew's are."""
+    return tuple(key for selected in plugin_identities() for key in defaults_for(selected))
+
+
 def aliases(selected):
     if selected == "watcher":
         return {}
@@ -63,12 +116,7 @@ def humour_key(config):
 def new_defaults():
     values = {}
     for selected in NEW_IDENTITIES:
-        values.update({f"{selected}_thoughts": "occasional", f"{selected}_hud_accent": "signature",
-                       f"{selected}_hud_liveliness": "standard", f"{selected}_hud_focus": "tracking",
-                       f"{selected}_voice_speed": "standard", f"{selected}_voice_level": "every",
-                       f"{selected}_voice_enabled": False, f"{selected}_hud_motion": True,
-                       f"{selected}_voice_volume": 80, f"{selected}_hud_size": 144,
-                       f"{selected}_humour": "dry"})
+        values.update(defaults_for(selected))
     return values
 
 
@@ -209,7 +257,7 @@ def create_mind(path, config, **kwargs):
     if overlay_only(config):
         from voidcompass.overlays.overlay_preview_mind import OverlayPreviewMind
         return OverlayPreviewMind(path, config, **kwargs)
-    if identity(config) in NEW_IDENTITIES:
+    if identity(config) in NEW_IDENTITIES or is_plugin(identity(config)):
         from voidcompass.overlays.crew_mind import CrewMind
         return CrewMind(path, config, **kwargs)
     if identity(config) == "aster":

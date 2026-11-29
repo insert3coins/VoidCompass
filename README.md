@@ -1,6 +1,6 @@
 # Void Compass
 
-**Current version: 5.8.6.2**
+**Current version: 5.8.7**
 
 Void Compass is a companion app for *Elite Dangerous*. It reads the journal and status files the game already writes, and turns them into a command deck on your desktop and a set of overlays in your cockpit. Everything runs and stays on your own PC: there's no account and no cloud service.
 
@@ -43,8 +43,8 @@ The command deck has a tab for each part of the game:
   - Look up any system by name, and see the work you've done for each faction, per tick, with a report ready to paste into Discord.
 - **Trading**: every trade you've made, with your profit per day, per hour and per route, plus trade routes, loop routes, where to sell what's in your hold, where to buy or sell any commodity, and station markets from [Spansh](https://spansh.co.uk).
 - **Powerplay**: your pledge, rank, merits and the current cycle, system by system.
-- **Void Wrapped**: your year in Elite, told as a story of animated cards, from how far you flew to your fights, your soundtrack and the Watcher's verdict. Every card saves as a picture for Discord.
-- **Keepsakes**: postcards from your screenshots, time capsules (notes you leave in a system, handed back when you return), On this day, and your journey drawn as constellations.
+- **Void Wrapped**: your year in Elite as a film across the Galactic Atlas, chapter by chapter at the real places of your year, told aloud by your crew, with music composed from the year or your own, and the Watcher's verdict; then an atlas of the year a day at a time. Save it as a film, or its poster. A plugin since 5.8.7: a new install has it in its plugins folder, off, with Your Constellation, Real Sky, Music of the Spheres and the Flight Notebook (Settings › Plugins turns each on).
+- **Keepsakes**: postcards from your screenshots, time capsules (notes you leave in a system, handed back when you return) and On this day.
 - **Music**: a player for your own music files, with an overlay you can show in game.
 - **Games**: thirteen arcade cabinets in Elite's world to play in the deck, from Docking Computer to Trumble Trouble.
 - **The Watcher**: an eye that watches your journal and thinks out loud beside it, about what you're doing, where you've been and its own long story. It remembers you between sessions and, once you know each other, asks whether it may use your name. Its thoughts and story come from written lines, spoken by its optional Piper voice. The TALK tab takes typed or spoken commands and answers questions from your ship's systems. Whisper hears push-to-talk speech on this PC; the uplink can look up commodity prices through Spansh.

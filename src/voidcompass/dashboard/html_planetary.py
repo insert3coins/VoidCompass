@@ -6,6 +6,7 @@ trail) and the biology of the planet you're on, as Survey Operations reads it.
 Added only for the page itself: the Planet Materials overlay refreshes from
 the sites builder alone, often, and doesn't need any of this."""
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import logging
 
@@ -73,6 +74,8 @@ class _Plane:
 
 
 class HtmlPlanetaryMixin:
+    features = NO_FEATURES
+
     def _planetary_map(self):
         """Everything on the surface in one frame (5.5.12): you, the ship, your
         trail, samples, markers, Codex finds, saved sites and the compass

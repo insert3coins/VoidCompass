@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Real Sky · Collection</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="realsky.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/sky.js"></script>
+  <script src="lib/catalog.js"></script>
+  <script src="lib/ui.js"></script>
+</head>
+<body class="vc-page">
+  <section class="vc-tiles">
+    <div class="vc-tile"><span>CONSTELLATIONS</span><b id="count">…</b></div>
+    <div class="vc-tile"><span>REAL STARS VISITED</span><b id="stars">…</b></div>
+    <div class="vc-tile"><span>BRIGHTEST FROM EARTH</span><b id="brightest" class="rs-small">…</b></div>
+    <div class="vc-tile"><span>NAKED-EYE STARS VISITED</span><b id="naked">…</b></div>
+  </section>
+  <div class="rs-meter"><i id="meter" style="width: 0"></i></div>
+  <p class="rs-small vc-dim">A constellation is yours once you've been to a system that lies in it, as Earth sees it: its part of
+    Earth's sky reaches out across the galaxy. Those along the Milky Way are easy; the ones far above and below it are found only near
+    Sol. FIND ONE works out the nearest place in that direction from you, and asks EDSM for a system there.</p>
+  <div class="rs-cons" id="cons"></div>
+  <h4>Real stars you've been to</h4>
+  <table>
+    <thead><tr><th>Star</th><th>System</th><th>From Earth</th><th class="num">Magnitude</th><th>First there</th></tr></thead>
+    <tbody id="visited"><tr><td colspan="5" class="vc-dim">Reading your travels…</td></tr></tbody>
+  </table>
+  <script src="collection.js"></script>
+</body>
+</html>

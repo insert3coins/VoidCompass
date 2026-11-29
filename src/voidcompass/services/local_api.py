@@ -65,9 +65,12 @@ PROVIDER_CALLS = (
     "api_copy_next", "api_capsules", "api_leave_capsule",
     "api_add_waypoint", "api_change_waypoint", "api_delete_waypoint", "api_clear_waypoints", "api_return_later",
     "api_return_later_action", "api_neutron_route", "api_import_neutron_route",
-    "api_wrapped_years", "api_wrapped", "api_recorder_sessions", "api_recorder_tape",
+    "api_recorder_sessions", "api_recorder_tape",
     "api_surface_pads", "api_rhino_site_report", "api_stream", "api_stream_credits", "api_stream_mute", "api_rigs", "api_rig_mark", "api_rigs_clear", "api_rhino", "api_rhino_action", "api_mining_record",
-    "api_orders", "api_orders_ask", "api_orders_answer", "api_orders_abandon",
+    "api_orders", "api_orders_ask", "api_orders_answer", "api_orders_abandon", "api_ships",
+    # 5.8.7: reads over a time window, a page at a time (Void Wrapped, a plugin, tells a year from them).
+    "api_exploration_scans", "api_music_diary", "api_trading_trades", "api_bgs_work", "api_codex_log", "api_crew_diary",
+    "api_orders_history", "api_expedition_one",
 )
 
 
@@ -151,6 +154,20 @@ def _int(value, default, low=None, high=None):
     return number
 
 
+JOURNAL_FILE_EVENTS = 100_000
+
+
+def _window(req):
+    """``since`` and ``until`` (Unix seconds) from a query: (since, until), until open-ended when it isn't given."""
+    def seconds(key, default):
+        try:
+            value = float(req.query.get(key))
+        except (TypeError, ValueError):
+            return default
+        return value if value == value and abs(value) < 1e11 else default
+    return seconds("since", 0.0), seconds("until", 1e11)
+
+
 def _names(value):
     """A comma-separated list of names from a query parameter."""
     return [part.strip() for part in str(value or "").split(",") if part.strip()]
@@ -165,6 +182,17 @@ class _ApiHTTPServer(ThreadingHTTPServer):
         if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
             return
         super().handle_error(request, client_address)
+
+
+def _feature_answer(provider, name):
+    """5.8.7: an answer a feature gives itself (its own api_* method), when the deck has none by that name."""
+    if not name.startswith("api_"):
+        return None
+    for feature in getattr(getattr(provider, "features", None), "features", None) or ():
+        method = getattr(feature, name, None)
+        if callable(method):
+            return method
+    return None
 
 
 class LocalApi:
@@ -189,6 +217,8 @@ class LocalApi:
         self._started_at = 0.0
         self._docs_cache = None
         self._routes = self._route_table()
+        # 5.8.7: others who hear what the app publishes (the plugin runtime), API on or off.
+        self.listeners = []
 
     # -- lifecycle -----------------------------------------------------------
     @property
@@ -253,6 +283,11 @@ class LocalApi:
         """Something happened in the app (any thread)."""
         if self.running:
             self.bus.publish(kind, data)
+        for listener in list(self.listeners):
+            try:
+                listener(kind, redact(data))
+            except Exception:
+                logging.debug("Local API listener failed", exc_info=True)
 
     def state(self):
         """For the Settings page: listening where, or why not."""
@@ -264,8 +299,11 @@ class LocalApi:
     def _call(self, name, *args, _wait=MAIN_THREAD_TIMEOUT_S, **kwargs):
         method = getattr(self.provider, name, None)
         if not callable(method):
+            method = _feature_answer(self.provider, name)
+        if not callable(method):
             raise ApiError(501, f"{name} isn't available in this build")
-        if self.run_on_main is None:
+        if self.run_on_main is None or getattr(method, "off_main", False):
+            # A read of a store with its own lock (a year of scans, say) needn't wait for the app's loop.
             return method(*args, **kwargs)
         done = threading.Event()
         box = {}
@@ -311,6 +349,7 @@ class LocalApi:
             ("GET", r"/events", self._events, False),
             ("GET", r"/events/stream", self._stream, False),
             ("GET", r"/dashboard", lambda req: self._call("api_dashboard"), False),
+            ("GET", r"/plugins/places", lambda req: self._call("api_plugin_places", str(req.query.get("system") or "")[:80]), False),
             ("GET", r"/dashboard/pages", lambda req: self._call("api_pages"), False),
             ("GET", r"/dashboard/pages/([a-z0-9-]{1,40})", lambda req, page: self._call("api_page", page), False),
             ("POST", r"/dashboard/page", self._open_page, True),
@@ -368,10 +407,26 @@ class LocalApi:
             ("GET", r"/exploration/bodies", self._exploration_bodies, False),
             ("GET", r"/exploration/survey", lambda req: self._call("api_exploration_survey"), False),
             ("GET", r"/exploration/systems", lambda req: self._call(
-                "api_exploration_systems", str(req.query.get("query") or "")[:80], _int(req.query.get("limit"), 100, 1, 1000)), False),
+                "api_exploration_systems", str(req.query.get("query") or "")[:80], _int(req.query.get("limit"), 100, 1, 1000),
+                _int(req.query.get("offset"), 0, 0, 10_000_000)), False),
             ("GET", r"/exploration/route", lambda req: self._call(
-                "api_exploration_route", _int(req.query.get("limit"), 100, 1, 5000)), False),
+                "api_exploration_route", _int(req.query.get("limit"), 100, 1, 5000),
+                _int(req.query.get("offset"), 0, 0, 10_000_000)), False),
             ("GET", r"/exploration/regions", lambda req: self._call("api_exploration_regions"), False),
+            ("GET", r"/exploration/scans", lambda req: self._call(
+                "api_exploration_scans", *_window(req), _int(req.query.get("after"), 0, 0, 10 ** 12),
+                _int(req.query.get("limit"), 2000, 1, 5000)), False),
+            ("GET", r"/music/diary", lambda req: self._call("api_music_diary", *_window(req)), False),
+            ("GET", r"/trading/trades", lambda req: self._call(
+                "api_trading_trades", *_window(req), _int(req.query.get("offset"), 0, 0, 10_000_000),
+                _int(req.query.get("limit"), 2000, 1, 5000)), False),
+            ("GET", r"/bgs/work", lambda req: self._call(
+                "api_bgs_work", *_window(req), _int(req.query.get("offset"), 0, 0, 10_000_000),
+                _int(req.query.get("limit"), 2000, 1, 5000)), False),
+            ("GET", r"/codex/log", lambda req: self._call("api_codex_log", *_window(req)), False),
+            ("GET", r"/crew/diary", lambda req: self._call("api_crew_diary", *_window(req)), False),
+            ("GET", r"/orders/history", lambda req: self._call("api_orders_history", *_window(req)), False),
+            ("GET", r"/expeditions/([A-Za-z0-9_-]{1,40})", lambda req, ident: self._call("api_expedition_one", ident), False),
             # 5.7.8: Explore & Survey's tables.
             ("GET", r"/explore/nearby", lambda req: self._call("api_explore_nearby"), False),
             ("GET", r"/explore/system", lambda req: self._call("api_explore_system", str(req.query.get("name") or "")[:140]), False),
@@ -381,12 +436,15 @@ class LocalApi:
             ("GET", r"/commander/earnings", lambda req: self._call("api_earnings", str(req.query.get("period") or "all")[:7]), False),
             ("GET", r"/history", lambda req: self._call("api_history", str(req.query.get("period") or "all")[:4]), False),
             ("GET", r"/codex", lambda req: self._call("api_codex", str(req.query.get("region") or "")[:60]), False),
-            ("GET", r"/log", lambda req: self._call("api_log", _int(req.query.get("limit"), 20, 1, 200)), False),
+            ("GET", r"/log", lambda req: self._call("api_log", _int(req.query.get("limit"), 20, 1, 200),
+                                                    _int(req.query.get("offset"), 0, 0, 1_000_000)), False),
             ("POST", r"/log", self._add_log, True),
             ("GET", r"/statistics", lambda req: self._call("api_statistics"), False),
             ("GET", r"/contacts", lambda req: self._call("api_contacts"), False),
             ("GET", r"/missions", lambda req: self._call("api_missions"), False),
             ("GET", r"/commander/fleet", lambda req: self._call("api_fleet"), False),
+            ("GET", r"/ships", lambda req: self._call("api_ships"), False),
+            ("GET", r"/ships/([0-9A-Za-z-]{1,40})", lambda req, ship: self._call("api_ships", ship), False),
             ("GET", r"/achievements", lambda req: self._call("api_achievements"), False),
             ("GET", r"/trading", lambda req: self._call("api_trading", _int(req.query.get("days"), 30, 1, 3650)), False),
             ("GET", r"/colonisation", lambda req: self._call("api_colonisation"), False),
@@ -412,8 +470,6 @@ class LocalApi:
             ("GET", r"/capsules", lambda req: self._call("api_capsules"), False),
             ("POST", r"/capsules", self._leave_capsule, True),
             # Your journey, told back (5.5.10).
-            ("GET", r"/wrapped", lambda req: self._call("api_wrapped_years"), False),
-            ("GET", r"/wrapped/([0-9]{4})", lambda req, year: self._call("api_wrapped", int(year)), False),
             ("GET", r"/recorder", lambda req: self._call("api_recorder_sessions"), False),
             ("GET", r"/recorder/tape", lambda req: self._call("api_recorder_tape", str(req.query.get("session") or "")[:40]), False),
             # Expeditions (5.6.1): the active one, and every one you've kept.
@@ -448,7 +504,7 @@ class LocalApi:
             path = path.replace("([a-z0-9-]{1,48})", "{group}")
             path = path.replace("([a-z0-9-]{1,40})", "{page}").replace("([a-z0-9_-]{1,40})", "{overlay}")
             path = path.replace("([^/]{1,240})", "{name}").replace("([0-9]{1,20})", "{address}")
-            path = path.replace("([a-z]{1,20})", "{id}").replace("([0-9A-Za-z]{1,32})", "{id}").replace("([0-9]{1,4})", "{n}").replace("([0-9]{4})", "{year}").replace("([1-6])", "{n}")
+            path = path.replace("([A-Za-z0-9_-]{1,40})", "{id}").replace("([a-z]{1,20})", "{id}").replace("([0-9A-Za-z]{1,32})", "{id}").replace("([0-9A-Za-z-]{1,40})", "{id}").replace("([0-9]{1,4})", "{n}").replace("([0-9]{4})", "{year}").replace("([1-6])", "{n}")
             path = re.sub(r"\(([a-z|-]+)\)", r"{\1}", path)
             out.append({"method": method, "path": path or PREFIX, "control": control})
         return out
@@ -520,8 +576,10 @@ class LocalApi:
     def _journal_files(self, req):
         folder = self._call("api_journal_folder")
         limit = _int(req.query.get("limit"), 50, 1, 1000)
+        offset = _int(req.query.get("offset"), 0, 0)
+        newest = journal_files.list_journals(folder)[::-1]
         rows = []
-        for path in reversed(journal_files.list_journals(folder)[-limit:]):
+        for path in newest[offset:offset + limit]:
             try:
                 size = os.path.getsize(path)
             except OSError:
@@ -529,12 +587,17 @@ class LocalApi:
             started = journal_files.journal_date(path)
             rows.append({"name": os.path.basename(path), "started": started.isoformat() if started else None,
                          "bytes": size})
-        return {"folder": folder, "files": rows}
+        # 5.8.7: all of them, a page at a time.
+        return {"folder": folder, "files": rows, "total": len(newest), "offset": offset}
 
     def _journal_history(self, req):
-        """Past events from the journal files on disk, newest first."""
+        """Past events from the journal files on disk, newest first; or with ``file``, every event of one file
+        (from /journal/files), oldest first (5.8.7: a plugin reads a year a file at a time)."""
         folder = self._call("api_journal_folder")
         wanted = [name for name in _names(req.query.get("event")) if _EVENT_NAME.match(name)]
+        if req.query.get("file"):
+            fields = {name for name in _names(req.query.get("fields")) if _EVENT_NAME.match(name)}
+            return self._journal_file(folder, str(req.query.get("file")), wanted, fields)
         limit = _int(req.query.get("limit"), 50, 1, 500)
         max_files = _int(req.query.get("files"), 20, 1, 200)
         after = str(req.query.get("after") or "")
@@ -573,6 +636,34 @@ class LocalApi:
                 if len(found) >= limit:
                     break
         return {"events": redact(found), "files_scanned": scanned}
+
+    def _journal_file(self, folder, name, wanted, fields=frozenset()):
+        known = {os.path.basename(path): path for path in journal_files.list_journals(folder)}
+        path = known.get(name)
+        if path is None:
+            raise ApiError(404, f"There's no journal file called {name} (see /journal/files)")
+        markers = [marker for event in wanted for marker in (f'"event":"{event}"', f'"event": "{event}"')]
+        found = []
+        try:
+            size = os.path.getsize(path)
+            with open(path, "r", encoding="utf-8", errors="ignore") as source:
+                for line in source:
+                    if markers and not any(marker in line for marker in markers):
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(row, dict):
+                        if fields:
+                            # Only what was asked for (with when and what): a year of scans is a lot of text.
+                            row = {key: value for key, value in row.items() if key in fields or key in ("timestamp", "event")}
+                        found.append(row)
+                        if len(found) >= JOURNAL_FILE_EVENTS:
+                            break
+        except OSError as exc:
+            raise ApiError(503, f"{name} couldn't be read ({exc.strerror or exc})")
+        return {"file": name, "bytes": size, "events": redact(found), "complete": len(found) < JOURNAL_FILE_EVENTS}
 
     def _bgs_systems(self, req):
         only = str(req.query.get("only") or "").casefold()

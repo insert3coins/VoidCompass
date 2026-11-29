@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flight Notebook · Log</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="notebook.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/notebook.js"></script>
+</head>
+<body class="vc-page">
+  <header class="nb-here">
+    <div><span>YOU ARE AT</span><b id="here">…</b></div>
+    <div class="nb-stats"><span><b id="count-notes">0</b> notes</span><span><b id="count-here">0</b> for here</span></div>
+  </header>
+
+  <form id="compose" class="vc-card nb-compose" autocomplete="off">
+    <div class="nb-compose-head"><h3 id="compose-title">New note</h3><small id="compose-state" class="vc-dim"></small></div>
+    <input id="title" maxlength="120" placeholder="Title (a bounty target, a view, a place to come back to…)">
+    <textarea id="text" rows="5" maxlength="8000" placeholder="What to remember. Notes are kept for this commander."></textarea>
+    <div class="nb-grid">
+      <label><span>TAGS</span><input id="tags" maxlength="200" placeholder="exobiology, to sell, colonia"></label>
+      <label><span>SYSTEM</span><input id="system" maxlength="80" placeholder="None: a note for anywhere"></label>
+      <label><span>BODY</span><input id="body" maxlength="80" placeholder="Optional"></label>
+    </div>
+    <div class="row">
+      <div class="nb-checks">
+        <button type="button" id="use-here" class="ghost">USE WHERE I AM</button>
+        <label class="nb-check"><input type="checkbox" id="pinned"> Pin it (top of the log, and on the overlay)</label>
+      </div>
+      <div class="nb-actions"><button type="button" id="cancel" class="ghost" hidden>CANCEL</button><button id="save">SAVE NOTE</button></div>
+    </div>
+  </form>
+
+  <section class="nb-toolbar">
+    <input id="search" type="search" placeholder="Search your notes…">
+    <label class="nb-check"><input type="checkbox" id="only-here"> Only notes for here</label>
+  </section>
+  <div id="tag-filter" class="nb-chips"></div>
+  <div id="notes" class="nb-list"><p class="nb-empty">No notes yet. Write one above: it remembers where you were.</p></div>
+  <script src="log.js"></script>
+</body>
+</html>

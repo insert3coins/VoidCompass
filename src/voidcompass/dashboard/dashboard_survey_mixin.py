@@ -13,6 +13,7 @@ Modelled on ED-Outrider's Overview (github.com/weslocke/ED-Outrider, GPLv3).
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import json
 import logging
@@ -42,6 +43,8 @@ def _text(value, limit=140):
 
 
 class DashboardSurveyMixin:
+    features = NO_FEATURES
+
 
     # -- shared state -------------------------------------------------------------------------------
     def _survey(self):
@@ -88,7 +91,7 @@ class DashboardSurveyMixin:
 
     def _survey_jump_range(self):
         try:
-            value = float(self._expedition_jump_range())
+            value = float(self.features.of("expeditions")._expedition_jump_range())
         except Exception:
             value = 0.0
         return value if value > 0 else None
@@ -395,7 +398,7 @@ class DashboardSurveyMixin:
                 text += " New to your Codex." if len(new) == len(fresh) else f" {', '.join(new[:3])} would be new to your Codex."
             else:
                 text += " Not yet logged in this region."
-            mind = getattr(self, "_orders_mind", lambda: None)()
+            mind = self.features.of("orders")._orders_mind()
             if mind is not None and hasattr(mind, "crew_say"):
                 try:
                     from voidcompass.core import companions

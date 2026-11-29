@@ -271,9 +271,13 @@ class HtmlExploreWorkspaceMixin:
             if isinstance(row, dict)
         ]
         survey = getattr(self, "_survey_snapshot", None)
+        from voidcompass.plugins import places
         return {
             **route,
             "survey": survey() if callable(survey) else {},
+            # 5.8.7: what plugins noted about this system and its bodies.
+            "plugin_notes": [{key: row[key] for key in ("system", "body", "text", "by")}
+                             for row in places.for_system(current, with_bodies=True)],
             "return_later": {
                 "entries": return_later_entries,
                 "count": len(return_later_entries),

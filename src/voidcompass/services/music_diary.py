@@ -2,7 +2,7 @@
 
 The Music page reports each track as it starts; the diary keeps one row per
 track started: ``[unix time, track id, title, artist, album]``. The Flight
-Recorder plays a past session's music again from it, and Void Wrapped finds
+Recorder plays a past session's music again from it, and Void Wrapped (a plugin) finds
 your soundtrack of the year. Nothing is kept from before 5.5.10.
 """
 from __future__ import annotations

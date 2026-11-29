@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Void Wrapped</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="wrapped.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/lines.js"></script>
+  <script src="lib/year.js"></script>
+  <script src="lib/music.js"></script>
+</head>
+<body class="vc-page vw">
+  <main class="vw-stage" id="stage">
+    <canvas id="sky" aria-label="Your year across the galaxy"></canvas>
+    <div class="vw-labels" id="labels" aria-hidden="true"></div>
+
+    <header class="vw-bar">
+      <div class="vw-brand"><b>VOID WRAPPED</b><small>YOUR YEAR, ACROSS THE GALAXY</small></div>
+      <nav class="vw-years" id="years" aria-label="Your years"></nav>
+      <select id="trips" hidden aria-label="Or an expedition"></select>
+      <button type="button" class="ghost" id="again" title="Make it again, with everything that's happened since">↻ AGAIN</button>
+    </header>
+
+    <section class="vw-loading" id="loading" hidden><span id="loading-text">Gathering your year…</span><u><b id="loading-bar"></b></u></section>
+
+    <section class="vw-title" id="title" hidden>
+      <small id="t-kicker"></small>
+      <h1 id="t-year"></h1>
+      <p class="vw-title-name" id="t-title"></p>
+      <p class="vw-title-sub" id="t-sub"></p>
+      <div class="vw-title-actions">
+        <button type="button" class="primary" id="play">▶ PLAY YOUR YEAR</button>
+        <button type="button" class="ghost" id="explore">EXPLORE IT</button>
+        <button type="button" class="ghost" id="save-film" title="Record the film as it plays, with its music and voices, into the plugin's saved folder">● SAVE AS A FILM</button>
+      </div>
+      <div id="t-options"><form class="vw-options" id="options" aria-label="Void Wrapped's settings">
+        <small class="vw-options-note">ONE SET: FOR WATCHING IT HERE AND FOR A SAVED FILM</small>
+        <label><span>THE GALAXY</span><select id="o-look"></select></label>
+        <label><span>TOLD BY</span><select id="o-narrator"></select></label>
+        <div class="vw-crew" id="o-crew-row"><span>IN THE FILM</span><div class="vw-chips" id="o-crew" role="group" aria-label="Who's in the film"></div></div>
+        <label><span>MUSIC</span><select id="o-music"></select></label>
+        <div class="vw-track" id="o-track-row" hidden><span>TRACK</span>
+          <div class="vw-track-pick"><b id="o-track-name">None picked yet</b>
+            <button type="button" class="ghost" id="o-track-change">CHOOSE…</button></div></div>
+        <label><span>MUSIC VOLUME</span><input type="range" id="o-volume" min="0" max="100" step="5"></label>
+        <label><span>VOICES VOLUME</span><input type="range" id="o-voices" min="0" max="100" step="5"></label>
+        <label class="vw-check"><input type="checkbox" id="o-officer"> Show who's speaking, as their overlay does</label>
+      </form></div>
+      <p class="vw-hint" id="t-hint"></p>
+    </section>
+
+    <section class="vw-picker" id="picker" hidden role="dialog" aria-label="Pick a track from your music library">
+      <header><b>PICK A TRACK</b><small id="p-count"></small><button type="button" class="ghost" id="p-close" title="Close (Esc)">✕</button></header>
+      <div class="vw-picker-find">
+        <input id="p-find" type="search" placeholder="Find a title, an artist or an album…" autocomplete="off" spellcheck="false">
+        <select id="p-list" aria-label="A playlist"></select>
+      </div>
+      <ol class="vw-picker-tracks" id="p-tracks"></ol>
+      <p class="vw-picker-note" id="p-note">▶ plays a few seconds of it; click a track to have it under the film.</p>
+    </section>
+
+    <div class="vw-rec" id="rec" hidden><i></i><b id="rec-what">RECORDING</b><span id="rec-time">0:00</span>
+      <button type="button" class="ghost" id="rec-cancel">CANCEL</button></div>
+
+    <section class="vw-empty" id="empty" hidden>
+      <h2>Nothing flown yet</h2>
+      <p>Void Wrapped makes a film of each year you fly with Void Compass. Make a jump or two, and come back.</p>
+    </section>
+
+    <section class="vw-film" id="film" aria-live="polite">
+      <div class="vw-month" id="f-month"></div>
+      <article class="vw-card" id="f-card"><small id="f-kicker"></small><h2 id="f-title"></h2><div class="vw-figures" id="f-figures"></div></article>
+      <figure class="vw-postcard" id="f-postcard"><img id="f-postcard-image" alt=""><figcaption><b id="f-postcard-title"></b><small id="f-postcard-when"></small></figcaption></figure>
+      <div class="vw-officer" id="f-officer" aria-hidden="true" hidden></div>
+      <div class="vw-subtitle" id="f-subtitle"><b id="f-speaker"></b><p id="f-words"></p></div>
+      <div class="vw-film-options" id="f-options" hidden></div>
+      <nav class="vw-controls" aria-label="The film">
+        <button type="button" class="ghost" id="f-prev" title="Back a chapter (←)">◀</button>
+        <button type="button" class="ghost" id="f-pause" title="Pause (Space)">❚❚</button>
+        <button type="button" class="ghost" id="f-next" title="Next chapter (→)">▶</button>
+        <div class="vw-dots" id="f-dots"></div>
+        <button type="button" class="ghost" id="f-settings" title="Settings: the galaxy, who tells it, its music and how loud (the same for a saved film)">⚙</button>
+        <button type="button" class="ghost" id="f-voices" title="The crew's voices on or quiet (its voices volume)">VOICES</button>
+        <button type="button" class="ghost" id="f-music" title="The music on or quiet (its music volume)">♪</button>
+        <button type="button" class="ghost" id="f-end" title="End the film and explore the year (Esc)">END</button>
+      </nav>
+    </section>
+
+    <button type="button" class="ghost vw-compass" id="a-north" title="North up: the bubble at the bottom, Beagle Point at the top (N)"><i aria-hidden="true">▲</i>N</button>
+
+    <aside class="vw-side" id="atlas-side">
+      <small class="vw-side-kicker" id="a-kicker"></small>
+      <h3 id="a-title"></h3>
+      <div class="vw-tiles" id="a-summary"></div>
+      <h4>THE FILM</h4>
+      <ol class="vw-chapters" id="a-chapters"></ol>
+      <h4>SETTINGS</h4>
+      <div id="a-options"></div>
+      <div class="vw-side-actions">
+        <button type="button" class="primary" id="a-play">▶ PLAY THE FILM</button>
+        <button type="button" id="a-film">● SAVE AS A FILM</button>
+        <button type="button" id="a-poster">SAVE THE POSTER</button>
+      </div>
+      <p class="vw-note" id="note" aria-live="polite"></p>
+    </aside>
+    <aside class="vw-day" id="a-day"></aside>
+    <footer class="vw-time" id="atlas-time">
+      <div class="vw-months" id="a-months"></div>
+      <div class="vw-scrub"><input type="range" id="a-scrub" min="0" max="0" value="0" aria-label="Scrub through the year"><span id="a-scrub-label"></span></div>
+      <div class="vw-calendar" id="a-calendar"></div>
+    </footer>
+  </main>
+  <script type="module" src="wrapped.js"></script>
+</body>
+</html>

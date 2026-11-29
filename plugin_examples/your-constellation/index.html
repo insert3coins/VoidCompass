@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Your Constellation</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="sky.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/constellation.js"></script>
+  <script src="lib/draw.js"></script>
+</head>
+<body class="vc-page">
+  <dl class="yc-almanac" id="almanac"></dl>
+  <div class="yc-main" id="main">
+    <div class="yc-dome" id="dome">
+      <canvas id="sky" aria-label="Your constellations, where they lie in the sky from Sol"></canvas>
+      <canvas id="flat" hidden aria-label="Your constellation"></canvas>
+      <div class="yc-tip" id="tip" hidden></div>
+      <div class="yc-tools">
+        <button type="button" class="ghost" id="whole" title="Back to the whole sky">WHOLE SKY</button>
+        <button type="button" class="ghost" id="zoom-in" title="Closer">+</button>
+        <button type="button" class="ghost" id="zoom-out" title="Further">−</button>
+        <button type="button" class="ghost" id="trace" title="Draw its lines in the order you flew">▶ TRACE</button>
+        <button type="button" class="ghost" id="names" aria-pressed="true">NAMES</button>
+        <button type="button" class="ghost" id="greek" aria-pressed="true" title="Designations by brightness">α β γ</button>
+        <button type="button" class="ghost" id="guides" aria-pressed="true" title="Galactic latitude and longitude, and landmarks">GUIDES</button>
+      </div>
+      <p class="yc-hint" id="hint">You're at Sol. Drag to look around, scroll to zoom, click a constellation to fly to it.</p>
+      <p class="yc-empty" id="empty" hidden>No stars yet. Stay somewhere a while and it becomes your first star.</p>
+    </div>
+    <aside class="yc-about" id="about">
+      <small class="yc-label" id="number"></small>
+      <h1 id="name"></h1>
+      <p class="yc-epithet" id="epithet"></p>
+      <p class="yc-legend" id="legend"></p>
+      <p class="yc-lore" id="lore"></p>
+      <p class="yc-meta" id="meta"></p>
+      <div class="yc-figures" id="figures"></div>
+      <p class="yc-growing" id="growing" hidden></p>
+      <ol class="yc-stars" id="stars"></ol>
+      <div class="yc-night" id="night" hidden></div>
+      <div class="yc-tonight" id="tonight" hidden></div>
+      <div class="yc-actions">
+        <button type="button" class="primary" id="save">SAVE AS PICTURE</button>
+        <span class="yc-note" id="save-note" aria-live="polite"></span>
+      </div>
+    </aside>
+  </div>
+  <section class="yc-gallery" id="gallery-box" hidden>
+    <h2 class="yc-label">YOUR CONSTELLATIONS</h2>
+    <div id="gallery"></div>
+  </section>
+  <section class="yc-saved" id="saved-box" hidden>
+    <h2 class="yc-label">SAVED PICTURES</h2>
+    <ol id="saved"></ol>
+  </section>
+  <div class="yc-viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="A saved picture">
+    <figure><img id="viewer-img" alt=""><figcaption id="viewer-title"></figcaption></figure>
+    <div class="yc-viewer-actions">
+      <button type="button" class="primary" data-saved="copy">COPY</button>
+      <button type="button" data-saved="download">SAVE A COPY</button>
+      <button type="button" class="ghost" data-saved="delete">DELETE</button>
+      <button type="button" class="ghost" data-saved="close">CLOSE</button>
+    </div>
+  </div>
+  <script type="module" src="sky.js"></script>
+</body>
+</html>

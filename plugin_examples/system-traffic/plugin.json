@@ -1,0 +1,17 @@
+{
+  "id": "system-traffic",
+  "name": "System Traffic",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Who else has been here: EDSM's traffic for each system you jump to (today, this week, ever, and the ships), in an overlay. Tells you when nobody is on record at all.",
+  "homepage": "https://www.edsm.net/",
+  "permissions": ["journal", "overlay", "notify", "net:www.edsm.net"],
+  "events": ["FSDJump", "Location"],
+  "main": "main.js",
+  "overlays": [{"id": "traffic", "file": "overlay.html", "title": "System Traffic", "width": 280, "height": 110}],
+  "settings": [
+    {"key": "alert_empty", "type": "bool", "label": "Tell me when nobody is on record", "default": true},
+    {"key": "ships", "type": "number", "label": "Ships listed", "default": 3, "min": 0, "max": 8}
+  ]
+}

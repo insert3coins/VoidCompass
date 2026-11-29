@@ -11,6 +11,12 @@ export const SIGNATURES = {
   rivet: {label:"Rivet copper",primary:"#e0915a",secondary:"#8fe0c4"},
 };
 
+// 5.8.7: a plugin's companion brings its own colour.
+export function addSignature(identity, colour, label) {
+  const primary = /^#[0-9a-f]{6}$/i.test(String(colour || "")) ? colour : "#9ad0ff";
+  SIGNATURES[identity] = {label: label || "Its own colour", primary, secondary: primary};
+}
+
 export function companionColours(identity, accent, theme) {
   const signature = SIGNATURES[identity] || SIGNATURES.watcher;
   if (accent === "signature" || (identity !== "watcher" && (!accent || accent === "hal"))) return {...signature};

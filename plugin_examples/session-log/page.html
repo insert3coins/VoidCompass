@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Session Log</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="session.css">
+  <script src="/__void/vc.js"></script>
+</head>
+<body class="vc-page">
+  <h2>Session Log</h2>
+  <p class="vc-muted">This session as it goes, and the sessions before it (for this commander).</p>
+  <div class="vc-tiles">
+    <div class="vc-tile"><span>Jumps</span><b id="jumps">0</b></div>
+    <div class="vc-tile"><span>Light years</span><b id="ly">0</b></div>
+    <div class="vc-tile"><span>Scanned</span><b id="scans">0</b></div>
+    <div class="vc-tile"><span>Mapped</span><b id="mapped">0</b></div>
+    <div class="vc-tile"><span>Sold</span><b id="earned">0 CR</b></div>
+    <div class="vc-tile"><span>Last system</span><b id="last">—</b></div>
+  </div>
+  <h4>Sessions before</h4>
+  <table class="past">
+    <thead><tr><th>Started</th><th class="num">Hours</th><th class="num">Jumps</th><th class="num">Light years</th><th class="num">Scanned</th><th class="num">Mapped</th><th class="num">Sold</th></tr></thead>
+    <tbody id="past"><tr><td colspan="7" class="vc-dim">None yet: a session is kept when the next one starts.</td></tr></tbody>
+  </table>
+  <script src="page.js"></script>
+</body>
+</html>

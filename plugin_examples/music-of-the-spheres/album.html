@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Music of the Spheres · Album</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="music.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/synth.js"></script>
+  <script src="lib/spheres.js"></script>
+  <script src="lib/player.js"></script>
+</head>
+<body class="vc-page">
+  <div class="ms-row">
+    <p class="ms-small vc-dim">The songs you've kept: every system where you found a harmony, and the ones you kept yourself. Tick some for a
+      medley, the soundtrack of a trip, one after another.</p>
+    <div class="ms-actions">
+      <button type="button" id="keep-here" class="ghost">KEEP THE SYSTEM I'M IN</button>
+      <button type="button" id="medley">PLAY A MEDLEY</button>
+      <button type="button" id="medley-wav" class="ghost">SAVE THE MEDLEY AS WAV</button>
+      <button type="button" id="stop" class="ghost">STOP</button>
+    </div>
+  </div>
+  <p id="state" class="vc-dim ms-small"></p>
+  <table>
+    <thead><tr><th><input type="checkbox" id="all" title="All"></th><th>System</th><th>Key</th><th class="num">Voices</th><th class="num">Harmonies</th><th>Kept</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="vc-dim">Opening the album…</td></tr></tbody>
+  </table>
+  <script src="album.js"></script>
+</body>
+</html>

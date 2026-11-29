@@ -158,7 +158,8 @@ class Story:
                 if all(key in heard for key in self.chapter_ids(index))]
 
     def begun(self, memory):
-        return self.passages[0][0] in self.told(memory)
+        # 5.8.7: a plugin companion may have no story at all.
+        return bool(self.passages) and self.passages[0][0] in self.told(memory)
 
     def complete(self, memory):
         return len(self.told(memory)) == len(self.passages)

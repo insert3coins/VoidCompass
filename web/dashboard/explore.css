@@ -339,3 +339,11 @@
   .xh-group { padding: 12px 14px 6px; }
   #explore-workspace .explore-hero > .explore-directive { padding: 4px 18px; }
 }
+
+/* 5.8.7: what plugins noted about this system and its bodies. */
+.explore-plugin-notes { display: grid; gap: 3px; margin-top: 6px; }
+.explore-plugin-notes p { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 4px 10px; border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.explore-plugin-notes small { flex: 0 0 auto; color: var(--accent); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.explore-plugin-notes b { flex: 1 1 auto; color: var(--text); font: 500 12px "Segoe UI", sans-serif; }
+.explore-plugin-notes em { flex: 0 0 auto; color: var(--dim); font: 10px Consolas, monospace; font-style: normal; }

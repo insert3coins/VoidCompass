@@ -166,6 +166,12 @@ def main():
                     "active_commander_fid": fid,
                 })
             save_config(startup_config)
+            # 5.8.7: the features that became plugins, there to turn on (off, and only on this first run).
+            try:
+                from voidcompass.plugins.starters import install_starters
+                install_starters()
+            except Exception:
+                logging.exception("Plugins: the first run's plugins weren't copied in")
             root._voidcompass_first_commissioning = True
             dashboard_runtime.set_runtime_status(
                 "PROFILE VAULT COMMISSIONED",

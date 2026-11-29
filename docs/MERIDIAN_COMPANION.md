@@ -59,7 +59,7 @@ Meridian keeps its own `meridian_memory.json` for each commander: story progress
 
 ## Keepsakes and deeper company
 
-- **Time capsules, constellations, On this day and anniversaries** are spoken by Meridian when it is on watch, in either commentary style. With capsule delivery set to "your companion, or a notice", a notice still appears if it stays quiet.
+- **Time capsules, On this day and anniversaries** are spoken by Meridian when it is on watch, in either commentary style. With capsule delivery set to "your companion, or a notice", a notice still appears if it stays quiet.
 - **Its readings of you.** The BRIDGE and YOU pages show Meridian's confidence and spirits. They move with real events: answering its questions, close calls, repairs, data sales, losing the ship and meeting other commanders' companions.
 - **Night Log.** When you log off, Meridian writes a short note about the watch. The YOU page keeps them, the book export includes them, and it may mention the last one when you return.
 - **Other commanders' companions.** Copy Meridian's code from the YOU page; paste a friend's code (from any companion) to meet theirs.

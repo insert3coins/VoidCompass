@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Music of the Spheres · Harmonies</title>
+  <link rel="stylesheet" href="/__void/vc.css">
+  <link rel="stylesheet" href="music.css">
+  <script src="/__void/vc.js"></script>
+  <script src="lib/synth.js"></script>
+  <script src="lib/spheres.js"></script>
+  <script src="lib/player.js"></script>
+</head>
+<body class="vc-page">
+  <section class="vc-tiles">
+    <div class="vc-tile"><span>HARMONIES FOUND</span><b id="total">…</b></div>
+    <div class="vc-tile"><span>IN SYSTEMS</span><b id="systems">…</b></div>
+    <div class="vc-tile"><span>LAPLACE CHAINS</span><b id="laplace">…</b></div>
+    <div class="vc-tile"><span>SPIN-ORBIT</span><b id="spin">…</b></div>
+  </section>
+  <p class="ms-small vc-dim">Two worlds round the same parent are in resonance when one goes round a whole number of times for another's
+    whole number: 2:1, 3:2, within 0.15%. In our own system Neptune and Pluto keep 3:2, and Jupiter's moons Io, Europa and Ganymede
+    1:2:4 (a Laplace chain). Mercury turns three times for every two of its orbits. Scan a system's worlds and Music of the Spheres listens for them.</p>
+  <div class="ms-chips" id="chips"></div>
+  <table>
+    <thead><tr><th>Found</th><th>System</th><th>Harmony</th><th>The worlds</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="5" class="vc-dim">Listening…</td></tr></tbody>
+  </table>
+  <script src="harmonies.js"></script>
+</body>
+</html>

@@ -228,7 +228,6 @@ HEADED_TOPICS = {
     "capsule_shared": ("recall", "TIME CAPSULE · FROM ANOTHER COMMANDER"),
     "on_this_day": ("recall", "ON THIS DAY"),
     "capsule_early": ("recall", "TIME CAPSULE · NOT YET"),
-    "constellation_named": ("recall", "A NEW CONSTELLATION"),
     # 5.5.4: finding its voice, and what it has learned about you.
     "voice_found": ("memory", watcher_voice_lore.TITLE),
     "habit_milestone": ("", "A MILESTONE"),
@@ -353,7 +352,6 @@ IMPORTANCE = {
     "capsule_shared": 3,
     "on_this_day": 2,
     "capsule_early": 2,
-    "constellation_named": 3,
     # You and it: a poke, hiding it, moving it, and the bond over time.
     "poked": 3,
     "poked_again": 3,
@@ -485,7 +483,6 @@ MOODS = {
     "sample_first": "curious", "sample_second": "curious", "sample_clear": "curious",
     "on_this_day": "downcast",
     "capsule_early": "curious",
-    "constellation_named": "pleased",
     **{topic: "curious" for topic in watcher_habits.HABIT_TOPICS},
     "habit_milestone": "pleased",
     "voice_found": "curious",
@@ -498,6 +495,8 @@ MOODS = {
         "idle_docked", "idle_landed", "idle_on_foot", "idle_home", "sign_off_quiet", "after_death",
         "died", "afterthought", "idle_self", "greet_night")},
 }
+# 5.8.7: Ship Biographies' moments.
+MOODS.update(ship_life._ships.MOODS)
 # A line may correct itself as it is typed: "I [[love|tolerate]] it" types
 # "love", stops, deletes it and types "tolerate". The plain text keeps the
 # final word.
@@ -1025,7 +1024,8 @@ class WatcherMind:
             return
         if now - float(self.memory.get("crew_chime_last") or 0) < crew_voices.CHIME_GAP_S:
             return
-        crew = sorted(name for name in getattr(self, "_crew_flown", ()) or () if name != self.identity and name in crew_voices.CHIMES)
+        crew = sorted(name for name in getattr(self, "_crew_flown", ()) or ()
+                      if name != self.identity and moment in crew_voices.CHIMES.get(name, {}))
         if not crew or self.random.random() > crew_voices.CHIME_CHANCE:
             return
         self._chime = {"speaker": self.random.choice(crew), "moment": moment, "due": now + delay,
@@ -1082,7 +1082,8 @@ class WatcherMind:
         return self.crew_say(speaker, text, heading=heading, topic="crew_orders", order=order, delay=delay,
                              wait=wait, converse=converse, key=f"order:{speaker}:{zlib.crc32(str(text).encode('utf-8')):08x}")
 
-    def crew_say(self, speaker, text, heading="", topic="crew_banter", order=None, delay=0.0, wait=None, converse=True, key=None):
+    def crew_say(self, speaker, text, heading="", topic="crew_banter", order=None, delay=0.0, wait=None, converse=True, key=None,
+                 extra=None):
         """5.7.7: a line from any of the crew, queued: in this companion's own
         voice if it's the speaker, otherwise off watch in theirs. In a
         conversation (``converse``) it waits for the one before to be said."""
@@ -1094,7 +1095,8 @@ class WatcherMind:
         wait = CONVERSE_WAIT_S if wait is None else wait
         queue.append({"speaker": speaker, "text": str(text), "due": due, "until": due + wait, "topic": topic,
                       "heading": heading, "key": key or f"{topic}:{speaker}:{zlib.crc32(str(text).encode('utf-8')):08x}",
-                      "order": dict(order) if order else None, "converse": bool(converse)})
+                      "order": dict(order) if order else None, "converse": bool(converse),
+                      "extra": dict(extra) if extra else None})
         return due
 
     def _converse_ready(self, now):
@@ -1124,6 +1126,8 @@ class WatcherMind:
         thought = self._crew_line(row.get("topic") or "crew_debrief", key, row["speaker"], row["text"], row.get("heading"), now)
         if thought is not None and row.get("order"):
             thought["order"] = row["order"]
+        if thought is not None and row.get("extra"):
+            thought.update(row["extra"])      # 5.8.7: a guest's mood and whether it's said aloud
         if row.get("converse"):
             self._converse_after = now + max(CONVERSE_FLOOR_S, len(row["text"].split()) * CONVERSE_READ_S)
         return thought
@@ -1260,7 +1264,11 @@ class WatcherMind:
     def _crew_handover(self, previous):
         """Taking the watch from a crewmate by name, from a saved rotation of
         its own lines, so a run of switches doesn't repeat itself."""
-        if previous == self.identity or previous not in crew_lore.NAMES or not self.event_lines_known(f"handover_from_{previous}"):
+        if previous == self.identity or previous not in crew_lore.NAMES:
+            return None
+        # 5.8.7: to or from a plugin's companion, the general handovers (or its own) do.
+        plugin = previous.startswith("plugin-") or self.identity.startswith("plugin-")
+        if not self.event_lines_known(f"handover_from_{previous}") and not (plugin and crew_lore.handover_lines(self.identity, previous)):
             return None
         if FREQUENCIES.get(frequency(self.config)) is None:
             return None
@@ -2043,9 +2051,11 @@ class WatcherMind:
         if kind == "crew_handover":
             # 5.7.4: a new companion on watch takes it from the last one by name.
             return self._crew_handover(str(fields.get("previous") or ""))
-        if kind in {"capsule", "capsule_early", "capsule_shared", "constellation_named"}:
-            # A note you left (or not yet); a constellation finished: said
-            # whatever the hour (5.5.3.7).
+        if kind in ship_life.ship_history_moments():
+            # 5.8.7: a ship's milestone or goodbye: once each per ship (its record remembers), any hour.
+            return self.consider(kind, fields, force=True)
+        if kind in {"capsule", "capsule_early", "capsule_shared"}:
+            # A note you left (or not yet): said whatever the hour (5.5.3.7).
             return self.consider(kind, fields, force=True)
         if kind == "on_this_day":
             today = datetime.fromtimestamp(self.clock()).strftime("%Y-%m-%d")

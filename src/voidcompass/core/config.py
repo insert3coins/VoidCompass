@@ -5,6 +5,7 @@ import re
 from voidcompass.core.platform_support import application_dir, default_screenshot_path, detect_elite_journal_path
 from voidcompass.core.overlay_registry import OVERLAY_ENABLE_DEFAULTS
 from voidcompass.core import companions
+from voidcompass.features import catalog as _features
 
 
 def _get_config_file():
@@ -288,6 +289,7 @@ PROFILE_TEXT_SETTINGS = (
     "overlay_hotkey_jump_info",
     "overlay_hotkey_colony_needs",
     "overlay_hotkey_trade_route",
+    *(f"overlay_hotkey_plugin_{n}" for n in range(1, 5)),
     "overlay_hotkey_crew_orders",
     "overlay_hotkey_stream_chat",
     "overlay_hotkey_stream_mute",
@@ -340,16 +342,12 @@ PROFILE_TEXT_SETTINGS = (
     "rhino_map_range",
     "postcard_size",
     "postcard_style",
-    # Time Capsules and Your Constellation (5.5.3.7).
+    # Time Capsules (5.5.3.7).
     "capsule_delivery",
-    "constellation_source",
-    "constellation_shape",
-    "constellation_lines",
     # The postcards' lettering (5.5.3.8).
     "postcard_greeting",
     "postcard_greeting_text",
     "postcards_path",
-    "constellations_path",
     "postcard_note_mode",
     "postcard_note_text",
     "postcard_signature",
@@ -458,6 +456,7 @@ PROFILE_BOOL_SETTINGS = (
     "jump_info_overlay_enabled",
     "colony_needs_overlay_enabled",
     "trade_route_overlay_enabled",
+    *(f"plugin_overlay_{n}_enabled" for n in range(1, 5)),
     "crew_orders_overlay_enabled",
     "stream_chat_overlay_enabled",
     "stream_chat_enabled",
@@ -476,16 +475,12 @@ PROFILE_BOOL_SETTINGS = (
     "galaxy_minimap_route",
     "galaxy_minimap_labels",
     "galaxy_minimap_spansh",
-    # Time Capsules and Your Constellation (5.5.3.7).
+    # Time Capsules (5.5.3.7).
     "capsule_open_on_login",
     "capsule_blur_sealed",
     "capsule_sign_shares",
     "capsule_hide_received",
     "on_this_day_watcher",
-    "constellation_names",
-    "constellation_designations",
-    "constellation_picture_legend",
-    "constellation_watcher",
     "galaxy_minimap_capsules",
     "galaxy_minimap_orders",
     # Music that flies with you (5.5.3.8).
@@ -560,8 +555,6 @@ PROFILE_BOOL_SETTINGS = (
 PROFILE_VALUE_SETTINGS = (
     # 5.7.8: lines from the crew you've muted, as their folded text.
     "muted_lines",
-    # 5.8.6.1: how far Nova's Prologue has gone (nova_prologue.py).
-    "nova_prologue",
     # 5.7.8: the value left in a system worth a word before you jump (0: never).
     "leave_behind_cr",
     "explore_nearby_radius",
@@ -608,6 +601,7 @@ PROFILE_VALUE_SETTINGS = (
     "jump_info_linger_s",
     "colony_needs_hud_x",
     "colony_needs_hud_y",
+    *(f"plugin_hud_{n}_{axis}" for n in range(1, 5) for axis in ("x", "y")),
     "trade_route_hud_x",
     "trade_route_hud_y",
     "orders_hud_x",
@@ -638,13 +632,9 @@ PROFILE_VALUE_SETTINGS = (
     "postcard_hud_y",
     "postcard_hold_s",
     "postcard_themes",
-    # Time Capsules and Your Constellation (5.5.3.7).
+    # Time Capsules (5.5.3.7).
     "capsule_notice_s",
-    "constellation_stars",
-    "constellation_linger_min",
-    "constellation_picture",
-    # Void Wrapped and Sell cargo's radius (5.5.10).
-    "wrapped_noticed_year",
+    # Sell cargo's radius (5.5.10).
     "trading_sell_radius",
     "music_scene_playlists",
     "music_follow_fade_s",
@@ -688,6 +678,7 @@ PROFILE_VALUE_SETTINGS = (
     "jump_info_text_scale_percent",
     "colony_needs_text_scale_percent",
     "trade_route_text_scale_percent",
+    *(f"plugin_{n}_text_scale_percent" for n in range(1, 5)),
     "crew_orders_text_scale_percent",
     "expedition_text_scale_percent",
     "rig_tracker_text_scale_percent",
@@ -745,9 +736,11 @@ PROFILE_VALUE_SETTINGS = (
     "explore_map_view_state",
     "explore_map_annotations",
     "explore_map_annotation_geometry",
-)
+) + _features.profile_settings()  # 5.8.7: each feature's own (features/catalog.py)
 
 PROFILE_SETTINGS = PROFILE_TEXT_SETTINGS + PROFILE_BOOL_SETTINGS + PROFILE_VALUE_SETTINGS
+# 5.8.7: plugin companions' settings, kept per commander by this prefix (companions.PLUGIN_PREFIX).
+PLUGIN_SETTING_PREFIX = "plugin-"
 GLOBAL_ONLY_KEYS = (
     "journal_path",
     "main_geometry",
@@ -784,6 +777,14 @@ GLOBAL_ONLY_KEYS = (
     "api_port",
     "api_allow_lan",
     "api_allow_control",
+    # 5.8.7: plugins are installed on this PC (beside the exe), so which are on, and what each was
+    # allowed, is this PC's too; each plugin's own data and settings are kept per commander.
+    "plugins_enabled",
+    "plugins_granted",
+    "plugins_declined",
+    "plugin_overlay_slots",
+    "plugin_hotkeys",
+    "plugins_dev",
 )
 
 
@@ -1214,16 +1215,12 @@ def apply_profile_config(config, profile_key=None):
         "postcard_size": "standard",
         "postcard_style": "polaroid",
         "capsule_delivery": "both",
-        "constellation_source": "session",
-        "constellation_shape": "branching",
-        "constellation_lines": "accent",
         "postcard_greeting": "greetings",
         "postcard_note_mode": "",
         "postcard_note_text": "",
         "postcard_signature": "",
         "postcard_greeting_text": "",
         "postcards_path": "",
-        "constellations_path": "",
         "overlay_hotkey_colony_refresh": "",
         "overlay_hotkey_colony_fold": "",
         "raven_api_key": "",
@@ -1313,10 +1310,6 @@ def apply_profile_config(config, profile_key=None):
         "capsule_sign_shares": True,
         "capsule_hide_received": True,
         "on_this_day_watcher": True,
-        "constellation_names": True,
-        "constellation_designations": True,
-        "constellation_picture_legend": True,
-        "constellation_watcher": True,
         "galaxy_minimap_capsules": True,
         "galaxy_minimap_orders": True,
         "music_follow_game": False,
@@ -1414,10 +1407,6 @@ def apply_profile_config(config, profile_key=None):
                 "postcard_hold_s": 10,
                 "postcard_themes": {},
                 "capsule_notice_s": 25,
-                "constellation_stars": 9,
-                "constellation_linger_min": 10,
-                "constellation_picture": 1600,
-                "wrapped_noticed_year": 0,
                 "trading_sell_radius": 50,
                 "music_scene_playlists": {},
                 "music_follow_fade_s": 2,
@@ -1464,6 +1453,8 @@ def apply_profile_config(config, profile_key=None):
                     "mapped": 0, "efficient": 0, "probes": 0,
                     "target": 0, "seen": [],
                 },
+                # A new commander starts each feature afresh (5.8.7).
+                **_features.setting_defaults(),
             }
             profile[setting] = (
                 profile_defaults[setting] if not is_initial_profile and setting in profile_defaults
@@ -1479,6 +1470,12 @@ def apply_profile_config(config, profile_key=None):
     for setting in PROFILE_VALUE_SETTINGS:
         if setting in profile:
             config[setting] = profile.get(setting)
+    # 5.8.7: a plugin companion's settings ("plugin-<id>_thoughts" and the rest) are each commander's own too.
+    for setting in [key for key in config if str(key).startswith(PLUGIN_SETTING_PREFIX)]:
+        config.pop(setting, None)
+    for setting, value in profile.items():
+        if str(setting).startswith(PLUGIN_SETTING_PREFIX):
+            config[setting] = value
     return config
 
 
@@ -1496,7 +1493,10 @@ def save_active_profile_config(config):
     for setting in PROFILE_VALUE_SETTINGS:
         if setting in config:
             profile[setting] = config.get(setting)
-    profile_payload = {k: profile.get(k) for k in ("commander_name", "fid") + PROFILE_SETTINGS if k in profile}
+    plugin_settings = tuple(key for key in config if str(key).startswith(PLUGIN_SETTING_PREFIX))
+    for setting in plugin_settings:
+        profile[setting] = config.get(setting)
+    profile_payload = {k: profile.get(k) for k in ("commander_name", "fid") + PROFILE_SETTINGS + plugin_settings if k in profile}
     try:
         with open(get_profile_config_file(key), "w") as f:
             json.dump(profile_payload, f, indent=4)
@@ -1549,6 +1549,12 @@ def load_config():
         'api_port': 7380,
         'api_allow_lan': False,
         'api_allow_control': True,
+        'plugins_enabled': [],
+        'plugins_granted': {},
+        'plugins_declined': {},
+        'plugin_overlay_slots': {},
+        'plugin_hotkeys': {},
+        'plugins_dev': [],
         'nav_collapsed_groups': [],
         'overlay_mouse_passthrough': os.name == 'nt',
         'overlay_hotkeys_enabled': os.name == 'nt',
@@ -1589,6 +1595,7 @@ def load_config():
         'overlay_hotkey_jump_info': '',
         'overlay_hotkey_colony_needs': '',
         'overlay_hotkey_trade_route': '',
+        **{f'overlay_hotkey_plugin_{n}': '' for n in range(1, 5)},
         'overlay_hotkey_crew_orders': '',
         'overlay_hotkey_stream_chat': '',
         'overlay_hotkey_stream_mute': '',
@@ -1716,6 +1723,7 @@ def load_config():
         'jump_info_linger_s': 0,
         'colony_needs_hud_x': 1520,
         'colony_needs_hud_y': 120,
+        **{f'plugin_hud_{n}_{axis}': value for n in range(1, 5) for axis, value in (("x", 80 + 40 * n), ("y", 200 + 70 * n))},
         'trade_route_hud_x': 1520,
         'trade_route_hud_y': 480,
         'orders_hud_x': 1520,
@@ -1754,10 +1762,6 @@ def load_config():
         'capsule_sign_shares': True,
         'capsule_hide_received': True,
         'on_this_day_watcher': True,
-        'constellation_names': True,
-        'constellation_designations': True,
-        'constellation_picture_legend': True,
-        'constellation_watcher': True,
         'galaxy_minimap_capsules': True,
         'galaxy_minimap_orders': True,
         'music_follow_game': False,
@@ -1775,10 +1779,6 @@ def load_config():
         'postcard_hud_y': 640,
         'postcard_hold_s': 10,
         'capsule_notice_s': 25,
-        'constellation_stars': 9,
-        'constellation_linger_min': 10,
-        'constellation_picture': 1600,
-        'wrapped_noticed_year': 0,
         'trading_sell_radius': 50,
         'music_scene_playlists': {},
         'music_follow_fade_s': 2,
@@ -1794,9 +1794,6 @@ def load_config():
         'postcard_size': 'standard',
         'postcard_style': 'polaroid',
         'capsule_delivery': 'both',
-        'constellation_source': 'session',
-        'constellation_shape': 'branching',
-        'constellation_lines': 'accent',
         'postcard_greeting': 'greetings',
         # 5.5.4: the note's words (the Watcher's, your own, none) and your themes.
         'postcard_note_mode': '',
@@ -1807,7 +1804,6 @@ def load_config():
         # Where saved postcards go; empty is the postcards folder in Void
         # Compass's own folder.
         'postcards_path': '',
-        'constellations_path': '',
         'heartbeat_orb_size': 54,
         # The Watcher's own Frame rate (5.5.7); 0 follows every overlay's.
         'heartbeat_frame_rate': 0,
@@ -1866,7 +1862,7 @@ def load_config():
         'canonn_reports': True,
         'leave_behind_cr': 2000000,
         'muted_lines': [],
-        'nova_prologue': {},
+        **_features.setting_defaults(),
         'explore_nearby_radius': 25,
         'orders_kind_exobiology': True,
         'orders_kind_exploration': True,
@@ -1955,6 +1951,7 @@ def load_config():
         'jump_info_text_scale_percent': 0,
         'colony_needs_text_scale_percent': 0,
         'trade_route_text_scale_percent': 0,
+        **{f'plugin_{n}_text_scale_percent': 0 for n in range(1, 5)},
         'crew_orders_text_scale_percent': 0,
         'stream_chat_text_scale_percent': 0,
         'expedition_text_scale_percent': 0,

@@ -10,12 +10,15 @@ stay on the deck.
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
+from datetime import datetime
 import json
 import sqlite3
 import time
 
 from voidcompass.core import companion_features
+from voidcompass.core.discovery import own_mapping
 from voidcompass.exploration import bio_reference, galactic_regions
 from voidcompass.services.local_api import ApiError
 
@@ -39,6 +42,8 @@ def _flag(value):
 
 
 class ApiRecordsMixin:
+    features = NO_FEATURES
+
     # -- shared --------------------------------------------------------------
     def _api_need(self, name, where):
         value = getattr(self, name, None)
@@ -106,7 +111,7 @@ class ApiRecordsMixin:
             "landable": bool(item.get("landable")), "terraformable": bool(item.get("terraformable")),
             "first_discovery": item.get("was_discovered") is False,
             "first_footfall": bool(item.get("first_footfall")),
-            "mapped": bool(item.get("dss_complete")),
+            "mapped": own_mapping(item),
             "value": item.get("reward"), "mapped_value": item.get("dss_reward"),
             "bio_signals": int(item.get("bio_count") or 0), "geo_signals": int(item.get("geo_count") or 0),
             "genera": list(item.get("genuses") or []),
@@ -151,12 +156,68 @@ class ApiRecordsMixin:
         return _plain({"bodies": found, "searched": searched,
                        "more": len(found) >= limit or searched >= BODY_SCAN_LIMIT})
 
+    # -- 5.8.7: reads over a time window, a page at a time (a plugin tells a year from them) ----------------------
+    def api_exploration_scans(self, since=0.0, until=1e11, after=0, limit=2000):
+        """Every body scanned from ``since`` to ``until`` (Unix times), in the order the record kept them; ``after``
+        is the last page's ``next``."""
+        from voidcompass.dashboard.dashboard_journey_mixin import scan_body
+        conn = self._api_need("conn", "The exploration record")
+        with self.db_lock:
+            try:
+                rows = conn.execute("SELECT rowid, system_name, data_json, ts FROM scan_hud_items WHERE rowid > ? AND ts >= ? "
+                                    "ORDER BY rowid LIMIT ?", (int(after), int(since) - 86400, int(limit))).fetchall()
+            except sqlite3.Error as exc:
+                raise ApiError(503, f"The exploration record couldn't be read ({exc})")
+        bodies = []
+        for _rowid, system, payload, saved in rows:
+            body = scan_body(system, payload, saved)
+            if body is not None and since <= body["when"] < until:
+                bodies.append(body)
+        return _plain({"bodies": bodies, "next": rows[-1][0] if rows else int(after), "done": len(rows) < limit})
+
+    api_exploration_scans.off_main = True
+
+    def api_trading_trades(self, since=0.0, until=1e11, offset=0, limit=2000):
+        """Every trade from ``since`` to ``until``: bought and sold, with what was paid and what it made."""
+        store = getattr(self.features.get("trading"), "store", None)
+        if store is None:
+            raise ApiError(409, "Trading isn't ready yet")
+        rows = store.query("SELECT * FROM trades WHERE ts >= ? AND ts < ? ORDER BY ts LIMIT ? OFFSET ?",
+                           (float(since), float(until), int(limit), int(offset)))
+        return _plain({"trades": rows, "offset": offset, "done": len(rows) < limit})
+
+    api_trading_trades.off_main = True
+
+    def api_codex_log(self, since=0.0, until=1e11):
+        """Every Codex entry logged from ``since`` to ``until``, oldest first."""
+        index = self._api_need("codex_index", "Your Codex record")
+        names = galactic_regions.region_names()
+        with index.lock:
+            rows = list(index.rows)
+        out = []
+        for timestamp, entry, region_id, *_rest in (row[:5] for row in rows):
+            try:
+                when = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00")).timestamp()
+            except (TypeError, ValueError):
+                continue
+            if not since <= when < until:
+                continue
+            try:
+                region = names[int(region_id) - 1] if region_id else ""
+            except (TypeError, ValueError, IndexError):
+                region = ""
+            out.append({"timestamp": timestamp, "entry": entry, "name": bio_reference.english_name(entry) or entry, "region": region})
+        out.sort(key=lambda row: row["timestamp"])
+        return _plain({"entries": out})
+
+    api_codex_log.off_main = True
+
     def _api_travel_rows(self):
         history = self._api_need("travel_history", "Your travel history")
         with history.lock:
             return list(history.rows)
 
-    def api_exploration_systems(self, query="", limit=100):
+    def api_exploration_systems(self, query="", limit=100, offset=0):
         visits = {}
         for row in self._api_travel_rows():
             key = str(row[1]).casefold()
@@ -172,7 +233,7 @@ class ApiRecordsMixin:
         text = str(query or "").strip().casefold()
         rows = [row for key, row in visits.items() if not text or text in key]
         rows.sort(key=lambda row: row["last"], reverse=True)
-        rows = rows[:limit]
+        rows = rows[offset:offset + limit]
         # Scan progress for the ones shown: bodies found of the system's total.
         conn = getattr(self, "conn", None)
         if conn is not None and rows:
@@ -186,15 +247,16 @@ class ApiRecordsMixin:
             for row in rows:
                 total, scanned = found.get(row["system"].casefold(), (None, None))
                 row["bodies"], row["bodies_scanned"] = total, scanned
-        return _plain({"systems": rows, "total": len(visits) if not text else len(rows), "query": query})
+        return _plain({"systems": rows, "total": len(visits) if not text else len(rows), "query": query, "offset": offset})
 
-    def api_exploration_route(self, limit=100):
+    def api_exploration_route(self, limit=100, offset=0):
         arrivals = self._api_travel_rows()
         kinds = {"C": "carrier", "L": "location", "": "jump"}
+        end = max(0, len(arrivals) - offset)
         rows = [{"timestamp": row[0], "system": row[1], "position": [row[2], row[3], row[4]],
                  "star_class": row[5] or "", "jump_ly": row[6], "kind": kinds.get(row[7] if len(row) > 7 else "", "jump")}
-                for row in reversed(arrivals[-limit:])]
-        return _plain({"arrivals": rows, "total": len(arrivals)})
+                for row in reversed(arrivals[max(0, end - limit):end])]
+        return _plain({"arrivals": rows, "total": len(arrivals), "offset": offset})
 
     def api_exploration_regions(self):
         arrivals = self._api_travel_rows()
@@ -243,9 +305,10 @@ class ApiRecordsMixin:
         return _plain({"entries": listed, "total": len(listed), "region": region})
 
     # -- the Captain's log ---------------------------------------------------
-    def api_log(self, limit=20):
+    def api_log(self, limit=20, offset=0):
         log = self._api_need("captains_log", "The Captain's log")
-        return _plain({"sessions": log.sessions()[:limit]})
+        sessions = log.sessions()
+        return _plain({"sessions": sessions[offset:offset + limit], "total": len(sessions), "offset": offset})
 
     def api_add_log(self, title, detail=""):
         log = self._api_need("captains_log", "The Captain's log")
@@ -283,14 +346,18 @@ class ApiRecordsMixin:
         from voidcompass.trading import route as trade_route
         from voidcompass.trading import views as trade_views
 
-        store = self._api_need("trading_store", "The trading record")
-        summary = trade_views.summary(store, getattr(self, "trading_names", None) or {}, days)
-        return _plain({"summary": summary, "route": trade_route.next_step(getattr(self, "trading_route", None))})
+        trading = self.features.get("trading")
+        if trading is None or trading.store is None:
+            raise ApiError(409, "The trading record isn't ready yet")
+        summary = trade_views.summary(trading.store, trading.names or {}, days)
+        return _plain({"summary": summary, "route": trade_route.next_step(trading.route)})
 
     def api_colonisation(self):
         from voidcompass.colonisation.views import project_rows
 
-        colony = self._api_need("colony", "Colonisation")
+        colony = getattr(self.features.get("colonisation"), "colony", None)
+        if colony is None:
+            raise ApiError(409, "Colonisation isn't ready yet")
         capacity_of = getattr(self, "_active_cargo_capacity", None)
         capacity = capacity_of() if callable(capacity_of) else 0
         return _plain({"projects": project_rows(colony, capacity or 0), "carrier_cargo": colony.carrier_cargo()})
@@ -434,15 +501,15 @@ class ApiRecordsMixin:
 
     # -- the BGS, from outside -------------------------------------------------
     def api_bgs_track(self, name, tracked=True):
-        store = self._api_need("bgs_store", "The BGS record (the BGS page)")
+        store = self._api_bgs_store()
         store.set_tracked("faction", name, bool(tracked))
         self._api_refresh_deck()
         return {"faction": name, "tracked": bool(tracked), "tracked_factions": store.tracked("faction")}
 
     # -- time capsules ---------------------------------------------------------
     def api_capsules(self):
-        store_of = getattr(self, "capsule_store", None)
-        store = store_of() if callable(store_of) else None
+        keepsakes = self.features.get("keepsakes")
+        store = keepsakes.capsule_store() if keepsakes is not None else None
         if store is None:
             raise ApiError(409, "Time capsules aren't ready yet")
         rows = []
@@ -455,9 +522,9 @@ class ApiRecordsMixin:
         return _plain({"capsules": rows, "now": time.time()})
 
     def api_leave_capsule(self, note, system="", wait="none"):
-        handle = getattr(self, "_handle_capsules_command", None)
-        if not callable(handle) or not handle("leave", {"note": note, "system": system, "wait": wait}):
+        keepsakes = self.features.get("keepsakes")
+        if keepsakes is None or not keepsakes._handle_capsules_command("leave", {"note": note, "system": system, "wait": wait}):
             raise ApiError(409, "The capsule couldn't be sealed (too many waiting, or no system yet)")
-        newest = (self.capsule_store().rows() or [{}])[0]
+        newest = (keepsakes.capsule_store().rows() or [{}])[0]
         return {"sealed": True, "id": newest.get("id"), "system": newest.get("system"),
                 "not_before": newest.get("not_before")}

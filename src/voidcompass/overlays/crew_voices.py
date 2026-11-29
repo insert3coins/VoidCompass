@@ -33,13 +33,26 @@ _HELLO = re.compile(rf"^\s*(?:hey|hi|hello)\s+(?P<name>{_NAMES})\s*[!?.]*\s*$", 
 
 def _identity(name):
     name = name.casefold()
-    return "watcher" if name in {"watcher", "the watcher"} else name
+    if name in {"watcher", "the watcher"}:
+        return "watcher"
+    # 5.8.7: one of the crew that came with a plugin, by its name.
+    return next((identity for identity in companions.plugin_identities() if companions.NAMES[identity].casefold() == name), name)
+
+
+def _patterns():
+    plugin_names = "|".join(re.escape(companions.NAMES[identity]) for identity in companions.plugin_identities())
+    if not plugin_names:
+        return _HELLO, _DIRECT, _ASK, _PLAIN
+    names = f"{_NAMES}|{plugin_names}"
+    return (re.compile(_HELLO.pattern.replace(_NAMES, names), re.I), re.compile(_DIRECT.pattern.replace(_NAMES, names), re.I),
+            re.compile(_ASK.pattern.replace(_NAMES, names), re.I), re.compile(_PLAIN.pattern.replace(_NAMES, names), re.I))
 
 
 def addressed(text, active):
     """(crewmate, what was asked) when the words open with another
     companion's name, else None. The one on watch answers its own name."""
     words = str(text or "")
+    _HELLO, _DIRECT, _ASK, _PLAIN = _patterns()
     hello = _HELLO.match(words)
     if hello:
         found, rest = _identity(hello["name"]), "hello"
@@ -54,6 +67,9 @@ def addressed(text, active):
 
 
 def heading(identity):
+    from voidcompass.overlays import guest_crew
+    if guest_crew.is_guest(identity):
+        return guest_crew.heading(identity)       # 5.8.7: a companion that came with a plugin
     return f"{companions.NAMES[identity].removeprefix('The ').upper()} · OFF WATCH"
 
 

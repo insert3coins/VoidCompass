@@ -1,0 +1,50 @@
+/* Music of the Spheres' pages, on top of Void Compass's own look (/__void/vc.css). */
+[hidden] { display: none !important; }
+button:disabled { opacity: .4; cursor: default; }
+button.danger { color: var(--red); }
+section.vc-card { margin-bottom: 12px; }
+.ms-label { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; }
+.ms-small { font-size: 11.5px; }
+.ms-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.ms-row p { flex: 1 1 380px; margin: 0; }
+.ms-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.ms-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; margin-bottom: 10px; padding: 14px 16px;
+  border: 1px solid var(--border-soft); border-left: 3px solid var(--accent); background:
+  radial-gradient(circle at 12% 30%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 50%), var(--panel); }
+.ms-hero h1 { margin: 2px 0 4px; font-size: 26px; }
+.ms-hero p { margin: 0; color: var(--muted); }
+.ms-hero p b { color: var(--text); }
+.ms-look { display: flex; gap: 6px; }
+.ms-look input { width: 240px; }
+
+.ms-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ms-controls label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.ms-controls input[type="checkbox"] { min-height: 0; }
+.ms-controls input[type="range"] { width: 110px; }
+
+.ms-grid { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 980px) { .ms-grid { grid-template-columns: 1fr; } }
+.ms-orrery { position: relative; margin: 0; width: 100%; aspect-ratio: 1 / 1; border: 1px solid var(--border-soft);
+  background: radial-gradient(circle at 50% 50%, #0b1424, #02060e 70%); }
+.ms-orrery canvas { display: block; width: 100%; height: 100%; }
+.ms-orrery figcaption { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font: 700 9px Consolas, monospace; letter-spacing: .1em; }
+
+.ms-voices tr[data-voice] { cursor: pointer; }
+.ms-voices tr.muted td { opacity: .4; }
+.ms-voices td.num, th.num, td.num { text-align: right; }
+.ms-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+.ms-harmonies { margin: 0; padding-left: 18px; color: var(--text); }
+.ms-harmonies li { margin: 4px 0; }
+.ms-harmonies b, .ms-ratio { color: var(--accent); font: 700 12px Consolas, monospace; }
+.ms-rare { padding: 0 5px; border: 1px solid var(--yellow); color: var(--yellow); font: 700 8.5px Consolas, monospace; letter-spacing: .1em; }
+tr.ms-laplace td { background: color-mix(in srgb, var(--yellow) 6%, transparent); }
+
+.ms-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 10px; }
+.ms-chip { min-height: 22px; padding: 2px 8px; border: 1px solid var(--border); background: transparent; color: var(--muted);
+  font: 700 9px Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
+button.ms-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+.ms-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px; }
+.ms-panel p { margin: 0; color: var(--muted); }
+.ms-panel p b { color: var(--text); }

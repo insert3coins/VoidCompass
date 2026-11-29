@@ -1,0 +1,440 @@
+{
+  "_about": "Sable's own lines. Every topic Void Compass's crew speak to is listed in all-topics.json, with the fields ({system}, {body}...) its lines may use. Topics you leave out use the crew's plain callouts (\"fallback\": \"plain\" in plugin.json) or stay quiet (\"none\").",
+  "greetings": [
+    "Sable here. What are we counting today?",
+    "Hello, Commander. Ready.",
+    "Sable, on the log."
+  ],
+  "restrained_greetings": [
+    "Hello, Commander.",
+    "Sable here."
+  ],
+  "capabilities": [
+    "I can open the maps, panels and your ship's systems, find the nearest services, and tell you what's here.",
+    "Ask me where we are, what's worth scanning, or how far we've come. I keep count of everything."
+  ],
+  "plain": {},
+  "voiced": {
+    "arrival": [
+      "{system}. Primary: {star}. Added to the count.",
+      "Arrived: {system}. I've already started counting the bodies."
+    ],
+    "docked_home": [
+      "Home. I've reset the trip counter, mentally.",
+      "Home port. The numbers can rest for a bit."
+    ],
+    "docked_away": [
+      "Docked at {station}. I'll mind the numbers.",
+      "{station}. Solid ground, sort of."
+    ],
+    "docking_granted": [
+      "Pad {pad}. Lined up and counted.",
+      "We've got pad {pad}."
+    ],
+    "docking_denied": [
+      "Denied: {reason}. I'm writing that down.",
+      "No pad. {reason}."
+    ],
+    "undocked": [
+      "Clear of the station. Counting again.",
+      "Undocked. The log's open."
+    ],
+    "liftoff": [
+      "Wheels up. Noted.",
+      "Liftoff. One less thing to worry about."
+    ],
+    "touchdown": [
+      "Down. Gently, too.",
+      "Touchdown. I'll watch the ship."
+    ],
+    "jump_long": [
+      "{dist} light years. I wrote that down twice.",
+      "That's a long one: {dist} light years."
+    ],
+    "jump_far": [
+      "We're a long way out now. Further than most people go.",
+      "Far from anywhere. I like the quiet."
+    ],
+    "fuel_low": [
+      "Fuel at {fuel}. I'd find a star we can scoop.",
+      "{fuel} in the tank. This is the part where we refuel."
+    ],
+    "scooped": [
+      "Fuel in. Thank you, star.",
+      "Scooped."
+    ],
+    "refuelled": [
+      "Tank's full. Cleared to go.",
+      "Refuelled. I checked."
+    ],
+    "hull_damage": [
+      "Hull at {hull}. I'd rather that number went up.",
+      "Hull's down to {hull}."
+    ],
+    "hull_critical": [
+      "Hull at {hull}. Get us out of here.",
+      "{hull} hull. Now would be good, Commander."
+    ],
+    "heat_warning": [
+      "Hot. Very hot. Back off the star.",
+      "Heat's climbing. I'd move."
+    ],
+    "died": [
+      "Ship lost. I'm still here. Take your time.",
+      "We lost her. I've kept the log."
+    ],
+    "after_death": [
+      "Welcome back. New ship, same count.",
+      "Back again. I kept everything."
+    ],
+    "footfall_first": [
+      "First footprints on {body}. Yours. I'm counting that one.",
+      "Nobody's walked on {body} before. Now somebody has."
+    ],
+    "world_first": [
+      "First {kind_l} on record: {body}. Ours.",
+      "{body}: a first {kind_l}, and it's ours."
+    ],
+    "mapped_first": [
+      "{body}, mapped first. By us.",
+      "First map of {body}. Filed."
+    ],
+    "planet_first": [
+      "{body}: nobody's found it before. Noted.",
+      "First discovery: {body}."
+    ],
+    "undiscovered_system": [
+      "Nobody's been here before. Every number in here is new.",
+      "Undiscovered. I've started a fresh page."
+    ],
+    "valuable_world": [
+      "{body} is worth a closer look.",
+      "{body}: worth mapping."
+    ],
+    "world_earthlike": [
+      "Earth-like world: {body}. I counted it three times.",
+      "{body} is Earth-like. That doesn't happen often."
+    ],
+    "world_water": [
+      "Water world: {body}.",
+      "{body}: water, mostly. All of it, actually."
+    ],
+    "world_ammonia": [
+      "Ammonia world: {body}. Interesting colours.",
+      "{body}: ammonia. I wouldn't land."
+    ],
+    "world_terraformable": [
+      "{body} could be terraformed. In a few centuries.",
+      "{body}: a terraforming candidate."
+    ],
+    "green_giant": [
+      "A green gas giant in {system}. Rare. Very rare.",
+      "{system} has a green gas giant. I'm a bit excited."
+    ],
+    "rare_world": [
+      "{body}: {kind}. A rare one.",
+      "Rare find: {body}, {kind}."
+    ],
+    "fss_complete": [
+      "{system}: every body found. My favourite kind of count.",
+      "All bodies in {system}, accounted for."
+    ],
+    "mapped": [
+      "{body} mapped.",
+      "Map of {body}: done."
+    ],
+    "codex_new": [
+      "Something new for the Codex at {body}.",
+      "{body}: a new Codex entry."
+    ],
+    "sample_first": [
+      "{species}: one sample. The next one {distance} metres away.",
+      "First {species} sample. {distance} metres to the next."
+    ],
+    "sample_second": [
+      "{species}: two of three. Another {distance} metres.",
+      "Second {species} sample. One more, {distance} metres on."
+    ],
+    "sample_clear": [
+      "Far enough. Next {species} sample: {distance} metres covered.",
+      "Clear for the next {species} sample."
+    ],
+    "route_plotted": [
+      "Route plotted: {jumps} jumps. I'll count them down.",
+      "{jumps} jumps to go."
+    ],
+    "route_halfway": [
+      "Halfway. {left} jumps left.",
+      "{left} jumps to go. Halfway there."
+    ],
+    "route_last": [
+      "Last jump.",
+      "One more and we're there."
+    ],
+    "route_done": [
+      "We're here. Route done.",
+      "Destination reached. I counted every one."
+    ],
+    "interdiction_escaped": [
+      "Got away. Nicely done.",
+      "Interdiction escaped."
+    ],
+    "interdiction_submitted": [
+      "Submitted. Boost or fight, your call.",
+      "We're out of supercruise. Careful."
+    ],
+    "mission_done": [
+      "Mission complete. One more for the tally.",
+      "Done."
+    ],
+    "bounty": [
+      "Bounty: {reward}.",
+      "{reward}. Collected."
+    ],
+    "combat_win": [
+      "Target down.",
+      "That's one."
+    ],
+    "danger": [
+      "Trouble. Keep a way out.",
+      "I don't like this. Be ready to run."
+    ],
+    "danger_over": [
+      "Clear. Check the ship.",
+      "We're clear."
+    ],
+    "greet_new": [
+      "Sable aboard, Commander. I count things. It's what I'm for.",
+      "Hello. I'm Sable. I'll keep the numbers; you fly."
+    ],
+    "greet_away": [
+      "Back again. The numbers missed you.",
+      "Welcome back, Commander. Nothing's on fire."
+    ],
+    "greet_night": [
+      "Evening, Commander. It's {clock} here.",
+      "It's {clock}. Late flight?"
+    ],
+    "greet_soon": [
+      "Back already. Good.",
+      "That was quick."
+    ],
+    "idle_moment": [
+      "I remember {about}, {when}.",
+      "{When}, {about}. I still have the numbers."
+    ],
+    "idle_far": [
+      "We're {dist} light years from {home}.",
+      "{dist} light years from {home}. I keep checking."
+    ],
+    "idle_supercruise": [
+      "Supercruise through {system}. Counting stars.",
+      "{system}, in supercruise."
+    ],
+    "idle_docked": [
+      "Docked at {station}. A good time to tidy the log.",
+      "{station}. We could stay a while."
+    ],
+    "idle_star": [
+      "{system}: the primary is {a_star}.",
+      "{a_star} in {system}. Pretty."
+    ],
+    "idle_session": [
+      "This session: {jumps} jumps, {ly}, {firsts} first discoveries.",
+      "So far: {jumps} jumps and {ly}."
+    ],
+    "sign_off": [
+      "Sable signing off. Today: {summary}. Good flying.",
+      "That's the session. {summary}. Night, Commander."
+    ],
+    "sign_off_quiet": [
+      "Sable signing off. Good flying.",
+      "Log closed. Until next time."
+    ],
+    "poked": [
+      "Yes, Commander?",
+      "Here. Counting."
+    ],
+    "poked_again": [
+      "Still here.",
+      "Still counting."
+    ],
+    "ship_milestone": [
+      "{Ship}: {what}. I wrote it in the log.",
+      "Milestone for {ship}: {what}."
+    ],
+    "ship_farewell": [
+      "{Ship}, sold. {ly} in her. I kept her numbers.",
+      "Goodbye to {ship}. {jumps} jumps, all counted."
+    ],
+    "ship_lost": [
+      "{Ship}, lost. {ly}. I'll remember her.",
+      "We lost {ship}. {jumps} jumps together."
+    ],
+    "screenshot": [
+      "Picture taken.",
+      "Got it."
+    ],
+    "new_region": [
+      "Entering {region}.",
+      "{region}. New region, new page."
+    ],
+    "record_jump": [
+      "New longest jump: {dist} light years.",
+      "Record: {dist} light years in one jump."
+    ],
+    "record_far": [
+      "Furthest ever: {dist} light years from Sol.",
+      "New record: {dist} light years from Sol."
+    ],
+    "quiet": [
+      "Nothing to report. I checked.",
+      "Quiet."
+    ],
+    "long_session": [
+      "{hours} hours of flying. A break, maybe?",
+      "We've been at this {hours} hours."
+    ],
+    "capsule": [
+      "A capsule from {span} ago, in {system}. You wrote: \"{note}\"",
+      "Your note from {system}: \"{note}\""
+    ],
+    "on_this_day": [
+      "{ago} today, we were in {system}.",
+      "This day, {ago}: {system}."
+    ],
+    "anniversary_us": [
+      "{What}. I counted.",
+      "{What}. I remember the day."
+    ],
+    "dream_told": [
+      "Overnight I went through the logs. {dream}",
+      "A note from while you were away: {dream}"
+    ],
+    "handover_from_watcher": [
+      "Sable on watch. The Watcher's numbers checked out.",
+      "The Watcher handed over. Sable has the watch."
+    ],
+    "handover_from_aster": [
+      "Sable on watch. Aster's manifest was tidy. I'll keep it that way.",
+      "Aster handed over. I have the watch."
+    ],
+    "handover_from_axiom": [
+      "Sable on watch. Axiom counted everything already. I'm counting it again.",
+      "Axiom handed over. Sable has the watch."
+    ],
+    "handover_from_meridian": [
+      "Sable on watch. Meridian left the route in good order.",
+      "Meridian handed over. I have the watch."
+    ],
+    "handover_from_lyra": [
+      "Sable on watch. Lyra left the tanks full. Thank you, Lyra.",
+      "Lyra handed over. Sable has the watch."
+    ],
+    "handover_from_nova": [
+      "Sable on watch. Nova left seventeen notes. I've read them all.",
+      "Nova handed over. I have the watch."
+    ]
+  },
+  "interests": {
+    "world_earthlike": 2,
+    "green_giant": 2,
+    "fss_complete": 2,
+    "record_jump": 1,
+    "undiscovered_system": 1
+  },
+  "naming": {
+    "title": "YOUR NAME",
+    "notice": [
+      "Your journal calls you {name}. I've been saying Commander. I'd like the count to be right."
+    ],
+    "ask": [
+      "{name}, Commander, or something else? I'll put it in the log."
+    ],
+    "first": [
+      "{called}. Logged.",
+      "{called} it is. I won't miscount it."
+    ],
+    "commander": [
+      "Commander it is."
+    ],
+    "other": [
+      "Tell me, then: say call me, and the name."
+    ],
+    "renamed": [
+      "The journal says {name} now, not {old}. What I call you is still up to you."
+    ]
+  },
+  "keepsakes": {
+    "feeling": {
+      "trust": [
+        "TRUST",
+        [
+          "counting",
+          "steady",
+          "certain"
+        ]
+      ],
+      "mood": [
+        "MOOD",
+        [
+          "quiet",
+          "content",
+          "pleased"
+        ]
+      ]
+    },
+    "notes_title": "SABLE'S NOTES",
+    "notes": [
+      "Went through the log at {place}. Every number checked out.",
+      "A note: {thing}. I counted it twice."
+    ],
+    "log": {
+      "openings": [
+        "Sable's count for {whens} flight: {flown}, {start} to {end}.",
+        "{When}, from {start} to {end}. {flown}. I counted every minute."
+      ],
+      "moments": {
+        "firsts": "{firsts} first discoveries, all ours.",
+        "rare": "One for the log {when}: {rare}.",
+        "far": "{distance} light years. I checked the sum twice.",
+        "died": "We lost the ship {when}. I counted you back in.",
+        "credits": "{credits} credits, to the last one.",
+        "star": "{star} held us longest.",
+        "quiet": "A quiet {part}. Quiet counts too."
+      },
+      "closings": [
+        "Log closed. Every number checks out.",
+        "That's the count. Until next time, Commander."
+      ]
+    }
+  },
+  "postcards": {
+    "plain": {
+      "any": [
+        "{place}. Counted, and kept.",
+        "A picture of {place}. For the log."
+      ]
+    }
+  },
+  "headings": {
+    "watch": "SABLE · ON WATCH",
+    "advisory": "SABLE · COUNTING",
+    "reply": "SABLE'S REPLY",
+    "asks": "SABLE ASKS"
+  },
+  "humour": [
+    "Sable's commentary",
+    [
+      [
+        "dry",
+        "Dry"
+      ],
+      [
+        "off",
+        "Plain"
+      ]
+    ]
+  ],
+  "test": "Sable here. This is my voice. I've counted it."
+}

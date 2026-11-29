@@ -129,7 +129,7 @@ Models remain outside the application archive. Training archives, historical roo
 
 ## Keepsakes and deeper company
 
-- **Time capsules, constellations, On this day and anniversaries** are spoken by Aster when it is on watch, in either commentary style. With capsule delivery set to "your companion, or a notice", a notice still appears if it stays quiet.
+- **Time capsules, On this day and anniversaries** are spoken by Aster when it is on watch, in either commentary style. With capsule delivery set to "your companion, or a notice", a notice still appears if it stays quiet.
 - **Its readings of you.** The BRIDGE and YOU pages show Aster's confidence and morale. They move with real events: answering its questions, close calls, repairs, data sales, losing the ship and meeting other commanders' companions.
 - **Watch Notes.** When you log off, Aster writes a short note about the watch. The YOU page keeps them, the book export includes them, and it may mention the last one when you return.
 - **Other commanders' companions.** Copy Aster's code from the YOU page; paste a friend's code (from any companion) to meet theirs.

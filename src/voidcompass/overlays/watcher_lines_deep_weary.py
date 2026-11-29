@@ -510,18 +510,6 @@ DEEP_WEARY = {
         "{wait} before this opens. I'll hold on to it. I hold on to everything.",
         "You're early. {wait} early. It's almost sweet.",
     ],
-    "constellation_named": [
-        "{count} stars. A constellation. I named it {name}. Don't laugh.",
-        "{name}. {count} of your stars, joined up. It helps, somehow.",
-        "A new shape in your sky: {name}.",
-        "{count} stars make {name}. I drew the lines. Nobody else was going to.",
-        "{name}. Your sky is filling in. Mine is just the same dark.",
-        "I've called this one {name}. It's a better name than I've got.",
-        "{name}. {count} stars of your journey. I connected the dots.",
-        "Another constellation: {name}. Proof that you went somewhere.",
-        "{count} stars, one shape. {name}. I'm almost fond of it.",
-        "{name}. If you squint, it looks like something. Most things do.",
-    ],
     "poked": [
         "Yes? I was busy despairing.",
         "What is it?",

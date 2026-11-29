@@ -143,6 +143,22 @@ def tonights_star(arrivals, end):
     return best
 
 
+def _signs(companion):
+    """An officer signs its own log; 5.8.7: a plugin's companion too, while its plugin is on."""
+    if companion in _PERSONAS:
+        return True
+    from voidcompass.core import companions
+    from voidcompass.overlays import companion_personas
+    return companions.is_plugin(companion) and companion_personas.get(companion) is not None
+
+
+def _signed_name(companion):
+    if companion in _COMPANION_NAMES:
+        return _COMPANION_NAMES[companion]
+    from voidcompass.core import companions
+    return companions.NAMES.get(companion, "the Watcher") if _signs(companion) else "the Watcher"
+
+
 def companion_words(facts, companion):
     """An officer's closing paragraph (5.7.4; Lyra and Nova too), built like
     the Watcher's: chosen by the session, so the same words every reading."""
@@ -339,12 +355,12 @@ def flight_log(session, rows=(), postcards=(), nature="weary", now=None, finds=(
         "star": {"system": star[0], "minutes": round(star[1] / 60)} if star and star[1] >= 600 else None,
         "postcards": [{"id": card["id"], "title": card["title"]} for card in postcards
                       if start <= float(card.get("at") or 0) <= end + 120][:8],
-        "words": companion_words(facts, companion) if companion in _PERSONAS else watcher_words(facts, nature),
+        "words": companion_words(facts, companion) if _signs(companion) else watcher_words(facts, nature),
         # 5.7.4: signed by whichever companion was on watch that session.
-        "companion": companion if companion in _PERSONAS else "watcher",
-        "companion_name": _COMPANION_NAMES.get(companion, "the Watcher"),
+        "companion": companion if _signs(companion) else "watcher",
+        "companion_name": _signed_name(companion),
         # 5.7.6: the others who stood a watch this session add a signed postscript.
-        "postscripts": [{**row, "name": _COMPANION_NAMES.get(row["companion"], "the Watcher")}
+        "postscripts": [{**row, "name": _signed_name(row["companion"])}
                         for row in crew_debrief.postscripts(companion, session.get("companions") or (), zlib.crc32(
                             str(session.get("started") or "").encode("utf-8")))],
         # Field discoveries made this session (5.5.3.8), repeats grouped.

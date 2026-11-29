@@ -331,6 +331,15 @@ function drawMarks(view = bounds(), hereWorld = null, gliding = false) {
     hourglass(); context.stroke();
   }
 
+  // What your plugins marked (5.8.7): a small hollow diamond in the accent.
+  for (const mark of model.marks || []) {
+    const [x, y] = at(number(mark.x), number(mark.z));
+    if (!inside([x, y])) continue;
+    const diamond = () => { context.beginPath(); context.moveTo(x, y - 4); context.lineTo(x + 4, y); context.lineTo(x, y + 4); context.lineTo(x - 4, y); context.closePath(); };
+    context.strokeStyle = "rgba(0, 0, 0, .8)"; context.lineWidth = 3; diamond(); context.stroke();
+    context.strokeStyle = css(accent, 1); context.lineWidth = 1.3; diamond(); context.stroke();
+  }
+
   // Where the crew's orders point (5.7.7): a small flag in the officer's
   // colour; one still waiting for your answer is hollow.
   for (const order of model.orders || []) {

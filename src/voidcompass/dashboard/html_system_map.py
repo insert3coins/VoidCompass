@@ -96,7 +96,7 @@ class HtmlSystemMapMixin:
                 for row in tracker.carriers() if str(row.get("system") or "").casefold() == system_name.casefold()]
 
     def _system_map_hotspots(self, system):
-        store = getattr(self, "_html_mining_store", None)
+        store = getattr(self.features.get("mining"), "_html_mining_store", None)
         if not callable(store):
             return
         found = {}

@@ -520,18 +520,6 @@ DEEP_NORMAL = {
         "Patience. {wait} before this one opens.",
         "{system} is holding a note for you. {wait} more.",
     ],
-    "constellation_named": [
-        "{count} stars, and a new shape. I call it {name}.",
-        "A constellation: {name}. {count} stars.",
-        "{name}. Your sky has another picture in it.",
-        "{count} stars joined up. {name}.",
-        "I've named this one {name}.",
-        "{name}. {count} stars of yours, linked.",
-        "Your sky grew. Meet {name}.",
-        "{count} stars make {name}.",
-        "{name}. A new constellation, all yours.",
-        "{name}, drawn from {count} of your stars.",
-    ],
     "poked": [
         "Listening.",
         "Mm? I'm listening.",

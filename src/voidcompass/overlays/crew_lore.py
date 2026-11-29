@@ -517,6 +517,9 @@ GENERIC_HANDOVERS.update(_pets.GENERIC_HANDOVERS)
 
 def handover_fields(previous):
     name = NAMES.get(previous, "")
+    if not name:
+        from voidcompass.core import companions
+        name = companions.NAMES.get(previous, "")
     plain = name.removeprefix("The ")
     sentence = f"the {plain}" if name.startswith("The ") else name
     return {"previous": sentence, "Previous": sentence[:1].upper() + sentence[1:], "name": plain}
@@ -525,7 +528,13 @@ def handover_fields(previous):
 def handover_lines(identity, previous):
     """Its lines for taking the watch from this crewmate: the pair's own, then
     the general ones that name whoever it relieves."""
-    return tuple(dict.fromkeys(HANDOVERS[identity].get(previous, ()) + GENERIC_HANDOVERS[identity]))
+    own = HANDOVERS.get(identity, {}).get(previous, ())
+    if identity.startswith("plugin-"):
+        # 5.8.7: a plugin's companion takes the watch in its own words (its persona's handover_from_<crewmate>).
+        from voidcompass.overlays import companion_personas
+        persona = companion_personas.get(identity)
+        own += tuple(persona.lines.event_lines(f"handover_from_{previous}")) if persona is not None else ()
+    return tuple(dict.fromkeys(own + GENERIC_HANDOVERS.get(identity, ())))
 
 
 def pick_handover(memory, identity, previous, rng):
@@ -709,6 +718,17 @@ REMARKS = {
 for _identity, _rows in _pets.REMARKS.items():
     REMARKS.setdefault(_identity, {}).update(_rows)
 
+# 5.8.7: the crew's own passages. The Night Watch waits for these; a plugin's companion's never hold it back.
+CORE_IDS = frozenset(row[0] for rows in PASSAGES.values() for row in rows)
+
+
+def core_told(memories):
+    """How many of the crew's own passages have been told, across their memories: (told, total)."""
+    heard = set()
+    for memory in memories:
+        heard |= set(told(memory))
+    return len(heard & CORE_IDS), len(CORE_IDS)
+
 
 def topics(identity):
     """The crew's lines for one companion: {topic: lines}."""
@@ -757,6 +777,11 @@ def met(identity, memory):
 
 
 def arc_page(identity, memory, crewmates):
+    if identity not in PASSAGES:
+        # 5.8.7: a plugin's companion has no part in the crew's own story (yet).
+        from voidcompass.core import companions
+        return {"identity": identity, "name": companions.NAMES.get(identity, identity), "title": "Coming Aboard",
+                "told": 0, "total": 0, "passages": []}
     heard = told(memory)
     rows = []
     for passage_id, title, needs, text in PASSAGES[identity]:
@@ -764,7 +789,7 @@ def arc_page(identity, memory, crewmates):
         if passage_id in heard:
             row.update(text=(memory.get("crew_lore_words") or {}).get(passage_id, text), at=heard[passage_id])
         elif needs and needs not in crewmates:
-            row["waits_for"] = f"Fly with {NAMES[needs]}"
+            row["waits_for"] = f"Fly with {NAMES.get(needs, needs)}"
         rows.append(row)
     return {"identity": identity, "name": NAMES[identity], "title": "Coming Aboard", "told": sum(row["heard"] for row in rows),
             "total": len(rows), "passages": rows}

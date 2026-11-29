@@ -1,0 +1,190 @@
+{
+  "id": "music-of-the-spheres",
+  "name": "Music of the Spheres",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Every star system has a song. Almost nobody has heard one. Music of the Spheres plays the systems you scan as music made from their real orbits: the star sets the key, each world is an instrument (ice rings like a bell, a gas giant hums, a world with life sings), and each sounds once round its orbit. Listen for the harmonies in their orbits, resonances like Jupiter's moons, keep their songs in an album, and save them as WAV.",
+  "permissions": [
+    "journal",
+    "read",
+    "page",
+    "storage",
+    "notify",
+    "extend"
+  ],
+  "events": [
+    "FSDJump",
+    "CarrierJump",
+    "Location",
+    "Scan",
+    "FSSBodySignals",
+    "SAASignalsFound",
+    "FSSDiscoveryScan",
+    "FSSAllBodiesFound"
+  ],
+  "main": "main.js",
+  "pages": [
+    {
+      "file": "orrery.html",
+      "title": "Orrery",
+      "icon": "♫"
+    },
+    {
+      "file": "harmonies.html",
+      "title": "Harmonies"
+    },
+    {
+      "file": "album.html",
+      "title": "Album"
+    }
+  ],
+  "panels": [
+    {
+      "id": "song",
+      "page": "explore",
+      "file": "panel.html",
+      "title": "Music of the Spheres: this system",
+      "height": 70
+    }
+  ],
+  "settings": [
+    {
+      "key": "play",
+      "type": "choice",
+      "label": "Play a system's song",
+      "help": "Its signature: the star, then each world once, then any harmonies.",
+      "choices": [
+        "When I've scanned the whole system",
+        "When I arrive",
+        "Only when I ask"
+      ],
+      "default": "When I've scanned the whole system"
+    },
+    {
+      "key": "length",
+      "type": "choice",
+      "label": "The song",
+      "help": "Long adds a few bars of its orbits playing.",
+      "choices": [
+        "Short",
+        "Long"
+      ],
+      "default": "Short"
+    },
+    {
+      "key": "volume",
+      "type": "number",
+      "label": "Volume",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "default": 55
+    },
+    {
+      "key": "tempo",
+      "type": "number",
+      "label": "Tempo in the orrery (beats a minute)",
+      "min": 60,
+      "max": 180,
+      "step": 4,
+      "default": 96
+    },
+    {
+      "key": "keep_time",
+      "type": "bool",
+      "label": "Keep time",
+      "help": "Each world's notes land on the beat. Off: the orbits' own timing, drifting against each other as real orbits do.",
+      "default": true
+    },
+    {
+      "key": "reverb",
+      "type": "bool",
+      "label": "Space round the notes (reverb)",
+      "default": true
+    },
+    {
+      "key": "harmonies",
+      "type": "bool",
+      "label": "Tell me when a system's orbits are in harmony",
+      "default": true
+    },
+    {
+      "key": "places",
+      "type": "bool",
+      "label": "Harmonies on Void Compass's pages and overlays",
+      "help": "The Galactic Atlas and the minimap, Jump Info, and the worlds themselves on the Survey overlay and the System Map.",
+      "default": true
+    },
+    {
+      "key": "stream",
+      "type": "bool",
+      "label": "Play !song in my stream chat",
+      "help": "A viewer's !song plays the system's song, and says what it is.",
+      "default": false
+    }
+  ],
+  "commands": [
+    {
+      "id": "play",
+      "say": [
+        "play the song of this system",
+        "play this system's song",
+        "play this system",
+        "play its song"
+      ],
+      "help": "This system's song"
+    },
+    {
+      "id": "stop",
+      "say": [
+        "stop the song",
+        "stop the system's song"
+      ],
+      "help": "Stops it"
+    },
+    {
+      "id": "describe",
+      "say": [
+        "what does this system sound like",
+        "what key is this system in",
+        "what's the song here"
+      ],
+      "help": "Its key and its voices"
+    },
+    {
+      "id": "harmonies",
+      "say": [
+        "any harmonies here",
+        "any resonances here",
+        "are there resonances here"
+      ],
+      "help": "The harmonies in its orbits"
+    },
+    {
+      "id": "keep",
+      "say": [
+        "keep this song",
+        "keep this system's song"
+      ],
+      "help": "Keeps it in your album"
+    }
+  ],
+  "hotkeys": [
+    {
+      "id": "play",
+      "label": "Play this system's song"
+    },
+    {
+      "id": "stop",
+      "label": "Stop the song"
+    }
+  ],
+  "stream": [
+    {
+      "id": "song",
+      "command": "song",
+      "help": "Plays this system's song"
+    }
+  ]
+}

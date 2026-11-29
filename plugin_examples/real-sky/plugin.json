@@ -1,0 +1,185 @@
+{
+  "id": "real-sky",
+  "name": "Real Sky",
+  "version": "1.0.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "Look up: some of these stars are real. Real Sky shows where every system you visit sits in Earth's night sky: its constellation, how bright it would shine and what it would take to see it. Arrive at a real star and hear its story; NASA's confirmed planets sit beside the game's. Collect all 88 constellations, see your whole journey drawn across Earth's sky, and find the real planet systems near you.",
+  "permissions": [
+    "journal",
+    "read",
+    "page",
+    "storage",
+    "notify",
+    "clipboard",
+    "extend",
+    "net:cds.unistra.fr",
+    "net:vizier.cfa.harvard.edu",
+    "net:www.edsm.net"
+  ],
+  "events": [
+    "StartJump",
+    "FSDJump",
+    "CarrierJump",
+    "Location",
+    "Scan"
+  ],
+  "main": "main.js",
+  "pages": [
+    {
+      "file": "here.html",
+      "title": "Here",
+      "icon": "✧"
+    },
+    {
+      "file": "sky.html",
+      "title": "Sky"
+    },
+    {
+      "file": "worlds.html",
+      "title": "Real planets"
+    },
+    {
+      "file": "collection.html",
+      "title": "Collection"
+    }
+  ],
+  "panels": [
+    {
+      "id": "earth",
+      "page": "explore",
+      "file": "panel.html",
+      "title": "Real Sky: this system from Earth",
+      "height": 110
+    }
+  ],
+  "settings": [
+    {
+      "key": "notify",
+      "type": "bool",
+      "label": "Tell me when I arrive at a real star",
+      "default": true
+    },
+    {
+      "key": "collect",
+      "type": "bool",
+      "label": "Tell me when I collect a constellation",
+      "help": "The first time you reach a system in its part of Earth's sky.",
+      "default": true
+    },
+    {
+      "key": "chime",
+      "type": "bool",
+      "label": "With a chime",
+      "default": false
+    },
+    {
+      "key": "places",
+      "type": "bool",
+      "label": "Real stars on Void Compass's pages and overlays",
+      "help": "Jump Info along your route, Explore, and real planets on the Survey overlay and the System Map.",
+      "default": true
+    },
+    {
+      "key": "atlas",
+      "type": "bool",
+      "label": "Real planet systems on the Galactic Atlas and the minimap",
+      "help": "The 150 nearest you.",
+      "default": true
+    },
+    {
+      "key": "cue",
+      "type": "bool",
+      "label": "A cue in the Mission Directive at real planet systems",
+      "default": true
+    },
+    {
+      "key": "dust",
+      "type": "bool",
+      "label": "Allow for interstellar dust",
+      "help": "Dust between Earth and a star dims it. An estimate: real dust is patchy.",
+      "default": true
+    },
+    {
+      "key": "units",
+      "type": "choice",
+      "label": "Distances in",
+      "choices": [
+        "Light years",
+        "Parsecs"
+      ],
+      "default": "Light years"
+    },
+    {
+      "key": "stream",
+      "type": "bool",
+      "label": "Answer !sky in my stream chat",
+      "help": "Where our star is in Earth's sky, and what it would take to see it.",
+      "default": false
+    }
+  ],
+  "commands": [
+    {
+      "id": "sky",
+      "say": [
+        "where are we in earth's sky",
+        "how does this look from earth",
+        "can earth see us",
+        "earth's sky"
+      ],
+      "help": "Where this system is in Earth's sky, and what it would take to see its star"
+    },
+    {
+      "id": "real",
+      "say": [
+        "is this a real star",
+        "is this star real",
+        "is this real"
+      ],
+      "help": "Whether this is a real star, and its story"
+    },
+    {
+      "id": "constellation",
+      "say": [
+        "what constellation is this",
+        "which constellation",
+        "what constellation"
+      ],
+      "help": "The constellation this system is in, seen from Earth"
+    },
+    {
+      "id": "worlds",
+      "say": [
+        "nearest real planet",
+        "nearest real exoplanet",
+        "nearest exoplanet"
+      ],
+      "help": "The nearest system with planets NASA has confirmed"
+    },
+    {
+      "id": "collection",
+      "say": [
+        "how many constellations",
+        "constellations collected"
+      ],
+      "help": "How many of the 88 constellations you've collected"
+    }
+  ],
+  "hotkeys": [
+    {
+      "id": "sky",
+      "label": "Where is this in Earth's sky?"
+    },
+    {
+      "id": "worlds",
+      "label": "The nearest real planet system"
+    }
+  ],
+  "stream": [
+    {
+      "id": "sky",
+      "command": "sky",
+      "help": "Where our star is in Earth's sky"
+    }
+  ]
+}

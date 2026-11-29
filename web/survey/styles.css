@@ -393,6 +393,8 @@ footer .credits { flex: 0 0 auto; color: var(--accent); text-align: right; }
 .world-flag.codex.new { border-color: color-mix(in srgb, var(--accent) 50%, var(--soft)); color: var(--accent); }
 .world-flag.codex.region { color: var(--muted); }
 .world-flag.dss { color: var(--dim); }
+.world-flag.mapped { border-color: color-mix(in srgb, var(--accent) 45%, var(--soft)); color: var(--accent); }
+.world-flag.mapped.efficient { border-color: color-mix(in srgb, var(--green) 45%, var(--soft)); color: var(--green); }
 .world-value { color: var(--yellow); font-size: var(--type-body); }
 .world-row.complete .world-value { color: var(--green); }
 .world-source { justify-self: end; padding: 0 3px; border: 1px solid var(--soft); font-size: calc(7.5px * var(--scale)); font-weight: 700; letter-spacing: .5px; line-height: 1.3; }

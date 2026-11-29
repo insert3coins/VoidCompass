@@ -1098,8 +1098,8 @@ NORMAL["idle_postcard"] = list(POSTCARD_RECALL)
 WEARY["idle_postcard"] = list(POSTCARD_RECALL)
 # Time capsules handed back, and On this day (5.5.3.7).
 from voidcompass.overlays.watcher_capsules import (  # noqa: E402
-    CAPSULE_EARLY_NORMAL, CAPSULE_EARLY_WEARY, CAPSULE_NORMAL, CAPSULE_WEARY, CONSTELLATION_NORMAL,
-    CONSTELLATION_WEARY, ON_THIS_DAY_NORMAL, ON_THIS_DAY_WEARY, SHARED_NORMAL, SHARED_WEARY,
+    CAPSULE_EARLY_NORMAL, CAPSULE_EARLY_WEARY, CAPSULE_NORMAL, CAPSULE_WEARY, ON_THIS_DAY_NORMAL,
+    ON_THIS_DAY_WEARY, SHARED_NORMAL, SHARED_WEARY,
 )
 
 NORMAL["capsule_shared"] = list(SHARED_NORMAL)
@@ -1111,8 +1111,6 @@ NORMAL["on_this_day"] = list(ON_THIS_DAY_NORMAL)
 WEARY["on_this_day"] = list(ON_THIS_DAY_WEARY)
 NORMAL["capsule_early"] = list(CAPSULE_EARLY_NORMAL)
 WEARY["capsule_early"] = list(CAPSULE_EARLY_WEARY)
-NORMAL["constellation_named"] = list(CONSTELLATION_NORMAL)
-WEARY["constellation_named"] = list(CONSTELLATION_WEARY)
 # Echoes of its past (5.5.3.5): one voice, whatever its nature.
 for _topic, _lines in ECHOES.items():
     NORMAL[_topic] = list(_lines)

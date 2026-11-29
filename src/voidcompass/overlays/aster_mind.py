@@ -16,7 +16,7 @@ from voidcompass.overlays import (
 # Keepsakes and the deeper company (5.7.4), headed as the Watcher heads them.
 KEEPSAKE_HEADINGS = {
     **{topic: watcher_mind.HEADED_TOPICS[topic] for topic in
-       ("capsule", "capsule_shared", "capsule_early", "on_this_day", "constellation_named", "dream_told")},
+       ("capsule", "capsule_shared", "capsule_early", "on_this_day", "dream_told")},
     "anniversary_us": ("recall", "AN ANNIVERSARY"),
     "watchers_meet": ("memory", "ANOTHER COMMANDER'S COMPANION"),
     "companion_wish": ("memory", "A REQUEST"),

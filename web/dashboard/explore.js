@@ -128,6 +128,7 @@ function skeletonMarkup() {
         </div>
       </div>
       <p class="explore-directive" id="explore-directive" title="The Mission Directive: what to do next"><small>DIRECTIVE</small><b id="explore-directive-title">—</b><span id="explore-directive-detail"></span></p>
+      <div class="explore-plugin-notes" id="explore-plugin-notes" hidden></div>
       <a class="explore-expedition" id="explore-expedition" data-page="mission" href="#" hidden><small>EXPEDITION <b id="expedition-badge">ACTIVE</b></small><strong id="expedition-name"></strong><span id="expedition-detail"></span><i aria-hidden="true"><em id="expedition-progress"></em></i><span id="expedition-progress-label">0 / 0</span></a>
     </section>
     <nav class="co-tabs explore-views" role="tablist" aria-label="Explore and survey views">${tabs}</nav>
@@ -800,7 +801,22 @@ function renderWorkspaceParts(root, ui) {
   const audit = root.querySelector("#explore-audit-slot");
   if (audit) replaceKeepingScroll(audit, auditMarkup(data, ui));
   setMeta(ui, "firsts", number(data.return_later?.entries?.length) ? `${number(data.return_later.entries.length)} LEFT` : "");
+  renderPluginNotes(root, ui);
   renderActive(root, ui);
+}
+
+// 5.8.7: what plugins noted about this system and its bodies (plugins/places), each in its plugin's name.
+function renderPluginNotes(root, ui) {
+  const holder = root.querySelector("#explore-plugin-notes");
+  if (!holder) return;
+  const notes = Array.isArray(workspaceData?.plugin_notes) ? workspaceData.plugin_notes : [];
+  const html = notes.slice(0, 8).map((note) => `<p><small>${note.body ? ui.escapeHtml(String(note.body).toUpperCase()) : "NOTE"}</small>
+    <b>${ui.escapeHtml(note.text)}</b><em>${ui.escapeHtml(note.by)}</em></p>`).join("");
+  holder.hidden = !notes.length;
+  if (holder.dataset.html !== html) {
+    holder.dataset.html = html;
+    holder.innerHTML = html;
+  }
 }
 
 /** Workspace-driven half: orrery, queue enrichment, route and prospects. */

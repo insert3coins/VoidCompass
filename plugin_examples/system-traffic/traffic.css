@@ -1,0 +1,6 @@
+.counts { display: grid; grid-template-columns: repeat(3, auto 1fr); align-items: baseline; gap: 4px 8px; }
+.counts span { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.counts b { color: var(--text); font: 600 17px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.counts[hidden], #state[hidden] { display: none; }
+.ships { margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font: 11px "Segoe UI", sans-serif; }
+#state { margin: 0; font-size: 11.5px; }

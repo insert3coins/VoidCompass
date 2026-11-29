@@ -6,6 +6,7 @@ how old the unsold data is, and which outside services are in trouble.
 """
 
 from __future__ import annotations
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 import math
 import time
@@ -53,6 +54,8 @@ def _rank(cmdr_ranks, progress, kind):
 
 
 class DashboardStatusMixin:
+    features = NO_FEATURES
+
 
     def _status_where(self):
         system = str(getattr(self, "current_sys", "") or "")
@@ -95,7 +98,7 @@ class DashboardStatusMixin:
         loadout = ((getattr(self, "companion_state", None) or {}).get("loadout") or {})
         max_range = None
         try:
-            max_range = self._expedition_jump_range()
+            max_range = self.features.of("expeditions")._expedition_jump_range()
         except Exception:
             pass
         # As EDSY names them: max (least fuel, empty hold, the game's own figure), unladen (full

@@ -1,0 +1,114 @@
+/* Your Constellation's page, on top of Void Compass's own look (/__void/vc.css): the almanac, the planetarium with
+   the constellation beside it, the gallery and the saved pictures. */
+[hidden] { display: none !important; }
+button:disabled { opacity: .4; cursor: default; }
+.yc-stars button, .yc-gallery li > button, .yc-saved li > button, .yc-tools #greek { text-transform: none; letter-spacing: normal; }
+body.vc-page { display: grid; gap: 14px; }
+.yc-label { margin: 0; color: var(--accent); font: 700 9.5px Consolas, monospace; letter-spacing: .14em; }
+
+/* The almanac: the sky's own figures. */
+.yc-almanac { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border: 1px solid var(--border);
+  background: linear-gradient(90deg, color-mix(in srgb, #8fa8ff 9%, var(--panel)), var(--panel) 60%); }
+.yc-almanac:empty { display: none; }
+.yc-almanac > div { display: grid; gap: 3px; align-content: center; min-width: 0; padding: 10px 14px; }
+.yc-almanac > div + div { border-left: 1px solid var(--border-soft); }
+.yc-almanac dt { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: .14em; }
+.yc-almanac dd { margin: 0; overflow: hidden; color: var(--text); font: italic 600 17px "Palatino Linotype", Georgia, serif; text-overflow: ellipsis; white-space: nowrap; }
+.yc-almanac > div:first-child dd { color: var(--accent); font: 600 20px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.yc-almanac span { overflow: hidden; color: var(--muted); font: 10.5px "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1000px) {
+  .yc-almanac { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .yc-almanac > div:nth-child(4) { border-left: 0; }
+}
+
+/* The planetarium, and the constellation beside it. */
+.yc-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 370px); border: 1px solid var(--border); background: #02040b; }
+.yc-main.yc-alone { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) { .yc-main { grid-template-columns: minmax(0, 1fr); } }
+.yc-dome { position: relative; min-width: 0; min-height: max(460px, 64vh); overflow: hidden; }
+.yc-dome canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.yc-dome::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, .45)); }
+.yc-tools { position: absolute; z-index: 2; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.yc-tools button { min-height: 28px; padding: 0 12px; font: 700 9.5px Consolas, monospace; letter-spacing: .12em;
+  background-color: color-mix(in srgb, #02040b 70%, transparent) !important; backdrop-filter: blur(4px); }
+.yc-tools button.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.yc-tools #greek { font: italic 13px "Palatino Linotype", Georgia, serif; letter-spacing: .1em; }
+.yc-hint { position: absolute; z-index: 2; top: 10px; left: 14px; right: 14px; margin: 0; color: color-mix(in srgb, var(--muted) 80%, transparent);
+  font: italic 12px "Palatino Linotype", Georgia, serif; pointer-events: none; text-shadow: 0 1px 4px #000; }
+.yc-empty { position: absolute; z-index: 2; inset: auto 20% 45% 20%; margin: 0; padding: 26px; border: 1px dashed var(--border);
+  background: color-mix(in srgb, #02040b 80%, transparent); color: var(--muted); font: 14px "Palatino Linotype", Georgia, serif; text-align: center; }
+.yc-tip { position: absolute; z-index: 3; display: grid; gap: 2px; max-width: 250px; padding: 7px 9px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, #02040b 88%, transparent); backdrop-filter: blur(4px); }
+.yc-tip b { color: var(--text); font: italic 600 13px "Palatino Linotype", Georgia, serif; }
+.yc-tip span { color: var(--muted); font: 10.5px "Segoe UI", sans-serif; }
+.yc-tip em { color: var(--accent); font: italic 10px "Segoe UI", sans-serif; }
+
+.yc-about { display: grid; gap: 8px; align-content: start; max-height: max(460px, 64vh); overflow-y: auto; padding: 18px;
+  border-left: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 94%, transparent); }
+@media (max-width: 1100px) { .yc-about { max-height: none; border-left: 0; border-top: 1px solid var(--border); } }
+.yc-about h1 { margin: 0; color: var(--text); font: italic 600 29px/1.12 "Palatino Linotype", Georgia, serif; text-wrap: balance; }
+.yc-about p { margin: 0; color: var(--muted); font: 13px/1.5 "Palatino Linotype", Georgia, serif; }
+.yc-about .yc-epithet { color: var(--accent); font: 700 10px Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; }
+.yc-about .yc-legend { color: var(--text); font-style: italic; font-size: 14px; }
+.yc-about .yc-lore { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--yellow) 55%, var(--border)); }
+.yc-about .yc-lore:empty { display: none; }
+.yc-about .yc-meta { color: var(--dim); font: 10px/1.5 Consolas, monospace; letter-spacing: .06em; }
+.yc-figures, .yc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.yc-figures > span, .yc-chips > span { display: grid; gap: 1px; min-width: 56px; padding: 5px 8px; border: 1px solid var(--border-soft); background: var(--bg); }
+.yc-figures b, .yc-chips b { color: var(--text); font: 600 13px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.yc-figures small, .yc-chips small { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; }
+.yc-growing { color: var(--yellow) !important; font: italic 12px "Segoe UI", sans-serif !important; }
+.yc-stars { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.yc-stars button { display: grid; grid-template-columns: 16px 10px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; width: 100%; min-height: 28px;
+  padding: 3px 6px; border: 1px solid transparent; background: none; color: inherit; font: 12px "Segoe UI", sans-serif; text-align: left; cursor: pointer; }
+.yc-stars button:hover { border-color: var(--border-soft); background: var(--bg); }
+.yc-stars button.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+.yc-stars em { color: var(--accent); font: italic 14px "Palatino Linotype", Georgia, serif; text-align: center; }
+.yc-stars i { width: 8px; height: 8px; border-radius: 50%; background: var(--star); box-shadow: 0 0 6px var(--star); }
+.yc-stars b { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.yc-stars span { color: var(--muted); font: 10px Consolas, monospace; }
+.yc-marks { display: flex; gap: 3px; }
+.yc-marks i { width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; font: normal 10px "Segoe UI Symbol", sans-serif; }
+
+/* The night behind a star. */
+.yc-night { display: grid; gap: 8px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: var(--bg); }
+.yc-night p { font-size: 12.5px; }
+.yc-night article { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--border-soft); }
+.yc-night article header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.yc-night article header b { color: var(--text); font: 600 13px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
+.yc-night article header span { color: var(--muted); font: 11px "Segoe UI", sans-serif; }
+.yc-night ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--yellow); font: 12px "Segoe UI", sans-serif; }
+.yc-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.yc-cards img { width: 84px; aspect-ratio: 5 / 4; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); }
+.yc-tonight { display: grid; gap: 2px; margin-top: 2px; padding: 9px 10px; border: 1px dashed color-mix(in srgb, var(--yellow) 45%, var(--border)); }
+.yc-tonight small { color: var(--yellow); }
+.yc-tonight b { color: var(--text); font: 600 14px "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; }
+.yc-tonight span { color: var(--muted); font: 11px/1.4 "Segoe UI", sans-serif; }
+.yc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.yc-actions button { min-height: 32px; padding: 0 16px; font: 700 10px Consolas, monospace; letter-spacing: .12em; }
+.yc-note { color: var(--muted); font: italic 11.5px "Segoe UI", sans-serif; }
+
+/* The gallery, by year, newest first. */
+.yc-gallery, .yc-saved { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 92%, transparent); }
+#gallery { display: grid; gap: 16px; }
+#gallery section { display: grid; gap: 8px; }
+#gallery h3 { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); font: italic 600 16px "Palatino Linotype", Georgia, serif; }
+#gallery h3::after { content: ""; flex: 1; order: 1; height: 1px; background: var(--border-soft); }
+#gallery h3 span { order: 2; color: var(--dim); font: 10px Consolas, monospace; }
+.yc-gallery ol, .yc-saved ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.yc-gallery li > button, .yc-saved li > button { display: grid; gap: 4px; width: 100%; padding: 6px; border: 1px solid var(--border); background: var(--bg);
+  color: inherit; text-align: left; cursor: pointer; }
+.yc-gallery li > button.active, .yc-gallery li > button:hover, .yc-saved li > button:hover { border-color: var(--accent); }
+.yc-gallery canvas, .yc-saved img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.yc-gallery b, .yc-saved b { overflow: hidden; color: var(--text); font: italic 600 13.5px "Palatino Linotype", Georgia, serif; text-overflow: ellipsis; white-space: nowrap; }
+.yc-gallery small, .yc-saved small { overflow: hidden; color: var(--muted); font: 9.5px Consolas, monospace; letter-spacing: .06em; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A saved picture, full size. */
+.yc-viewer { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; align-content: center; gap: 12px; padding: 24px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent); }
+.yc-viewer figure { display: grid; gap: 8px; margin: 0; max-width: min(94vw, 1600px); }
+.yc-viewer img { display: block; max-width: 100%; max-height: 80vh; margin: 0 auto; object-fit: contain; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+.yc-viewer figcaption { color: var(--text); font: italic 600 16px "Palatino Linotype", Georgia, serif; text-align: center; }
+.yc-viewer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.yc-viewer-actions button { min-height: 30px; padding: 0 14px; font: 700 10px Consolas, monospace; letter-spacing: .12em; }

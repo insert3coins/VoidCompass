@@ -28,6 +28,7 @@ from voidcompass.services import spansh
 from voidcompass.trading import market as trade_market
 from voidcompass.trading.commodities import symbol
 from voidcompass.overlays.heartbeat_hud import HEARTBEAT_TEXT_SIZES, frame_rate_setting, heartbeat_text_size, thought_side_setting
+from voidcompass.features.registry import EMPTY as NO_FEATURES
 from voidcompass.voice import voice_assets
 from voidcompass.voice.watcher_voice import LEVELS, SPEEDS, WatcherSpeaker
 
@@ -40,7 +41,7 @@ WATCHER_SELECTS = (
 WATCHER_SWITCHES = ("heartbeat_thought_backdrop", "heartbeat_thought_heading")
 TEST_LINE = "This is my voice, Commander. I can hear you. Well. I can hear the ship."
 # The lookups that need what you asked: the world you name, the material you name.
-ASKS_THE_QUESTION = {"life", "planet", "materials", "codex", "world", "record", "cargo", "market", "engineers"}
+ASKS_THE_QUESTION = {"life", "planet", "materials", "codex", "world", "record", "cargo", "market", "engineers", "ships"}
 # The nearest station with a service: this many results asked of Spansh, the
 # carriers among them dropped unless you asked for one.
 STATION_SEARCH_SIZE = 8
@@ -74,6 +75,8 @@ STORY_PLACE_COPY = re.compile(r"\bcopy (?:the (?:destination|place|location|stat
                               r"where (?:you want to go|you'd like to go|we're going|we are going|to go))\b", re.I)
 
 class DashboardWatcherVoiceMixin:
+    features = NO_FEATURES
+
     # -- the speaker ---------------------------------------------------------
     def _watcher_speaker(self):
         speaker = getattr(self, "_watcher_voice", None)
@@ -86,15 +89,36 @@ class DashboardWatcherVoiceMixin:
         return not companions.voiceless(self.config) and bool(companions.settings(self.config).get("watcher_voice_enabled")) and self._companion_voice_installed()
 
     def _crewmate_voice_on(self, selected):
+        from voidcompass.overlays import guest_crew
+        if guest_crew.is_guest(selected):
+            # 5.8.7: a guest speaks aloud with its own model, on Piper (ours, from any voice download).
+            return guest_crew.voice_model(selected) is not None and voice_assets.engine_exe().is_file()
         if selected not in companions.IDENTITIES or companions.voiceless(selected):
             return False
         installed = voice_assets.installed(model=selected) if selected != "watcher" else voice_assets.installed()
         return bool(companions.settings(self.config, selected).get("watcher_voice_enabled")) and installed
 
+    def api_narration_voice(self, who=""):
+        """5.8.7: what a plugin's film narration is made with: (the speaker, the crewmate) when that crewmate's own
+        voice is downloaded, else (None, the crewmate). Whoever you name, or the companion on watch."""
+        from voidcompass.overlays import guest_crew
+        who = who if who in companions.IDENTITIES or guest_crew.is_guest(who) else companions.identity(self.config)
+        if guest_crew.is_guest(who):
+            ready = guest_crew.voice_model(who) is not None and voice_assets.engine_exe().is_file()
+        elif companions.voiceless(who):
+            ready = False
+        else:
+            ready = voice_assets.installed(model=who) if who != "watcher" else voice_assets.installed()
+        return (self._watcher_speaker() if ready else None), who
+
     def _companion_voice_installed(self):
         selected = companions.identity(self.config)
         if companions.voiceless(selected):
             return False
+        from voidcompass.overlays import guest_crew
+        if guest_crew.is_guest(selected):
+            # 5.8.7: a plugin's companion speaks with the voice its plugin brought (Settings › Plugins).
+            return guest_crew.voice_model(selected) is not None and voice_assets.engine_exe().is_file()
         return voice_assets.installed(model=selected) if selected != "watcher" else voice_assets.installed()
 
     def _companion_switch(self, selected, by_rota=False):
@@ -174,13 +198,44 @@ class DashboardWatcherVoiceMixin:
             return target
         return None
 
+    def _plugin_places_changed(self):
+        """5.8.7: a plugin's notes on places changed: Jump Info, the Survey overlay and the deck show them again."""
+        atlas = getattr(self, "atlas", None)
+        for redraw in (getattr(self, "_update_jump_info", None), getattr(self, "_refresh_survey_status_progress", None),
+                       getattr(self, "_update_galaxy_minimap_safely", None), getattr(atlas, "refresh", None)):
+            if callable(redraw):
+                try:
+                    redraw()
+                except Exception:
+                    logging.debug("A redraw for plugin notes failed", exc_info=True)
+        self._schedule_html_dashboard_publish(immediate=True)
+
+    def _companion_refresh(self):
+        """5.8.7: the crew changed (a plugin's companion came aboard or left): whoever the settings choose
+        takes the watch if they're aboard (a plugin turned off hands it back to the Watcher, and on again,
+        to its companion)."""
+        hud = getattr(self, "heartbeat_hud", None)
+        if hud is None:
+            return False
+        before = getattr(hud.mind, "identity", "watcher")
+        hud._check_profile()
+        if getattr(hud.mind, "identity", "watcher") != before:
+            speaker = getattr(self, "_watcher_voice", None)
+            if speaker is not None:
+                speaker.close()
+                self._watcher_voice = None
+            self._watcher_voice_attach(hud)
+        hud._redraw()
+        self._schedule_html_dashboard_publish(immediate=True)
+        return True
+
     def _companion_switch_inner(self, selected):
         if selected not in companions.IDENTITIES:
             return False
         if selected == companions.identity(self.config):
             return True
         # 5.8.6.1: Nova isn't aboard until her Prologue's download.
-        if callable(getattr(self, "_prologue_locked", None)) and self._prologue_locked(selected):
+        if self.features.any("companion.locked", selected):
             return False
         download = getattr(self, "_watcher_voice_download", None)
         if download is not None and download.running():
@@ -346,7 +401,8 @@ class DashboardWatcherVoiceMixin:
 
     def _watcher_live_levels(self):
         """The orb's live feed: the Music player's levels and its own voice."""
-        levels = dict(self.music_levels() or {})
+        music = self.features.get("music")
+        levels = dict((music.levels() if music is not None else None) or {})
         speaker = getattr(self, "_watcher_voice", None)
         levels["speech"] = speaker.live() if speaker is not None else None
         # 5.7.1: listening to you, or working out what you said.
@@ -402,6 +458,13 @@ class DashboardWatcherVoiceMixin:
             words = _asked_words(question)
             if any(len(part) > 3 and f" {part} " in words for name in known for part in str(name).casefold().split()):
                 topics.append("engineers")
+        # 5.8.7: "How old is the Dawn Treader?": one of your ships, by name.
+        if "ships" not in topics:
+            words = _asked_words(question)
+            if any(f" {name} " in words for name in self.features.of("ships").ship_names() or ()):
+                topics.append("ships")
+                if "ship" in topics and not watcher_copilot._SHIP_ITSELF.search(str(question or "")):
+                    topics.remove("ship")
         for topic in topics:
             try:
                 lookup = getattr(self, f"_watcher_lookup_{topic}")
@@ -430,12 +493,15 @@ class DashboardWatcherVoiceMixin:
         ship = getattr(self, "cmdr_ship", None) or {}
         tons = int(getattr(self, "current_cargo_tons", 0) or 0)
         return watcher_copilot.ship_lines(
-            ship_name(ship.get("ship"), ship.get("ship_localised")), str(ship.get("ship_name") or ""), self._expedition_jump_range(),
+            ship_name(ship.get("ship"), ship.get("ship_localised")), str(ship.get("ship_name") or ""), self.features.of("expeditions")._expedition_jump_range(),
             self._current_fuel_percent(), tons, self._active_cargo_capacity(),
             self._format_hud_credits(self._latest_hud_balance()) if self._latest_hud_balance() is not None else "",
             getattr(self, "current_hull_percent", None),
             ((getattr(self, "companion_state", None) or {}).get("loadout") or {}).get("Rebuy") or ship.get("rebuy"),
             getattr(self, "current_legal_state", "") or "")
+
+    def _watcher_lookup_ships(self, question=""):
+        return self.features.of("ships").talk_lines(question) or []
 
     def _watcher_lookup_cargo(self, question=""):
         hold = str(getattr(self, "current_cargo_vessel", "Ship") or "Ship")
@@ -457,7 +523,7 @@ class DashboardWatcherVoiceMixin:
             return {}
         if not isinstance(market, dict):
             return {}
-        names = getattr(self, "trading_names", None)
+        names = getattr(self.features.get("trading"), "names", None)
         items = []
         for item in market.get("Items") or ():
             if not isinstance(item, dict) or not item.get("Name"):
@@ -477,7 +543,7 @@ class DashboardWatcherVoiceMixin:
         from the last market's list and every name the Trading page knows."""
         words = _asked_words(question)
         known = {row["name"]: row["symbol"] for row in items or ()}
-        names = getattr(self, "trading_names", None)
+        names = getattr(self.features.get("trading"), "names", None)
         if names is not None:
             for name in names.all_names():
                 known.setdefault(name, symbol(name))
@@ -498,10 +564,10 @@ class DashboardWatcherVoiceMixin:
         market = self._watcher_market_file()
         items = market.get("items") or []
         asked = self._watcher_commodities_named(question, items)
-        ranges = getattr(self, "_trading_price_ranges", None)
+        ranges = getattr(self.features.get("trading"), "price_ranges", None)
         fetching = False
-        if asked and ranges is None and self._trading_online():
-            self._trading_warm_up()
+        if asked and ranges is None and self.features.get("trading").online():
+            self.features.get("trading").warm_up()
             fetching = True
         best = {name: ((ranges or {}).get(name) or {}) for _key, name in asked}
         best = {name: (row.get("buy_min"), row.get("sell_max")) for name, row in best.items() if row}
@@ -513,7 +579,7 @@ class DashboardWatcherVoiceMixin:
         """The hold priced (5.7.2): Market.json gives the docked station's own
         prices and the galactic average for what it lists; the trade store,
         what you paid; Spansh's best prices, only if already fetched."""
-        held = self._trading_cargo()
+        held = self.features.get("trading").cargo()
         market = self._watcher_market_file()
         items = market.get("items") or []
         averages = {row["symbol"]: row["mean"] for row in items if row["mean"]}
@@ -521,7 +587,7 @@ class DashboardWatcherVoiceMixin:
         if market.get("docked"):
             station = market.get("station") or ""
             here = {row["symbol"]: row["sell"] for row in items if row["sell"] > 0}
-        ranges = getattr(self, "_trading_price_ranges", None) or {}
+        ranges = getattr(self.features.get("trading"), "price_ranges", None) or {}
         best = {row["symbol"]: (ranges.get(row["name"]) or {}).get("sell_max") for row in held
                 if (ranges.get(row["name"]) or {}).get("sell_max")}
         paid = {row["symbol"]: price for row in held if (price := self._watcher_paid(row["symbol"], row["count"]))}
@@ -530,7 +596,7 @@ class DashboardWatcherVoiceMixin:
     def _watcher_paid(self, commodity, count):
         """What you paid a tonne for what you hold: your buys since you last
         sold it (mined or salvaged cargo cost nothing, and gets no price)."""
-        store = getattr(self, "trading_store", None)
+        store = getattr(self.features.get("trading"), "store", None)
         if store is None or count <= 0:
             return None
         try:
@@ -559,7 +625,7 @@ class DashboardWatcherVoiceMixin:
             getattr(self, "current_station_landing_pads", None), getattr(self, "current_station_dist_ls", None))
 
     def _watcher_lookup_factions(self):
-        store = getattr(self, "bgs_store", None)
+        store = getattr(self.features.get("bgs"), "store", None)
         address = getattr(self, "current_system_address", None)
         snap = store.latest_snapshot(address) if store is not None and address is not None else None
         return watcher_copilot.faction_lines(snap, str(getattr(self, "current_sys", "") or ""), now=time.time())
@@ -592,7 +658,8 @@ class DashboardWatcherVoiceMixin:
         for row in sites:
             if row not in here:
                 counts[str(row.get("body") or "")] = counts.get(str(row.get("body") or ""), 0) + 1
-        rigs = self.rig_store().rigs(system, body) if body else {}
+        mining = self.features.get("mining")
+        rigs = mining.rig_store().rigs(system, body) if body and mining is not None else {}
         return watcher_copilot.planet_lines(
             body, details.get("materials") or (), rhino_forecast(details) if details else (),
             details.get("ground_label") if details.get("ground") else "", here, details.get("mining_locations") or 0,
@@ -664,12 +731,13 @@ class DashboardWatcherVoiceMixin:
         return watcher_copilot.community_goal_lines(list(goals.values()) if isinstance(goals, dict) else list(goals), time.time())
 
     def _watcher_lookup_colony(self):
-        colony = getattr(self, "colony", None)
+        feature = self.features.get("colonisation")
+        colony = getattr(feature, "colony", None)
         if colony is None:
             return []
         from voidcompass.colonisation import catalogue
         projects = colony.visible_projects()
-        needs = colony.needs(projects, self._colony_cmdr())["commodities"]
+        needs = colony.needs(projects, feature.cmdr())["commodities"]
         return watcher_copilot.colony_lines(
             [(str(row.get("buildName") or "a project"), str(row.get("systemName") or "")) for row in projects],
             {catalogue.commodity_name(name): count for name, count in needs.items()})
@@ -685,8 +753,9 @@ class DashboardWatcherVoiceMixin:
         return watcher_copilot.galnet_lines(row.get("title") for row in self._html_dashboard_galnet().get("articles") or [])
 
     def _watcher_lookup_music(self):
-        status = getattr(self, "_music_status", None) or {}
-        track = self.music_library().track(status.get("track_id")) if status.get("track_id") else None
+        music = self.features.get("music")
+        status = (music.status if music is not None else None) or {}
+        track = music.library().track(status.get("track_id")) if status.get("track_id") else None
         return watcher_copilot.music_lines(status, str((track or {}).get("title") or ""),
                                            str((track or {}).get("artist") or ""))
 
@@ -776,7 +845,7 @@ class DashboardWatcherVoiceMixin:
         if station:
             return self._watcher_station_search(original_text, station, rng)
         # 5.7.7: Crew Orders, asked about by name ("any orders?", "accept the order").
-        orders = self._orders_talk(text) if hasattr(self, "_orders_talk") else None
+        orders = self.features.of("orders")._orders_talk(text) if callable(getattr(self.features.get("orders"), "_orders_talk", None)) else None
         if orders:
             return orders
         target = watcher_copilot.distance_request(text)
@@ -791,19 +860,21 @@ class DashboardWatcherVoiceMixin:
         if wanted is None:
             return None
         outcome, fields = wanted, {}
-        status = getattr(self, "_music_status", None) or {}
+        music = self.features.get("music")
+        status = (music.status if music is not None else None) or {}
         playing = bool(status.get("playing"))
+        remote = music.remote if music is not None else (lambda operation: False)
         # Play and pause, never a toggle (5.7.3): the app's idea of what's
         # playing can lag the deck's, and "play" then paused it, or "stop" was
         # met with "nothing is playing".
         if wanted == "music_pause":
-            outcome = wanted if self.music_remote("pause") else "unavailable"
+            outcome = wanted if remote("pause") else "unavailable"
         elif wanted == "music_play":
-            sent = self.music_remote("play")
+            sent = remote("play")
             outcome = ("unavailable" if not sent else "music_blocked" if status.get("blocked")
                        else "music_already" if playing else wanted)
         elif wanted in {"music_next", "music_previous"}:
-            outcome = wanted if self.music_remote(wanted.split("_")[1]) else "unavailable"
+            outcome = wanted if remote(wanted.split("_")[1]) else "unavailable"
         elif wanted in {"overlays_hide", "overlays_show"}:
             hidden = bool(getattr(self, "_overlay_hotkey_global_hidden", False))
             if hidden == (wanted == "overlays_hide"):
@@ -870,7 +941,7 @@ class DashboardWatcherVoiceMixin:
         named = self._watcher_commodities_named(text, self._watcher_market_file().get("items") or ())
         if named or not re.search(r"\b(cargo|hold|it all|everything)\b", str(text or ""), re.I):
             return named
-        held = self._trading_cargo() if getattr(self, "trading_names", None) is not None else []
+        held = self.features.get("trading").cargo() if getattr(self.features.get("trading"), "names", None) is not None else []
         return [(held[0]["symbol"], held[0]["name"])] if held else []
 
     def _watcher_uplink(self, text, request, rng=None):
@@ -879,19 +950,19 @@ class DashboardWatcherVoiceMixin:
         returns two distinct buyers within your Sell cargo radius."""
         if not request.get("kind"):
             return watcher_copilot.reply("uplink_what", rng)
-        if not self._trading_online():
+        if not self.features.get("trading").online():
             return watcher_copilot.reply("uplink_off", rng)
         kind, commodity = request["kind"], request["commodity"]
         system = str(getattr(self, "current_sys", "") or "")
-        options = self._trading_cargo_options()
-        held = {row["symbol"]: row["count"] for row in self._trading_cargo()} if kind == "sell" else {}
+        options = self.features.get("trading").cargo_options()
+        held = {row["symbol"]: row["count"] for row in self.features.get("trading").cargo()} if kind == "sell" else {}
         amount = max(1, int(held.get(symbol(commodity)) or 1))
         generation = getattr(self, "_companion_generation", 0)
         requested_mind = getattr(getattr(self, "heartbeat_hud", None), "mind", None)
 
         def work():
-            self._trading_spansh_names()
-            name = self.trading_names.spansh_name(commodity)
+            self.features.get("trading").spansh_names()
+            name = self.features.get("trading").names.spansh_name(commodity)
             choice = {"large_pad": options["large"], "carriers": options["carriers"], "planetary": options["planetary"]}
             if kind == "sell":
                 fresh = trade_market.parse_commodity(spansh.commodity_stations(
@@ -921,14 +992,14 @@ class DashboardWatcherVoiceMixin:
                 self._watcher_mind_watch()
 
         # A cached reply answers at once: after this question is in, not inside it.
-        self._trading_task("watcher-uplink", work, lambda result, error: self._ui_post(done, result, error),
+        self.features.get("trading").task("watcher-uplink", work, lambda result, error: self._ui_post(done, result, error),
                            cache_key=("watcher-uplink-fresh-two", kind, system, commodity, amount, tuple(sorted(options.items()))))
         return {"waiting": True, "say": watcher_copilot.reply("uplink_opening", rng, commodity=commodity, verb=kind)}
 
     def _watcher_station_search(self, text, station, rng=None):
         """5.7.6: "Where's the nearest material trader?" Spansh's station
         search from where you are, answered when it comes back."""
-        if not self._trading_online():
+        if not self.features.get("trading").online():
             return watcher_copilot.reply("uplink_off", rng)
         system = str(getattr(self, "current_sys", "") or "")
         coords = self._galaxy_minimap_position() if hasattr(self, "_galaxy_minimap_position") else None
@@ -952,7 +1023,7 @@ class DashboardWatcherVoiceMixin:
             if mind is not None and mind.uplink_answer(text, lines):
                 self._watcher_mind_watch()
 
-        self._trading_task("watcher-station", work, lambda result, error: self._ui_post(done, result, error),
+        self.features.get("trading").task("watcher-station", work, lambda result, error: self._ui_post(done, result, error),
                            cache_key=("watcher-station", system, station["service"], station["trader"], station["carriers"]))
         return {"waiting": True, "say": watcher_copilot.reply("station_opening", rng, label=station["label"])}
 
@@ -964,7 +1035,7 @@ class DashboardWatcherVoiceMixin:
             return watcher_copilot.reply("distance_nowhere", rng)
         here_name = str(getattr(self, "current_sys", "") or "")
         try:
-            reach = float(self._expedition_jump_range() or 0)
+            reach = float(self.features.of("expeditions")._expedition_jump_range() or 0)
         except Exception:
             reach = 0.0
         found = None
@@ -988,7 +1059,7 @@ class DashboardWatcherVoiceMixin:
         found = found or watcher_copilot.landmark(name)
         if found is not None:
             return watcher_copilot.plain_answer(watcher_copilot.distance_lines(found["name"], found["coords"], here_name, here, reach))
-        if not self._trading_online():
+        if not self.features.get("trading").online():
             return watcher_copilot.reply("distance_unknown", rng, name=name)
         generation = getattr(self, "_companion_generation", 0)
         requested_mind = getattr(getattr(self, "heartbeat_hud", None), "mind", None)
@@ -1006,7 +1077,7 @@ class DashboardWatcherVoiceMixin:
             if mind is not None and mind.uplink_answer(text, lines):
                 self._watcher_mind_watch()
 
-        self._trading_task("watcher-distance", lambda: spansh.system_position(name),
+        self.features.get("trading").task("watcher-distance", lambda: spansh.system_position(name),
                            lambda result, error: self._ui_post(done, result, error),
                            cache_key=("watcher-distance", name.casefold()))
         return {"waiting": True, "say": watcher_copilot.reply("distance_opening", rng, name=name)}
@@ -1044,8 +1115,7 @@ class DashboardWatcherVoiceMixin:
     def _watcher_voice_start_download(self):
         """Start the download, and keep the Watcher page's progress moving."""
         # 5.8.6.1: Nova's voice, fetched from her locked button, shares the engine.
-        prologue = getattr(self, "_prologue_download", None)
-        if prologue is not None and prologue.running():
+        if self.features.any("voice.downloading"):
             return False
         generation = getattr(self, "_companion_generation", 0)
         started = self._watcher_voice_downloader().start(lambda state: self._watcher_voice_downloaded(state) if generation == getattr(self, "_companion_generation", 0) else None)
@@ -1098,7 +1168,7 @@ class DashboardWatcherVoiceMixin:
             "crew_rota_deep_ly": str(crew_rota.deep_ly(self.config)),
             "rota_status": self._crew_rota_status() if self.config.get("crew_rota") else None,
             # 5.7.7: crew banter, on the same page.
-            **(self._banter_settings() if hasattr(self, "_banter_settings") else {}),
+            **(self.features.of("orders")._banter_settings() if callable(getattr(self.features.get("orders"), "_banter_settings", None)) else {}),
             "text_sizes": list(HEARTBEAT_TEXT_SIZES),
         }
 
@@ -1154,9 +1224,6 @@ class DashboardWatcherVoiceMixin:
         """The Watcher page's own controls. True when handled and done."""
         if operation == "companion_identity":
             return self._companion_switch(str(payload.get("value") or ""))
-        if operation == "prologue_voice":
-            # 5.8.6.1: Nova's locked button fetches her voice.
-            return hasattr(self, "_prologue_voice_download") and self._prologue_voice_download()
         if operation == "library_play":
             # 5.8.6: a question picked from Nova's library in her book.
             mind = getattr(getattr(self, "heartbeat_hud", None), "mind", None)
@@ -1232,7 +1299,7 @@ class DashboardWatcherVoiceMixin:
                 # 5.7.6: who takes each duty on the watch rota.
                 for key in duty_keys & set(values):
                     who = str(values[key] or "").casefold()
-                    if who not in crew_rota.CREW and who != crew_rota.KEEP:
+                    if not crew_rota.can_take(who) and who != crew_rota.KEEP:
                         return False
                     self.config[key] = who
                 self._crew_rota_state().candidate = None
@@ -1241,9 +1308,9 @@ class DashboardWatcherVoiceMixin:
                 if not values:
                     self._schedule_html_dashboard_publish(immediate=True)
                     return True
-            if hasattr(self, "_banter_save_settings") and any(str(key).startswith("crew_banter") for key in values):
+            if callable(getattr(self.features.get("orders"), "_banter_save_settings", None)) and any(str(key).startswith("crew_banter") for key in values):
                 # 5.7.7: crew banter, how often, how many and when.
-                rest = self._banter_save_settings(values)
+                rest = self.features.of("orders")._banter_save_settings(values)
                 if rest is None:
                     return False
                 self._persist_config()
@@ -1326,6 +1393,10 @@ class DashboardWatcherVoiceMixin:
         if operation == "talk":
             hud = getattr(self, "heartbeat_hud", None)
             mind = getattr(hud, "mind", None)
+            # 5.8.7: "Sable, ...": a guest from a plugin answers its own name.
+            features = getattr(self, "features", None)
+            if features is not None and features.of("plugins").guest_talk(payload.get("text"), False):
+                return True
             if mind is None or not mind.talk(payload.get("text")):
                 return False
             self._watcher_mind_watch()
