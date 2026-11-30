@@ -43,7 +43,7 @@ The command deck has a tab for each part of the game:
   - Look up any system by name, and see the work you've done for each faction, per tick, with a report ready to paste into Discord.
 - **Trading**: every trade you've made, with your profit per day, per hour and per route, plus trade routes, loop routes, where to sell what's in your hold, where to buy or sell any commodity, and station markets from [Spansh](https://spansh.co.uk).
 - **Powerplay**: your pledge, rank, merits and the current cycle, system by system.
-- **Void Wrapped**: your year in Elite as a film across the Galactic Atlas, chapter by chapter at the real places of your year, told aloud by your crew, with music composed from the year or your own, and the Watcher's verdict; then an atlas of the year a day at a time. Save it as a film, or its poster. A plugin since 5.8.7: a new install has it in its plugins folder, off, with Your Constellation, Real Sky, Music of the Spheres and the Flight Notebook (Settings › Plugins turns each on).
+- **Void Wrapped**: your year in Elite as a film across the Galactic Atlas, chapter by chapter at the real places of your year, told aloud by your crew, with music composed from the year or your own, and the Watcher's verdict; then an atlas of the year a day at a time. Save it as a film, or its poster. A plugin since 5.8.7: a new install has it in its plugins folder, off, with Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the Pilot's Handbook (Settings › Plugins turns each on).
 - **Keepsakes**: postcards from your screenshots, time capsules (notes you leave in a system, handed back when you return) and On this day.
 - **Music**: a player for your own music files, with an overlay you can show in game.
 - **Games**: thirteen arcade cabinets in Elite's world to play in the deck, from Docking Computer to Trumble Trouble.
@@ -70,6 +70,15 @@ The boot screen centres the Watcher's eye beneath the Void Compass title, with r
 **Overlay Studio** lays them out on your actual monitors. It also has their opacity, a frame-rate cap and per-overlay options. Overlays can hide themselves while the galaxy or system map is open, or in the game's menus, and come and go together. The switches along the top of the deck turn any of them on or off quickly. OBS can capture each overlay as its own window.
 
 The shared host pushes changed models to visible and hidden overlay pages. Each model travels with its revision; ordinary readings can catch up to the latest state while notification and companion event changes retain their order. Height and shape reports identify the page generation and layout they measured, protecting newer layouts from delayed replies and preserving text and monitor scaling.
+
+## Plugins
+
+Plugins add to Void Compass: their own pages, overlays, settings and lines for your crew, made by other commanders or by you, in JavaScript. Each runs sandboxed and does only what it asks for; **Settings › Plugins** shows what that is before you turn one on, and what it did afterwards.
+
+- **Six come with a new install**, in the `plugins` folder beside Void Compass, switched off: Void Wrapped, Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the **Pilot's Handbook** (the Elite Dangerous Field Manual's 372 guides, opening at what you're doing in the game).
+- **More examples** are in the `plugin_examples` folder beside Void Compass: copy one's folder into `plugins` to try it.
+- **Making one**: [PLUGINS.md](plugins.md) is the guide, from a first page to a companion of your own.
+- **Finding and sharing them**: plugins are shared on GitHub with the topic [`voidcompass-plugin`](https://github.com/topics/voidcompass-plugin). **INSTALL FROM ZIP** in Settings › Plugins installs one from its zip. Read what a plugin asks for before you turn it on.
 
 ## Commanders and your data
 

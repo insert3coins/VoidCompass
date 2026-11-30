@@ -67,7 +67,7 @@ PROVIDER_CALLS = (
     "api_return_later_action", "api_neutron_route", "api_import_neutron_route",
     "api_recorder_sessions", "api_recorder_tape",
     "api_surface_pads", "api_rhino_site_report", "api_stream", "api_stream_credits", "api_stream_mute", "api_rigs", "api_rig_mark", "api_rigs_clear", "api_rhino", "api_rhino_action", "api_mining_record",
-    "api_orders", "api_orders_ask", "api_orders_answer", "api_orders_abandon", "api_ships",
+    "api_orders", "api_orders_ask", "api_orders_answer", "api_orders_abandon", "api_ships", "api_plugins",
     # 5.8.7: reads over a time window, a page at a time (Void Wrapped, a plugin, tells a year from them).
     "api_exploration_scans", "api_music_diary", "api_trading_trades", "api_bgs_work", "api_codex_log", "api_crew_diary",
     "api_orders_history", "api_expedition_one",
@@ -349,6 +349,7 @@ class LocalApi:
             ("GET", r"/events", self._events, False),
             ("GET", r"/events/stream", self._stream, False),
             ("GET", r"/dashboard", lambda req: self._call("api_dashboard"), False),
+            ("GET", r"/plugins", lambda req: self._call("api_plugins"), False),
             ("GET", r"/plugins/places", lambda req: self._call("api_plugin_places", str(req.query.get("system") or "")[:80]), False),
             ("GET", r"/dashboard/pages", lambda req: self._call("api_pages"), False),
             ("GET", r"/dashboard/pages/([a-z0-9-]{1,40})", lambda req, page: self._call("api_page", page), False),

@@ -550,6 +550,8 @@ Each plugin's card in Settings › Plugins shows how it's doing, and what it did
 
 Zip its folder (the zip may hold the folder, or just what's in it). Whoever gets it presses **INSTALL FROM ZIP** in Settings › Plugins and picks it, or unzips the folder into their `plugins` folder and presses **LOOK AGAIN**; then reads what it asks for and turns it on. A zip of a plugin they have already asks before it replaces it, and the one it replaced is kept in `plugins/.previous`. Nothing in a zip runs as it's installed, and updating Void Compass never touches the plugins folder.
 
+**Where others find it.** Put it on GitHub with the topic **`voidcompass-plugin`** (a repository's **About** box, the gear beside it), and attach its zip to a release: commanders browse [github.com/topics/voidcompass-plugin](https://github.com/topics/voidcompass-plugin) and install it with **INSTALL FROM ZIP**. Say in its README what it does and what it asks for.
+
 **Updates.** With `update` in its `plugin.json`, **CHECK FOR UPDATES** looks there for a newer version; the card offers it, and **UPDATE TO** downloads it, checks it against its SHA-256 and installs it. A new version that asks for more stays off until it's looked at again. The address answers with:
 
 ```json
@@ -558,7 +560,7 @@ Zip its folder (the zip may hold the folder, or just what's in it). Whoever gets
 
 ## Examples
 
-They're in the `plugin_examples` folder beside Void Compass (and [on GitHub](https://github.com/insert3coins/VoidCompass/tree/master/plugin_examples)). To use one, copy its folder into your `plugins` folder, press **LOOK AGAIN** in Settings › Plugins and turn it on. Then read it, and change it. On a new install's first run, Void Wrapped, Your Constellation, Real Sky, Music of the Spheres and the Flight Notebook are copied in for you (off); a folder already there is never written over.
+They're in the `plugin_examples` folder beside Void Compass (and [on GitHub](https://github.com/insert3coins/VoidCompass/tree/master/plugin_examples)). To use one, copy its folder into your `plugins` folder, press **LOOK AGAIN** in Settings › Plugins and turn it on. Then read it, and change it. On a new install's first run, Void Wrapped, Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the Pilot's Handbook are copied in for you (off); a folder already there is never written over.
 
 | | Shows how to |
 |---|---|

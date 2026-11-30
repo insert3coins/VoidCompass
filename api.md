@@ -1514,6 +1514,7 @@ Everything the command deck shows is yours to read: one page at a time, or the w
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/api/v1/dashboard` | The whole deck's state, exactly as the deck draws it (large) |
+| GET | `/api/v1/plugins` | The plugins installed: each one's `id`, `name`, `version`, `author`, `description`, `homepage`, whether it's `on`, its `state` (`running`, `starting`, `stuck` or `off`), its `pages`, `overlays`, `companion` and `permissions`; and the `folder` they're in. Never a plugin's settings or secrets |
 | GET | `/api/v1/plugins/places` | What plugins noted about systems and bodies (`system` for one system and its bodies): `system`, `body`, `text`, `label`, `by` (the plugin's name) |
 | GET | `/api/v1/dashboard/pages` | The pages: `data` (readable with the call below) and `open` (any page you can open) |
 | GET | `/api/v1/dashboard/pages/{page}` | One page's data, for example `explore`, `trading`, `bgs`, `powerplay` |

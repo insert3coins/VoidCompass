@@ -1,7 +1,7 @@
 # VoidCompass // UPDATE LOG
 
 ## v5.8.7 // Shipshape
-**Release Date:** TBA 3312 *(Galactic Standard Time)*
+**Release Date:** 01 DEC 3312 *(Galactic Standard Time)*
 
 *Axiom reporting. Every ship you've flown has a record now. I kept the figures; the stories wrote themselves.*
 

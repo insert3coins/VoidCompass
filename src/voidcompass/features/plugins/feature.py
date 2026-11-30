@@ -1703,6 +1703,23 @@ class PluginsFeature(Feature):
                          "face": info.get("face_url", "")})
         return {"rev": self.rev, "port": port, "plugins": rows, "companions": crew}
 
+    def api_plugins(self):
+        """GET /api/v1/plugins (5.8.7): the plugins installed and which are on, for stream tools and other apps.
+        Only what Settings › Plugins shows anyone: never a plugin's token, secrets, settings or log."""
+        enabled = set(self.enabled_ids())
+        rows = []
+        for plugin_id, manifest in sorted(self.found.items()):
+            rows.append({"id": plugin_id, "name": getattr(manifest, "name", "") or plugin_id, "version": getattr(manifest, "version", ""),
+                         "author": getattr(manifest, "author", ""), "description": getattr(manifest, "description", ""),
+                         "homepage": getattr(manifest, "homepage", ""), "on": plugin_id in enabled,
+                         "ok": bool(getattr(manifest, "ok", False)),
+                         "state": self.health(plugin_id)["state"] if plugin_id in enabled else "off",
+                         "pages": [row["title"] for row in getattr(manifest, "pages", ())],
+                         "overlays": [row["id"] for row in getattr(manifest, "overlays", ())],
+                         "companion": (manifest.companion or {}).get("name") if getattr(manifest, "companion", None) else None,
+                         "permissions": list(getattr(manifest, "permissions", ()))})
+        return {"folder": plugins_dir(), "count": len(rows), "on": sum(1 for row in rows if row["on"]), "plugins": rows}
+
     def data(self, name, query):
         """/api/data/plugins: Settings › Plugins."""
         if name != "plugins":
