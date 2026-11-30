@@ -240,7 +240,9 @@
 .mt-yard-row.on td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .mt-yard-row.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .mt-yard-row.on b { color: var(--accent); }
-.mt-card { position: sticky; top: 8px; display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--border-soft); background: var(--panel); }
+/* The shipyard's hull card stays in view beside the list (5.8.5). Only that one: every Materials card stuck as you
+   scrolled and they piled up over each other (5.8.7). */
+.mt-yard .mt-card { position: sticky; top: 8px; display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--border-soft); background: var(--panel); }
 .mt-card-art { display: grid; place-items: center; aspect-ratio: 3 / 2; border: 1px solid var(--border-soft);
   background: repeating-linear-gradient(135deg, var(--inset) 0 10px, color-mix(in srgb, var(--inset) 70%, var(--panel)) 10px 20px); }
 .mt-card h3 { color: var(--accent); font-size: 20px; letter-spacing: .06em; text-transform: uppercase; }
