@@ -428,8 +428,10 @@
 .mt-pinned .mt-tag { color: var(--accent); }
 
 /* The redesign: a main column with the inspector beside it. */
-.mt-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 14px; align-items: start; }
-@container (max-width: 1000px) { .mt-layout { grid-template-columns: minmax(0, 1fr); } .mt-layout .mt-inspector { order: -1; } .mt-layout:not(.inspecting) .mt-inspector { display: none; } }
+/* 5.8.7: the inspector is there only while something is picked; the page has the width otherwise. */
+.mt-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.mt-layout.inspecting { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
+@container (max-width: 1000px) { .mt-layout.inspecting { grid-template-columns: minmax(0, 1fr); } .mt-layout .mt-inspector { order: -1; } }
 .mt-main { display: grid; gap: 12px; min-width: 0; align-content: start; }
 .mt-inspector { position: sticky; top: 8px; display: grid; gap: 10px; align-content: start; min-width: 0; max-height: calc(100vh - 140px); overflow-y: auto;
   padding: 12px 14px; border: 1px solid var(--border-soft); border-top: 2px solid var(--accent); background: var(--panel); }
@@ -609,3 +611,81 @@
 .sbio-timeline li:is(.bought, .first_jump, .first_discovery)::before { background: var(--green); }
 .sbio-timeline li:is(.rebuy, .lost)::before { background: var(--red); }
 .sbio-timeline time { color: var(--dim); font: 10.5px Consolas, monospace; }
+
+/* 5.8.7 redo: one row of tabs, the side switch at its end. */
+.mt-group b { margin-left: 6px; padding: 0 5px; border: 1px solid var(--border-soft); color: var(--muted); font-weight: 400; font-size: 9px; letter-spacing: 0; }
+.mt-group.on b { border-color: color-mix(in srgb, var(--accent) 45%, var(--border-soft)); color: var(--accent); }
+.mt-groups .mt-group { padding: 10px 13px; letter-spacing: .12em; }
+.mt-groups .mt-code { flex-wrap: nowrap; }
+.mt-groups .mt-global input { width: min(300px, 24vw); }
+.mt-sides { flex-wrap: nowrap; }
+.mt-sides .mt-seg-btn { padding: 7px 14px; }
+
+/* NEXT RUN: the run in order, the goals beside it. */
+.mt-run { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; }
+.mt-layout.inspecting .mt-run { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 1150px) { .mt-run { grid-template-columns: minmax(0, 1fr); } }
+.mt-run-main, .mt-run-side { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.mt-run-side { padding: 12px 14px; border: 1px solid var(--border-soft); background: var(--panel); }
+.mt-run-side h4 { margin-top: 4px; }
+.mt-run-part { display: grid; gap: 8px; min-width: 0; }
+.mt-run-part > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mt-run-part > header h4 { margin: 0; }
+.mt-collect .mt-collect-head th { position: static; padding-top: 10px; background: var(--panel-alt); color: var(--accent); }
+.mt-collect td:first-child { white-space: nowrap; }
+.mt-collect .mt-lead { color: var(--muted); font-size: 11.5px; }
+.mt-row-act { white-space: nowrap; text-align: right; }
+.mt-row-act button + button { margin-left: 6px; }
+
+/* WHERE TO GET IT: a list to pick from, every way to get the one picked. */
+.mt-where { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (max-width: 800px) { .mt-where { grid-template-columns: minmax(0, 1fr); } }
+.mt-where-list { position: sticky; top: 8px; display: grid; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--border-soft); background: var(--panel); }
+.mt-where-list .mt-search input { width: 100%; }
+.mt-where-scroll { display: grid; gap: 1px; max-height: calc(100vh - 330px); min-height: 160px; padding-right: 8px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.mt-where-scroll h5 { margin: 8px 0 3px; color: var(--accent); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.mt-where-scroll h5:first-child { margin-top: 0; }
+.mt-where-item { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 8px; border-left: 2px solid transparent; cursor: pointer; }
+.mt-where-item b { min-width: 0; overflow: hidden; color: var(--text); font: 12.5px "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.mt-where-item small { flex: 0 0 auto; color: var(--dim); font: 10.5px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.mt-where-item:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.mt-where-item.short { border-left-color: var(--yellow); }
+.mt-where-item.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-left-color: var(--accent); }
+.mt-where-item.on b { color: var(--accent); }
+.mt-where-panel { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.mt-ways-head { display: flex; align-items: center; gap: 14px; }
+.mt-ways-head .mt-ring { width: 56px; height: 56px; }
+.mt-ways-head small { color: var(--accent); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.mt-ways-head h3 { margin: 2px 0 !important; font-size: 20px !important; }
+.mt-ways-head span { color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.mt-ways-head em { font-style: normal; font-weight: 600; }
+.mt-ways-head em.short { color: var(--yellow); } .mt-ways-head em.ok { color: var(--green); }
+.mt-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+.mt-ways .mt-card p { margin: 0; color: var(--text); font: 12.5px/1.5 "Segoe UI", sans-serif; }
+.mt-ways .mt-card p.mt-dim { color: var(--dim); font-size: 11px; }
+
+/* HOLD: a full material (anything more picked up is lost). */
+.mt-mat.full { border-color: color-mix(in srgb, var(--orange) 70%, var(--border-soft)); }
+.mt-mat.full span { color: var(--orange); }
+/* ENGINEERS: those on your route. */
+.mt-eng.routed { box-shadow: inset 2px 0 var(--accent); }
+
+/* 5.8.7 Ship Builder redo: the tabs first, a slim band for the ship on the bench (OUTFITTING only),
+   and a strip for what its engineering takes. */
+.sb-hero { grid-template-columns: minmax(150px, 230px) minmax(0, 1fr); grid-template-areas: "art id" "art read"; gap: 8px 20px; padding: 12px 16px; }
+.sb-hero-art { min-height: 0; height: 132px; max-height: none; aspect-ratio: auto; justify-self: stretch; }
+.sb-hero-illustration { inset: -4% -6%; }
+.sb-hero-id { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px 14px; }
+.sb-hero-id .sb-kicker { flex: 1 0 100%; }
+.sb-hull { font-size: clamp(22px, 2.3vw, 32px); }
+:is(#ship-builder-workspace) input.sb-name { flex: 1 1 200px; max-width: 320px; height: 30px; }
+.sb-hero .sb-readout { padding: 6px 10px; }
+.sb-hero .sb-readout b { font-size: 17px; }
+@container (max-width: 760px) { .sb-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "art" "id" "read"; } .sb-hero-art { height: 110px; } }
+.sb-modes-right button { min-height: 30px; }
+.sb-eng-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 14px; border: 1px solid var(--border-soft); border-left: 2px solid var(--green); background: var(--panel); font: 12.5px "Segoe UI", sans-serif; color: var(--muted); }
+.sb-eng-strip.short { border-left-color: var(--yellow); }
+.sb-eng-strip b { color: var(--text); font-weight: 600; }
+.sb-eng-label { color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
+.sb-eng-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.sb-analysis td .short { color: var(--yellow); }

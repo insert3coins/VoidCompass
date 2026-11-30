@@ -1,25 +1,28 @@
-// The Materials page (5.8.4): on-foot and ship engineering in one place.
-// Each side (ON FOOT, SHIP) has five tabs:
-//   PLAN     your goals (wishlist items, pins) and the next steps the deck works out
-//   HOLD     what you have: the locker, or your materials and cargo
-//   RECIPES  what can be made, by item or by engineer
-//   BUILD    loadout designs, or the ship builder
-//   SOURCES  where things come from: bartender and settlements, or HGEs and traders
-// OTHER keeps community goals and permits. Rows stay quiet: picking anything
-// opens it in the inspector on the right, where its actions are. One search
-// finds anything. The fixed tables come once from /api/data/materials-reference;
+// The Materials page (5.8.4, redone in 5.8.7): on-foot and ship engineering in one place.
+// One row of tabs and a switch for the side (ON FOOT or SHIP, remembered):
+//   NEXT RUN         what to do now: work that's ready, swaps, every short material with
+//                    where to get it, and the engineers to see; your goals beside it
+//   WHERE TO GET IT  pick a material for every way to get it; the raw sites, HGEs and
+//                    traders (ship), or the bartender and settlements (on foot)
+//   HOLD / LOCKER    what you have
+//   RECIPES          what can be made
+//   ENGINEERS        every engineer: those on your route first, then the nearest
+//   LOADOUTS         on-foot loadout designs (a ship's are the Ship Builder's)
+//   GOALS & PERMITS  community goals and permits
+// Picking anything opens it in the inspector, which slides in on the right only then.
+// One search finds anything. The fixed tables come once from /api/data/materials-reference;
 // each refresh brings only what you hold, your lists, designs and the plan.
 
-
-const SIDE_TABS = [["plan", "PLAN"], ["hold", "HOLD"], ["recipes", "RECIPES"], ["build", "BUILD"], ["sources", "SOURCES"]];
-const GROUPS = [
-  ["odyssey", "ON FOOT", SIDE_TABS],
-  // The ship builder is a page of its own (5.8.5).
-  ["horizons", "SHIP", SIDE_TABS.filter(([key]) => key !== "build")],
-  ["other", "OTHER", [["goals", "COMMUNITY GOALS"], ["permits", "PERMITS"]]],
-];
-// Tabs with the inspector beside them.
-const INSPECTED = new Set(["plan", "hold", "recipes", "sources"]);
+const TABS = {
+  odyssey: [["run", "NEXT RUN"], ["where", "WHERE TO GET IT"], ["hold", "LOCKER"], ["recipes", "RECIPES"], ["engineers", "ENGINEERS"],
+    ["loadouts", "LOADOUTS"], ["goals", "GOALS & PERMITS"]],
+  horizons: [["run", "NEXT RUN"], ["where", "WHERE TO GET IT"], ["hold", "HOLD"], ["recipes", "RECIPES"], ["engineers", "ENGINEERS"],
+    ["goals", "GOALS & PERMITS"]],
+};
+const SIDES = [["odyssey", "ON FOOT"], ["horizons", "SHIP"]];
+const SIDE_KEY = "voidcompass.materials.side";
+// Tabs the inspector opens beside.
+const INSPECTED = new Set(["run", "where", "hold", "recipes", "engineers"]);
 const KIND = {item: "Goods", component: "Assets", data: "Data", consumable: "Consumables"};
 const PROGRESS = {Known: "Known", Invited: "Invited", Acquainted: "Acquainted", Unlocked: "Unlocked", Barred: "Barred"};
 
@@ -34,9 +37,13 @@ let ref = null;
 let refState = "idle";
 let last = {};
 let lastUi = null;
-let group = "odyssey";
-const sub = {odyssey: "plan", horizons: "plan", other: "goals"};
-const recipesBy = {odyssey: "items", horizons: "items"};
+// The side shown (odyssey or horizons): "" until the first data, then the one you last picked.
+let group = savedSide();
+const sub = {odyssey: "run", horizons: "run"};
+const whereShow = {odyssey: "item", horizons: "material"};
+const wherePick = {odyssey: "", horizons: ""};
+let goalsShow = "goals";
+let showCovered = false;
 let inspect = null;
 let globalQuery = "";
 const query = {};
@@ -57,10 +64,6 @@ let brokerPick = "";     // RECIPES › TECH BROKER: "broker|what it unlocks"
 let synthPick = "";      // RECIPES › SYNTHESIS: the synthesis picked
 let addGrade = {from: 0, to: 5};
 let codeOpen = false;
-// PLAN shows one view at a time; the shopping list can be cut down and grouped.
-const planTab = {odyssey: "steps", horizons: "steps"};
-let shopShow = "short";
-let shopGroup = "kind";
 let bound = null;
 let optionsApplied = false;
 
@@ -166,34 +169,44 @@ function engineerState(name) {
 }
 
 // -- tabs -------------------------------------------------------------------
+function savedSide() {
+  try {
+    const side = localStorage.getItem(SIDE_KEY);
+    if (side === "odyssey" || side === "horizons") return side;
+  } catch { /* a convenience only */ }
+  return "";
+}
+
+function keepSide(side) {
+  try { localStorage.setItem(SIDE_KEY, side); } catch { /* a convenience only */ }
+}
+
+// First time here: the side with more on its wishlist, else the ship.
+function firstSide() {
+  const goals = (game) => (summary(game)?.items || []).length;
+  return goals("odyssey") > goals("horizons") ? "odyssey" : "horizons";
+}
+
 function counts() {
-  const plan = last.plan || {};
   return {
-    "odyssey.plan": (plan.odyssey || []).length,
-    "odyssey.hold": Object.values(have("odyssey")).filter((value) => n(value) > 0).length,
-    "odyssey.build": (last.loadouts || []).length,
-    "horizons.plan": (plan.horizons || []).length,
-    "horizons.build": (last.ship_builds || []).length,
-    "horizons.sources": (last.hge?.visits || []).length,
-    "other.goals": (last.goals || []).filter((goal) => !goal.complete).length,
+    run: ((last.plan || {})[group] || []).length,
+    hold: group === "odyssey" ? Object.values(have("odyssey")).filter((value) => n(value) > 0).length : 0,
+    engineers: ((last.routes || {})[group] || []).length,
+    loadouts: (last.loadouts || []).length,
+    goals: (last.goals || []).filter((goal) => !goal.complete).length,
   };
 }
 
 function tabs() {
   const count = counts();
-  const top = GROUPS.map(([key, label]) =>
-    `<button type="button" class="mt-group${key === group ? " on" : ""}" data-mt-op="group" data-group="${key}">${label}</button>`).join("");
-  const views = GROUPS.find(([key]) => key === group)[2];
-  const lower = views.map(([key, label]) => {
-    const c = count[`${group}.${key}`];
-    return `<button type="button" class="mt-tab${key === sub[group] ? " on" : ""}" data-mt-op="view" data-view="${key}">${label}${c ? ` <b>${c}</b>` : ""}</button>`;
-  }).join("");
-  return `<nav class="mt-groups">${top}<span class="mt-code"><label class="mt-global"><input type="search" data-mt-global value="${esc(globalQuery)}" placeholder="Find anything: a material, blueprint, engineer, suit or weapon" autocomplete="off" spellcheck="false"></label>
-</span><div class="mt-global-results" id="mt-global-results">${globalResults()}</div></nav>
-    <nav class="mt-tabs">${lower}</nav>`;
+  const row = TABS[group].map(([key, label]) => `<button type="button" class="mt-group${key === sub[group] ? " on" : ""}" data-mt-op="view" data-view="${key}">${label}${count[key] ? ` <b>${count[key]}</b>` : ""}</button>`).join("");
+  const sides = SIDES.map(([key, label]) => `<button type="button" class="mt-seg-btn${key === group ? " on" : ""}" data-mt-op="group" data-group="${key}" aria-pressed="${key === group}">${label}</button>`).join("");
+  return `<nav class="mt-groups">${row}<span class="mt-code"><span class="mt-seg mt-sides" role="group" aria-label="On foot or ship">${sides}</span>
+    <label class="mt-global"><input type="search" data-mt-global value="${esc(globalQuery)}" placeholder="Find anything: a material, blueprint, engineer, suit or weapon" autocomplete="off" spellcheck="false"></label>
+</span><div class="mt-global-results" id="mt-global-results">${globalResults()}</div></nav>`;
 }
 
-// An import box where it belongs: PLAN takes wishlists (and pins), ON FOOT › BUILD takes loadout designs.
+// An import box where it belongs: NEXT RUN takes wishlists (and pins), ON FOOT › LOADOUTS takes loadout designs.
 function codeBar(where) {
   const hint = where === "design" ? "Paste a loadout design's code (VCMAT-...)"
     : group === "horizons" ? "Paste a wishlist or pins code, an EDSY or Coriolis wishlist, an edomh:// link, or SLEF to turn a build's engineering into a wishlist"
@@ -259,6 +272,7 @@ function lockerDetail(row) {
       ${row.value ? `<dt>Worth</dt><dd>${whole(row.value)} CR</dd>` : ""}${row.barter_value ? `<dt>Bartender pays</dt><dd>${whole(row.barter_value)} pts</dd>` : ""}
       ${row.barter_cost ? `<dt>Bartender asks</dt><dd>${whole(row.barter_cost)} pts</dd>` : ""}
       ${where.map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`).join("")}</dl>
+    <div class="mt-actions"><button type="button" class="ghost" data-mt-op="where_go" data-key="${esc(row.symbol)}">EVERY WAY TO GET IT</button></div>
     <h4>USED FOR</h4>${used.length ? `<ul class="mt-list">${used.map((use) => `<li>${esc(use.label)}</li>`).join("")}</ul>` : empty("No upgrade, mod or engineer asks for it: safe to sell.")}
     <h4>YOUR CALL</h4><div class="mt-actions">${[["used", "MARK USED"], ["unused", "MARK NOT USED"], ["auto", "AS THE RECIPES SAY"]].map(([value, label]) =>
       `<button type="button" class="${(row.mark || "auto") === value ? "" : "ghost"}" data-mt-op="relevance" data-symbol="${esc(row.symbol)}" data-value="${value}">${label}</button>`).join("")}</div>
@@ -275,15 +289,23 @@ function odysseyEngineers(onFoot) {
     .sort((a, b) => (a.distance ?? 1e12) - (b.distance ?? 1e12) || a.name.localeCompare(b.name));
 }
 
+// ENGINEERS: the route for your goals, then every engineer for this side.
+function engineersTab(game) {
+  const onFoot = game === "odyssey";
+  return `<h4>ON YOUR ROUTE</h4>${engineerRoute(game)}<h4>EVERY ${onFoot ? "ON-FOOT" : "SHIP"} ENGINEER</h4>${engineersView(onFoot)}`;
+}
+
 function engineersView(onFoot) {
   const rows = odysseyEngineers(onFoot);
+  const route = (last.routes || {})[onFoot ? "odyssey" : "horizons"] || [];
   const cards = rows.map((row) => {
     const pins = (last.pins || []).filter((pin) => pin.engineer === row.name);
+    const stop = route.findIndex((item) => item.engineer === row.name);
     const offers = onFoot ? `${(row.mods || []).length} mods` : `${Object.keys(row.blueprints || {}).length} blueprints`;
-    return `<article class="mt-eng ${row.state.cls}${picked("engineer", row.name) ? " picked" : ""}" data-mt-op="inspect" data-type="engineer" data-key="${esc(row.name)}" tabindex="0">
+    return `<article class="mt-eng ${row.state.cls}${stop >= 0 ? " routed" : ""}${picked("engineer", row.name) ? " picked" : ""}" data-mt-op="inspect" data-type="engineer" data-key="${esc(row.name)}" tabindex="0">
       <header><div><h3>${esc(row.name)}</h3><p>${esc(row.system)} · ${esc(row.base)}</p></div>
       <div class="mt-eng-state"><b>${esc(row.state.label)}</b>${row.state.rank ? `<span>Grade ${row.state.rank}</span>` : ""}${row.distance != null ? `<span>${ly(row.distance)}</span>` : ""}</div></header>
-      <p class="mt-dim">${offers}${pins.length ? ` · <b class="mt-accent">${pins.length} pinned</b>` : ""}${row.permit ? " · permit" : ""}</p></article>`;
+      <p class="mt-dim">${stop >= 0 ? `<b class="mt-accent">Stop ${stop + 1} on your route</b> · ` : ""}${offers}${pins.length ? ` · <b class="mt-accent">${pins.length} pinned</b>` : ""}${row.permit ? " · permit" : ""}</p></article>`;
   }).join("");
   return `<div class="mt-toolbar">${search(onFoot ? "oeng" : "heng", onFoot ? "Find an engineer or a mod" : "Find an engineer or a blueprint")}
     ${chips("engShow", engShow, [["all", "ALL"], ["unlocked", "UNLOCKED"], ["locked", "STILL TO UNLOCK"], ...(onFoot ? [] : [["pinned", "WITH PINS", (last.pins || []).length || null]])])}
@@ -455,35 +477,120 @@ function listBar(game) {
     <button type="button" class="ghost danger" data-mt-op="wish_delete" data-game="${game}">DELETE</button></div>`;
 }
 
-function planView(game) {
+// -- NEXT RUN ---------------------------------------------------------------------------
+// The selected wishlist in the order you'd work it: what's ready (take it to an engineer),
+// swaps, every short material with where to get it, then the engineers to see. The goals
+// sit beside it; picking anything opens it in the inspector.
+function runView(game) {
   const sum = summary(game);
-  const steps = (last.plan || {})[game] || [];
-  const pins = game === "horizons" ? (last.pins || []) : [];
-  const route = (last.routes || {})[game] || [];
   const items = sum?.items || [];
+  const pins = game === "horizons" ? (last.pins || []) : [];
+  const top = `${listBar(game)}${codeOpen === "plan" ? codeBar("plan") : ""}`;
+  if (!items.length && !pins.length) {
+    return `${top}${empty(game === "odyssey" ? "No goals yet: add upgrades and mods from RECIPES, or a design from LOADOUTS."
+      : "No goals yet: add blueprints from RECIPES (or PIN one to an engineer), or engineering from the Ship Builder.")}`;
+  }
+  const steps = (last.plan || {})[game] || [];
+  const stepRow = (step) => {
+    const index = steps.indexOf(step);
+    return `<li class="mt-step ${esc(step.kind)}${picked("step", String(index)) ? " picked" : ""}" data-mt-op="inspect" data-type="step" data-key="${index}" tabindex="0">
+      <i>${STEP_ICON[step.kind] || "•"}</i><span><b>${esc(step.title)}</b><small>${esc(step.items.slice(0, 3).join(" · "))}${step.items.length > 3 ? ` · +${step.items.length - 3}` : ""}</small></span>
+      <em>${step.ly != null ? ly(step.ly) : esc(step.detail || "")}</em></li>`;
+  };
+  const ready = steps.filter((step) => step.kind === "engineer");
+  const swaps = steps.filter((step) => step.kind === "trade" || step.kind === "bartender");
+  // On foot, the plan's own collect steps name the fewest kinds of building to search.
+  const places = game === "odyssey" ? steps.filter((step) => step.kind === "collect" && step.source) : [];
+  const groups = collectGroups(game, sum);
+  const order = COLLECT_ORDER[game];
+  const keys = [...order.filter((key) => groups[key]), ...Object.keys(groups).filter((key) => !order.includes(key))];
+  const short = Object.values(groups).flat().filter((row) => row.left).length;
+  const table = keys.map((key) => `<tbody><tr class="mt-collect-head"><th colspan="4">${esc(COLLECT_TITLE[key] || String(key).toUpperCase())} · ${groups[key].length}</th></tr>
+    ${groups[key].map((row) => collectRow(game, row)).join("")}</tbody>`).join("");
+  const part = (title, body, extra = "") => `<section class="mt-run-part"><header><h4>${title}</h4>${extra}</header>${body}</section>`;
+  const main = [
+    ready.length ? part("READY NOW", `<ol class="mt-steps">${ready.map(stepRow).join("")}</ol>`) : "",
+    swaps.length ? part(game === "odyssey" ? "SWAP AT A BARTENDER" : "SWAP AT A TRADER", `<ol class="mt-steps">${swaps.map(stepRow).join("")}</ol>`) : "",
+    part(`TO COLLECT${short ? ` · ${short}` : ""}`, `${table ? `<div class="mt-table-wrap"><table class="mt-table mt-collect">${table}</table></div>` : empty("Nothing short: everything on the list is in hand.")}
+      ${places.length ? `<p class="mt-dim">Search these first: ${places.map((step) => esc(step.title.replace(/^(Search|Pick up goods in|Pick up assets in|Download data in) /, ""))).join(" · ")}.</p>` : ""}`,
+      `<label class="mt-check"><input type="checkbox" data-mt-change="showCovered"${showCovered ? " checked" : ""}> Show what's covered too</label>`),
+    part("ENGINEERS TO SEE", engineerRoute(game)),
+  ].join("");
+  return `${top}<div class="mt-run"><div class="mt-run-main">${main}</div><aside class="mt-run-side">${planHead(sum, items)}${goalsTable(game, sum, pins)}</aside></div>`;
+}
+
+function planHead(sum, items) {
   const short = (sum?.materials || []).filter((row) => row.missing).length;
   const ready = items.filter((item) => item.ready && item.visible !== false).length;
   const total = sum?.progress ?? 0;
-  const head = items.length || pins.length ? `<div class="mt-plan-sum">${ring(total / 100, `${total}%`, sum?.complete ? "ok" : "")}<div>
-      <b>${esc(sum?.name || "Wishlist")}</b><span>${items.length} goal${items.length === 1 ? "" : "s"} · <em class="ok">${ready} ready</em> · <em class="${short ? "short" : "ok"}">${short} short</em>${sum?.credits ? ` · ${money(sum.credits)} CR in fees` : ""}</span></div></div>` : "";
-  const tabsRow = [["steps", "NEXT STEPS", steps.length], ["goals", "GOALS", items.length + pins.length],
-    ["shopping", "SHOPPING LIST", short], ["engineers", "ENGINEERS", route.length]].map(([key, label, count]) =>
-    `<button type="button" class="mt-tab${planTab[game] === key ? " on" : ""}" data-mt-op="plan_tab" data-tab="${key}">${label}${count ? ` <b>${count}</b>` : ""}</button>`).join("");
-  let body;
-  if (!items.length && !pins.length) {
-    body = empty(game === "odyssey" ? "No goals yet: add upgrades and mods from RECIPES, or a loadout from BUILD."
-      : "No goals yet: add blueprints from RECIPES (or PIN one to an engineer), or engineering from the Ship Builder.");
-  } else if (planTab[game] === "goals") body = goalsTable(game, sum, pins);
-  else if (planTab[game] === "shopping") body = shoppingList(game, sum);
-  else if (planTab[game] === "engineers") body = engineerRoute(game);
-  else {
-    const rows = steps.map((step, index) => `<li class="mt-step ${esc(step.kind)}${picked("step", String(index)) ? " picked" : ""}" data-mt-op="inspect" data-type="step" data-key="${index}" tabindex="0">
-      <i>${STEP_ICON[step.kind] || "•"}</i><span><b>${esc(step.title)}</b><small>${esc(step.items.slice(0, 3).join(" · "))}${step.items.length > 3 ? ` · +${step.items.length - 3}` : ""}</small></span>
-      <em>${step.ly != null ? ly(step.ly) : esc(step.detail || "")}</em></li>`).join("");
-    body = `${rows ? `<ol class="mt-steps">${rows}</ol>` : empty("Nothing to do but collect: every goal is waiting on materials the deck can't suggest a source for.")}
-      <p class="mt-dim">Worked out from what you hold now: a step goes as soon as the journal sees it done.</p>`;
+  return `<div class="mt-plan-sum">${ring(total / 100, `${total}%`, sum?.complete ? "ok" : "")}<div>
+    <b>${esc(sum?.name || "Wishlist")}</b><span>${items.length} goal${items.length === 1 ? "" : "s"} · <em class="ok">${ready} ready</em> · <em class="${short ? "short" : "ok"}">${short} short</em>${sum?.credits ? ` · ${money(sum.credits)} CR in fees` : ""}</span></div></div>`;
+}
+
+const COLLECT_ORDER = {odyssey: ["item", "component", "data", "consumable"],
+  horizons: ["raw", "hge", "manufactured", "encoded", "guardian", "thargoid", "commodity", "other"]};
+const COLLECT_TITLE = {raw: "RAW", hge: "HIGH GRADE EMISSIONS", manufactured: "MANUFACTURED", encoded: "ENCODED", guardian: "GUARDIAN",
+  thargoid: "THARGOID", commodity: "COMMODITIES", other: "OTHER", item: "GOODS", component: "ASSETS", data: "DATA", consumable: "CONSUMABLES"};
+
+// The High Grade Emission row for a material (one of the ten HGEs give), or null.
+const hgeRow = (name) => (last.hge_guide || []).find((row) => row.name === name) || null;
+
+function statesText(row) {
+  const states = row.states.map((state) => state === "None" ? "no state" : state).join(" or ");
+  return `${states} · ${row.allegiances[0] === "Any" ? "any allegiance" : row.allegiances.join(" or ")}`;
+}
+
+// The wishlist's materials by where they come from, each with what's left once the swaps are counted.
+function collectGroups(game, sum) {
+  const covered = {};
+  for (const trade of sum?.trades || []) covered[trade.for] = (covered[trade.for] || 0) + n(trade.covers);
+  const groups = {};
+  for (const row of sum?.materials || []) {
+    const left = Math.max(0, n(row.missing) - n(covered[row.name]));
+    if (!left && !showCovered) continue;
+    let key = row.kind;
+    if (game === "horizons") {
+      const info = horizonsInfo(row.symbol);
+      key = row.kind === "commodity" ? "commodity" : !info ? "other" : ["guardian", "thargoid"].includes(info.family) ? info.family
+        : hgeRow(info.name) ? "hge" : info.category;
+    }
+    (groups[key] ||= []).push({...row, left, swapped: n(covered[row.name])});
   }
-  return `${listBar(game)}${codeOpen === "plan" ? codeBar("plan") : ""}${head}<nav class="mt-tabs mt-plan-tabs">${tabsRow}</nav>${body}`;
+  return groups;
+}
+
+// The best lead for one short material: {text, system, ly, find}.
+function leadFor(game, row) {
+  if (game === "odyssey") {
+    const info = ref.micro[row.symbol] || {};
+    const places = (info.buildings || []).slice(0, 3).map((code) => ref.buildings[code] || code);
+    const where = places.length ? `In ${places.join(", ")}` : (info.origin || []).length ? `From ${info.origin.slice(0, 2).join(", ").toLowerCase()}` : "Mission rewards";
+    return {text: `${where}${info.barter_cost ? ` · a bartender sells it for ${whole(info.barter_cost)} pts` : ""}`};
+  }
+  if (row.kind === "commodity") return {text: "Buy it at a market: tech broker unlocks take it from your hold"};
+  const info = horizonsInfo(row.symbol);
+  if (!info) return {text: ""};
+  if (info.category === "raw") {
+    const site = (last.raw_sites || []).filter((item) => item.materials.includes(info.name)).sort((a, b) => (a.ly ?? 1e12) - (b.ly ?? 1e12))[0];
+    if (site) return {text: `${site.kind}: ${site.system} ${site.body}`, system: site.system, ly: site.ly};
+  }
+  const guide = hgeRow(info.name);
+  if (guide) return {text: `HGEs from factions in ${statesText(guide)}`, find: info.name};
+  return {text: ref.hints[row.symbol] || ""};
+}
+
+function collectRow(game, row) {
+  const type = game === "odyssey" ? "micro" : "material";
+  const lead = row.left ? leadFor(game, row) : {text: row.swapped ? "Covered by a swap" : "In hand"};
+  const go = lead.system ? `<button type="button" class="ghost" data-mt-op="copy" data-text="${esc(lead.system)}">COPY</button>`
+    : lead.find && last.online ? `<button type="button" class="ghost" data-mt-op="hge_find" data-material="${esc(lead.find)}">FIND NEAR ME</button>` : "";
+  const ways = row.kind === "commodity" ? "" : `<button type="button" class="ghost" data-mt-op="where_go" data-key="${esc(row.symbol)}">ALL WAYS</button>`;
+  const pick = row.kind === "commodity" ? "" : ` data-mt-op="inspect" data-type="${type}" data-key="${esc(row.symbol)}" tabindex="0"`;
+  return `<tr class="${row.left ? "short" : "ok"}${picked(type, row.symbol) ? " picked" : ""}"${pick}>
+    <td><b>${esc(row.name)}</b>${row.grade ? ` <small class="mt-dim">G${row.grade}</small>` : ""}</td>
+    <td class="num">${row.left ? `<b class="short">${whole(row.left)}</b>` : "✓"} <small class="mt-dim">${whole(row.have)}/${whole(row.need)}</small></td>
+    <td class="mt-lead">${esc(lead.text)}${lead.ly != null ? ` <small class="mt-dim">· ${ly(lead.ly)}</small>` : ""}</td>
+    <td class="mt-row-act">${go}${ways}</td></tr>`;
 }
 
 // The goals as a table: ready to make, then in progress (closest to done first), then left out.
@@ -520,128 +627,201 @@ function goalsTable(game, sum, pins) {
   return `${tables}${pinRows ? `<h4>PINNED BLUEPRINTS · ${pins.length}</h4><div class="mt-table-wrap"><table class="mt-table mt-goal-table"><tbody>${pinRows}</tbody></table></div>` : ""}`;
 }
 
-// Every material the list needs against what you hold: short ones (or all), by kind or by where to get them.
-function shoppingList(game, sum) {
-  const type = game === "odyssey" ? "micro" : "material";
-  const trades = {};
-  for (const trade of sum.trades || []) (trades[trade.for] ||= []).push(trade);
-  const usedBy = (symbol) => (sum.items || []).filter((item) => item.visible !== false && (item.need || {})[symbol]).length;
-  const source = (row) => {
-    if (game === "odyssey") {
-      const info = ref.micro[row.symbol] || {};
-      const building = (info.buildings || [])[0];
-      return building ? ref.buildings[building] || building : (info.origin || [])[0] || "Missions";
-    }
-    if (trades[row.name]) return "Material trader";
-    const info = horizonsInfo(row.symbol);
-    if (!info) return row.kind === "commodity" ? "Market" : "Elsewhere";
-    if (["guardian", "thargoid"].includes(info.family)) return info.family === "guardian" ? "Guardian sites" : "Thargoid sites";
-    if (info.category === "raw") return "Surface and mining";
-    if (info.category === "encoded") return "Scanning";
-    return n(info.grade) >= 4 ? "High grade emissions" : "Salvage and signals";
-  };
-  const rows = sum.materials.filter((row) => shopShow === "all" || row.missing);
-  const groups = {};
-  for (const row of rows) (groups[shopGroup === "source" ? source(row) : (KIND[row.kind] || row.kind)] ||= []).push(row);
-  const tables = Object.entries(groups).map(([title, list]) => `<h4>${esc(String(title).toUpperCase())} · ${list.length}</h4><div class="mt-table-wrap"><table class="mt-table mt-shop"><tbody>${list.map((row) =>
-    `<tr class="${row.missing ? "short" : "ok"}${picked(type, row.symbol) ? " picked" : ""}"${row.kind === "commodity" ? "" : ` data-mt-op="inspect" data-type="${type}" data-key="${esc(row.symbol)}" tabindex="0"`}>
-      <td><b>${esc(row.name)}</b>${row.grade ? ` <small class="mt-dim">G${row.grade}</small>` : ""}</td>
-      <td class="mt-goal-bar">${bar(row.have, row.need, row.missing ? "short" : "ok")}<small>${whole(row.have)} / ${whole(row.need)}</small></td>
-      <td class="num">${row.missing ? `<b class="short">−${whole(row.missing)}</b>` : "✓"}</td>
-      <td class="mt-dim">${esc(trades[row.name] ? trades[row.name].map((t) => `${whole(t.spend)} ${t.from}`).join(", ") : source(row))}</td>
-      <td class="num mt-dim">${usedBy(row.symbol)} goal${usedBy(row.symbol) === 1 ? "" : "s"}</td></tr>`).join("")}</tbody></table></div>`).join("");
-  return `<div class="mt-toolbar">${chips("shopShow", shopShow, [["short", "SHORT", sum.materials.filter((row) => row.missing).length], ["all", "EVERYTHING", sum.materials.length]])}
-      ${chips("shopGroup", shopGroup, [["kind", "BY KIND"], ["source", "BY WHERE TO GET IT"]])}</div>
-    ${tables || empty(shopShow === "short" ? "Nothing short: everything on the list is in hand." : "Nothing to collect.")}`;
-}
-
 function engineerRoute(game) {
   const route = (last.routes || {})[game] || [];
   const stops = route.map((stop) => `<li data-mt-op="inspect" data-type="engineer" data-key="${esc(stop.engineer)}" tabindex="0"${picked("engineer", stop.engineer) ? ` class="picked"` : ""}>
       <b>${esc(stop.engineer)}</b><span>${esc(stop.system)}${stop.jump_ly != null ? ` · ${ly(stop.jump_ly)}` : ""} · ${esc(engineerState(stop.engineer).label)}</span>
       <small>${esc(stop.items.join(" · "))}</small></li>`).join("");
-  return `<h4>ENGINEERS TO SEE</h4>${stops ? `<ol class="mt-route">${stops}</ol>` : empty(game === "odyssey" ? "No mods on the list: grade upgrades are made at any Pioneer Supplies." : "No blueprints on the list need an engineer yet.")}
+  if (!stops) return empty(game === "odyssey" ? "No mods on the list: grade upgrades are made at any Pioneer Supplies." : "No blueprints on the list need an engineer yet.");
+  return `<ol class="mt-route">${stops}</ol>
     <p class="mt-dim">For every goal, ready or not: the fewest stops, each the nearest from the last${game === "odyssey" ? "; grade upgrades are made at any Pioneer Supplies" : ""}.</p>`;
 }
 
-// -- HOLD, RECIPES, SOURCES -------------------------------------------------------------
+// -- HOLD, RECIPES ------------------------------------------------------------------------
 function holdView(game) {
   return game === "odyssey" ? lockerView() : `${materialsView()}<h4>CARGO</h4>${commoditiesView()}`;
 }
 
+// What can be made, by item; by engineer is the ENGINEERS tab.
 function recipesView(game) {
-  const by = recipesBy[game];
-  const switcher = chips(`recipes_${game}`, by, [["items", game === "odyssey" ? "BY SUIT AND WEAPON" : "BY MODULE"], ["engineers", "BY ENGINEER"]]);
-  const inner = by === "engineers" ? engineersView(game === "odyssey") : game === "odyssey" ? upgradesView() : blueprintsView();
+  return game === "odyssey" ? upgradesView() : blueprintsView();
+}
+
+// -- WHERE TO GET IT ------------------------------------------------------------------------
+function whereView(game) {
+  if (game === "odyssey") {
+    const show = whereShow.odyssey;
+    return `<div class="mt-toolbar">${chips("whereShow", show, [["item", "BY ITEM"], ["bartender", "BARTENDER AND SETTLEMENTS"]])}</div>
+      ${show === "bartender" ? `${bartenderView()}${shortPlaces()}` : wherePicker(game)}`;
+  }
+  const show = whereShow.horizons;
+  const switcher = chips("whereShow", show, [["material", "BY MATERIAL"], ["sites", "RAW MATERIAL SITES", (last.raw_sites || []).length || null],
+    ["hge", "HIGH GRADE EMISSIONS", (last.hge?.visits || []).length || null], ["traders", "TRADERS AND BROKERS"]]);
+  const inner = show === "sites" ? rawSitesView() : show === "hge" ? hgeView() : show === "traders" ? tradersView() : wherePicker(game);
   return `<div class="mt-toolbar">${switcher}</div>${inner}`;
 }
 
-function sourcesView(game) {
-  if (game === "odyssey") {
-    const short = (summary("odyssey")?.materials || []).filter((row) => row.missing);
-    const places = {};
-    for (const row of short) {
-      const info = ref.micro[row.symbol] || {};
-      for (const code of (info.buildings || []).slice(0, 3)) (places[ref.buildings[code] || code] ||= []).push(row);
-    }
-    const where = Object.entries(places).sort((a, b) => b[1].length - a[1].length).map(([place, rows]) => `<tr><td><b>${esc(place)}</b></td><td>${rows.map((row) =>
-      `<span class="mt-link" data-mt-op="inspect" data-type="micro" data-key="${esc(row.symbol)}">${esc(row.name)} ×${whole(row.missing)}</span>`).join(" · ")}</td></tr>`).join("");
-    return `${bartenderView()}<h4>WHERE YOUR SHORT ITEMS TURN UP</h4>${where ? `<div class="mt-table-wrap"><table class="mt-table"><tbody>${where}</tbody></table></div>` : empty("Nothing short, or nothing with a known place.")}`;
+// Pick a material (those you're short of first, or find any by name) for every way to get it.
+function wherePicker(game) {
+  const odyssey = game === "odyssey";
+  const need = needOf(game);
+  const owned = have(game);
+  const all = odyssey ? Object.entries(ref.micro).map(([symbol, info]) => ({symbol, name: info.name, sub: KIND[info.kind] || info.kind, group: KIND[info.kind] || info.kind}))
+    : ref.horizons.map((row) => ({symbol: row.symbol, name: row.name, sub: `G${row.grade}`, group: row.category}));
+  const bySymbol = Object.fromEntries(all.map((row) => [row.symbol, row]));
+  const short = (summary(game)?.materials || []).filter((row) => row.missing && bySymbol[row.symbol]);
+  if (!bySymbol[wherePick[game]]) wherePick[game] = short[0]?.symbol || "";
+  const pick = wherePick[game];
+  // Plain rows, not buttons: the deck's skins frame every <button>.
+  const item = (row) => `<span class="mt-where-item${row.symbol === pick ? " on" : ""}${need[row.symbol]?.missing ? " short" : ""}" role="button" tabindex="0" data-mt-op="where_pick" data-key="${esc(row.symbol)}">
+    <b>${esc(row.name)}</b><small>${esc(row.sub)} · ${whole(owned[row.symbol])}</small></span>`;
+  const groups = {};
+  for (const row of all.filter((entry) => matches("where", entry.name))) (groups[row.group] ||= []).push(row);
+  const list = [
+    !query.where && short.length ? `<h5>YOU'RE SHORT OF · ${short.length}</h5>${short.map((row) => item(bySymbol[row.symbol])).join("")}` : "",
+    ...Object.entries(groups).map(([title, rows]) => `<h5>${esc(String(title).toUpperCase())} · ${rows.length}</h5>${rows.sort((a, b) => a.name.localeCompare(b.name)).map(item).join("")}`),
+  ].join("") || empty("Nothing by that name.");
+  return `<div class="mt-where"><div class="mt-where-list">${search("where", odyssey ? "Find an item" : "Find a material")}<div class="mt-where-scroll">${list}</div></div>
+    <div class="mt-where-panel">${pick ? (odyssey ? itemWays(pick) : materialWays(pick)) : empty(odyssey ? "Pick an item, or find one by name." : "Pick a material, or find one by name.")}</div></div>`;
+}
+
+// Same-family swaps at a material trader: what you hold of each and the rate.
+function swapTable(info) {
+  const family = ref.horizons.filter((row) => row.family === info.family && row.symbol !== info.symbol).sort((a, b) => a.grade - b.grade);
+  return `<table class="mt-table"><thead><tr><th>FROM</th><th class="num">HELD</th><th class="num">RATE</th></tr></thead><tbody>${family.map((row) => {
+    const rate = row.grade > info.grade ? `1 → ${3 ** (row.grade - info.grade)}` : `${6 ** (info.grade - row.grade)} → 1`;
+    return `<tr><td><span class="mt-link" data-mt-op="where_pick" data-key="${esc(row.symbol)}">${esc(row.name)}</span> <small class="mt-dim">G${row.grade}</small></td><td class="num">${whole(have("horizons")[row.symbol])}</td><td class="num mt-dim">${rate}</td></tr>`;
+  }).join("")}</tbody></table>`;
+}
+
+function waysHead(name, kicker, count, cap, need) {
+  return `<header class="mt-ways-head">${cap ? ring(count / cap, whole(count)) : ""}<div><small>${esc(kicker)}</small><h3>${esc(name)}</h3>
+    <span>${cap ? `${whole(count)} of ${whole(cap)}` : `${whole(count)} held`}${need ? ` · <em class="${need.missing ? "short" : "ok"}">wishlist needs ${whole(need.need)}${need.missing ? `, ${whole(need.missing)} short` : ", covered"}</em>` : ""}</span></div></header>`;
+}
+
+function usedIn(symbol, game) {
+  const used = (ref.uses[symbol] || []).filter((use) => use.game === game);
+  return card(`USED IN · ${used.length}`, used.length ? `<ul class="mt-list">${used.slice(0, 20).map((use) => `<li>${esc(use.label)}</li>`).join("")}${used.length > 20 ? `<li class="mt-dim">and ${used.length - 20} more</li>` : ""}</ul>`
+    : empty("Nothing asks for it."));
+}
+
+function materialWays(symbol) {
+  const info = horizonsInfo(symbol);
+  if (!info) return empty("Not a material this page knows.");
+  const special = ["guardian", "thargoid", "special"].includes(info.family);
+  const ways = [];
+  if (info.category === "raw") {
+    const sites = (last.raw_sites || []).filter((site) => site.materials.includes(info.name)).sort((a, b) => (a.ly ?? 1e12) - (b.ly ?? 1e12));
+    if (sites.length) ways.push(card(`KNOWN SITES · ${sites.length}`, siteTable(sites)));
   }
+  const guide = hgeRow(info.name);
+  if (guide) {
+    const yours = Object.entries(last.hge?.by_state || {}).filter(([, tally]) => tally[info.name]).sort(([, a], [, b]) => b[info.name] - a[info.name]);
+    ways.push(card("HIGH GRADE EMISSIONS", `<p>From factions in <b>${esc(statesText(guide))}</b>.</p>${guide.note ? `<p class="mt-dim">${esc(guide.note)}</p>` : ""}
+      ${yours.length ? `<p class="mt-dim">Your own HGEs gave it in ${yours.slice(0, 3).map(([state, tally]) => `${esc(state)} (${whole(tally[info.name])})`).join(", ")}.</p>` : ""}
+      ${hgeSearch(info.name)}`));
+  }
+  if (!special) ways.push(card("AT A MATERIAL TRADER", `${swapTable(info)}<div class="mt-toolbar">${nearestButtons([info.category])}</div>${nearestResults()}
+    <p class="mt-dim">Traders swap within a family: one grade down gives 3, one grade up takes 6.</p>`));
+  if (ref.hints[symbol]) ways.push(card(ways.length ? "ELSEWHERE" : "WHERE IT COMES FROM", `<p>${esc(ref.hints[symbol])}</p>`));
+  return `${waysHead(info.name, `${info.category.toUpperCase()} · G${info.grade} · ${info.family.toUpperCase()}`, n(have("horizons")[symbol]), info.cap, needOf("horizons")[symbol])}
+    <div class="mt-ways">${ways.join("")}${usedIn(symbol, "horizons")}</div>`;
+}
+
+function itemWays(symbol) {
+  const info = ref.micro[symbol];
+  if (!info) return empty("Not an item this page knows.");
+  const names = (codes) => (codes || []).map((code) => ref.buildings[code] || code);
+  const where = [["Buildings", names(info.buildings).join(", ")], ["Containers", (info.containers || []).join(", ")],
+    ["Settlements", (info.settlements || []).join(", ")], ["Also from", (info.origin || []).join(", ")]].filter(([, value]) => value);
+  const ways = [
+    where.length ? card("IN SETTLEMENTS", `<dl class="mt-facts">${where.map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`).join("")}</dl>`) : "",
+    info.barter_cost || info.barter_value ? card("AT A BARTENDER", `<dl class="mt-facts">${info.barter_cost ? `<dt>Sells it for</dt><dd>${whole(info.barter_cost)} pts</dd>` : ""}${info.barter_value ? `<dt>Pays</dt><dd>${whole(info.barter_value)} pts</dd>` : ""}</dl>
+      <p class="mt-dim">Their usual rates: a station's own prices vary with its economy and state.</p>`) : "",
+  ].join("");
+  return `${waysHead(info.name, `ON-FOOT ${String(KIND[info.kind] || info.kind).toUpperCase()}`, n(have("odyssey")[symbol]), 0, needOf("odyssey")[symbol])}
+    <div class="mt-ways">${ways || card("WHERE IT COMES FROM", empty("Mission rewards."))}${usedIn(symbol, "odyssey")}</div>`;
+}
+
+// On foot: the kinds of building where what's short turns up.
+function shortPlaces() {
+  const short = (summary("odyssey")?.materials || []).filter((row) => row.missing);
+  const places = {};
+  for (const row of short) {
+    const info = ref.micro[row.symbol] || {};
+    for (const code of (info.buildings || []).slice(0, 3)) (places[ref.buildings[code] || code] ||= []).push(row);
+  }
+  const rows = Object.entries(places).sort((a, b) => b[1].length - a[1].length).map(([place, list]) => `<tr><td><b>${esc(place)}</b></td><td>${list.map((row) =>
+    `<span class="mt-link" data-mt-op="where_go" data-key="${esc(row.symbol)}">${esc(row.name)} ×${whole(row.missing)}</span>`).join(" · ")}</td></tr>`).join("");
+  return `<h4>WHERE YOUR SHORT ITEMS TURN UP</h4>${rows ? `<div class="mt-table-wrap"><table class="mt-table"><tbody>${rows}</tbody></table></div>` : empty("Nothing short, or nothing with a known place.")}`;
+}
+
+function tradersView() {
   const trades = summary("horizons")?.trades || [];
-  return `<h4>MATERIAL TRADERS AND BROKERS</h4><div class="mt-toolbar">${nearestButtons(["raw", "manufactured", "encoded", "broker_guardian", "broker_human", "broker"]) || `<span class="mt-dim">Switch on Trading searches (Settings › Integrations) to find the nearest traders and brokers.</span>`}</div>${nearestResults()}
-    ${trades.length ? `<div class="mt-table-wrap"><table class="mt-table"><thead><tr><th>SWAP FOR YOUR WISHLIST</th><th class="num">SPEND</th><th class="num">GET</th></tr></thead><tbody>${trades.map((t) => `<tr><td>${esc(t.from)} → ${esc(t.for)}</td><td class="num">${whole(t.spend)}</td><td class="num">${whole(t.covers)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-    <h4>RAW MATERIAL SITES</h4>${rawSitesView()}
-    <h4>HIGH GRADE EMISSIONS</h4>${hgeView()}`;
+  return `<div class="mt-toolbar">${nearestButtons(["raw", "manufactured", "encoded", "broker_guardian", "broker_human", "broker"]) || `<span class="mt-dim">Switch on Trading searches (Settings › Integrations) to find the nearest traders and brokers.</span>`}</div>${nearestResults()}
+    ${trades.length ? `<h4>SWAPS FOR YOUR WISHLIST</h4><div class="mt-table-wrap"><table class="mt-table"><thead><tr><th>SWAP</th><th class="num">SPEND</th><th class="num">GET</th></tr></thead><tbody>${trades.map((t) => `<tr><td>${esc(t.from)} → ${esc(t.for)}</td><td class="num">${whole(t.spend)}</td><td class="num">${whole(t.covers)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <p class="mt-note">Traders swap within a family: one grade down gives 3, one grade up takes 6. Raw, manufactured and encoded traders each take only their own kind.</p>`;
 }
 
 // -- SHIP: where raw materials are found (5.8.7) -------------------------------------
 function rawSitesView() {
   const sites = last.raw_sites || [];
   if (!sites.length) return empty("No known sites.");
+  return `<p class="mt-dim">Sites commanders have reported (2021–2023): check them in game. Materials your ship wishlist is short of are marked, and their sites come first.</p>${siteTable(sites)}`;
+}
+
+function siteTable(sites) {
+  const symbolOf = (name) => ref.horizons.find((row) => row.name === name)?.symbol;
   const rows = sites.map((site) => {
-    const materials = site.materials.map((name) => site.short.includes(name) ? `<b>${esc(name)}</b>` : esc(name)).join(", ");
+    const materials = site.materials.map((name) => {
+      const label = (site.short || []).includes(name) ? `<b>${esc(name)}</b>` : esc(name);
+      const symbol = symbolOf(name);
+      return symbol ? `<span class="mt-link" data-mt-op="where_go" data-key="${esc(symbol)}">${label}</span>` : label;
+    }).join(", ");
     const where = (site.points || []).slice(0, 2).map(([lat, lon]) => `${n(lat).toFixed(2)}, ${n(lon).toFixed(2)}`).join(" · ");
-    return `<tr${site.short.length ? ' class="short"' : ""}><td><b>${esc(site.system)}</b> ${esc(site.body)}<br><small class="mt-dim">${esc(site.kind)}</small></td>
+    return `<tr${(site.short || []).length ? ' class="short"' : ""}><td><b>${esc(site.system)}</b> ${esc(site.body)}<br><small class="mt-dim">${esc(site.kind)}</small></td>
       <td>${materials}</td><td class="mt-dim">${esc(site.how)}${where ? `<br>At ${esc(where)}` : ""}</td><td class="num">${ly(site.ly)}</td>
       <td><button type="button" class="ghost" data-mt-op="copy" data-text="${esc(site.system)}">COPY</button></td></tr>`;
   }).join("");
-  return `<p class="mt-dim">Sites commanders have reported (2021–2023): check them in game. Materials your ship wishlist is short of are marked, and their sites come first.</p>
-    <div class="mt-table-wrap"><table class="mt-table"><thead><tr><th>WHERE</th><th>GIVES</th><th>HOW</th><th class="num">FROM YOU</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="mt-table-wrap"><table class="mt-table"><thead><tr><th>WHERE</th><th>GIVES</th><th>HOW</th><th class="num">FROM YOU</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // -- SHIP: find High Grade Emissions near you (5.8.7) -----------------------------------
 const hgeChoice = {material: "", radius: 0};
 
-function hgeFinder() {
+// Systems near you with a faction in the right state. Given a material (WHERE TO GET IT › BY MATERIAL),
+// only the distance is chosen.
+function hgeSearch(fixed = "") {
   const guide = last.hge_guide || [];
   const wanted = new Set((last.hge?.wanted || []).map((row) => row.name));
   const found = last.hge_search;
-  const chosen = hgeChoice.material || found?.material || [...wanted][0] || guide[0]?.name || "";
+  const chosen = fixed || hgeChoice.material || found?.material || [...wanted][0] || guide[0]?.name || "";
   const options = [...guide].sort((a, b) => (wanted.has(b.name) - wanted.has(a.name)) || a.name.localeCompare(b.name))
     .map((row) => `<option value="${esc(row.name)}"${row.name === chosen ? " selected" : ""}>${esc(row.name)} (G${row.grade})${wanted.has(row.name) ? " · wanted" : ""}</option>`).join("");
   const radius = [25, 50, 100].map((value) => `<option value="${value}"${(hgeChoice.radius || found?.radius || 50) === value ? " selected" : ""}>${value} ly</option>`).join("");
   const controls = last.online
-    ? `<div class="mt-toolbar"><select id="mt-hge-material" aria-label="Material">${options}</select><select id="mt-hge-radius" aria-label="How far">${radius}</select>
-        <button type="button" data-mt-op="hge_find">FIND</button></div>`
+    ? `<div class="mt-toolbar">${fixed ? "" : `<select id="mt-hge-material" aria-label="Material">${options}</select>`}<select id="mt-hge-radius" aria-label="How far">${radius}</select>
+        <button type="button" data-mt-op="hge_find"${fixed ? ` data-material="${esc(fixed)}"` : ""}>FIND NEAR ME</button></div>`
     : `<p class="mt-dim">Switch on Trading searches (Settings › Integrations) to search for systems near you.</p>`;
+  const shown = found && (!fixed || found.material === fixed) ? found : null;
   let results = "";
-  if (found?.waiting) results = `<p class="mt-dim">Looking near ${esc(found.system)}…</p>`;
-  else if (found?.error) results = `<p class="mt-dim">The search didn't work: ${esc(found.error)}</p>`;
-  else if (found) {
-    results = found.rows.length ? `<p class="mt-dim">${esc(found.hint)}, within ${found.radius} ly of ${esc(found.system)}:</p>
-      <table class="mt-table"><tbody>${found.rows.map((row) => `<tr><td><b>${esc(row.system)}</b><br><small class="mt-dim">${esc(row.allegiance)}${row.updated ? ` · seen ${esc(row.updated)}` : ""}</small></td>
+  if (shown?.waiting) results = `<p class="mt-dim">Looking near ${esc(shown.system)}…</p>`;
+  else if (shown?.error) results = `<p class="mt-dim">The search didn't work: ${esc(shown.error)}</p>`;
+  else if (shown) {
+    results = shown.rows.length ? `<p class="mt-dim">${esc(shown.hint)}, within ${shown.radius} ly of ${esc(shown.system)}:</p>
+      <div class="mt-table-wrap"><table class="mt-table"><tbody>${shown.rows.map((row) => `<tr><td><b>${esc(row.system)}</b><br><small class="mt-dim">${esc(row.allegiance)}${row.updated ? ` · seen ${esc(row.updated)}` : ""}</small></td>
         <td>${row.factions.map((faction) => `${esc(faction.name)} <small class="mt-dim">${esc(faction.states.join(", "))} · ${esc(faction.allegiance)}</small>`).join("<br>")}</td>
-        <td class="num">${ly(row.ly)}</td><td><button type="button" class="ghost" data-mt-op="copy" data-text="${esc(row.system)}">COPY</button></td></tr>`).join("")}</tbody></table>`
-      : `<p class="mt-dim">No system within ${found.radius} ly of ${esc(found.system)} has a faction in the right state for ${esc(found.material)} just now${found.complete ? "" : " (the search stopped early)"}. Try further, or another day: states change.</p>`;
+        <td class="num">${ly(row.ly)}</td><td><button type="button" class="ghost" data-mt-op="copy" data-text="${esc(row.system)}">COPY</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="mt-dim">No system within ${shown.radius} ly of ${esc(shown.system)} has a faction in the right state for ${esc(shown.material)} just now${shown.complete ? "" : " (the search stopped early)"}. Try further, or another day: states change.</p>`;
   }
-  return card("FIND THEM NEAR YOU", `${controls}${results}<p class="mt-dim">Factions' states from Spansh, as commanders' games last reported them. The HGE's own faction (named in its info panel) is the one that counts.</p>`);
+  return `${controls}${results}<p class="mt-dim">Factions' states from Spansh, as commanders' games last reported them. The HGE's own faction (named in its info panel) is the one that counts.</p>`;
 }
 
 function hgeGuide() {
   const guide = last.hge_guide || [];
   return card("WHICH STATES GIVE WHAT", `<table class="mt-table"><tbody>${guide.map((row) => `<tr><td>${esc(row.name)} <small class="mt-dim">G${row.grade}</small></td>
-    <td>${esc(row.states.map((state) => state === "None" ? "No state" : state).join(" or "))}</td><td class="mt-dim">${row.allegiances[0] === "Any" ? "Any allegiance" : esc(row.allegiances.join(" or "))}${row.note ? `<br>${esc(row.note)}` : ""}</td></tr>`).join("")}</tbody></table>`);
+    <td>${esc(row.states.map((state) => state === "None" ? "No state" : state).join(" or "))}</td><td class="mt-dim">${row.allegiances[0] === "Any" ? "Any allegiance" : esc(row.allegiances.join(" or "))}${row.note ? `<br>${esc(row.note)}` : ""}</td></tr>`).join("")}</tbody></table>
+    <p class="mt-dim">Inara lists these ten as the materials High Grade Emissions give.</p>`);
 }
 
 // -- the inspector ----------------------------------------------------------------------
@@ -769,6 +949,7 @@ function materialInspector(symbol) {
   return inspectorCard(esc(info.name), `${info.category.toUpperCase()} · G${info.grade} · ${info.family.toUpperCase()}`, `
     <div class="mt-insp-figure">${ring(count / info.cap, whole(count))}<div><b>${whole(count)} of ${whole(info.cap)}</b>${need ? `<span class="${need.missing ? "short" : "ok"}">Wishlist needs ${whole(need.need)}${need.missing ? ` · ${whole(need.missing)} short` : " · covered"}</span>` : "<span>Not on your wishlist</span>"}</div></div>
     <h4>HOW TO GET IT</h4><p>${esc(ref.hints[symbol] || "")}</p>
+    <div class="mt-actions"><button type="button" class="ghost" data-mt-op="where_go" data-key="${esc(symbol)}">EVERY WAY TO GET IT</button></div>
     ${special ? "" : `<h4>AT A TRADER (SAME FAMILY)</h4><table class="mt-table"><thead><tr><th>FROM</th><th class="num">HELD</th><th class="num">RATE</th></tr></thead><tbody>${swaps}</tbody></table>${nearestButtons([info.category])}`}
     <h4>USED IN ${used.length}</h4><ul class="mt-list">${used.slice(0, 14).map((use) => `<li>${esc(use.label)}</li>`).join("")}${used.length > 14 ? `<li class="mt-dim">and ${used.length - 14} more</li>` : ""}</ul>`);
 }
@@ -906,8 +1087,10 @@ function materialsView() {
       ${Object.entries(families).map(([family, list]) => `<div class="mt-family"><span class="mt-family-name">${esc(family)}</span>${list.sort((a, b) => n(a.grade) - n(b.grade)).map((row) => {
         const count = n(owned[row.symbol]);
         const wanted = need[row.symbol];
-        return `<div class="mt-mat${wanted ? (wanted.missing ? " short" : " ok") : ""}${picked("material", row.symbol) ? " picked" : ""}" data-mt-op="inspect" data-type="material" data-key="${esc(row.symbol)}" tabindex="0" title="${esc(`${row.name}: ${count} of ${row.cap}${wanted ? `, wishlist needs ${wanted.need}` : ""}`)}">
-          <b>${esc(row.name)}</b><span>G${row.grade} · ${whole(count)}/${whole(row.cap)}${wanted ? ` · need ${whole(wanted.need)}` : ""}</span>${bar(count, row.cap)}</div>`;
+        // 5.8.7: full ones are marked: anything more you pick up is lost.
+        const full = count >= n(row.cap) && n(row.cap) > 0;
+        return `<div class="mt-mat${wanted ? (wanted.missing ? " short" : " ok") : ""}${full ? " full" : ""}${picked("material", row.symbol) ? " picked" : ""}" data-mt-op="inspect" data-type="material" data-key="${esc(row.symbol)}" tabindex="0" title="${esc(`${row.name}: ${count} of ${row.cap}${full ? " (full: trade some away)" : ""}${wanted ? `, wishlist needs ${wanted.need}` : ""}`)}">
+          <b>${esc(row.name)}</b><span>G${row.grade} · ${whole(count)}/${whole(row.cap)}${full ? " · FULL" : ""}${wanted ? ` · need ${whole(wanted.need)}` : ""}</span>${bar(count, row.cap)}</div>`;
       }).join("")}</div>`).join("")}</section>`;
   }).join("");
   return `<div class="mt-toolbar">${search("hmat", "Find a material")}${chips("hCategory", hCategory, [["all", "ALL"], ["raw", "RAW"], ["manufactured", "MANUFACTURED"], ["encoded", "ENCODED"]])}</div>
@@ -955,9 +1138,9 @@ function hgeView() {
   const recent = visits.length ? card("MOST RECENT", `<table class="mt-table"><tbody>${visits.slice(0, 12).map((visit) => `<tr><td>${esc(new Date(visit.at).toLocaleString())}</td><td>${esc(visit.system)}</td><td>${esc(visit.faction)}${visit.state ? ` <small class="mt-dim">${esc(visit.state)}</small>` : ""}</td>
       <td>${top(Object.fromEntries(Object.values(visit.collected).map((item) => [item.name, item.count]))) || "—"}</td><td><button type="button" class="ghost danger" data-mt-op="hge_forget" data-id="${esc(visit.id)}" aria-label="Forget">×</button></td></tr>`).join("")}</tbody></table>`) : "";
   if (!visits.length) {
-    return `${hgeFinder()}${empty("High grade emissions you drop into are kept here: the system, the faction and its state, and what you picked up. Find them with the FSS or in supercruise near systems in Boom, Outbreak, War and other states.")}<div class="mt-split mt-split-even">${allegiance}${want}</div>`;
+    return `${card("FIND THEM NEAR YOU", hgeSearch())}${empty("High grade emissions you drop into are kept here: the system, the faction and its state, and what you picked up. Find them with the FSS or in supercruise near systems in Boom, Outbreak, War and other states.")}<div class="mt-split mt-split-even">${allegiance}${want}</div>`;
   }
-  return `${hgeFinder()}<div class="mt-split"><div class="mt-goals">${systems}</div><aside class="mt-side">${want}${allegiance}${byState}${recent}</aside></div>`;
+  return `${card("FIND THEM NEAR YOU", hgeSearch())}<div class="mt-split"><div class="mt-goals">${systems}</div><aside class="mt-side">${want}${allegiance}${byState}${recent}</aside></div>`;
 }
 
 // -- SHIP: blueprints ------------------------------------------------------------
@@ -1191,18 +1374,23 @@ function permitsView() {
 }
 
 // -- render -----------------------------------------------------------------------------
+// GOALS & PERMITS: neither belongs to a side.
+function goalsPermitsView() {
+  const active = (last.goals || []).filter((goal) => !goal.complete).length;
+  return `<div class="mt-toolbar">${chips("goalsShow", goalsShow, [["goals", "COMMUNITY GOALS", active || null], ["permits", "PERMITS"]])}</div>
+    ${goalsShow === "permits" ? permitsView() : goalsView()}`;
+}
+
+const VIEWS = {run: runView, where: whereView, hold: holdView, recipes: recipesView, engineers: engineersTab,
+  loadouts: () => loadoutsView(), goals: () => goalsPermitsView()};
+
 function body() {
+  if (!TABS[group].some(([key]) => key === sub[group])) sub[group] = "run";
   const view = sub[group];
-  if (group === "other") return {goals: goalsView, permits: permitsView}[view]();
-  const game = group;
-  let main;
-  if (view === "plan") main = planView(game);
-  else if (view === "hold") main = holdView(game);
-  else if (view === "recipes") main = recipesView(game);
-  else if (view === "sources") main = sourcesView(game);
-  else main = loadoutsView();
+  const main = VIEWS[view](group);
   if (!INSPECTED.has(view)) return main;
-  return `<div class="mt-layout${inspect ? " inspecting" : ""}"><div class="mt-main">${main}</div><aside class="mt-inspector">${inspectorView(game)}</aside></div>`;
+  // The inspector is there only while something is picked.
+  return `<div class="mt-layout${inspect ? " inspecting" : ""}"><div class="mt-main">${main}</div>${inspect ? `<aside class="mt-inspector">${inspectorView(group)}</aside>` : ""}</div>`;
 }
 
 export function renderMaterials(data, ui, force = false) {
@@ -1211,6 +1399,8 @@ export function renderMaterials(data, ui, force = false) {
   last = data || {};
   lastUi = ui;
   bind(root);
+  if (!group && last.wishlists) group = firstSide();
+  if (!group) group = "horizons";
   if (!optionsApplied && last.options) {
     optionsApplied = true;
     lockerSort = last.options.locker_sort || lockerSort;
@@ -1255,6 +1445,21 @@ export function resetMaterials() {
 }
 
 // -- events -------------------------------------------------------------------------------
+// 5.8.7: links from other pages (the Ship Builder) may say which side, tab and material to open on.
+// Caught before the deck's own handler opens the page, so it draws there straight away.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.('[data-page="materials"][data-mt-tab]');
+  if (!link) return;
+  const side = link.dataset.mtSide;
+  if (side === "odyssey" || side === "horizons") { group = side; keepSide(side); }
+  if (!group) group = "horizons";
+  if (TABS[group].some(([key]) => key === link.dataset.mtTab)) sub[group] = link.dataset.mtTab;
+  if (link.dataset.mtPick) { whereShow[group] = group === "odyssey" ? "item" : "material"; wherePick[group] = link.dataset.mtPick; }
+  inspect = null;
+  const root = document.getElementById("materials-workspace");
+  if (root) root.dataset.markup = "";
+}, true);
+
 function bind(root) {
   if (bound === root) return;
   bound = root;
@@ -1282,26 +1487,33 @@ function onClick(event) {
   const name = d.mtOp;
   const game = d.game || (group === "horizons" ? "horizons" : "odyssey");
   switch (name) {
-    case "group": group = d.group; inspect = null; break;
+    case "group": group = d.group; inspect = null; keepSide(group); break;
     case "view": sub[group] = d.view; break;
     case "inspect":
-      if (d.side && d.side !== group) { group = d.side; if (!INSPECTED.has(sub[group])) sub[group] = "plan"; }
+      if (d.side && d.side !== group) { group = d.side; keepSide(group); }
+      if (!INSPECTED.has(sub[group])) sub[group] = "run";
       inspect = picked(d.type, d.key) && !d.side ? null : {type: d.type, key: d.key};
       if (d.side) { globalQuery = ""; }
       if (d.type === "equip") equipPick = d.key;
       if (d.type === "blueprint") bpModule = String(d.key).split("|")[0];
       break;
     case "inspect_close": inspect = null; break;
-    case "plan_tab": planTab[group] = d.tab; break;
     case "chip": {
       const set = {lockerShow: (v) => { lockerShow = v; }, lockerKind: (v) => { lockerKind = v; }, engShow: (v) => { engShow = v; },
         hCategory: (v) => { hCategory = v; }, bpTab: (v) => { bpTab = v; },
-        recipes_odyssey: (v) => { recipesBy.odyssey = v; }, recipes_horizons: (v) => { recipesBy.horizons = v; },
-        shopShow: (v) => { shopShow = v; }, shopGroup: (v) => { shopGroup = v; },
+        whereShow: (v) => { whereShow[group] = v; }, goalsShow: (v) => { goalsShow = v; },
         expModule: (v) => { expModule = v; }, brokerPick: (v) => { brokerPick = v; }, synthPick: (v) => { synthPick = v; }};
       set[d.name]?.(d.value);
       break;
     }
+    // WHERE TO GET IT: one material, picked there or sent from anywhere on the page.
+    case "where_pick": wherePick[group] = d.key; break;
+    case "where_go":
+      sub[group] = "where";
+      whereShow[group] = group === "odyssey" ? "item" : "material";
+      wherePick[group] = d.key;
+      inspect = null;
+      break;
     case "code_open": codeOpen = codeOpen === d.where ? false : d.where; break;
     case "code_close": codeOpen = false; break;
     case "locker_pick": lockerPick = lockerPick === d.symbol ? null : d.symbol; break;
@@ -1309,8 +1521,18 @@ function onClick(event) {
     case "bp_module": bpModule = d.module; break;
     case "copy": op("copy_text", {text: d.text, label: "system"}); return;
     case "nearest": op("nearest", {kind: d.kind}); return;
-    case "hge_find": op("hge_find", {material: document.getElementById("mt-hge-material")?.value || "",
-                                     radius: Number(document.getElementById("mt-hge-radius")?.value || 50)}); return;
+    case "hge_find": {
+      const material = d.material || document.getElementById("mt-hge-material")?.value || "";
+      op("hge_find", {material, radius: Number(document.getElementById("mt-hge-radius")?.value || hgeChoice.radius || 50)});
+      // From NEXT RUN: the results show with the material, in WHERE TO GET IT.
+      const row = d.material && sub[group] !== "where" ? ref.horizons.find((item) => item.name === d.material) : null;
+      if (!row) return;
+      sub[group] = "where";
+      whereShow.horizons = "material";
+      wherePick.horizons = row.symbol;
+      inspect = null;
+      break;
+    }
     case "goal_forget": op("goal_forget", {goal_id: d.id}); return;
     case "hge_forget": op("hge_forget", {visit_id: d.id}); return;
     case "relevance": op("relevance_set", {symbol: d.symbol, value: d.value}); return;
@@ -1421,6 +1643,7 @@ function onChange(event) {
   switch (d.mtChange) {
     case "lockerSort": lockerSort = target.value; break;
     case "lockerAll": lockerAll = target.checked; break;
+    case "showCovered": showCovered = target.checked; break;
     case "add_from": addGrade.from = Number(target.value); addGrade.to = Math.max(addGrade.to, addGrade.from + 1); break;
     case "add_to": addGrade.to = Number(target.value); break;
     case "wish_select": op("wish_select", {game: d.game, list_id: target.value}); return;

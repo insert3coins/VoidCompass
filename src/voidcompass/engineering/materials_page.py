@@ -951,8 +951,10 @@ def hge_summary(state, wanted=None):
     rows = sorted(systems.values(), key=lambda row: row["last"], reverse=True)
     for row in rows:
         row["factions"], row["states"] = sorted(row["factions"]), sorted(row["states"])
-    hge_grades = [row for row in MATERIALS.values() if row["category"] == "manufactured" and (row["grade"] or 0) >= 4
-                  and row["family"] not in ("guardian", "thargoid", "special")]
+    # 5.8.7: what HGEs give (Inara lists the ten), or what yours gave you; not every grade 4-5 material.
+    given = {name for tally in by_state.values() for name in tally}
+    hge_grades = [row for row in MATERIALS.values() if row["category"] == "manufactured"
+                  and (material_sites.is_hge_material(row["name"]) or row["name"] in given)]
     want = []
     for row in hge_grades:
         missing = (wanted or {}).get(row["symbol"])
@@ -1711,7 +1713,8 @@ def next_steps(state, game, here=None, nearest=None, hge=None):
             info = MATERIALS.get(row["symbol"])
             if info is None:
                 key, title = "other", "Collect"
-            elif info["category"] == "manufactured" and (info["grade"] or 0) >= 4 and info["family"] not in ("guardian", "thargoid"):
+            elif info["category"] == "manufactured" and (material_sites.is_hge_material(info["name"])
+                                                          or any(info["name"] in tally for tally in hge_states.values())):
                 key, title = "hge", "Work High Grade Emissions"
             else:
                 key, title = info["category"], {"raw": "Collect raw materials", "manufactured": "Collect manufactured materials",

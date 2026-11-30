@@ -29,6 +29,7 @@ let importedAt = 0;
 const OPENED_AT = Date.now() / 1000 - 2;
 let shipFilter = "";
 let mode = "outfit";   // the Ship Builder page (5.8.5): "outfit", "yard" or "hangar"; 5.8.7: "story" (BIOGRAPHY)
+let importOpen = false; // 5.8.7: the import box, opened from the tab row
 let signature = "";
 let host = null;
 let ui = null;
@@ -716,22 +717,48 @@ function analysis() {
   return `<section class="sb-analysis">${notes}<nav class="sb-tabs">${tabs}</nav><div class="sb-analysis-body">${body}</div></section>`;
 }
 
-function materialsPanel() {
-  if (!ref?.blueprints) return "";
+// Everything the build's engineering takes from stock: {symbol: {name, count}} (5.8.7: shared with the strip).
+function engineeringNeed() {
   const need = {};
+  if (!ref?.blueprints) return need;
   for (const item of wishItems()) {
     const entry = item.type === "blueprint" ? ref.blueprints[item.module]?.[item.name] : null;
     const add = (list, times) => (list || []).forEach((row) => { need[row.symbol] = (need[row.symbol] || {name: row.name, count: 0}); need[row.symbol].count += row.count * times; });
     if (entry) Object.entries(entry.grades).forEach(([grade, recipe]) => { if (Number(grade) <= item.grade) add(recipe.ingredients, Number(grade)); });
     if (item.type === "experimental") add(ref.experimentals[item.fdname]?.ingredients, 1);
   }
+  return need;
+}
+
+// A material's name as a link to every way to get it, on the Materials page.
+const whereLink = (symbol, name) => `<span class="mt-link" data-page="materials" data-mt-side="horizons" data-mt-tab="where" data-mt-pick="${esc(symbol)}">${esc(name)}</span>`;
+
+function materialsPanel() {
+  if (!ref?.blueprints) return "";
   const owned = (data.have || {}).horizons || {};
-  const rows = Object.entries(need).sort(([, a], [, b]) => a.name.localeCompare(b.name));
+  const rows = Object.entries(engineeringNeed()).sort(([, a], [, b]) => a.name.localeCompare(b.name));
   if (!rows.length) return `<p class="mt-dim">Pick blueprints to see the materials this build takes.</p>`;
   return `<h4>MATERIALS FROM STOCK</h4><table class="mt-table"><tbody>${rows.map(([symbol, row]) => {
     const got = n(owned[symbol]);
-    return `<tr class="${got >= row.count ? "ok" : "short"}"><td>${esc(row.name)}</td><td class="num">${whole(got)} / ${whole(row.count)}</td></tr>`;
-  }).join("")}</tbody></table>`;
+    return `<tr class="${got >= row.count ? "ok" : "short"}"><td>${whereLink(symbol, row.name)}</td><td class="num">${whole(got)} / ${whole(row.count)}</td>
+      <td class="num">${got >= row.count ? "✓" : `<b class="short">−${whole(row.count - got)}</b>`}</td></tr>`;
+  }).join("")}</tbody></table><p class="mt-dim">Pick a material for every way to get it, on the Materials page.</p>`;
+}
+
+// OUTFITTING (5.8.7): what the build's engineering takes, against what you hold, and where it goes from here.
+function engineeringStrip() {
+  const items = wishItems();
+  if (!items.length) return "";
+  const owned = (data.have || {}).horizons || {};
+  const short = Object.entries(engineeringNeed()).filter(([symbol, row]) => n(owned[symbol]) < row.count);
+  const blueprints = items.filter((item) => item.type === "blueprint").length;
+  const specials = items.filter((item) => item.type === "experimental").length;
+  return `<div class="sb-eng-strip ${short.length ? "short" : "ok"}"><span class="sb-eng-label">ENGINEERING</span>
+    <b>${blueprints} blueprint${blueprints === 1 ? "" : "s"}${specials ? `, ${specials} experimental${specials === 1 ? "" : "s"}` : ""}</b>
+    <span>${short.length ? `From stock you're short of ${short.length} material${short.length === 1 ? "" : "s"}` : "From stock: everything for it is in hand"}</span>
+    <span class="sb-eng-acts"><button type="button" data-ms-op="wish">+ WISHLIST</button>
+      <button type="button" class="ghost" data-ms-op="analysis" data-tab="materials">WHAT IT TAKES</button>
+      <button type="button" class="ghost" data-page="materials" data-mt-side="horizons" data-mt-tab="run">NEXT RUN</button></span></div>`;
 }
 
 function importBar() {
@@ -1052,7 +1079,6 @@ function hero() {
       <h2 class="sb-hull">${esc(ship.name)}</h2>
       <input class="mt-name sb-name" data-ms-name value="${esc(build.name)}" maxlength="40" aria-label="Build name">
       <div class="sb-actions"><button type="button" data-ms-op="save">SAVE</button><button type="button" class="ghost" data-ms-op="save_as">CLONE</button>
-        <button type="button" data-ms-op="wish">+ WISHLIST</button>
         ${build.id ? `<button type="button" class="ghost" data-ms-op="share">SHARE CODE</button><button type="button" class="ghost danger" data-ms-op="delete">DELETE</button>` : ""}</div></div>
     <div class="sb-readouts">${readout("JUMP", `${fixed(s.jumpEmpty, 2)}<small> ly</small>`, `${fixed(s.jumpFull, 2)} ly laden`)}
       ${readout("SPEED", `${whole(s.speed)}<small> m/s</small>`, s.canBoost ? `${whole(s.boost)} m/s boost` : "can't boost", s.canBoost ? "" : "warn")}
@@ -1068,7 +1094,7 @@ function modeBar() {
   const tab = (key, op, label, extra = "") => `<button type="button" class="sb-mode${mode === key ? " on" : ""}" data-ms-op="${op}"${key === "outfit" && !build ? " disabled" : ""}>${label}${extra}</button>`;
   return `<nav class="sb-modes">${tab("outfit", "pick_close", "OUTFITTING")}${tab("yard", "pick", "SHIPYARD", ` <small>${Object.keys(ships.ships).length}</small>`)}
     ${tab("hangar", "hangar", "HANGAR", count ? ` <small>${count}</small>` : "")}${tab("story", "story", "BIOGRAPHY")}
-    <span class="sb-modes-right">${savedList()}${fleetList()}</span></nav>`;
+    <span class="sb-modes-right">${fleetList()}${savedList()}<button type="button" class="${importOpen ? "" : "ghost"}" data-ms-op="import_open" aria-pressed="${importOpen}">IMPORT</button></span></nav>`;
 }
 
 // Your ships and your saved builds, each a card with its hull's illustration.
@@ -1136,12 +1162,14 @@ function draw() {
     if (current) { build = current; build.fleet = data.ship_loadout.ShipID != null ? String(data.ship_loadout.ShipID) : ""; }
     else mode = "yard";
   }
+  // 5.8.7: the tabs first; the ship on the bench only while outfitting it; the import box when asked for.
+  const top = `${modeBar()}${importOpen ? importBar() : ""}`;
   if (mode === "story") {
-    host.innerHTML = `<div class="sb-page">${modeBar()}${biographyView(ui, esc, artFor, draw)}</div>`;
+    host.innerHTML = `<div class="sb-page">${top}${biographyView(ui, esc, artFor, draw)}</div>`;
     return;
   }
-  host.innerHTML = `<div class="sb-page">${build ? hero() : ""}${modeBar()}${importBar()}
-    ${mode === "yard" ? shipyard() : mode === "hangar" ? hangar() : outfitting()}</div>`;
+  host.innerHTML = `<div class="sb-page">${top}
+    ${mode === "yard" ? shipyard() : mode === "hangar" ? hangar() : `${hero()}${engineeringStrip()}${outfitting()}`}</div>`;
 }
 
 export function renderShipBuilder(element, snapshot, reference, deckUi, fresh) {
@@ -1204,7 +1232,12 @@ export function handleShipClick(event, deckUi, snapshot, reference) {
   } else if (action === "side") { side = control.dataset.side === "bottom" ? "bottom" : "top"; }
   else if (action === "ledger_tab") { ledgerTab = control.dataset.tab; }
   else if (action === "category") { category = control.dataset.category; }
-  else if (action === "analysis") { analysisTab = control.dataset.tab; }
+  else if (action === "analysis") {
+    analysisTab = control.dataset.tab;
+    // From the engineering strip: down to what it takes.
+    if (control.closest(".sb-eng-strip")) { draw(); host.querySelector(".sb-analysis")?.scrollIntoView({block: "start", behavior: "smooth"}); return true; }
+  }
+  else if (action === "import_open") { importOpen = !importOpen; }
   else if (action === "bulkhead") { build.bulkhead = Number(control.dataset.index); build.armour = null; }
   else if (action === "fit") {
     const slot = build.slots[selected];
@@ -1224,7 +1257,7 @@ export function handleShipClick(event, deckUi, snapshot, reference) {
   } else if (action === "wish") {
     const items = wishItems();
     if (!items.length) { ui.showToast?.("Pick a blueprint or experimental on a slot first"); return true; }
-    op("wish_add", {game: "horizons", items}).then((ok) => ui.showToast?.(ok ? `${items.length} added to the ship wishlist` : "Couldn't add them"));
+    op("wish_add", {game: "horizons", items}).then((ok) => ui.showToast?.(ok ? `${items.length} added to the ship wishlist: Materials › NEXT RUN has the plan` : "Couldn't add them"));
   }
   draw();
   return true;
@@ -1296,10 +1329,13 @@ export function handleShipSubmit(event, deckUi) {
     const before = new Set((data.ship_builds || []).map((row) => row.id));
     op("import_code", {code: code.trim()}).then((ok) => {
       ui.showToast?.(ok ? "Shared build added to your saved builds" : "That code isn't a ship build");
-      if (ok) openNewest = before;
+      if (ok) { openNewest = before; importOpen = false; }
     });
     return true;
   }
-  op("build_import", {code}).then((ok) => ui.showToast?.(ok ? "Build imported" : "That isn't a build this page can read: paste SLEF, a journal Loadout, or an EDSY or Coriolis export link"));
+  op("build_import", {code}).then((ok) => {
+    ui.showToast?.(ok ? "Build imported" : "That isn't a build this page can read: paste SLEF, a journal Loadout, or an EDSY or Coriolis export link");
+    if (ok) importOpen = false;
+  });
   return true;
 }

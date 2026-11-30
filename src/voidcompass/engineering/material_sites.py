@@ -57,7 +57,7 @@ RAW_SITES = (
 # It's the HGE's own faction (named in its info panel) that counts, not the system's state, and since 3.3 the
 # system's population doesn't.
 HGE_STATES = (
-    {"name": "Core Dynamics Composites", "grade": 5, "states": ("None",), "allegiances": ("Federation",)},
+    {"name": "Core Dynamics Composites", "grade": 5, "states": ("None", "Boom"), "allegiances": ("Federation",)},
     {"name": "Proprietary Composites", "grade": 4, "states": ("None",), "allegiances": ("Federation",)},
     {"name": "Imperial Shielding", "grade": 5, "states": ("None", "Election"), "allegiances": ("Empire",)},
     {"name": "Military Grade Alloys", "grade": 5, "states": ("War", "Civil War"), "allegiances": ("Any",)},
@@ -102,6 +102,11 @@ def nearest_site(material, here=None):
     rows = [row for row in raw_sites(here) if any(name.casefold() == str(material).casefold() for name in row["materials"])]
     rows.sort(key=lambda row: row["ly"] if row["ly"] is not None else 1e9)
     return rows[0] if rows else None
+
+
+def is_hge_material(name):
+    """True for the materials High Grade Emissions give."""
+    return str(name or "").casefold() in HGE_BY_NAME
 
 
 def hge_guide():

@@ -174,13 +174,15 @@ class Registry:
         return target in self.by_id or self._owner(target) is not None
 
     def command(self, target, operation, payload):
-        feature = self.by_id.get(target)
-        if feature is not None:
-            return bool(self._guard(feature, "command", operation, payload or {}, default=False))
+        # A page a feature lists goes to that page's command first, even when the page is
+        # named like the feature (Materials, Mining): the feature's own command() never sees it.
         owner = self._owner(target)
-        if owner is None:
+        if owner is not None:
+            return bool(self._guard(owner, owner.pages[target][1], operation, payload or {}, default=False))
+        feature = self.by_id.get(target)
+        if feature is None:
             return False
-        return bool(self._guard(owner, owner.pages[target][1], operation, payload or {}, default=False))
+        return bool(self._guard(feature, "command", operation, payload or {}, default=False))
 
     # -- hooks ----------------------------------------------------------------------------
     def _answering(self, hook):
