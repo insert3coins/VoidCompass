@@ -242,11 +242,13 @@
     return null;
   }
 
-  function notes(ctx) {
+  /** The notes, or only those numbered in `only` (a section's own). */
+  function notes(ctx, only = null) {
     const section = el("section", "hb-notes");
     section.id = "hb-notes";
     const list = el("ol");
     for (const [number, words] of ctx.article.notes) {
+      if (only && !only.has(Number(number))) continue;
       const li = el("li");
       li.id = `note-${number}`;
       li.value = number;
@@ -327,10 +329,113 @@
     return box;
   }
 
-  /** The whole article: {node, sayings (element -> words, for reading aloud)}. `book` names the shelf. */
+  // -- a section at a time (5.8.7) ---------------------------------------------------------------------------------------
+  // A long article opens on an overview (what comes before its first section, its key facts, and a card for each
+  // section); each section is then a page of its own, with the sections down the side and PREV/NEXT. Short articles and
+  // step-by-step procedures (followed top to bottom) stay one page, and ALL ON ONE PAGE is always there.
+  const SPLIT_SECTIONS = 3;
+  const SPLIT_WORDS = 500;
+  const countWords = (blocks) => H.lines(blocks, {tables: true}).reduce((sum, line) => sum + (line.text.match(/\S+/g) || []).length, 0);
+
+  /** An article cut at its second-level headings: {intro, sections: [{id, title, blocks, words}], words, split}. */
+  function parts(data) {
+    const intro = [];
+    const sections = [];
+    for (const block of data.b || []) {
+      if (block.h === 2) sections.push({id: block.id || `part-${sections.length + 1}`, title: H.runsText(block.c), blocks: [block]});
+      else (sections.length ? sections[sections.length - 1].blocks : intro).push(block);
+    }
+    for (const section of sections) section.words = countWords(section.blocks);
+    const words = countWords(intro) + sections.reduce((sum, section) => sum + section.words, 0);
+    const split = data.kind !== "procedure" && sections.length >= SPLIT_SECTIONS && words >= SPLIT_WORDS;
+    return {intro, sections, words, split};
+  }
+
+  /** The section a heading (or anything with that id) is in, or -1. */
+  function sectionOf(split, id) {
+    if (!id) return -1;
+    const needle = `"id":${JSON.stringify(id)}`;
+    return split.sections.findIndex((section) => section.id === id || JSON.stringify(section.blocks).includes(needle));
+  }
+
+  /** The footnote numbers some blocks cite. */
+  function cited(list) {
+    const out = new Set();
+    for (const match of JSON.stringify(list || []).matchAll(/"n":(\d+)/g)) out.add(Number(match[1]));
+    return out;
+  }
+
+  const minutes = (words) => `${Math.max(1, Math.round(words / 200))} min`;
+  const clip = (text, size) => (text.length <= size ? text : `${text.slice(0, size).replace(/\s+\S*$/, "")}…`);
+
+  function partButton(className, part, ...children) {
+    const node = el("button", className);
+    node.type = "button";
+    node.dataset.part = String(part);
+    node.append(...children);
+    return node;
+  }
+
+  /** The overview's cards, one a section. Sections with every word you searched for are marked, leaving out the words
+   *  in the article's own title (they found the article, and most of its sections say them). */
+  function sectionCards(split, words, title) {
+    const nav = el("nav", "hb-parts");
+    nav.append(el("h4", "", `In this article · ${split.sections.length} sections`));
+    const grid = el("div", "hb-part-cards");
+    const named = new Set(H.tokens(title));
+    const wanted = (words || []).filter((word) => !named.has(word)).map((word) => new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"));
+    split.sections.forEach((section, index) => {
+      const said = H.lines(section.blocks.slice(1), {tables: true});
+      const first = said.find((line) => line.kind === "p" || line.kind === "li") || said[0];
+      const meta = el("span", "hb-part-meta", minutes(section.words));
+      const card = partButton("hb-part-card", index, el("span", "hb-part-n", String(index + 1).padStart(2, "0")), el("b", "", section.title));
+      if (first?.text) card.append(el("small", "", clip(H.speakable(first.text), 150)));
+      const text = said.map((line) => line.text).join(" ");
+      if (wanted.length && wanted.every((pattern) => pattern.test(text))) {
+        card.classList.add("hb-part-card--hit");
+        meta.append(" · ", el("span", "hb-chip hb-chip--now", "Matches your search"));
+      }
+      card.append(meta);
+      grid.append(card);
+    });
+    nav.append(grid);
+    return nav;
+  }
+
+  /** The sections down the side of a section's page. */
+  function rail(split, part) {
+    const nav = el("nav", "hb-rail");
+    nav.append(el("h4", "", "Sections"));
+    nav.append(partButton("hb-rail-item", "overview", el("span", "hb-rail-n", "·"), el("span", "", "Overview")));
+    split.sections.forEach((section, index) => {
+      const item = partButton(`hb-rail-item${index === part ? " on" : ""}`, index, el("span", "hb-rail-n", String(index + 1)), el("span", "", section.title));
+      if (index === part) item.setAttribute("aria-current", "page");
+      nav.append(item);
+    });
+    nav.append(partButton("ghost hb-small hb-rail-all", "all", "ALL ON ONE PAGE"));
+    return nav;
+  }
+
+  /** PREV and NEXT at the foot of a section. */
+  function pager(split, part) {
+    const nav = el("nav", "hb-pager");
+    const previous = split.sections[part - 1];
+    const next = split.sections[part + 1];
+    nav.append(partButton("ghost hb-pager-prev", previous ? part - 1 : "overview", el("small", "", previous ? "PREVIOUS" : "BACK TO"),
+      el("b", "", `◀ ${previous ? previous.title : "Overview"}`)));
+    if (next) nav.append(partButton("hb-pager-next", part + 1, el("small", "", "NEXT"), el("b", "", `${next.title} ▶`)));
+    return nav;
+  }
+
+  /** The article, or one view of it: {node, tools, sayings (element -> words, for reading aloud)}. `book` names the
+   *  shelf. options.split (from parts) and options.part ("overview", a section's index, or "all") pick the view;
+   *  options.words marks the sections a search found. */
   function article(data, book, options = {}) {
     const ctx = {article: data, sayings: new Map(), contents: [], facts: [], notesHere: false};
-    const node = el("article", "hb-article");
+    const split = options.split?.split ? options.split : null;
+    const part = split ? options.part : "all";
+    const section = typeof part === "number" ? split.sections[part] : null;
+    const node = el("article", `hb-article hb-article--${section ? "section" : part}`);
     const crumbs = el("div", "hb-crumbs");
     if (options.why) crumbs.append(el("span", "hb-chip hb-chip--now", `Right now · ${options.why}`));
     const shelf = book.shelf(data.shelf);
@@ -340,24 +445,47 @@
       back.dataset.shelf = shelf.id;
       crumbs.append(back);
     }
+    if (section) crumbs.append(partButton("ghost hb-small", "overview", data.title));
     crumbs.append(el("span", "hb-chip", book.kind(data)));
     node.append(crumbs);
-    node.append(say(el("h1", "hb-title", data.title), data.title, ctx.sayings));
-    if (data.deck) node.append(say(el("p", "hb-deck", data.deck), data.deck, ctx.sayings));
+    if (section) {
+      node.append(el("p", "hb-section-of", `${data.title} · section ${part + 1} of ${split.sections.length} · ${minutes(section.words)}`));
+      const title = say(el("h1", "hb-title"), section.title, ctx.sayings);
+      runs(section.blocks[0].c, title);
+      title.id = `s-${section.id}`;
+      node.append(title);
+    } else {
+      node.append(say(el("h1", "hb-title", data.title), data.title, ctx.sayings));
+      if (data.deck) node.append(say(el("p", "hb-deck", data.deck), data.deck, ctx.sayings));
+    }
     node.append(credit(data, book.source));
     const tools = el("div", "hb-tools");
     node.append(tools);
-    const state = status(data.status);
-    if (state) node.append(state);
-    const gap = partial(data);
-    if (gap) node.append(gap);
+    if (!section) {
+      const state = status(data.status);
+      if (state) node.append(state);
+      const gap = partial(data);
+      if (gap) node.append(gap);
+    }
     const layout = el("div", "hb-layout");
     const body = el("div", "hb-body");
-    blocks(data.b, ctx, body);
-    if (data.notes.length && !ctx.notesHere) body.append(notes(ctx));
+    if (section) {
+      blocks(section.blocks.slice(1), ctx, body);
+      const own = cited(section.blocks);
+      if (own.size && !ctx.notesHere) body.append(el("h4", "hb-notes-head", "Notes"), notes(ctx, own));
+      body.append(pager(split, part));
+    } else if (part === "overview") {
+      blocks(split.intro, ctx, body);
+      const own = cited(split.intro);
+      if (own.size) body.append(notes(ctx, own));
+      body.append(sectionCards(split, options.words, data.title));
+    } else {
+      blocks(data.b, ctx, body);
+      if (data.notes.length && !ctx.notesHere) body.append(notes(ctx));
+    }
     const side = el("aside", "hb-side");
     for (const box of ctx.facts) side.append(box);
-    if (ctx.contents.length >= 4) {
+    if (part === "all" && ctx.contents.length >= 4) {
       const contents = el("nav", "hb-contents");
       contents.append(el("h4", "", "On this page"));
       for (const entry of ctx.contents) {
@@ -368,6 +496,10 @@
       }
       side.append(contents);
     }
+    if (section) {
+      layout.classList.add("hb-layout--rail");
+      layout.append(rail(split, part));
+    }
     layout.append(body);
     if (side.childElementCount) layout.append(side);
     else layout.classList.add("hb-layout--one");
@@ -376,5 +508,5 @@
     return {node, tools, sayings: ctx.sayings};
   }
 
-  root.HandbookRender = {el, runs, article, sortTable, STATES};
+  root.HandbookRender = {el, runs, article, parts, sectionOf, sortTable, STATES};
 })(self);

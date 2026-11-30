@@ -320,7 +320,7 @@ class MaterialsFeature(Feature):
             "seen_hulls": state.get("seen_hulls") or {}, "ship_names": state.get("ship_names") or {},
             # Every ship you own as its latest Loadout, the one you're in first.
             "fleet": mp.fleet_list(state),
-            # What to do next, worked out from all of the above (the PLAN tabs).
+            # What to do next, worked out from all of the above (NEXT RUN on both sides).
             "plan": {game: mp.next_steps(state, game, here["coords"], self._materials_nearest_cache,
                                          mp.hge_summary(state) if game == "horizons" else None) for game in ("odyssey", "horizons")},
             "options": self._materials_options(),

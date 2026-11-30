@@ -28,9 +28,14 @@ Otherwise:
 - **A page**: its steps, things to have first, tips and warnings, facts, tables (click a heading to sort), sources as
   footnotes, and links to the handbook's other pages. A link out of the handbook copies its address (a plugin opens
   nothing outside Void Compass). **BACK** (or Alt+Left) goes back.
+- **A long page, a section at a time.** A long guide opens on its overview: how it starts, its facts, and a card for
+  each section with its first line (from a search, the sections with your words are marked). Pick one to read just
+  that section, with the sections down the side and **PREVIOUS** and **NEXT** at its foot (or the ← and → keys).
+  **ALL ON ONE PAGE** shows the whole of it. Short pages, and step-by-step procedures, stay one page.
 - **☆ BOOKMARK** keeps a page, for each commander.
 - **▶ READ IT TO ME**: whoever is on watch reads the page aloud in their own voice, a line lit as it's read, or the
-  crewmate you choose in its settings. **■ STOP READING** stops after the line being said. Your crew's voice has to be
+  crewmate you choose in its settings. In a long page, **▶ READ THIS SECTION** reads the section, then **READ ON**
+  offers the next. **■ STOP READING** stops after the line being said. Your crew's voice has to be
   on (the companion page's **SETUP**).
 - **Opens at what you're doing.** It follows the journal and keeps *right now*: the pages for what you're doing.
   Nothing goes on Void Compass's overlays.

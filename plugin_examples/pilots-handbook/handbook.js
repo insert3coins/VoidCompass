@@ -308,12 +308,28 @@
       main.append(el("p", "vc-dim", "That page isn't in the handbook."));
       return;
     }
-    const {node, tools, sayings} = R.article(data, book, {why: view.why});
+    // A long article: its overview, one section, or all of it (view.part). A heading to go to opens its section.
+    const split = R.parts(data);
+    if (!split.split) view.part = "all";
+    else if (view.part === undefined || view.part === "") {
+      const at = R.sectionOf(split, view.h);
+      view.part = at >= 0 ? at : "overview";
+    }
+    const {node, tools, sayings} = R.article(data, book, {why: view.why, split, part: view.part, words: view.words});
     const marked = marks.some((mark) => mark.id === data.id);
+    const section = typeof view.part === "number";
     tools.append(button(marked ? "★ BOOKMARKED" : "☆ BOOKMARK", {bookmark: data.id}, marked ? "" : "ghost"),
-      button("▶ READ IT TO ME", {read: data.id}, ""), el("span", "hb-voice vc-dim", readerName()));
+      button(section ? "▶ READ THIS SECTION" : "▶ READ IT TO ME", {read: data.id}, ""), el("span", "hb-voice vc-dim", readerName()));
+    if (split.split) {
+      // A section's page has ALL ON ONE PAGE under its list of sections.
+      if (view.part === "all") tools.append(button("SECTION BY SECTION", {part: "overview"}));
+      else if (!section) tools.append(button("ALL ON ONE PAGE", {part: "all"}));
+      const next = section ? split.sections[view.part + 1] : null;
+      // Offered when a section has been read to the end.
+      if (next) tools.append(Object.assign(button(`▶ READ ON: ${next.title}`, {readon: String(view.part + 1)}, ""), {hidden: true}));
+    }
     main.append(node);
-    shownArticle = {id: data.id, node, sayings};
+    shownArticle = {id: data.id, node, sayings, split: split.split ? split : null};
     recent = [{id: data.id, at: Date.now()}, ...recent.filter((each) => each.id !== data.id)].slice(0, 12);
     keep("recent", recent);
   }
@@ -359,6 +375,8 @@
       },
       end(why) {
         finishReading();
+        const on = document.querySelector("[data-readon]");
+        if (why === "done" && on) on.hidden = false;
         const voice = settings.reader && settings.reader !== "Whoever is on watch" ? `${settings.reader}'s voice` : "Your crew's voice";
         if (why === "silent") toast(`${voice} is off, or keeping quiet just now. The companion page's SETUP turns it on.`);
         else if (why === "hushed") toast("Your crew was hushed, so the reading stopped.");
@@ -382,17 +400,44 @@
 
   function setReadButton(on) {
     const node = document.querySelector("[data-read]");
-    if (node) node.textContent = on ? "■ STOP READING" : "▶ READ IT TO ME";
+    if (node) node.textContent = on ? "■ STOP READING" : typeof view.part === "number" ? "▶ READ THIS SECTION" : "▶ READ IT TO ME";
+  }
+
+  // -- a section at a time -----------------------------------------------------------------------------------------------
+  /** Another view of the article on screen: "overview", "all" or a section's index. BACK leaves the article (from a
+   *  section: back to the overview it was opened from), rather than stepping back through every section read. */
+  function openPart(value) {
+    if (view.name !== "article") return;
+    const part = value === "overview" || value === "all" ? value : Number(value);
+    const fromOverview = view.part === "overview" && typeof part === "number";
+    go({...view, part, h: ""}, {push: fromOverview});
+  }
+
+  /** A heading in the article on screen: in another section, that section opens at it. */
+  function jumpTo(id) {
+    const split = shownArticle?.split;
+    if (split && view.part !== "all") {
+      const at = R.sectionOf(split, id);
+      if (at >= 0 && at !== view.part) {
+        go({...view, part: at, h: id});
+        return;
+      }
+    }
+    jump(id);
   }
 
   // -- clicks and keys ---------------------------------------------------------------------------------------------------
   document.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-id],[data-note],[data-url],[data-copy],[data-shelf],[data-open],[data-licence],[data-bookmark],[data-read],[data-unmark],[data-jump],[data-sort],[data-now],[data-nownot],[data-marks]");
+    const target = event.target.closest("[data-id],[data-note],[data-url],[data-copy],[data-shelf],[data-open],[data-licence],[data-bookmark],[data-read],[data-unmark],[data-jump],[data-sort],[data-now],[data-nownot],[data-marks],[data-part],[data-readon]");
     if (!target) return;
     const data = target.dataset;
     if (target.tagName === "A") event.preventDefault();
-    if (data.id) {
-      if (view.name === "article" && view.id === data.id && data.h) jump(data.h);
+    if (data.part) openPart(data.part);
+    else if (data.readon) {
+      openPart(data.readon);
+      startReading();
+    } else if (data.id) {
+      if (view.name === "article" && view.id === data.id && data.h) jumpTo(data.h);
       else if (book.get(data.id)) go({name: "article", id: data.id, h: data.h || ""});
     } else if (data.note) {
       const note = document.getElementById(`note-${data.note}`);
@@ -405,7 +450,8 @@
     else if (data.open) {
       const item = data.why ? live().find((each) => each.why === data.why) : null;
       if (item?.specific) { opened = markOf(item); keep("opened", opened); }
-      go({name: "article", id: data.open, why: data.why || ""});
+      // From search results: the overview marks the sections with the words searched for.
+      go({name: "article", id: data.open, why: data.why || "", words: view.name === "search" ? H.tokens(view.query) : undefined});
     } else if (data.licence) go({name: "about"});
     else if (data.bookmark) toggleMark(data.bookmark);
     else if (data.read) (reading ? stopReading : startReading)();
@@ -431,6 +477,13 @@
     } else if (event.altKey && event.key === "ArrowLeft") {
       event.preventDefault();
       back();
+    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+               && view.name === "article" && typeof view.part === "number" && shownArticle?.split && !target.matches?.("input, textarea, select")) {
+      // A section's neighbours: left back to the overview from the first, right stops at the last.
+      const next = view.part + (event.key === "ArrowRight" ? 1 : -1);
+      if (next >= shownArticle.split.sections.length) return;
+      event.preventDefault();
+      openPart(next < 0 ? "overview" : String(next));
     }
   });
   document.addEventListener("mouseup", (event) => {
