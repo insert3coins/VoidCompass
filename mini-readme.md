@@ -57,7 +57,10 @@
 * **A companion of your own.** A plugin can bring someone new aboard: they speak beside the crew in their own name, with their own face (drawn in pictures or in 3D, as ours are) and, if the plugin gives them one, their own voice. Talk to them by name in TALK and they answer.
   * **They can take the watch.** Choose them on the companion page, or give them a duty in the watch rota, and they do what the rest of us do: their own callouts for everything we remark on, their own story told as you fly together, their own handovers, a name for you, notes on their page and their own words in the Flight Recorder. Where the plugin gives them no words of their own, they use the crew's plain ones.
   * **They're one of the crew.** They tell how they came aboard and met the rest of us, and we tell of them. They banter with us, chime in off watch, speak at the debriefs and sign the log, take a part in *The Night Watch*, and give orders of their own with an Order File to earn. Turn the plugin off and they leave; nothing of theirs is left in our story.
-  * **Their voice** can be any Piper voice. It downloads only when you press **DOWNLOAD VOICE** in Settings › Plugins, from wherever the plugin says it lives, and is checked against the plugin's own hashes before it's used.
+  * **Their voice** can be any Piper voice, or one speaker of a voice that has several, set deeper or higher, through a vox-caster or as a voice of the machine. It downloads only when you press **DOWNLOAD VOICE** on their page or in Settings › Plugins, from wherever the plugin says it lives, and is checked against the plugin's own hashes before it's used.
+  * **Their face** is see-through over the game, like the crew's, and can wear the crew's own frame: the dark glass and the steel bezel.
+  * **Two voices.** A companion can bring a familiar (a servo-skull, a drone, a pet) that speaks in turn with them, in a voice and name of its own, on their face: one says a line, the other answers, back and forth.
+* **Plugins keep their work.** What a plugin worked out (a 3D model it built, a table it computed) is kept beside Void Compass from one run to the next, so it starts quickly the next time instead of working it all out again. It needs no permission, and **FORGET ITS DATA** clears it.
 
 *Fly safe, Commander. I'll be watching what comes aboard.*
 

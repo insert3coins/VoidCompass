@@ -14,6 +14,8 @@ or token, and none can reach the deck's. The Host header names the plugin.
   GET  /__void/skins/plugin-skins.css, /__void/fonts/<font>   the skin themes' look and fonts (vc.js wears the skin)
   POST /__void/call           {method, args} with X-Void-Token: one SDK call
   POST /__void/save?name=     a file's bytes with X-Void-Token: kept in its saved/ folder (vc.files.save)
+  GET  /__void/cache?name=    with X-Void-Token: what it kept in its cache (vc.cache.get), 204 when nothing is
+  POST /__void/cache?name=    bytes with X-Void-Token: kept in its cache (vc.cache.set); &remove=1 lets one go
   GET  /__void/events         ?since=&wait= with X-Void-Token: what happened (long poll)
   GET  /__void/music/<id>     with X-Void-Token: a track from your music library, streamed ("music")
 
@@ -199,11 +201,50 @@ class PluginServer:
             logging.exception("Plugins: a save failed")
             self._refuse(handler, 500, f"{type(exc).__name__}: {exc}", manifest)
 
+    def _cache(self, handler, parsed, manifest, method):
+        """5.8.7: its cache (vc.cache), from one run to the next: GET what it kept, POST bytes to keep (streamed to
+        disk), POST with remove=1 to let one go."""
+        try:
+            if manifest is None:
+                raise PluginError(404, "No such plugin, or it's switched off")
+            supplied = str(handler.headers.get("X-Void-Token") or "")
+            if not secrets.compare_digest(supplied, self.runtime.token(manifest.id) or "-"):
+                raise PluginError(403, "This call isn't from the plugin")
+            query = parse_qs(parsed.query)
+            name = (query.get("name") or [""])[0]
+            if method == "GET":
+                data = self.runtime.cache_get(manifest, name)
+                # Nothing kept: 204, not an error (a page's console would call a 404 a failure).
+                return self._send(handler, 200 if data is not None else 204, data or b"", "application/octet-stream", manifest)
+            if method != "POST":
+                raise PluginError(405, "GET what it kept, POST what it keeps")
+            try:
+                length = int(handler.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if (query.get("remove") or [""])[0] == "1":
+                if 0 < length <= 4096:
+                    handler.rfile.read(length)
+                elif length:
+                    raise PluginError(400, "Letting one go takes no body")
+                return self._json(handler, 200, {"value": self.runtime.cache_remove(manifest, name)}, manifest)
+            return self._json(handler, 200, {"value": self.runtime.cache_put(manifest, name, handler.rfile, length)}, manifest)
+        except PluginError as exc:
+            if method == "POST":
+                handler.close_connection = True     # its body may be unread
+            self._refuse(handler, exc.status, exc.message, manifest)
+        except Exception as exc:
+            handler.close_connection = True
+            logging.exception("Plugins: a cache call failed")
+            self._refuse(handler, 500, f"{type(exc).__name__}: {exc}", manifest)
+
     def _handle(self, handler, method):
         parsed = urlparse(handler.path)
         manifest = self._plugin(handler)
         if method == "POST" and parsed.path == "/__void/save":
             return self._save(handler, parsed, manifest)
+        if parsed.path == "/__void/cache" and method in ("GET", "POST"):
+            return self._cache(handler, parsed, manifest, method)
         body = None
         try:
             if method == "POST":

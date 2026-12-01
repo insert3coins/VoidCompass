@@ -59,7 +59,8 @@ interface Vc {
   feed(text: string, options?: {tag?: string; severity?: string}): Promise<any>;
   overlay: { update(model: Json, id?: string): Promise<boolean>; clear(id?: string): Promise<boolean>; onModel(handler: (model: any, message?: any) => void): () => void; };
   companion: { say(text: string, options?: {aloud?: boolean; mood?: string}): Promise<boolean>; reply(text: string, options?: {aloud?: boolean; mood?: string}): Promise<boolean>; onWatch(): Promise<boolean>; };
-  face: { onState(handler: (state: {name: string; accent: string; mood: string; text: string}) => void): () => void; };
+  /** Its face page's state: `familiar` is true while the companion's familiar (a second voice) is the one speaking. */
+  face: { onState(handler: (state: {name: string; accent: string; mood: string; text: string; speaking: boolean; familiar: boolean}) => void): () => void; };
   send(data: Json): Promise<boolean>;
   /** Copies text, or a picture (a PNG Blob), from a button press on its page ("clipboard"). */
   copy(text: string | Blob): Promise<boolean>;
@@ -88,6 +89,13 @@ interface Vc {
     /** Something it made for you (a card, a picture, a video, up to 512 MB), kept without asking where: in
      *  plugins/<id>/saved/<commander>/. A name already there gets " (2)". `folder` is where, to tell you. */
     save(name: string, data: Blob | Uint8Array | ArrayBuffer | string): Promise<{name: string; folder: string; bytes: number}>;
+  };
+  /** Its cache: what it worked out, kept beside Void Compass from one run to the next, for every commander (no
+   *  permission). Up to 64 MB a thing, 256 MB in all, the one used longest ago going first. Names: letters, numbers, _ . - */
+  cache: {
+    get(name: string): Promise<ArrayBuffer | null>;
+    set(name: string, data: Blob | Uint8Array | ArrayBuffer | string): Promise<{name: string; bytes: number}>;
+    remove(name: string): Promise<boolean>;
   };
   /** Added to Void Compass's own pages, overlays and TALK ("extend"). */
   places: { note(note: VcNote): Promise<VcNote>; set(notes: VcNote[]): Promise<number>; clear(id?: string): Promise<number>; list(): Promise<VcNote[]>; };

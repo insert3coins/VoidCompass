@@ -149,6 +149,7 @@ class PluginsFeature(Feature):
         self._dev_stop = threading.Event()
         self.voice_base = None      # where models/ is (the app's folder; tests use their own)
         self.voice_opener = None    # how a voice is fetched (urllib; tests hand their own)
+        self.cache_base = None      # 5.8.7: where plugins' caches are (cache/ beside the app; tests use their own)
         self._listening = False
 
     # -- what's installed and what's on ------------------------------------------------
@@ -278,7 +279,20 @@ class PluginsFeature(Feature):
                     if guest.get("face") else "")
             voice = self._voice_path(manifest)
             guest_crew.register(plugin_id, {"name": guest["name"], "role": guest["role"], "accent": guest["accent"],
-                                            "face_url": face, "voice": voice, "watch": bool(guest.get("watch"))})
+                                            "face_url": face, "voice": voice, "speaker_id": self._speaker_id(manifest, voice),
+                                            "effect": guest.get("effect") or "", "pitch": guest.get("pitch", 1.0),
+                                            "watch": bool(guest.get("watch"))})
+            # 5.8.7: its familiar, a second voice that speaks its turns of its lines, sharing its face page.
+            familiar = guest.get("familiar")
+            if familiar:
+                sound = self._familiar_voice_path(manifest)
+                guest_crew.register_familiar(plugin_id, {
+                    "name": familiar["name"], "role": familiar["role"], "accent": familiar["accent"], "face_url": face,
+                    "voice": sound, "speaker_id": self._speaker_id(manifest, sound, familiar.get("speaker"), "Its familiar's voice"),
+                    "pace": familiar["pace"], "pitch": familiar.get("pitch", 1.0), "effect": familiar["effect"],
+                    "watch": bool(guest.get("watch"))})
+            else:
+                guest_crew.register_familiar(plugin_id, None)
             aboard.append(plugin_id)
         guest_crew.keep_only(aboard)
         self._seat_officers([plugin_id for plugin_id in aboard if (self.active(plugin_id).companion or {}).get("watch")])
@@ -331,8 +345,18 @@ class PluginsFeature(Feature):
     # -- a guest's voice: a file in the plugin, or downloaded (when you ask) from where the plugin says ---
     @staticmethod
     def _voice_files(manifest):
-        voice = (manifest.companion or {}).get("voice")
-        return [voice["model"], voice["config"]] if isinstance(voice, dict) and voice.get("model") and voice.get("config") else []
+        """What its voices download: the companion's model and config, then its familiar's (5.8.7), named for where
+        they're kept beside each other."""
+        from voidcompass.voice import voice_assets
+        companion = manifest.companion or {}
+        rows = []
+        voice = companion.get("voice")
+        if isinstance(voice, dict) and voice.get("model") and voice.get("config"):
+            rows += [voice["model"], voice["config"]]
+        own = (companion.get("familiar") or {}).get("voice")
+        if isinstance(own, dict) and own.get("model") and own.get("config"):
+            rows += [dict(own["model"], name=voice_assets.PLUGIN_FAMILIAR_NAMES[0]), dict(own["config"], name=voice_assets.PLUGIN_FAMILIAR_NAMES[1])]
+        return rows
 
     def _voice_path(self, manifest):
         from voidcompass.voice import voice_assets
@@ -340,22 +364,73 @@ class PluginsFeature(Feature):
         if isinstance(voice, str) and voice:
             return os.path.join(manifest.folder, *voice.split("/"))
         files = self._voice_files(manifest)
-        if files and voice_assets.plugin_voice_installed(self.voice_base, manifest.id, files):
+        if isinstance(voice, dict) and files and voice_assets.plugin_voice_installed(self.voice_base, manifest.id, files):
             return str(voice_assets.plugin_voice_model(self.voice_base, manifest.id))
         return ""
 
+    def _familiar_voice_path(self, manifest):
+        """5.8.7: its familiar's voice: its own (a file in the plugin, or downloaded with the companion's), else the
+        companion's."""
+        from voidcompass.voice import voice_assets
+        own = ((manifest.companion or {}).get("familiar") or {}).get("voice")
+        if isinstance(own, str) and own:
+            return os.path.join(manifest.folder, *own.split("/"))
+        if isinstance(own, dict):
+            files = self._voice_files(manifest)
+            installed = files and voice_assets.plugin_voice_installed(self.voice_base, manifest.id, files)
+            return str(voice_assets.plugin_familiar_model(self.voice_base, manifest.id)) if installed else ""
+        return self._voice_path(manifest)
+
+    def _speaker_id(self, manifest, voice_path, speaker=None, whose="Its voice"):
+        """5.8.7: the number Piper wants for a speaker (the companion's, or the one named), in a multi-speaker voice
+        (None: its only one). A downloaded voice without that speaker speaks with its first, and its log says so."""
+        if speaker is None:
+            speaker = (manifest.companion or {}).get("speaker")
+        if speaker in (None, "") or not voice_path:
+            return None
+        speakers, count = manifests.voice_speakers(voice_path + ".json")
+        number = manifests.voice_speaker_id(speaker, speakers, count)
+        if number is None:
+            names = ", ".join(sorted(speakers, key=speakers.get)) or "only one"
+            self._call_log(manifest, {"level": "warn", "text": f"{whose} has no speaker {speaker} ({names}): it speaks with its first."})
+        return number
+
     def _voice_state(self, manifest):
         from voidcompass.voice import voice_assets
-        voice = (manifest.companion or {}).get("voice")
-        if not voice:
-            return None
-        if isinstance(voice, str):
-            return {"kind": "file", "installed": True}
+        companion = manifest.companion or {}
+        voice = companion.get("voice")
+        own = (companion.get("familiar") or {}).get("voice")
         files = self._voice_files(manifest)
+        if not files:
+            return {"kind": "file", "installed": True} if voice or own else None
         job = self.voice_jobs.get(manifest.id)
+        credits = [row.get("credit") for row in (voice, own) if isinstance(row, dict) and row.get("credit")]
         return {"kind": "download", "installed": voice_assets.plugin_voice_installed(self.voice_base, manifest.id, files),
-                "host": files[0]["url"].split("/")[2] if files else "", "credit": voice.get("credit") or "",
+                "host": files[0]["url"].split("/")[2], "credit": "; ".join(credits),
                 "bytes": sum(int(row["size"]) for row in files), "state": job.state() if job is not None else None}
+
+    def companion_voice(self, identity):
+        """5.8.7: a plugin companion's voice, for its page on the deck: whether its plugin brings one, whether it's on
+        this PC, how big, whose, and the download under way. None when it isn't a plugin's companion that's on."""
+        from voidcompass.overlays import guest_crew
+        manifest = self.active(guest_crew.plugin_of(identity)) if guest_crew.is_guest(identity) else None
+        if manifest is None or not manifest.companion:
+            return None
+        state = self._voice_state(manifest)
+        if state is None:
+            return {"plugin": manifest.id, "available": False}
+        job = self.voice_jobs.get(manifest.id)
+        return {"plugin": manifest.id, "available": True, "kind": state["kind"], "installed": bool(state["installed"]),
+                "bytes": int(state.get("bytes") or 0), "credit": state.get("credit") or "", "host": state.get("host") or "",
+                "download": job.state() if job is not None else None, "running": bool(job is not None and job.running())}
+
+    def companion_voice_command(self, operation, identity):
+        """5.8.7: DOWNLOAD, CANCEL or REMOVE on a plugin companion's page: its plugin's voice, as Settings › Plugins
+        does it."""
+        from voidcompass.overlays import guest_crew
+        if operation not in ("voice_download", "voice_cancel", "voice_remove") or not guest_crew.is_guest(identity):
+            return False
+        return bool(self._voice_command(operation, guest_crew.plugin_of(identity)))
 
     def _voice_done(self, plugin_id, state):
         self._seat_guests()
@@ -875,6 +950,7 @@ class PluginsFeature(Feature):
             voice_assets.remove_plugin_voice(self.voice_base, plugin_id)
         except Exception:
             logging.debug("No voice to forget for %s", plugin_id, exc_info=True)
+        shutil.rmtree(self.cache_root(plugin_id), ignore_errors=True)       # 5.8.7: its cache
         self.core.save()
         return True
 
@@ -1467,6 +1543,79 @@ class PluginsFeature(Feature):
         shown = f"plugins/{manifest.id}/saved/{target.parent.relative_to(root).as_posix()}"
         self._activity(manifest.id, "file", f"Saved {target.name} ({max(1, length // 1024):,} KB) in {shown}")
         return {"name": target.relative_to(folder).as_posix(), "folder": shown, "bytes": length}
+
+    # -- 5.8.7: its cache (vc.cache), what it worked out and would rather not work out again: kept beside Void
+    #    Compass in cache/plugins/<id>/, for every commander, from one run to the next. No permission: it's the
+    #    plugin's own working, nobody's data, and the oldest goes first when it's full. -----------------------------
+    CACHE_ENTRY_MAX = 64 * 1024 * 1024
+    CACHE_MAX = 256 * 1024 * 1024
+    CACHE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
+
+    def cache_root(self, plugin_id):
+        from voidcompass.core.diagnostic_logs import application_base_dir
+        base = Path(self.cache_base) if self.cache_base is not None else application_base_dir() / "cache"
+        return base / "plugins" / str(plugin_id)
+
+    def _cache_path(self, manifest, name):
+        name = str(name or "")
+        if not self.CACHE_NAME.match(name) or name.endswith(".part"):
+            raise PluginError(400, f"{name!r} isn't a cache name (letters, numbers, _ . and -, up to 80)")
+        return self.cache_root(manifest.id) / name
+
+    def cache_get(self, manifest, name):
+        """Its cached bytes under ``name``, or None. Reading one keeps it longer (the oldest goes first)."""
+        target = self._cache_path(manifest, name)
+        try:
+            data = target.read_bytes()
+        except OSError:
+            return None
+        try:
+            os.utime(target)
+        except OSError:
+            pass
+        return data
+
+    def cache_put(self, manifest, name, stream, length):
+        """Streams bytes into its cache under ``name`` (over what was there), making room by letting the oldest go."""
+        target = self._cache_path(manifest, name)
+        if length <= 0:
+            raise PluginError(400, "There's nothing to keep")
+        if length > self.CACHE_ENTRY_MAX:
+            raise PluginError(413, f"A cached thing is at most {self.CACHE_ENTRY_MAX // 1048576} MB")
+        root = target.parent
+        with self.lock:
+            root.mkdir(parents=True, exist_ok=True)
+            kept = sorted((item for item in root.iterdir() if item.is_file() and item != target), key=lambda item: item.stat().st_mtime)
+            used = sum(item.stat().st_size for item in kept)
+            while kept and used + length > self.CACHE_MAX:
+                oldest = kept.pop(0)
+                used -= oldest.stat().st_size
+                oldest.unlink(missing_ok=True)
+            part = target.with_name(target.name + f".{secrets.token_hex(4)}.part")
+        remaining = length
+        try:
+            with open(part, "wb") as out:
+                while remaining > 0:
+                    chunk = stream.read(min(1 << 20, remaining))
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    remaining -= len(chunk)
+            if remaining:
+                raise PluginError(400, "It didn't all arrive")
+            os.replace(part, target)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        return {"name": target.name, "bytes": length}
+
+    def cache_remove(self, manifest, name):
+        target = self._cache_path(manifest, name)
+        try:
+            target.unlink()
+            return True
+        except FileNotFoundError:
+            return False
 
     # -- your music library (5.8.7): its tracks, for a plugin's pages ("music"), never their files' paths ------------
     def _library(self):

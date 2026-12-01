@@ -1,0 +1,47 @@
+{
+  "id": "dravus",
+  "name": "Magos Dravus Haeloch",
+  "version": "0.1.0",
+  "sdk": 1,
+  "author": "Void Compass",
+  "description": "A Magos Explorator of the Adeptus Mechanicus, lost to a warp storm and found in your cargo hold as an 'occupied escape pod'. He tends your ship's machine spirit, claims your discoveries for the Omnissiah, and prays for the souls of this galaxy's engineers. He joins your crew and can take the watch. An unofficial Warhammer 40,000 fan work: not affiliated with or endorsed by Games Workshop.",
+  "permissions": [
+    "companion"
+  ],
+  "main": "main.js",
+  "companion": {
+    "name": "Dravus",
+    "role": "Magos Explorator, Adeptus Mechanicus",
+    "description": "Grand, devout and literal. Tends the machine spirit; distrusts xenos, hereteks and anything unanointed.",
+    "accent": "#c1272d",
+    "face": "face.html",
+    "voice": {
+      "model": {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/semaine/medium/en_GB-semaine-medium.onnx",
+        "sha256": "d6dab6f3b92db43ea3f78c7f20dc8eadb47a1f15d8a1c9d451cf3ccd201a2f66",
+        "size": 76737711
+      },
+      "config": {
+        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/semaine/medium/en_GB-semaine-medium.onnx.json",
+        "sha256": "6425dcb878684043b77d772b173ae006d86a583b110303edda48b8438ecee5ee",
+        "size": 5076
+      },
+      "credit": "semaine (rhasspy/piper-voices), from the DFKI SEMAINE data, CC BY-NC-SA 4.0: free, non-commercial use"
+    },
+    "speaker": "obadiah",
+    "pitch": 0.86,
+    "effect": "machine",
+    "watch": true,
+    "lines": "persona/lines.json",
+    "story": "persona/story.json",
+    "fallback": "plain",
+    "familiar": {
+      "name": "Tertius",
+      "role": "Servo-skull",
+      "accent": "#ff3b2f",
+      "pace": 0.9,
+      "effect": "vox",
+      "speaker": "spike"
+    }
+  }
+}

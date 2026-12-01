@@ -138,6 +138,8 @@
       name: String((pluginGuest ? model.thought.speaker_name : model.orb?.face_name) || ""),
       accent: String((pluginGuest ? model.thought.speaker_accent : model.orb?.face_accent) || ""),
       mood: String(speaking?.mood || ""), text: String(speaking?.text || ""), speaking: Boolean(speaking?.voice),
+      // 5.8.7: its familiar speaking (its turn of a line), on the same face page.
+      familiar: Boolean(pluginGuest && model.thought.speaker_familiar),
     } : null);
     const guest = speaker && speaker !== identity && !pluginGuest ? speaker : "";
     const guestEye = guest ? model.thought.speaker_accent || (guest === "watcher" ? model.orb?.eye : "signature") : "";

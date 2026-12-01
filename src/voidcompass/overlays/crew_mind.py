@@ -110,10 +110,10 @@ class CrewMind(AsterMind):
                 return self._asking_who(thought)
         return None
 
-    def _utter(self, topic, key, script, now):
+    def _utter(self, topic, key, script, now, speaker=None):
         if self.observing() and topic not in QUIET_TOPICS:
             return {}  # nothing said yet
-        return super()._utter(topic, key, script, now)
+        return super()._utter(topic, key, script, now, speaker=speaker)
 
     def consider(self, topic, fields=None, force=False):
         if self.observing():

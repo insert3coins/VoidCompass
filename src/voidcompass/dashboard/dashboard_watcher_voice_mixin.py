@@ -1180,8 +1180,51 @@ class DashboardWatcherVoiceMixin:
         return {"companion_humour": {"value": self.config.get(persona.humour_key, "dry"), "label": persona.humour_label,
                                      "choices": [list(row) for row in persona.humour_choices]}}
 
+    def _html_plugin_voice(self, selected):
+        """5.8.7: a plugin companion's voice comes with its plugin: what it brings (Settings › Plugins asks the same),
+        downloaded from where its plugin says it lives, with the same switches as the crew's."""
+        plugins = self.features.get("plugins")
+        found = plugins.companion_voice(selected) if plugins is not None and hasattr(plugins, "companion_voice") else None
+        orb_on = getattr(self, "heartbeat_hud", None) is not None
+        name = companions.name(self.config)
+        if not found or not found.get("available"):
+            return {"identity": selected, "plugin": True, "available": False, "name": name, "model_name": "No voice",
+                    "enabled": False, "installed": False, "download": {"stage": "idle"}, "size_mb": 0, "speaking": False,
+                    "orb_on": orb_on}
+        config = companions.settings(self.config)
+        try:
+            volume = int(float(config.get("watcher_voice_volume", 80)))
+        except (TypeError, ValueError):
+            volume = 80
+        size = int(found.get("bytes") or 0)
+        credit = str(found.get("credit") or "").strip()
+        rights = " ".join(part for part in (credit if not credit or credit.endswith(".") else f"{credit}.",
+                                            f"From {found['host']}, where its plugin says it lives." if found.get("host") else "") if part)
+        speaker = getattr(self, "_watcher_voice", None)
+        return {"identity": selected, "plugin": True, "available": True, "name": name, "model_name": f"{name}’s voice",
+                "enabled": bool(config.get("watcher_voice_enabled")), "installed": self._companion_voice_installed(),
+                "download": found.get("download") or {"stage": "idle", "done": 0, "total": size, "error": ""},
+                "size_mb": max(1, round(size / 1_000_000)) if size else 0, "rights": rights,
+                "volume": max(0, min(100, volume)), "speed": str(config.get("watcher_voice_speed") or "standard"),
+                "level": str(config.get("watcher_voice_level") or "every"),
+                "speaking": bool(speaker is not None and speaker.live()),
+                "finding": {"stage": 4, "found": True, "told": [], "minutes": 0}, "orb_on": orb_on}
+
+    def _plugin_voice_progress(self):
+        """5.8.7: while a plugin companion's voice downloads, its page's progress keeps moving."""
+        if getattr(self, "_closing", False):
+            return
+        self._schedule_html_dashboard_publish(immediate=True)
+        plugins = self.features.get("plugins")
+        found = plugins.companion_voice(companions.identity(self.config)) if plugins is not None and hasattr(plugins, "companion_voice") else None
+        call_later = getattr(getattr(self, "root", None), "call_later", None)
+        if found and found.get("running") and callable(call_later):
+            self._plugin_voice_progress_job = call_later(700, self._plugin_voice_progress)
+
     def _html_watcher_voice(self, memory):
         selected = companions.identity(self.config)
+        if companions.is_plugin(selected):
+            return self._html_plugin_voice(selected)
         if companions.voiceless(selected):
             return {"identity": selected, "available": False, "model_name": "Voice pending", "enabled": False,
                     "installed": False, "download": {"stage": "idle"}, "size_mb": 0, "speaking": False,
@@ -1346,6 +1389,18 @@ class DashboardWatcherVoiceMixin:
                 self.config[companions.key(self.config, "watcher_voice_level")] = values["watcher_voice_level"]
             self._persist_config()
             return True
+        if operation in ("voice_download", "voice_cancel", "voice_remove") and companions.is_plugin(companions.identity(self.config)):
+            # 5.8.7: a plugin companion's voice is its plugin's (as Settings › Plugins downloads it).
+            plugins = self.features.get("plugins")
+            if operation == "voice_remove":
+                speaker = getattr(self, "_watcher_voice", None)
+                if speaker is not None:
+                    speaker.stop()
+                    speaker._stop_engine()
+            done = bool(plugins is not None and hasattr(plugins, "companion_voice_command")
+                        and plugins.companion_voice_command(operation, companions.identity(self.config)))
+            self._plugin_voice_progress()
+            return done
         if operation == "voice_download":
             self._watcher_voice_start_download()
             return True

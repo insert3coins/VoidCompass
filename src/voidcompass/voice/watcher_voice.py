@@ -248,6 +248,90 @@ def slip(samples, rate):
     return mixed[:at] + array("h", [0] * int(rate * .3)) + mixed[at:]
 
 
+def repitch(samples, factor):
+    """Deeper (``factor`` under 1) or higher (5.8.7): read back ``factor`` times as fast, so it's that much lower or
+    higher and ``1 / factor`` times as long. Piper made it ``factor`` times as long to begin with (its length scale),
+    so it ends at its own pace: no stretching, which would smear its pitch."""
+    if abs(factor - 1.0) < .01 or len(samples) < 2:
+        return samples
+    length = max(1, int((len(samples) - 1) / factor))
+    out = array("h", bytes(2 * length))
+    last = len(samples) - 1
+    for index in range(length):
+        at = index * factor
+        low = int(at)
+        high = low + 1 if low < last else last
+        part = at - low
+        out[index] = int(samples[low] * (1.0 - part) + samples[high] * part)
+    return out
+
+
+def machine(samples, rate):
+    """A voice of the machine (5.8.7): itself, over a rumble an octave below that follows it (an octave pedal's: a
+    square wave flipping at every other rise of its low end, shaped by its loudness, smoothed to a hum so its buzz
+    doesn't read as a higher voice), through a metal throat (two short echoes ringing at 270 and 435 Hz, well above
+    the voice), in a grille's band (80 Hz to 5 kHz), slowly ring-modulated, driven a little, at the loudness it had."""
+    if not samples:
+        return samples
+    tau = 2 * math.pi
+    low_keep = math.exp(-tau * 700 / rate)          # its low end, to follow the pitch by
+    follow = math.exp(-1.0 / (rate * .025))         # its loudness, over 25 ms
+    hum = math.exp(-tau * 90 / rate)                # the rumble: twice through a 90 Hz low pass
+    floor_keep = math.exp(-tau * 80 / rate)
+    top_keep = math.exp(-tau * 5000 / rate)
+    near, far = int(rate * .0023), int(rate * .0037)
+    turn = tau * 31 / rate
+    voiced = [value / 32768.0 for value in samples]
+    out = [0.0] * len(voiced)
+    low = envelope = first = rumble = 0.0
+    last_in = last_high = top = 0.0
+    above, flip = False, 1.0
+    for index, sample in enumerate(voiced):
+        low = (1 - low_keep) * sample + low_keep * low
+        rising = low > .004
+        if rising and not above:
+            flip = -flip                            # every rise of its low end: a square wave an octave below
+        above = rising if rising or low < -.004 else above
+        envelope = max(abs(sample), envelope * follow)
+        first = (1 - hum) * flip * envelope + hum * first
+        rumble = (1 - hum) * first + hum * rumble
+        mixed = sample + 1.4 * rumble
+        if index >= far:
+            mixed += .36 * out[index - near] + .22 * out[index - far]
+        elif index >= near:
+            mixed += .36 * out[index - near]
+        high = floor_keep * (last_high + mixed - last_in)
+        last_in, last_high = mixed, high
+        top = (1 - top_keep) * high + top_keep * top
+        out[index] = top * .7
+    shaped = [math.tanh(value * (0.86 + 0.14 * math.sin(turn * index)) * 1.5) for index, value in enumerate(out)]
+    loudest = max(abs(value) for value in shaped) or 1.0
+    scale = max(abs(value) for value in samples) / loudest
+    return array("h", (max(-32768, min(32767, int(value * scale))) for value in shaped))
+
+
+def vox(samples, rate):
+    """A vox-caster (5.8.7): the voice through a small speaker's band (300 Hz to 3.4 kHz), ring-modulated at 55 Hz
+    and driven a little, at the loudness it had."""
+    if not samples:
+        return samples
+    tau = 2 * math.pi
+    high_keep = math.exp(-tau * 300 / rate)
+    low_keep = math.exp(-tau * 3400 / rate)
+    turn = tau * 55 / rate
+    shaped = []
+    last_in = last_high = low = 0.0
+    for index, value in enumerate(samples):
+        sample = value / 32768.0
+        high = high_keep * (last_high + sample - last_in)
+        last_in, last_high = sample, high
+        low = (1 - low_keep) * high + low_keep * low
+        shaped.append(math.tanh(low * (0.62 + 0.38 * math.sin(turn * index)) * 1.8))
+    loudest = max(abs(value) for value in shaped) or 1.0
+    scale = max(abs(value) for value in samples) / loudest
+    return array("h", (max(-32768, min(32767, int(value * scale))) for value in shaped))
+
+
 class WatcherSpeaker:
     """Speaks one line at a time. ``settings()`` returns the config (volume,
     speed); ``on_change()`` is told when speech starts or stops."""
@@ -266,6 +350,7 @@ class WatcherSpeaker:
         self._proc = None
         self._proc_speed = None
         self._proc_model = None
+        self._spare = None      # 5.8.7: a familiar's own engine, (process, speed, model), beside the main one
         self._closed = False
         self._worker = None
         self._last_used = time.time()
@@ -293,7 +378,8 @@ class WatcherSpeaker:
             if self._closed or not voice_assets.engine_exe(self.base).is_file():
                 return None
             model_file = guest
-            model_signature = (str(speaker), str(guest), guest.stat().st_mtime)
+            # The model itself, not who speaks with it: a familiar sharing its companion's voice shares its engine.
+            model_signature = ("plugin", str(guest), guest.stat().st_mtime)
         else:
             model = companions.identity(self._voice_settings(voice))
             ready = voice_assets.installed(self.base, model=model) if model != "watcher" else voice_assets.installed(self.base)
@@ -301,32 +387,59 @@ class WatcherSpeaker:
                 return None
             model_file = voice_assets.model_path(self.base, model)
             model_signature = (model, str(model_file), tuple(row["sha256"] for row in voice_assets.manifest(model)[1]))
-        speed = self._speed(voice)
+        speed = self._speed(voice) * (guest_crew.pitch(speaker) if guest is not None else 1.0)
         proc = self._proc
         if proc is not None and proc.poll() is None and self._proc_speed == speed and self._proc_model == model_signature:
             return proc
-        self._stop_engine()
+        if guest_crew.is_familiar(speaker):
+            # 5.8.7: a familiar in a voice of its own keeps an engine of its own, so the turns going back and forth
+            # between it and its companion don't each wait for a voice to load.
+            spare = self._spare
+            if spare is not None and spare[0].poll() is None and spare[1:] == (speed, model_signature):
+                return spare[0]
+            self._stop_spare()
+            started = self._launch(model_file, speed)
+            self._spare = (started, speed, model_signature) if started is not None else None
+            return started
+        self._stop_main()
+        self._proc = self._launch(model_file, speed)
+        if self._proc is not None:
+            self._proc_speed = speed
+            self._proc_model = model_signature
+        return self._proc
+
+    def _launch(self, model_file, speed):
         flags = _CREATE_NO_WINDOW | _BELOW_NORMAL_PRIORITY if os.name == "nt" else 0
         try:
-            self._proc = subprocess.Popen(
+            return subprocess.Popen(
                 [str(voice_assets.engine_exe(self.base)), "-m", str(model_file),
                  "--json-input", "-q", "--length_scale", f"{speed:.2f}"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 text=True, encoding="utf-8", bufsize=1, creationflags=flags,
                 cwd=str(voice_assets.engine_exe(self.base).parent))
-            self._proc_speed = speed
-            self._proc_model = model_signature
         except OSError as exc:
             logging.warning("Couldn't start the Watcher's voice: %s", exc)
-            self._proc = None
-        return self._proc
+            return None
 
     def _stop_engine(self):
+        self._stop_main()
+        self._stop_spare()
+
+    def _stop_main(self):
         proc, self._proc = self._proc, None
         if proc is None:
             return
         try:
             proc.kill()
+        except OSError:
+            pass
+
+    def _stop_spare(self):
+        spare, self._spare = self._spare, None
+        if spare is None:
+            return
+        try:
+            spare[0].kill()
         except OSError:
             pass
 
@@ -466,6 +579,7 @@ class WatcherSpeaker:
             self._wake.clear()
 
     def _run(self):
+        from voidcompass.overlays import guest_crew
         turn = 0
         while not self._closed:
             with self._lock:
@@ -496,7 +610,12 @@ class WatcherSpeaker:
             raw = voice_assets.voice_dir(self.base) / "cache" / companions.identity(self._voice_settings(voice)) / f"speech-{turn % 3}.wav"
             try:
                 raw.parent.mkdir(parents=True, exist_ok=True)
-                proc.stdin.write(json.dumps({"text": job["text"], "output_file": str(raw)}) + "\n")
+                line = {"text": job["text"], "output_file": str(raw)}
+                # 5.8.7: a plugin companion's voice may be one speaker of several (its plugin names it).
+                number = guest_crew.speaker_id(voice) if voice and guest_crew.is_guest(voice) else None
+                if number is not None:
+                    line["speaker_id"] = number
+                proc.stdin.write(json.dumps(line) + "\n")
                 proc.stdin.flush()
                 if not proc.stdout.readline():
                     raise OSError("the voice engine stopped")
@@ -558,14 +677,26 @@ class WatcherSpeaker:
         samples.frombytes(frames)
         rate = params.framerate or 22050
         feel = feel or {}
+        from voidcompass.overlays import guest_crew
+        voice = feel.get("voice")
+        guest = bool(voice) and guest_crew.is_guest(voice)
         if params.nchannels == 1 and params.sampwidth == 2:
             try:
                 pace = float(feel.get("pace") or 1.0)
             except (TypeError, ValueError):
                 pace = 1.0
-            samples = stretch(samples, max(.85, min(1.2, pace)), rate)
+            if guest:
+                pace *= guest_crew.pace(voice)      # 5.8.7: a familiar's own pace
+                # 5.8.7: deeper or higher (Piper spoke it that much quicker: read back, it's at its own pace again).
+                samples = repitch(samples, guest_crew.pitch(voice))
+            samples = stretch(samples, max(.8, min(1.25, pace)), rate)
             if feel.get("slip"):
                 samples = slip(samples, rate)
+            effect = guest_crew.effect(voice) if guest else ""
+            if effect == "vox":
+                samples = vox(samples, rate)
+            elif effect == "machine":
+                samples = machine(samples, rate)
         gain = volume_gain(self._voice_settings(feel.get("voice")).get("watcher_voice_volume", 80))
         try:
             gain *= max(.3, min(1.0, float(feel.get("gain") or 1.0)))

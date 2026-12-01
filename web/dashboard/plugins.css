@@ -95,7 +95,8 @@
 .plg-new input[type="text"] { flex: 1 1 200px; }
 /* 5.8.7: a plugin companion's face on its page, over the display. */
 .watcher-eye { position: relative; }
-.watcher-eye iframe.plugin-face { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 50%; background: transparent; pointer-events: none; }
+/* Normal colour scheme, as the face page has: a dark frame round a normal page is painted opaque (white) behind it. */
+.watcher-eye iframe.plugin-face { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 50%; background: transparent; pointer-events: none; color-scheme: normal; }
 .watcher-eye.plugin-face-on canvas { visibility: hidden; }
 
 /* 5.8.7: plugins' panels at the foot of the deck's own pages. */

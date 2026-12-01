@@ -1400,13 +1400,19 @@ function renderVoice(voice, ui) {
   const pending = voice.available === false || Boolean(COMPANIONS[activeCompanion]?.overlay_only);
   panel.querySelectorAll("input,select,button").forEach(control => { control.disabled = pending; });
   if (pending) {
-    ui.byId("watcher-voice-model-name").textContent = "Voice pending";
+    // An overlay preview (its voice still to come), or a companion with no voice: 5.8.7, a plugin's that brings none.
+    const name = COMPANIONS[activeCompanion]?.name || "This companion";
+    const preview = Boolean(COMPANIONS[activeCompanion]?.overlay_only);
+    ui.byId("watcher-voice-model-name").textContent = preview ? "Voice pending" : "No voice";
     ui.byId("watcher-voice-on").checked = false;
-    ui.byId("watcher-voice-state").textContent = "Voice pending. Lyra is an overlay-only preview for now.";
-    ui.byId("watcher-voice-badge").textContent = " · PREVIEW";
+    ui.byId("watcher-voice-state").textContent = preview ? `Voice pending. ${name} is an overlay-only preview for now.`
+      : voice.plugin ? `${name}’s plugin brings no voice yet: their thoughts appear beside their display, silently.`
+        : `No voice yet: ${name}’s thoughts appear beside their display, silently.`;
+    ui.byId("watcher-voice-badge").textContent = preview ? " · PREVIEW" : "";
     ui.byId("watcher-voice-get").hidden = true;
     ui.byId("watcher-voice-ready").hidden = true;
-    ui.byId("watcher-voice-orb").textContent = "Choose Lyra’s colours, size, focus and animation in Overlay Studio. No voice download is available yet.";
+    ui.byId("watcher-voice-orb").textContent = preview ? `Choose ${name}’s colours, size, focus and animation in Overlay Studio. No voice download is available yet.`
+      : voice.plugin ? "A plugin companion's voice comes with its plugin: when its plugin brings one, it downloads here or in Settings › Plugins." : "";
     return;
   }
   const download = voice.download || {};

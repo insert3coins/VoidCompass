@@ -152,7 +152,15 @@ class Manifest:
         voice = (self.companion or {}).get("voice")
         if isinstance(voice, dict) and voice.get("model"):
             host = voice["model"]["url"].split("/")[2]
-            asks.append(f"Download a voice for its companion from {host}, when you ask ({_megabytes(voice)} MB)")
+            speaker = (self.companion or {}).get("speaker")
+            asks.append(f"Download a voice for its companion from {host}, when you ask ({_megabytes(voice)} MB)"
+                        + (f": its speaker {speaker}" if speaker not in (None, "") else ""))
+        familiar = (self.companion or {}).get("familiar")
+        if familiar:
+            own = familiar.get("voice")
+            asks.append(f"Its companion brings {familiar['name']} ({familiar['role']}), who speaks in turn with it"
+                        + (f": a voice of its own, downloaded from {own['model']['url'].split('/')[2]} when you ask "
+                           f"({_megabytes(own)} MB)" if isinstance(own, dict) and own.get("model") else ""))
         return {"id": self.id, "name": self.name, "version": self.version, "author": self.author,
                 "description": self.description, "homepage": self.homepage, "permissions": list(self.permissions),
                 "asks": asks, "page": bool(self.page), "pages": len(self.pages), "overlays": [dict(row) for row in self.overlays],
@@ -227,36 +235,132 @@ SHA_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 MAX_VOICE_BYTES = 400 * 1024 * 1024
 
 
-def _voice(value, folder, problems):
+def _voice(value, folder, problems, label="companion.voice"):
     """A companion's Piper voice: a file in the plugin ("voice/my.onnx", its .onnx.json beside it), or where it's
     downloaded from: {"model": {"url", "sha256", "size"}, "config": {...}, "credit": "..."} (https only)."""
     if not value:
         return ""
     if isinstance(value, str):
         if not VOICE_PATTERN.match(value) or ".." in value.split("/"):
-            problems.append("companion.voice: a Piper .onnx file inside the plugin, or where to download it")
+            problems.append(f"{label}: a Piper .onnx file inside the plugin, or where to download it")
         elif not (os.path.isfile(os.path.join(folder, *value.split("/")))
                   and os.path.isfile(os.path.join(folder, *(value + ".json").split("/")))):
-            problems.append(f"companion.voice: {value} and {value}.json must both be in the plugin")
+            problems.append(f"{label}: {value} and {value}.json must both be in the plugin")
         return value
     if not isinstance(value, dict):
-        problems.append("companion.voice: a file name, or {model, config} to download")
+        problems.append(f"{label}: a file name, or {{model, config}} to download")
         return ""
     clean = {"credit": str(value.get("credit") or "")[:300]}
     for part, ending in (("model", ".onnx"), ("config", ".json")):
         row = value.get(part)
         if not isinstance(row, dict):
-            problems.append(f"companion.voice.{part}: {{\"url\": \"https://...\", \"sha256\": \"...\", \"size\": bytes}}")
+            problems.append(f"{label}.{part}: {{\"url\": \"https://...\", \"sha256\": \"...\", \"size\": bytes}}")
             continue
         url, sha, size = str(row.get("url") or ""), str(row.get("sha256") or "").lower(), row.get("size")
         if not url.startswith("https://") or not url.split("?", 1)[0].endswith(ending):
-            problems.append(f"companion.voice.{part}.url: an https address of the {ending} file")
+            problems.append(f"{label}.{part}.url: an https address of the {ending} file")
         if not SHA_PATTERN.match(sha):
-            problems.append(f"companion.voice.{part}.sha256: the file's SHA-256 (64 hex characters)")
+            problems.append(f"{label}.{part}.sha256: the file's SHA-256 (64 hex characters)")
         if not isinstance(size, int) or isinstance(size, bool) or not 0 < size <= MAX_VOICE_BYTES:
-            problems.append(f"companion.voice.{part}.size: its size in bytes")
+            problems.append(f"{label}.{part}.size: its size in bytes")
         clean[part] = {"url": url, "sha256": sha, "size": size if isinstance(size, int) else 0}
     return clean
+
+
+SPEAKER_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_ .'-]{0,39}$")
+
+
+def _speaker(value, voice, folder, problems, label="companion.speaker"):
+    """One speaker of a multi-speaker Piper voice (5.8.7): a name from its .onnx.json's speaker_id_map, or its number.
+    A voice in the plugin is checked now; one downloaded when you ask is checked once it's here."""
+    if value is None or value == "":
+        return None
+    if not voice:
+        problems.append(f"{label}: name a speaker of the companion's voice (it has no voice)")
+        return None
+    if isinstance(value, bool) or not (isinstance(value, int) and 0 <= value <= 9999
+                                       or isinstance(value, str) and SPEAKER_PATTERN.match(value.strip())):
+        problems.append(f"{label}: a speaker's name from the voice's .onnx.json (its speaker_id_map), or its number")
+        return None
+    value = value.strip() if isinstance(value, str) else value
+    if isinstance(voice, str):
+        speakers, count = voice_speakers(os.path.join(folder, *(voice + ".json").split("/")))
+        if voice_speaker_id(value, speakers, count) is None:
+            names = ", ".join(sorted(speakers, key=speakers.get)) or "only one"
+            problems.append(f"{label}: {value} isn't one of the voice's speakers ({names})")
+    return value
+
+
+EFFECTS = ("vox", "machine")
+PACE_RANGE = (0.85, 1.2)
+PITCH_RANGE = (0.75, 1.25)
+
+
+def _pitch(value, label, problems):
+    """How deep or high a voice sounds (5.8.7): under 1 deeper, over 1 higher, at the same pace; 1 as the voice is."""
+    if value is None:
+        return 1.0
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not PITCH_RANGE[0] <= value <= PITCH_RANGE[1]:
+        problems.append(f"{label}: a number from {PITCH_RANGE[0]} (deeper) to {PITCH_RANGE[1]} (higher)")
+        return 1.0
+    return float(value)
+
+
+def _effect(value, label, problems):
+    """What a voice goes through (5.8.7): "vox", a vox-caster's ring; "machine", a voice of the machine (a growl an
+    octave below it, a metal throat); none by default."""
+    if value in (None, ""):
+        return ""
+    if value not in EFFECTS:
+        problems.append(f"{label}: {', '.join(EFFECTS)}, or leave it out")
+        return ""
+    return value
+
+
+def _familiar(value, companion_voice, accent, folder, problems):
+    """A companion's familiar (5.8.7): a second voice that speaks its turns of the companion's lines ("... || ...").
+    {name, role, accent, voice (its own, or the companion's), speaker (of whichever voice), pace (0.85 quicker to 1.2
+    slower), effect}."""
+    if not isinstance(value, dict) or not str(value.get("name") or "").strip():
+        problems.append("companion.familiar: {\"name\": \"...\"} and how it sounds (see PLUGINS.md)")
+        return None
+    name = " ".join(str(value["name"]).split())[:24]
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9' -]{0,23}", name):
+        problems.append("companion.familiar.name: letters, numbers, spaces, ' and -")
+    own = _voice(value.get("voice"), folder, problems, "companion.familiar.voice")
+    familiar_accent = str(value.get("accent") or accent)
+    if not ACCENT_PATTERN.match(familiar_accent):
+        problems.append("companion.familiar.accent: a colour like #9ad0ff")
+    pace = value.get("pace", 1)
+    if isinstance(pace, bool) or not isinstance(pace, (int, float)) or not PACE_RANGE[0] <= pace <= PACE_RANGE[1]:
+        problems.append(f"companion.familiar.pace: a number from {PACE_RANGE[0]} (quicker) to {PACE_RANGE[1]} (slower)")
+        pace = 1
+    return {"name": name, "role": " ".join(str(value.get("role") or "Familiar").split())[:24], "accent": familiar_accent,
+            "voice": own, "speaker": _speaker(value.get("speaker"), own or companion_voice, folder, problems, "companion.familiar.speaker"),
+            "pace": float(pace), "pitch": _pitch(value.get("pitch"), "companion.familiar.pitch", problems),
+            "effect": _effect(value.get("effect"), "companion.familiar.effect", problems)}
+
+
+def voice_speakers(config_path):
+    """A Piper voice's speakers, from its .onnx.json: ({name: id}, how many)."""
+    try:
+        with open(config_path, encoding="utf-8") as handle:
+            config = json.load(handle)
+    except (OSError, ValueError):
+        return {}, 0
+    speakers = config.get("speaker_id_map") if isinstance(config.get("speaker_id_map"), dict) else {}
+    speakers = {str(name): int(number) for name, number in speakers.items() if isinstance(number, int) and not isinstance(number, bool)}
+    count = config.get("num_speakers")
+    count = count if isinstance(count, int) and not isinstance(count, bool) else max(speakers.values(), default=0) + 1
+    return speakers, count
+
+
+def voice_speaker_id(speaker, speakers, count):
+    """The number Piper wants for a speaker (a name, case aside, or a number it has), or None."""
+    if isinstance(speaker, int) and not isinstance(speaker, bool):
+        return speaker if 0 <= speaker < max(1, count) else None
+    wanted = str(speaker or "").casefold()
+    return next((number for name, number in speakers.items() if name.casefold() == wanted), None)
 
 
 def coerce_setting(spec, value):
@@ -365,7 +469,12 @@ def read(folder):
             clean["companion"] = {"name": name, "role": str(companion.get("role") or "Guest companion")[:60],
                                   "description": str(companion.get("description") or "")[:300], "accent": accent,
                                   "face": _file(companion.get("face"), folder, "companion.face", problems) if companion.get("face") else "",
-                                  "voice": voice, "watch": bool(companion.get("watch"))}
+                                  "voice": voice, "speaker": _speaker(companion.get("speaker"), voice, folder, problems),
+                                  "effect": _effect(companion.get("effect"), "companion.effect", problems),
+                                  "pitch": _pitch(companion.get("pitch"), "companion.pitch", problems),
+                                  "watch": bool(companion.get("watch"))}
+            if companion.get("familiar") is not None:
+                clean["companion"]["familiar"] = _familiar(companion["familiar"], voice, accent, folder, problems)
             if companion.get("watch"):
                 # Taking the watch: its own lines (and story), for everything the crew speak to.
                 clean["companion"]["lines"] = _json_file(companion.get("lines"), folder, "companion.lines", problems)

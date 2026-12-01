@@ -198,6 +198,8 @@ def _engine_installed(base=None):
 # SHA-256 and size; it's downloaded (when you ask, in Settings › Plugins) into models/plugins/<id>/
 # and checked like the crew's voices. Piper itself comes with it if it isn't here yet.
 PLUGIN_VOICE_NAMES = ("voice.onnx", "voice.onnx.json")
+# 5.8.7: a companion's familiar may bring a voice of its own, kept beside the companion's.
+PLUGIN_FAMILIAR_NAMES = ("familiar.onnx", "familiar.onnx.json")
 
 
 def plugin_voice_dir(base=None, plugin_id="") -> Path:
@@ -208,8 +210,17 @@ def plugin_voice_model(base=None, plugin_id="") -> Path:
     return plugin_voice_dir(base, plugin_id) / PLUGIN_VOICE_NAMES[0]
 
 
+def plugin_familiar_model(base=None, plugin_id="") -> Path:
+    return plugin_voice_dir(base, plugin_id) / PLUGIN_FAMILIAR_NAMES[0]
+
+
+def _plugin_file_names(files):
+    """Each file's name in its plugin's voice folder: what the row says, else the companion's model and config."""
+    return [str(row.get("name") or PLUGIN_VOICE_NAMES[index % 2]) for index, row in enumerate(files)]
+
+
 def plugin_voice_installed(base=None, plugin_id="", files=()) -> bool:
-    """Engine and both files in place, with the hashes the plugin names now."""
+    """Engine and every file in place, with the hashes the plugin names now."""
     try:
         receipt = json.loads((plugin_voice_dir(base, plugin_id) / "installed.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -219,7 +230,7 @@ def plugin_voice_installed(base=None, plugin_id="", files=()) -> bool:
     if receipt.get("model") != [row["sha256"] for row in files]:
         return False
     folder = plugin_voice_dir(base, plugin_id)
-    return engine_exe(base).is_file() and all((folder / name).is_file() for name in PLUGIN_VOICE_NAMES)
+    return engine_exe(base).is_file() and all((folder / name).is_file() for name in _plugin_file_names(files))
 
 
 def remove_plugin_voice(base=None, plugin_id="") -> bool:
@@ -411,7 +422,8 @@ def remove(base=None, model="watcher") -> bool:
 
 class PluginVoiceDownload(VoiceDownload):
     """A plugin companion's voice: ``files`` are its model and config, each {"url", "sha256", "size"}
-    (https only; plugin.json gives them), saved as voice.onnx and voice.onnx.json."""
+    (https only; plugin.json gives them), saved as voice.onnx and voice.onnx.json; and its familiar's, when it
+    brings one, rows naming themselves familiar.onnx and familiar.onnx.json."""
 
     def __init__(self, plugin_id, files, base=None, opener=None):
         super().__init__(base, opener, model="watcher")
@@ -422,7 +434,7 @@ class PluginVoiceDownload(VoiceDownload):
 
     def _model_files(self):
         return plugin_voice_dir(self.base, self.plugin_id), [
-            (row["url"], name, row["sha256"], int(row["size"])) for name, row in zip(PLUGIN_VOICE_NAMES, self.files)]
+            (row["url"], name, row["sha256"], int(row["size"])) for name, row in zip(_plugin_file_names(self.files), self.files)]
 
     def _receipt_path(self):
         return plugin_voice_dir(self.base, self.plugin_id) / "installed.json"

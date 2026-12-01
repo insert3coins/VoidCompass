@@ -18,6 +18,7 @@
   const storage = new Map();
   const files = new Map();
   const saved = new Map();
+  const cache = new Map();
   const answers = new Map();
   const calls = [];
   const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -31,7 +32,7 @@
     }
   }
 
-  const mock = {calls, saved, settings: {}, info: {id: "my-plugin", name: "My Plugin", version: "0.1.0", sdk: 1, app: "mock",
+  const mock = {calls, saved, cache, settings: {}, info: {id: "my-plugin", name: "My Plugin", version: "0.1.0", sdk: 1, app: "mock",
     permissions: [], theme: {}, main: "main.js", overlays: []}, emit,
     answer(path, value) { answers.set(String(path).replace(/^\/api\/v1/, ""), value); }};
 
@@ -93,6 +94,18 @@
         await record("files.save", {name: kept, bytes: bytes.length});
         return {name: kept, folder: "plugins/mock/saved/Commander", bytes: bytes.length};
       },
+    },
+    // Its cache: vc.mock.cache (name -> bytes), kept only while the page is open here.
+    cache: {
+      get: (name) => done(cache.has(name) ? cache.get(name).slice().buffer : null),
+      set: async (name, data) => {
+        const bytes = typeof Blob !== "undefined" && data instanceof Blob ? new Uint8Array(await data.arrayBuffer())
+          : data instanceof ArrayBuffer ? new Uint8Array(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+            : new TextEncoder().encode(String(data));
+        cache.set(name, bytes.slice());
+        return {name, bytes: bytes.length};
+      },
+      remove: (name) => done(cache.delete(name)),
     },
     places: {note: (note) => record("places.note", note).then(() => note), set: (notes) => record("places.set", {notes}).then(() => notes.length),
       clear: (id) => record("places.clear", {id}).then(() => 0), list: () => done([])},

@@ -441,6 +441,32 @@
         }));
       },
     },
+    // 5.8.7: its cache, for what it worked out and would rather not work out again (a mesh, a table, a picture): kept
+    // beside Void Compass from one run to the next, for every commander, no permission needed. Bytes in (a
+    // Uint8Array, an ArrayBuffer, a Blob or text), an ArrayBuffer out, or null when nothing is kept under that name.
+    // Up to 64 MB a thing and 256 MB in all; when it's full, the thing it used longest ago goes.
+    cache: {
+      async get(name) {
+        const response = await fetch(`/__void/cache?name=${encodeURIComponent(name)}`, {cache: "no-store", headers: {"X-Void-Token": token}});
+        if (response.status === 204) return null;
+        if (!response.ok) await answer(response);
+        return response.arrayBuffer();
+      },
+      async set(name, data) {
+        const body = typeof Blob !== "undefined" && data instanceof Blob ? data
+          : new Blob([data instanceof ArrayBuffer || ArrayBuffer.isView(data) ? data : String(data)]);
+        return answer(await fetch(`/__void/cache?name=${encodeURIComponent(name)}`, {
+          method: "POST", cache: "no-store",
+          headers: {"Content-Type": "application/octet-stream", "X-Void-Token": token},
+          body,
+        }));
+      },
+      async remove(name) {
+        return answer(await fetch(`/__void/cache?name=${encodeURIComponent(name)}&remove=1`, {
+          method: "POST", cache: "no-store", headers: {"X-Void-Token": token},
+        }));
+      },
+    },
     // Your music library ("music"): its tracks ({id, title, artist, album, duration, missing}), and one track's audio.
     music: {
       library: () => call("music.library"),

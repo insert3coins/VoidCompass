@@ -32,7 +32,7 @@ from voidcompass.exploration import bio_values
 from voidcompass.exploration.notable_bodies import is_green_giant_codex, rarity
 from voidcompass.mining.mining_record import material_name
 from voidcompass.overlays import boarding_talk, crew_debrief, crew_lore, crew_story, crew_voices, mining_talk, rhino_lines, route_lines, ship_life, squadron_talk, survey_report
-from voidcompass.overlays import life_engineering
+from voidcompass.overlays import guest_crew, life_engineering
 from voidcompass.overlays import (
     watcher_deeper, watcher_field, watcher_habits, watcher_idle, watcher_lines, watcher_lore, watcher_natures,
     watcher_places, watcher_copilot, watcher_name, watcher_postcards,
@@ -968,8 +968,14 @@ class WatcherMind:
             if self.random.random() < chance:
                 self._afterthought = {"after": self._serial, "at": now + 3.2 + len(script) * .045}
 
-    def _utter(self, topic, key, script, now):
-        """Say a thought: on screen for a while, and remembered."""
+    def _utter(self, topic, key, script, now, speaker=None):
+        """Say a thought: on screen for a while, and remembered. A line written in turns (" || ", 5.8.7) is said by
+        its speaker and the speaker's familiar in turn: the first turn now, the rest queued after it, a conversation."""
+        voice = speaker or self.identity
+        opener, later = voice, ()
+        turns = guest_crew.turns(script, voice)
+        if turns:
+            (opener, script), later = turns[0], turns[1:]
         if topic in {"sign_off", "sign_off_quiet"}:
             script = farewell_for_the_hour(script, now, self.random)
         text = plain_text(script)
@@ -1005,7 +1011,18 @@ class WatcherMind:
             del log[:-300]
         self._unsaved = True
         self._crew_moment(topic, now)
+        if opener != voice:
+            self._as_crewmate(self.thought, opener)        # its familiar opens
+        for index, (whom, words) in enumerate(later, start=1):
+            self.crew_say(whom, words, heading=guest_crew.heading(whom) if guest_crew.is_familiar(whom) else "",
+                          topic=topic, key=f"{key}:turn{index}", extra={"importance": self.thought["importance"]})
         return self.thought
+
+    def _turns_follow(self, key, values):
+        """5.8.7: the later turns of a line written in turns go as its first did (as important, said aloud or not)."""
+        for row in self._crew_queue:
+            if str(row.get("key") or "").startswith(f"{key}:turn"):
+                row["extra"] = {**(row.get("extra") or {}), **values}
 
     # -- the crew off watch (5.7.4) -------------------------------------------
     def _crew_moment(self, topic, now):
@@ -1128,6 +1145,7 @@ class WatcherMind:
             thought["order"] = row["order"]
         if thought is not None and row.get("extra"):
             thought.update(row["extra"])      # 5.8.7: a guest's mood and whether it's said aloud
+            self._turns_follow(key, row["extra"])
         if row.get("converse"):
             self._converse_after = now + max(CONVERSE_FLOOR_S, len(row["text"].split()) * CONVERSE_READ_S)
         return thought
@@ -1174,7 +1192,7 @@ class WatcherMind:
         """Words from outside (the local API, 5.5.7): shown as given, under
         the heading asked for, and spoken (when the voice is on) if ``speak``."""
         # Note: their markup characters go, or a caller could fake self-corrections.
-        words = " ".join(str(text or "").replace("[[", "[").replace("]]", "]")
+        words = " ".join(str(text or "").replace("[[", "[").replace("]]", "]").replace(guest_crew.TURN, " ")
                          .replace("⟦", "").replace("⟧", "").split())[:400]
         thought = self._utter("relay", "relay", words, self.clock())
         thought["heading"] = " ".join(str(heading or "").split()).upper()[:40] or "RELAYED"
@@ -1253,12 +1271,15 @@ class WatcherMind:
 
     def _crew_line(self, topic, key, speaker, text, heading, now):
         """One line of the crew's: in this companion's own voice if it's the
-        speaker, otherwise the crewmate's, off watch."""
-        thought = self._utter(topic, key, text, now)
-        if speaker != self.identity:
+        speaker, otherwise the crewmate's, off watch (or its familiar's, when
+        the familiar opens a line written in turns)."""
+        thought = self._utter(topic, key, text, now, speaker=speaker)
+        familiar = guest_crew.is_familiar(thought.get("speaker"))
+        if speaker != self.identity and not familiar:
             self._as_crewmate(thought, speaker)
         thought.update(kind="memory" if topic == "crew_story" else thought.get("kind", ""), importance=3,
-                       **({"heading": heading} if heading else {}))
+                       **({"heading": heading} if heading and not familiar else {}))
+        self._turns_follow(key, {"importance": 3})
         return thought
 
     def _crew_handover(self, previous):

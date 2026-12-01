@@ -635,10 +635,11 @@ class HeartbeatHUD:
         speaker = str(thought.get('speaker') or '')
         from voidcompass.overlays import guest_crew
         if guest_crew.is_guest(speaker):
-            # 5.8.7: a guest from a plugin: its own face page, colour and name.
+            # 5.8.7: a guest from a plugin: its own face page, colour and name. Its familiar shares the face page,
+            # which is told it's the familiar speaking.
             info = guest_crew.get(speaker) or {}
             return {'speaker': speaker, 'speaker_name': info.get('name') or '', 'speaker_accent': info.get('accent') or '',
-                    'speaker_face': info.get('face_url') or ''}
+                    'speaker_face': info.get('face_url') or '', **({'speaker_familiar': True} if info.get('familiar') else {})}
         if not speaker or speaker == companions.identity(self.config) or speaker not in companions.IDENTITIES:
             return {}
         key = 'heartbeat_eye_color' if speaker == 'watcher' else f'{speaker}_hud_accent'

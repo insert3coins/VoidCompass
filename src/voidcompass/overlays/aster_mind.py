@@ -303,8 +303,8 @@ class AsterMind(watcher_mind.WatcherMind):
                     del headlines[next(iter(headlines))]
         return thought
 
-    def _utter(self, topic, key, script, now):
-        thought = super()._utter(topic, key, script, now)
+    def _utter(self, topic, key, script, now, speaker=None):
+        thought = super()._utter(topic, key, script, now, speaker=speaker)
         if companion_idle.casual(topic):
             thought["importance"] = 1
         if topic in self.persona.lines.EVENTS:
@@ -338,6 +338,10 @@ class AsterMind(watcher_mind.WatcherMind):
         elif topic != "relay":
             thought["kind"] = ""
             thought["heading"] = persona.advisory_heading if thought["importance"] >= 3 else persona.watch_heading
+        from voidcompass.overlays import guest_crew
+        if guest_crew.is_familiar(thought.get("speaker")):
+            # 5.8.7: its familiar opened the line (" || "): the familiar's name heads it.
+            thought.update(kind="", heading=guest_crew.heading(thought["speaker"]))
         return thought
 
     def event_lines_known(self, topic):

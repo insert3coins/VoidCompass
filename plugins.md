@@ -188,6 +188,16 @@ const kept = await vc.files.save("Sol.png", blob);   // a Blob, bytes or text
 note(`Saved in ${kept.folder}/${kept.name}`);          // {name, folder: "plugins/<id>/saved/<commander>", bytes}
 ```
 
+**Its cache**, for what it worked out and would rather not work out again (a mesh it built, a table it computed, a picture it drew): kept beside Void Compass in `cache/plugins/<id>/`, for every commander, from one run to the next. It needs no permission: it's the plugin's own working, not your data. Up to 64 MB a thing and 256 MB in all; when it's full, the thing used longest ago goes first, so treat what's there as a gift, never a promise. **FORGET ITS DATA** clears it. A page's own browser storage doesn't last from one run of Void Compass to the next (each run it has a new address, and overlays keep nothing), so this is the place for it.
+
+```js
+const kept = await vc.cache.get("bust");             // an ArrayBuffer, or null when nothing is kept under that name
+if (!kept) await vc.cache.set("bust", made);         // bytes (Uint8Array, ArrayBuffer, Blob) or text
+await vc.cache.remove("bust");
+```
+
+A name is letters, numbers, `_`, `.` and `-` (up to 80). Keep what it was made from in what you keep (a version, a hash of your inputs), and make it again when that's changed.
+
 ### Everything in Void Compass
 
 With `control`, a plugin can do anything you could on the command deck, through the same checks your clicks go through: each page's buttons are a page, an operation and its details. With `read`, it reads what any page shows. With `settings`, it reads Void Compass's settings and changes them.
@@ -341,11 +351,30 @@ A guest says something of its own (`companion.say`) at most once every 8 seconds
 - **Three.js**: a 3D head drawn live, the way Aster, Axiom, Meridian and Lyra are. Void Compass ships Three.js and serves it to plugins: `import * as THREE from "/__void/three/three.module.min.js";`
 - Anything else HTML can show: a canvas, SVG, a video.
 
-Keep the page's background transparent. It hears what's happening with `vc.face.onState((state) => ...)`: `state.name`, `state.accent`, `state.mood`, and `state.text` (what it's saying now, empty once it's done).
+Keep the page's background transparent, and its colour scheme the normal one (don't declare `dark`): Void Compass frames it to match, so it's see-through over the game.
+
+**Framed as the crew are.** The crew's own frame, dark glass behind them and the steel bezel round them, is Void Compass's `companion-frame.js`, served to plugins. Draw it in your Three.js face with its own square camera: the glass first, then your scene, then the bezel.
+
+```js
+const {createCompanionFrame, COMPANION_EXTENT: e} = await import("/__void/crew/companion-frame.js");
+const frameCamera = new THREE.OrthographicCamera(-e, e, e, -e, 0.1, 20);
+frameCamera.position.z = 5;
+const colour = {value: new THREE.Color("#c1272d")}, energy = {value: 0};   // its light; brighter as it speaks (0..1)
+const [glass, bezel] = createCompanionFrame({colour, energy, opening: 0}).children;
+const behind = new THREE.Scene().add(glass), front = new THREE.Scene().add(bezel);
+renderer.autoClear = false;
+// each frame:
+renderer.clear(); renderer.render(behind, frameCamera); renderer.clearDepth();
+renderer.render(scene, camera); renderer.render(front, frameCamera);
+```
+
+The bezel covers the outer eighth of the round window: keep what matters inside it.
+
+It hears what's happening with `vc.face.onState((state) => ...)`: `state.name`, `state.accent`, `state.mood`, `state.text` (what it's saying now, empty once it's done), and `state.familiar` (true while its familiar is the one speaking: see below).
 
 **Its voice** can be any Piper voice (an `.onnx` model and its `.onnx.json`, as Piper voices come), in any language. Void Compass speaks it with its own Piper. Without a voice, a guest's words show but aren't said aloud. There are two ways to give it one:
 
-- **Where it lives (best for sharing).** Voices are big (20 to 120 MB), so keep yours where it already lives (Hugging Face, your plugin's GitHub releases, your own site) and tell Void Compass where, with each file's SHA-256 and size. Nothing downloads by itself: Settings › Plugins shows a **DOWNLOAD VOICE** button with the size and where it comes from, checks both files against their hashes, and brings Piper too if it isn't there yet. For example, the *alba* voice from Piper's own collection:
+- **Where it lives (best for sharing).** Voices are big (20 to 120 MB), so keep yours where it already lives (Hugging Face, your plugin's GitHub releases, your own site) and tell Void Compass where, with each file's SHA-256 and size. Nothing downloads by itself: Settings › Plugins (and the companion's own page, on the deck) shows a **DOWNLOAD VOICE** button with the size and where it comes from, checks both files against their hashes, and brings Piper too if it isn't there yet. For example, the *alba* voice from Piper's own collection:
 
   ```json
   "voice": {
@@ -360,7 +389,43 @@ Keep the page's background transparent. It hears what's happening with `vc.face.
   Hugging Face shows a file's SHA-256 and size on its page; for any other file, `certutil -hashfile voice.onnx SHA256` (Windows) or `sha256sum voice.onnx` gives the hash. Put the voice's own credit and licence in `credit`: it's shown before anyone downloads it.
 - **In the plugin folder.** For your own use, or a small voice: put `voice/my-voice.onnx` and `voice/my-voice.onnx.json` in the folder and name the `.onnx`: `"voice": "voice/my-voice.onnx"`.
 
+**One speaker of several.** Some Piper voices hold more than one speaker (*semaine* has four, *vctk* a hundred and more). Name the one your companion speaks with in `"speaker"`, beside `"voice"`: a name from the voice's `.onnx.json` (its `speaker_id_map`), or its number.
+
+```json
+"voice": {"model": {...}, "config": {...}, "credit": "..."},
+"speaker": "obadiah"
+```
+
+A voice in your plugin's folder is checked when the plugin loads. A voice downloaded when asked is checked once it's here, and if it has no speaker by that name your companion speaks with its first, and its log says so.
+
 Void Compass's Piper is the 2023.11.14 release. In Piper's own collection, take voices from the `v1.0.0` folder (the address above has it): a voice whose model card says *Requires Piper 1.5 or higher* stays silent with it.
+
+**Deeper or higher, and what it speaks through.** Beside its voice:
+
+- `"pitch"`: 0.75 (deeper) to 1.25 (higher), at its own pace (Piper speaks it that much quicker, and it's read back slower).
+- `"effect": "vox"`: through a vox-caster, a small speaker's band, ring-modulated, as if it spoke through a grille.
+- `"effect": "machine"`: a voice of the machine: a rumble an octave below it that follows it, a metal throat, slowly ring-modulated.
+
+**A familiar: a second voice.** A companion may bring a familiar (a servo-skull, a drone, a pet) that speaks in turn with it. Write a line in turns, ` || ` between them: the companion says the first turn, its familiar the next, and so on, each in its own voice and name, the way a conversation goes. A line that opens with `||` is the familiar's to begin. It works everywhere your companion's words do: its callouts, greetings, story and crew lines, and `vc.companion.say`.
+
+```json
+"companion": {
+  "name": "Dravus",
+  "voice": {"model": {...}, "config": {...}, "credit": "..."},
+  "familiar": {"name": "Tertius", "role": "Servo-skull", "accent": "#ff3b2f", "speaker": "spike", "pace": 0.9, "effect": "vox"}
+}
+```
+
+```json
+"fuel_low": ["|| Fuel at {fuel}. Fuel at {fuel}. || We heard you the first time, Tertius."]
+```
+
+- `name` heads its turns ("TERTIUS · SERVO-SKULL", with `role`); you talk to its companion, not to it.
+- Its voice is its companion's unless it brings its own: `"voice"` as above (a file in your folder, or downloaded with its companion's, one **DOWNLOAD VOICE** for both), or `"speaker"`, another speaker of its companion's voice (cheapest: nothing more to download, and the two take turns without a pause).
+- `pace`: 0.85 (quicker) to 1.2 (slower). `pitch` and `effect` as above.
+- It shares its companion's face page: while it speaks, `state.familiar` is true there, so the face can show which of them is talking.
+
+Without a familiar, a line's turns are said as one.
 
 ### Taking the watch
 
