@@ -60,6 +60,7 @@ import {renderCompanionChrome, renderCompanionStudio} from "./companion-ui.js";
 import {renderPostcards} from "./postcards.js";
 import {renderScreenshots} from "./screenshots.js";
 import {renderCapsules} from "./capsules.js";
+import {renderCards, resetCards} from "./cards.js";
 import {handleOrdersClick} from "./orders.js";
 import {renderGames} from "./games.js";
 import {renderJournalLog} from "./explore-log.js";
@@ -4017,6 +4018,7 @@ function renderWorkspace(state) {
     postcards: (data) => renderPostcards(data, WORKSHOP_UI),
     screenshots: (data) => renderScreenshots(data, WORKSHOP_UI),
     capsules: (data) => renderCapsules(data, WORKSHOP_UI),
+    cards: (data) => renderCards(data, WORKSHOP_UI),
     games: (data) => renderGames(data, WORKSHOP_UI),
   };
   renderers[page]?.(workspace.data || {});
@@ -4052,6 +4054,7 @@ function renderDashboard(state) {
     resetRhino();
     resetMaterials();
     resetShipBuilderPage();
+    resetCards();
     resetExpeditions();
     resetPlanetary();
     analyticsView = "trends";

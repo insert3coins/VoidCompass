@@ -62,6 +62,8 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
                 "kind": str(item.get("kind") or "notice"),
                 "created_at": float(item.get("created_at") or 0.0),
                 "expire_at": float(item.get("expire_at") or 0.0),
+                # 5.8.8: how many times it came while it was up (one card, counted)
+                "repeat": max(1, _safe_int(item.get("repeat"), 1)),
                 "meta": dict(item.get("meta") or {}),
             })
         return result

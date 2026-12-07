@@ -7,6 +7,7 @@ import {createCamera} from './camera.js';
 import {createScene, MARKER_SHAPES} from './scene.js';
 import {decodeRegions, regionVisits} from './regions.js';
 import {createRecorder} from './recorder.js';
+import {styleOptions, switchStyle} from './map-styles.js';
 
 const params = new URLSearchParams(window.location.search);
 const token = params.get('token') || '';
@@ -143,7 +144,7 @@ function scheduleSave() {
     command({action: 'save_view', state: {
       orientation: ORIENTATION, scope: viewState.scope, layers: viewState.layers, depth_scale: viewState.depth_scale,
       grid: viewState.grid, atmosphere: viewState.atmosphere, labels: viewState.labels, follow: viewState.follow === true,
-      camera: {target: [x, 0, z], distance, heading, tilt},
+      camera: {target: [x, 0, z], distance, heading, tilt}, style: 'standard', paper: viewState.paper,
     }});
   }, 1200);
 }
@@ -1000,16 +1001,22 @@ function bind() {
   window.addEventListener('message', (event) => {
     if (window.parent === window || event.source !== window.parent) return;
     if (event.data?.type === 'voidcompass-atlas-viewport') resize();
-    if (event.data?.type === 'voidcompass-atlas-focus-layer' && LAYERS.includes(event.data.layer)) {
-      viewState.layers[event.data.layer] = true;
-      renderLayers();
-      pushScene();
-      const points = markers.filter((row) => row.layer === event.data.layer).map((row) => row.pos);
-      if (points.length) frame(points);
-      scheduleSave();
-    }
+    if (event.data?.type === 'voidcompass-atlas-focus-layer') focusLayer(event.data.layer);
   });
   new ResizeObserver(resize).observe(viewport);
+  styleOptions($('map-style'), 'standard');
+  $('map-style').addEventListener('change', (event) => switchStyle(event.target.value));
+}
+
+// A layer the deck asked to see (OPEN CODEX ATLAS): on, and framed.
+function focusLayer(name) {
+  if (!LAYERS.includes(name)) return;
+  viewState.layers[name] = true;
+  renderLayers();
+  pushScene();
+  const points = markers.filter((row) => row.layer === name).map((row) => row.pos);
+  if (points.length) frame(points);
+  scheduleSave();
 }
 
 // --- Search -------------------------------------------------------------------------------------------------------
@@ -1124,6 +1131,8 @@ async function start() {
     regions = decodeRegions(regionPayload);
     scene.setRegions(regions);
     applySnapshot(data, true);
+    // A layer the deck asked the Paper style to show, which only this style draws.
+    if (params.get('layer')) focusLayer(params.get('layer'));
     recorder.request(data.recorder_request);
     connect();
     command({action: 'ready'});

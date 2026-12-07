@@ -16,10 +16,16 @@ import secrets
 import sys
 import threading
 import time
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 
 MAX_COMMAND_BYTES = 96 * 1024
+# The Paper style (5.8.8): the page, the chart and the papercraft kit it's made with.
+PAPER_FILES = (
+    "paper/atlas.js", "paper/atlas.css", "paper/world.js", "paper/chart.js", "paper/ground.js", "paper/pieces.js",
+    "paper/papercraft/harness.js", "paper/papercraft/paperkit-2d.js", "paper/papercraft/paperkit-3d.js",
+    "paper/papercraft/paper-motion.js", "paper/papercraft/paper-sound.js", "paper/papercraft/paper-life.js",
+)
 
 
 class _AtlasHTTPServer(ThreadingHTTPServer):
@@ -49,6 +55,7 @@ class GalacticMapServer:
         self.token = secrets.token_urlsafe(32)
         self._condition = threading.Condition()
         self._snapshot_json = "{}"
+        self._style = "standard"
         self._revision = 0
         self._regions_json = None
         self._stopping = threading.Event()
@@ -99,8 +106,11 @@ class GalacticMapServer:
         encoded = json.dumps(
             snapshot or {}, ensure_ascii=False, separators=(",", ":"),
         )
+        view = (snapshot or {}).get("view_state")
+        style = str((view.get("style") if isinstance(view, dict) else "") or "standard")
         with self._condition:
             self._snapshot_json = encoded
+            self._style = style
             self._revision += 1
             self._condition.notify_all()
             return self._revision
@@ -212,9 +222,11 @@ class GalacticMapServer:
             "/camera.js": "camera.js",
             "/scene.js": "scene.js",
             "/recorder.js": "recorder.js",
+            "/map-styles.js": "map-styles.js",
             "/styles.css": "styles.css",
             "/vendor/three.module.min.js": "vendor/three.module.min.js",
             "/vendor/three.core.min.js": "vendor/three.core.min.js",
+            **{f"/{name}": name for name in PAPER_FILES},
         }
         relative = aliases.get(request_path)
         if relative is None:
@@ -223,6 +235,17 @@ class GalacticMapServer:
         try:
             candidate.relative_to(self.static_root)
         except ValueError:
+            return None
+        return candidate
+
+    def _ship_art_path(self, request_path):
+        """A ship's portrait (5.8.8, the Paper style's standee): one picture from the deck's own, by its file name."""
+        ships = (self.static_root.parent.parent / "assets" / "images" / "ships").resolve()
+        name = unquote(request_path[len("/ship-art/"):])
+        if not name.casefold().endswith(".png") or "/" in name or "\\" in name:
+            return None
+        candidate = (ships / name).resolve()
+        if candidate.parent != ships:
             return None
         return candidate
 
@@ -251,6 +274,15 @@ class GalacticMapServer:
             else:
                 self._send_json(handler, answer)
             return
+        if path == "/api/style":
+            # The style this commander chose (5.8.8): the page starts in it.
+            if not self._authorised(handler, parsed):
+                self._send_json(handler, {"error": "unauthorised"}, 403)
+                return
+            with self._condition:
+                style = self._style
+            self._send_json(handler, {"style": style})
+            return
         if path in {"/api/snapshot", "/api/regions", "/api/health"}:
             if not self._authorised(handler, parsed):
                 self._send_json(handler, {"error": "unauthorised"}, 403)
@@ -274,6 +306,8 @@ class GalacticMapServer:
             return
         if path == "/assets/atlas.png":
             candidate = self.atlas_asset
+        elif path.startswith("/ship-art/"):
+            candidate = self._ship_art_path(path)
         elif path == "/assets/icon.png":
             candidate = (
                 self.static_root.parent.parent / "assets" / "icons" / "icon-source.png"

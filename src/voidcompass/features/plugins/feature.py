@@ -83,6 +83,12 @@ def atlas_dir():
     return str(resource_path("web", "galactic_map"))
 
 
+def ships_dir():
+    """The ships' portraits the deck shows (the Nav HUD's), offered to plugins by journal symbol or name."""
+    from voidcompass.core.paths import resource_path
+    return str(resource_path("assets", "images", "ships"))
+
+
 def _shown(value):
     """A setting's value, short, for the activity log."""
     import json
@@ -244,7 +250,7 @@ class PluginsFeature(Feature):
         """The server runs while any plugin is on; the app's events flow to the plugins' bus."""
         enabled = self.enabled_ids()
         if enabled and self.server is None:
-            self.server = PluginServer(self, sdk_dir(), three_dir(), assets_dir(), atlas_dir())
+            self.server = PluginServer(self, sdk_dir(), three_dir(), assets_dir(), atlas_dir(), ships_dir())
         if enabled and self.server is not None and not self.server.running:
             self.server.start()
         if not self._listening:
@@ -281,7 +287,7 @@ class PluginsFeature(Feature):
             guest_crew.register(plugin_id, {"name": guest["name"], "role": guest["role"], "accent": guest["accent"],
                                             "face_url": face, "voice": voice, "speaker_id": self._speaker_id(manifest, voice),
                                             "effect": guest.get("effect") or "", "pitch": guest.get("pitch", 1.0),
-                                            "watch": bool(guest.get("watch"))})
+                                            "say": guest.get("say") or {}, "watch": bool(guest.get("watch"))})
             # 5.8.7: its familiar, a second voice that speaks its turns of its lines, sharing its face page.
             familiar = guest.get("familiar")
             if familiar:
@@ -290,7 +296,7 @@ class PluginsFeature(Feature):
                     "name": familiar["name"], "role": familiar["role"], "accent": familiar["accent"], "face_url": face,
                     "voice": sound, "speaker_id": self._speaker_id(manifest, sound, familiar.get("speaker"), "Its familiar's voice"),
                     "pace": familiar["pace"], "pitch": familiar.get("pitch", 1.0), "effect": familiar["effect"],
-                    "watch": bool(guest.get("watch"))})
+                    "say": guest.get("say") or {}, "watch": bool(guest.get("watch"))})
             else:
                 guest_crew.register_familiar(plugin_id, None)
             aboard.append(plugin_id)

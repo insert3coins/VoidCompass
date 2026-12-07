@@ -34,6 +34,7 @@ SHIP_NAMES = {
     'cutter': 'Imperial Cutter',
     'empireeagle': 'Imperial Eagle',
     'keelback': 'Keelback',
+    'independanttrader': 'Keelback',   # the journal's name for it (sic)
     'smallcombat01nx': 'Kestrel Mk II',
     'kraitmkii': 'Krait Mk II',
     'kraitlight': 'Krait Phantom',

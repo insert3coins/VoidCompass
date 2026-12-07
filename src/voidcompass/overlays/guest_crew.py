@@ -12,7 +12,7 @@ The plugin runtime registers each guest of a plugin that's on, as
 "plugin-<plugin id>"; the crew's heading, the voice, the overlay and TALK look
 them up here.
 
-A guest may bring a familiar (its servo-skull, its drone, its pet): a second
+A guest may bring a familiar (its drone, its limpet, its pet): a second
 voice, "plugin-<plugin id>.familiar", that speaks its turns of the guest's
 lines. A line is written in turns, " || " between them: the guest first, then
 its familiar, and so on (an empty first turn: the familiar opens). It shares
@@ -112,7 +112,7 @@ def turns(text, speaker):
 def heading(identity):
     info = get(identity) or {}
     if info.get("familiar"):
-        # A familiar is named with what it is: "TERTIUS · SERVO-SKULL".
+        # A familiar is named with what it is: "PIP · SURVEY DRONE".
         return f"{str(info.get('name') or 'FAMILIAR').upper()} · {str(info.get('role') or 'FAMILIAR').upper()}"[:60]
     # One of the crew (it takes the watch) is off watch, like the rest; a guest is a guest.
     return f"{str(info.get('name') or 'GUEST').upper()} · {'OFF WATCH' if info.get('watch') else 'GUEST'}"
@@ -131,8 +131,19 @@ def pitch(identity):
 
 
 def effect(identity):
-    """What its voice goes through ("vox": a vox-caster's ring), or ""."""
+    """What its voice goes through ("vox": the comms' ring), or ""."""
     return str((get(identity) or {}).get("effect") or "")
+
+
+def respelled(identity, text):
+    """5.8.8: the words as its voice should be given them: its plugin's own respellings ("say"), which its familiar
+    shares. The words on screen stay as written."""
+    say = (get(identity) or {}).get("say") or {}
+    if not say:
+        return text
+    words = {str(word).casefold(): spoken for word, spoken in say.items()}
+    pattern = r"\b(" + "|".join(re.escape(word) for word in sorted(words, key=len, reverse=True)) + r")\b"
+    return re.sub(pattern, lambda match: words[match.group(1).casefold()], str(text or ""), flags=re.I)
 
 
 def voice_model(identity):

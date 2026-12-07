@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="postcard-editor.css">
   <link rel="stylesheet" href="screenshots.css">
   <link rel="stylesheet" href="capsules.css">
+  <link rel="stylesheet" href="cards.css">
   <link rel="stylesheet" href="orders.css">
   <link rel="stylesheet" href="games.css">
   <link rel="stylesheet" href="powerplay.css">
@@ -242,16 +243,17 @@
         <button class="nav-item" data-page="ship-builder" aria-label="Ship Builder" title="Ship Builder: every hull, your ships and builds, fitted and engineered"><i>⟁</i><span>Ship Builder</span><b>16</b></button>
         <button class="nav-item" data-page="trading" aria-label="Trading" title="Trading: routes, markets and your profits"><i>⇄</i><span>Trading</span><b>17</b></button>
         <p>COCKPIT</p>
-        <button class="nav-item" data-page="games" aria-label="Games" title="Games: something to play while the FSD charges"><i>◆</i><span>Games</span><b>18</b></button>
-        <button class="nav-item" data-page="music" aria-label="Music" title="Music"><i>♪</i><span>Music</span><b>19</b></button>
-        <button class="nav-item" data-page="postcards" aria-label="Postcards" title="Postcards: every postcard you've kept as a picture"><i>✉</i><span>Postcards</span><b>20</b></button>
-        <button class="nav-item" data-page="screenshots" aria-label="Screenshots" title="Screenshots: every picture in your screenshot folder"><i>▣</i><span>Screenshots</span><b>21</b></button>
-        <button class="nav-item" data-page="capsules" aria-label="Time Capsules" title="Time Capsules: notes left for systems, and On this day"><i>⧗</i><span>Time Capsules</span><b>22</b></button>
-        <button class="nav-item" data-page="watcher" aria-label="The Watcher" title="The Watcher: what it has said, and what it remembers of you"><i>◉</i><span>The Watcher</span><b>23</b></button>
+        <button class="nav-item" data-page="cards" aria-label="Discovery Cards" title="Discovery Cards: everything you've found, as cards in a binder"><i>⧉</i><span>Discovery Cards</span><b>18</b></button>
+        <button class="nav-item" data-page="games" aria-label="Games" title="Games: something to play while the FSD charges"><i>◆</i><span>Games</span><b>19</b></button>
+        <button class="nav-item" data-page="music" aria-label="Music" title="Music"><i>♪</i><span>Music</span><b>20</b></button>
+        <button class="nav-item" data-page="postcards" aria-label="Postcards" title="Postcards: every postcard you've kept as a picture"><i>✉</i><span>Postcards</span><b>21</b></button>
+        <button class="nav-item" data-page="screenshots" aria-label="Screenshots" title="Screenshots: every picture in your screenshot folder"><i>▣</i><span>Screenshots</span><b>22</b></button>
+        <button class="nav-item" data-page="capsules" aria-label="Time Capsules" title="Time Capsules: notes left for systems, and On this day"><i>⧗</i><span>Time Capsules</span><b>23</b></button>
+        <button class="nav-item" data-page="watcher" aria-label="The Watcher" title="The Watcher: what it has said, and what it remembers of you"><i>◉</i><span>The Watcher</span><b>24</b></button>
         <p>APPLICATION</p>
-        <button class="nav-item" data-page="about" aria-label="About" title="About"><i>ⓘ</i><span>About</span><b>24</b></button>
-        <button class="nav-item" data-page="overlay-studio" aria-label="Overlay Studio" title="Overlay Studio"><i>▦</i><span>Overlay Studio</span><b>25</b></button>
-        <button class="nav-item" data-page="settings" aria-label="Settings" title="Settings"><i>≡</i><span>Settings</span><b>26</b></button>
+        <button class="nav-item" data-page="about" aria-label="About" title="About"><i>ⓘ</i><span>About</span><b>25</b></button>
+        <button class="nav-item" data-page="overlay-studio" aria-label="Overlay Studio" title="Overlay Studio"><i>▦</i><span>Overlay Studio</span><b>26</b></button>
+        <button class="nav-item" data-page="settings" aria-label="Settings" title="Settings"><i>≡</i><span>Settings</span><b>27</b></button>
       </nav>
 
       <footer class="rail-footer">
@@ -611,6 +613,11 @@
           <div id="watcher-workspace" class="workspace-shell loading-panel">Waking the Watcher…</div>
         </section>
 
+        <section class="page specialist-page" data-page-name="cards">
+          <header class="page-title"><div><p>COCKPIT KEEPSAKES</p><h2>Discovery Cards</h2><span>Everything you find becomes a card: stars, worlds, rings, life, phenomena, landmarks, the ships you fly and the regions you cross. Holo for your own first discoveries.</span></div><div class="title-actions"><button data-page="postcards">POSTCARDS</button></div></header>
+          <div id="cards-workspace" class="workspace-shell loading-panel">Opening the binder…</div>
+        </section>
+
         <section class="page specialist-page" data-page-name="postcards">
           <header class="page-title"><div><p>COCKPIT KEEPSAKES</p><h2>Postcards</h2><span>Every place you've been, kept as a postcard: browse the album, design the cards, and edit any of them.</span></div></header>
           <div id="postcards-workspace" class="workspace-shell loading-panel">Opening the album…</div>
@@ -815,7 +822,7 @@
                   </section>
                   <section data-studio-settings="galaxy_minimap_hud">
                     <h4>GALAXY MINIMAP</h4>
-                    <p class="studio-option-note">The Milky Way from the Codex region map, with you on it: this session's jumps and the route you've plotted. Your whole journey is in the Galactic Atlas.</p>
+                    <p class="studio-option-note">The Milky Way from the Codex region map, with you on it: this session's jumps and the route you've plotted. Your whole journey is in the Galactic Atlas. It wears the Atlas's STYLE, chosen on the map: Standard, or Paper (the Atlas's paper chart, with its own printed names and without the time capsules and crew orders).</p>
                     <label class="studio-field"><span>Size</span><select id="studio-minimap-size" data-studio-setting="galaxy_minimap_size"><option value="180">180 PX</option><option value="240">240 PX</option><option value="320">320 PX</option></select></label>
                     <label class="studio-field"><span>View<small>Your route frames you, this session's trail and the route ahead</small></span><select id="studio-minimap-view" data-studio-setting="galaxy_minimap_view"><option value="route">Your route</option><option value="local">Around you</option><option value="galaxy">Whole galaxy</option></select></label>
                     <label class="studio-switch"><span><b>Plotted route</b><small>The route ahead, waypoint by waypoint, how far and how many jumps.</small></span><input type="checkbox" data-overlay-option="galaxy_minimap_route"><i></i></label>

@@ -307,7 +307,7 @@ def _pitch(value, label, problems):
 
 
 def _effect(value, label, problems):
-    """What a voice goes through (5.8.7): "vox", a vox-caster's ring; "machine", a voice of the machine (a growl an
+    """What a voice goes through (5.8.7): "vox", the comms' ring; "machine", a voice of the machine (a growl an
     octave below it, a metal throat); none by default."""
     if value in (None, ""):
         return ""
@@ -315,6 +315,27 @@ def _effect(value, label, problems):
         problems.append(f"{label}: {', '.join(EFFECTS)}, or leave it out")
         return ""
     return value
+
+
+SAY_LIMIT = 200
+
+
+def _say(value, label, problems):
+    """5.8.8: words its voice says wrong, respelled the way Piper says them right ({"Merope": "Merra-pee"}). Only what
+    Piper is given changes; the words on screen stay as written."""
+    if value in (None, {}):
+        return {}
+    if not isinstance(value, dict) or len(value) > SAY_LIMIT:
+        problems.append(f"{label}: {{\"word\": \"how to say it\", ...}}, up to {SAY_LIMIT}")
+        return {}
+    say = {}
+    for word, spoken in value.items():
+        if (isinstance(word, str) and isinstance(spoken, str) and re.fullmatch(r"[A-Za-z][A-Za-z'-]{0,39}", word)
+                and re.fullmatch(r"[A-Za-z]+(?:[ '-][A-Za-z]+){0,5}", spoken) and len(spoken) <= 60):
+            say[word] = spoken
+        else:
+            problems.append(f"{label}: \"{str(word)[:40]}\" needs a word and how to say it, in letters (\"Maygoss\")")
+    return say
 
 
 def _familiar(value, companion_voice, accent, folder, problems):
@@ -472,6 +493,7 @@ def read(folder):
                                   "voice": voice, "speaker": _speaker(companion.get("speaker"), voice, folder, problems),
                                   "effect": _effect(companion.get("effect"), "companion.effect", problems),
                                   "pitch": _pitch(companion.get("pitch"), "companion.pitch", problems),
+                                  "say": _say(companion.get("say"), "companion.say", problems),
                                   "watch": bool(companion.get("watch"))}
             if companion.get("familiar") is not None:
                 clean["companion"]["familiar"] = _familiar(companion["familiar"], voice, accent, folder, problems)

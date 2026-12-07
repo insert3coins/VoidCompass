@@ -49,13 +49,45 @@ The 42 Codex region boundaries used to name a position's region, and drawn by
 the Galactic Atlas, come from `RegionMapData.json` in Ben Peddell's
 [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap)
 at commit 6c1191a58e1e593966f44f16235ab39d1ad24d84, stored compressed but
-otherwise unchanged. The Void Wrapped example plugin draws its galaxy from the
+otherwise unchanged. The Galactic Atlas's Paper style prints the same map onto
+its paper chart. The Void Wrapped example plugin draws its galaxy from the
 same map (`plugin_examples/void-wrapped/data`: each region's glow, softened, and
 where each region lies).
 
 MIT License
 
 Copyright (c) 2020 Ben Peddell
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## papercraft
+
+The Galactic Atlas's Paper style (and the Galaxy Minimap's, which follows it) is
+made with the papercraft kit by xikhar, version 0.7.0
+([xikhar/papercraft](https://github.com/xikhar/papercraft), commit
+30e9aaff8aa244e2237f3ea8921952dcd2e8cda8), carried in
+`web/galactic_map/paper/papercraft` with its licence beside it. Its only change
+is where it imports three.js from: the Atlas's own copy.
+
+MIT License
+
+Copyright (c) xikhar
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -165,13 +197,22 @@ licence (with its copyright holders) is beside it as `OFL-<Name>.txt`.
 
 The game data behind the Materials page and the ship builder (materials, blueprints, engineers, ships and modules)
 is the intellectual property of Frontier Developments plc and is used under Frontier's terms, as by the other Elite
-Dangerous community tools. The ship illustrations and schematics represent ships of Elite Dangerous and are the
+Dangerous community tools. The ship illustrations and schematics (and the ships' portraits the deck shows, which the
+Galactic Atlas's Paper style also cuts out as card) represent ships of Elite Dangerous and are the
 property of Frontier Developments plc, used under Frontier's
 [media-usage rules](https://forums.frontier.co.uk/threads/elite-dangerous-media-usage-rules.510879/):
 
     VoidCompass was created using assets and imagery from Elite Dangerous, with the permission of Frontier
     Developments plc, for non-commercial purposes. It is not endorsed by nor reflects the views or opinions of
     Frontier Developments and no employee of Frontier Developments was involved in the making of it.
+
+## Discovery Cards: Codex pictures (Canonn Research)
+
+The real pictures on the Discovery Cards' life and phenomena cards come from [Canonn Research](https://canonn.science)'s
+Codex reference: screenshots from Elite Dangerous sent in by the commanders who took them, each credited by name on
+the card that shows it ("Photo: CMDR ..."). A picture is fetched when a card shows it and kept, shrunk, in Void
+Compass's cache folder; none ship with Void Compass. The pictures are their commanders' and Canonn's, and show
+Elite Dangerous, the property of Frontier Developments plc, used under Frontier's media-usage rules (above).
 
 ## BGS-Tally: how BGS work is counted
 

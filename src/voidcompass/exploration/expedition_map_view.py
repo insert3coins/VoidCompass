@@ -18,6 +18,8 @@ from voidcompass.exploration.exploration_intelligence import route_context
 from voidcompass.exploration.galactic_map_server import GalacticMapServer
 from voidcompass.exploration.expedition_manager import PLACE_KINDS
 from voidcompass.exploration.galactic_regions import find_region, region_labels, region_raster
+from voidcompass.exploration.map_styles import MAP_STYLES, normal_style, paper_options, ship_on_map
+from voidcompass.core import home_anchor
 from voidcompass.core.theme_state import THEME
 from voidcompass.core.paths import resource_path
 ANNOTATION_TYPES = ('Note', 'Danger', 'Region of Interest', 'Survey Target', 'Waypoint')
@@ -160,7 +162,9 @@ class ExpeditionMapView:
             depth_scale = 4.0
         return {'renderer': 'webgl', 'orientation': MAP_ORIENTATION, 'scope': scope, 'layers': layers, 'camera': saved_camera, 'depth_scale': depth_scale, 'grid': state.get('grid') is not False, 'atmosphere': state.get('atmosphere') is not False, 'labels': state.get('labels') is not False,
                 # 5.7.4: FOLLOW ME keeps the commander centred as they travel.
-                'follow': state.get('follow') is True}
+                'follow': state.get('follow') is True,
+                # 5.8.8: how the map looks (the Galaxy Minimap wears it too), and the Paper style's own options.
+                'style': normal_style(state.get('style')), 'paper': paper_options(state.get('paper'))}
 
     def apply_view_state(self, state):
         self._view_state = self._normalise_view_state(state)
@@ -302,7 +306,17 @@ class ExpeditionMapView:
         commander = _bounded_text(self.config.get('active_commander_name') or getattr(self.app, 'cmdr_name', ''), 120)
         ship = getattr(self.app, 'cmdr_ship', None)
         ship = ship if isinstance(ship, dict) else {}
-        return {'schema': 1, 'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'), 'profile': {'id': profile, 'commander': commander}, 'theme': _theme_payload(), 'reduced_motion': bool(self.config.get('reduced_motion_enabled', False)), 'view_state': self._view_state, 'current': {'system': current_system, 'position': list(current_position) if current_position else None, 'region': {'id': int(region[0]), 'name': str(region[1])} if region else None, 'ship': _bounded_text(ship.get('ship_name') or ship.get('ship_localised') or ship.get('ship'), 100)}, 'summary': {'systems': unique_systems, 'distance_ly': round(total_ly, 1), 'markers': len(markers), 'annotations': len(self._annotations), 'regions': 42, 'journey': journey}, 'session': {'started_epoch': float(getattr(self.app, 'session_start_ts', 0.0) or 0.0)}, 'expedition': {'id': (active or {}).get('id'), 'name': (active or {}).get('name'), 'started': (active or {}).get('started'), 'start_system': (active or {}).get('start_system'), 'systems': active_systems, 'legs': legs, 'start_pos': list(start_pos) if start_pos else None} if active else None, 'route': route, 'planned': planned, 'route_context': {key: planned_context.get(key) for key in ('on_route', 'off_route', 'nearest_system', 'nearest_distance_ly', 'next_system', 'remaining')}, 'markers': markers, 'annotations': self._annotations, 'focus_request': self._focus_request, 'recorder_request': getattr(self.app, '_recorder_request', None)}
+        return {'schema': 1, 'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'), 'profile': {'id': profile, 'commander': commander}, 'theme': _theme_payload(), 'reduced_motion': bool(self.config.get('reduced_motion_enabled', False)), 'view_state': self._view_state, 'current': {'system': current_system, 'position': list(current_position) if current_position else None, 'region': {'id': int(region[0]), 'name': str(region[1])} if region else None, 'ship': _bounded_text(ship.get('ship_name') or ship.get('ship_localised') or ship.get('ship'), 100)}, 'summary': {'systems': unique_systems, 'distance_ly': round(total_ly, 1), 'markers': len(markers), 'annotations': len(self._annotations), 'regions': 42, 'journey': journey}, 'session': {'started_epoch': float(getattr(self.app, 'session_start_ts', 0.0) or 0.0)}, 'expedition': {'id': (active or {}).get('id'), 'name': (active or {}).get('name'), 'started': (active or {}).get('started'), 'start_system': (active or {}).get('start_system'), 'systems': active_systems, 'legs': legs, 'start_pos': list(start_pos) if start_pos else None} if active else None, 'route': route, 'planned': planned, 'route_context': {key: planned_context.get(key) for key in ('on_route', 'off_route', 'nearest_system', 'nearest_distance_ly', 'next_system', 'remaining')}, 'markers': markers, 'annotations': self._annotations, 'focus_request': self._focus_request, 'recorder_request': getattr(self.app, '_recorder_request', None),
+                # 5.8.8: for the Paper style, the ship you fly (its portrait stands where you are) and your home.
+                'ship': ship_on_map(self.app), 'home': self._home()}
+
+    def _home(self):
+        home = home_anchor.home(self.config)
+        try:
+            pos = [round(float(value), 3) for value in home.get('pos')][:3]
+        except (TypeError, ValueError):
+            pos = [0.0, 0.0, 0.0]
+        return {'name': _bounded_text(home.get('name'), 120), 'pos': pos, 'custom': bool(home.get('custom'))}
 
     def _journey(self, survey_route):
         """The whole journey from the travel history, as the atlas draws it.
@@ -496,8 +510,31 @@ class ExpeditionMapView:
             pass
             return
         if action == 'save_view':
-            self._view_state = self._normalise_view_state(payload.get('state'))
+            # On top of what's kept: a style saves only what it knows of (5.8.8).
+            state = payload.get('state') if isinstance(payload.get('state'), dict) else {}
+            self._view_state = self._normalise_view_state({**self._view_state, **state})
             self._persist_view_state()
+            return
+        if action == 'set_style':
+            style = str(payload.get('style') or '')
+            if style not in MAP_STYLES:
+                return
+            changed = style != self._view_state.get('style')
+            self._view_state = self._normalise_view_state({**self._view_state, 'style': style})
+            self._persist_view_state()
+            if changed:
+                minimap = getattr(self.app, '_update_galaxy_minimap_safely', None)
+                if callable(minimap):
+                    minimap()
+                feed = getattr(self.app, 'add_event_feed_entry', None)
+                if callable(feed):
+                    feed('MAP', f"Galactic Atlas: the {style.title()} style", severity='INFO')
+            self.refresh()
+            return
+        if action == 'set_paper':
+            self._view_state = self._normalise_view_state({**self._view_state, 'paper': payload.get('paper')})
+            self._persist_view_state()
+            self.refresh()
             return
         if action == 'annotation_upsert':
             raw = payload.get('annotation')

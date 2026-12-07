@@ -234,6 +234,8 @@ class DashboardJourneyMixin:
             return self._json_answer(answer) if answer is not None else None
         # The features' own (5.8.7): e.g. Ship Biographies' ships.
         answer = self.features.data(name, query)
+        if isinstance(answer, tuple) and len(answer) == 2 and isinstance(answer[1], bytes):
+            return answer                       # a picture: (its type, its bytes)
         if answer is not None:
             return self._json_answer(answer)
         # Explore & Survey, CMDR and History's tables (5.7.8).

@@ -1854,6 +1854,9 @@ class MainDashboard(
             if repaired.get("unmapped"):
                 self.log(f"Survey cache: {repaired['unmapped']:,} worlds other commanders had mapped "
                          "no longer count as your maps")
+            if repaired.get("stars"):
+                self.log(f"Survey cache: {repaired['stars']:,} stars now show what they pay "
+                         "(white dwarfs, neutron stars and black holes had an ordinary star's value)")
             if repaired.get("systems"):
                 self._ui_post(
                     self._apply_scan_history_repair, repaired, profile_key,
@@ -8273,8 +8276,10 @@ class MainDashboard(
         elif ev == "HeatDamage":
             self._push_live_toast("HEAT DAMAGE", "Modules are taking heat damage", "fail", 15)
         elif ev == "UnderAttack":
-            target = raw.get("Target") or raw.get("Target_Localised") or "Hostile fire detected"
-            self._push_live_toast("UNDER ATTACK", target, "fail", 15)
+            # Written on every hit: the notice stays one card and counts them (ToastHUD.push).
+            target = str(raw.get("Target") or "")
+            said = {"you": "Taking fire", "fighter": "Your fighter is taking fire", "mothership": "Your ship is taking fire"}
+            self._push_live_toast("UNDER ATTACK", said.get(target.casefold(), raw.get("Target_Localised") or target or "Hostile fire detected"), "fail", 15)
         elif ev == "ShieldState":
             shields_up = bool(raw.get("ShieldsUp"))
             if shields_up != self._toast_shields_up:
@@ -8728,6 +8733,7 @@ class MainDashboard(
             self._refresh_html_workspace()
             if ship_changed:
                 self.update_hud()
+                getattr(self, "_maps_follow_ship", lambda: None)()
 
         elif ev in ("ShipyardBuy", "ShipyardNew", "ShipyardSwap", "SetUserShipName"):
             self.cmdr_ship, ship_changed = companion_features.update_active_ship(
@@ -8742,6 +8748,7 @@ class MainDashboard(
             if ship_changed:
                 self._refresh_html_workspace()
                 self.update_hud()
+                getattr(self, "_maps_follow_ship", lambda: None)()
             # Buy is already queued by the shared credit-event path and New is
             # discarded by EDSM. Swap and naming events are accepted fleet
             # updates and must not be silently lost.

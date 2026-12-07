@@ -36,6 +36,9 @@ TOPICS = {
                         r"ships? (i'?ve|i have|we'?ve|we have) (owned|had|flown|sold|lost)|(sold|lost) ships?|"
                         r"how (far|long|old)\b.*\b(this|my|our|the) ship|(this|my|our|the) ship\b.*\b(flown|travell?ed|covered)|"
                         r"(in|aboard) (her|this ship) (so far|all told)|since (i|we) (bought|got) (her|it|this ship))\b", re.I),
+    # 5.8.8: Discovery Cards: how many, what's missing, the rarest, the newest.
+    "cards": re.compile(r"\b(discovery cards?|cards?|binder|holo(graphic)?s?|(my|our) collection|"
+                        r"(rarest|newest|latest) (card|find)s?)\b", re.I),
     # What's in the hold, by name: its own topic, not the whole ship readout.
     "cargo": re.compile(r"\b(cargo|carrying|inventory|limpets?|((the|our|my|cargo|ship'?s|srv'?s) )hold|in the hold)\b",
                         re.I),

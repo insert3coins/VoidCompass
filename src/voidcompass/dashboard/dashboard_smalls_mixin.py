@@ -4,7 +4,8 @@ GPLv3), each a line from the companion on watch:
 - before you jump: what's at the system you've targeted, and money you'd leave behind;
 - a potential green gas giant as you scan it (always "potential": the community's
   ladder model, CMDR Regza, Dr. K. Ross, CMDR Arcanic and Canonn);
-- where your landing pad is, with a small diagram on the Dashboard (bgol's LandingPad tables);
+- where your landing pad is, with a small diagram on the Dashboard (bgol's LandingPad tables),
+  and at an outpost which size it is among its pads (5.8.8);
 - fuel from your own jumps: per hop, jumps left at your pace, seconds to a full tank;
 - crew warnings: wanted, the wrong suit for biology, oxygen or health low with data
   aboard, no limpets on undock;
@@ -224,7 +225,12 @@ class DashboardSmallsMixin:
             return
         kind = pads.layout(raw.get("StationType"), raw.get("StationName") or "", raw.get("MarketID"))
         info = pads.where(kind, pad) if kind else None
-        if not kind and hasattr(self, "_surface_pad_granted"):
+        if not kind and pads.in_space(raw.get("StationType")):
+            # 5.8.8: an outpost, a megaship or a depot: its pads by size, as the request gave them.
+            market, counts = getattr(self, "_pad_counts", None) or (None, None)
+            info = pads.plain(raw.get("StationType"), counts if market == raw.get("MarketID") else None, pad)
+            kind = str(raw.get("StationType")).lower() if info else None
+        elif not kind and hasattr(self, "_surface_pad_granted"):
             # 5.8.3: a station on a planet's surface: pads learnt from your landings.
             info = self._surface_pad_granted(raw)
             kind = "surface" if info else None
@@ -575,6 +581,8 @@ class DashboardSmallsMixin:
                 self._smalls_on_target(raw)
             elif event == "Scan":
                 self._smalls_on_scan(raw)
+            elif event == "DockingRequested":
+                self._pad_counts = (raw.get("MarketID"), raw.get("LandingPads"))
             elif event == "DockingGranted":
                 self._smalls_on_docking_granted(raw)
             elif event == "ApproachSettlement" and hasattr(self, "_surface_settlement_approach"):

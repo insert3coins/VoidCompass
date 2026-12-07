@@ -220,12 +220,20 @@ body {
 }
 .pad-finder .pm-ring { fill: color-mix(in srgb, var(--bg) 55%, transparent); stroke: var(--hud-faint); stroke-width: 1.2; }
 .pad-finder .pm-ring-inner { fill: none; stroke-dasharray: 2 3; }
-.pad-finder .pm-slot { fill: var(--hud); }
+.pad-finder .pm-depth { fill: none; stroke: var(--hud-faint); stroke-width: .6; opacity: .7; }
+.pad-finder .pm-depth-on { stroke: var(--hud); opacity: .45; stroke-width: .8; }
+.pad-finder .pm-hand { stroke: var(--hud); stroke-width: .9; stroke-linecap: round; opacity: .5; }
+.pad-finder .pm-slot { fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.pad-finder .pm-slot-green { stroke: var(--green); }
+.pad-finder .pm-slot-red { stroke: var(--red); }
 .pad-finder .pm-pad { fill: color-mix(in srgb, var(--hud) 45%, transparent); }
 .pad-finder .pm-pad-on { fill: var(--hud); stroke: var(--text); stroke-width: .8; filter: drop-shadow(0 0 3px var(--hud)); }
 .pad-finder .pm-line { stroke: var(--hud); stroke-width: 1; stroke-dasharray: 2.5 2; }
 .pad-finder .pm-ship { fill: var(--text); }
 .pad-finder .pm-label { fill: var(--text); font: 700 9px var(--font-wide); text-anchor: middle; }
+.pad-finder .pm-chip { fill: var(--text); font: 700 7px var(--font-wide); text-anchor: middle; }
+.pad-finder .pm-chip-on { fill: var(--bg); }
+.pad-finder .pm-size { fill: var(--label-soft); font: 700 5px var(--font-wide); letter-spacing: .08em; text-anchor: middle; }
 
 .status-main {
   min-width: 0;

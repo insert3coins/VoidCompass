@@ -73,14 +73,23 @@ class DashboardKeepsakesMixin:
         position = self._galaxy_minimap_position()
         system = getattr(self, "current_sys", "") or ""
         try:
+            from voidcompass.exploration.map_styles import ship_on_map
             return hud.update(session, rows, revision, position, system,
                               list(getattr(self, "nav_route_entries", None) or []),
                               self._galaxy_minimap_trip(position, system),
                               self._galaxy_minimap_capsules(),
-                              self.features.of("orders")._orders_map_targets() if callable(getattr(self.features.get("orders"), "_orders_map_targets", None)) else None)
+                              self.features.of("orders")._orders_map_targets() if callable(getattr(self.features.get("orders"), "_orders_map_targets", None)) else None,
+                              ship_on_map(self))
         except Exception as exc:
             logging.debug("Galaxy minimap update skipped: %s", exc)
             return False
+
+    def _maps_follow_ship(self):
+        """A ship boarded, bought, swapped into or renamed (5.8.8): the Paper style stands it on both maps."""
+        self._update_galaxy_minimap_safely()
+        refresh = getattr(self, "_refresh_exploration_window", None)
+        if callable(refresh) and getattr(self, "atlas", None) is not None:
+            refresh()
 
     def _galaxy_minimap_trip(self, position, system):
         """The whole trip from Spansh (5.5.3.7): the waypoint route, which a

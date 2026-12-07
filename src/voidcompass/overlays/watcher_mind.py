@@ -235,6 +235,10 @@ HEADED_TOPICS = {
     # 5.7.1: your name, and what the journal says of you; its reply to you.
     **watcher_name.HEADINGS,
     "talk": ("reply", "IN REPLY"),
+    # 5.8.8: Discovery Cards.
+    "card_new": ("", "A NEW CARD"),
+    "card_rare": ("", "ANOTHER ONE"),
+    "card_set": ("", "A SET COMPLETE"),
 }
 
 
@@ -497,6 +501,8 @@ MOODS = {
 }
 # 5.8.7: Ship Biographies' moments.
 MOODS.update(ship_life._ships.MOODS)
+# 5.8.8: Discovery Cards' moments.
+MOODS.update(ship_life._cards.MOODS)
 # A line may correct itself as it is typed: "I [[love|tolerate]] it" types
 # "love", stops, deletes it and types "tolerate". The plain text keeps the
 # final word.
@@ -2099,6 +2105,11 @@ class WatcherMind:
         if kind in ship_life.ship_history_moments():
             # 5.8.7: a ship's milestone or goodbye: once each per ship (its record remembers), any hour.
             return self.consider(kind, fields, force=True)
+        if kind in ship_life.card_moments():
+            # 5.8.8: a new card, another legendary one, a set completed. An epic or legendary new card and a set
+            # are said whatever the hour; the rest wait their turn (an exobiologist pulls a lot of cards).
+            rare = kind == "card_set" or (kind == "card_new" and str(fields.get("tier") or "") in ("epic", "legendary"))
+            return self.consider(kind, fields, force=rare)
         if kind in {"capsule", "capsule_early", "capsule_shared"}:
             # A note you left (or not yet): said whatever the hour (5.5.3.7).
             return self.consider(kind, fields, force=True)

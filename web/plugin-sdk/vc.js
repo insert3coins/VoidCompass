@@ -255,6 +255,8 @@
         applyTheme(message.theme);
         const effects = message.effects || {};
         root.document.documentElement.style.setProperty("--vc-scale", String(Number(effects.text_scale) || 1));
+        // 5.8.8: below 1 when Windows draws the page smaller than its window was sized for (.vc-overlay zooms by it).
+        root.document.documentElement.style.setProperty("--vc-fit", String(Number(message.fit) || 1));
         root.document.documentElement.classList.toggle("vc-reduced-motion", Boolean(effects.reduced_motion));
         lastModel = message.model;
         for (const fn of modelHandlers) {
@@ -263,8 +265,21 @@
       }
     });
     if ((role === "overlay" || role === "panel") && root.parent !== root) {
-      // The overlay window (or the deck's panel) follows the page's height.
-      const tell = () => root.parent.postMessage({vc: "height", height: Math.ceil(root.document.documentElement.scrollHeight)}, "*");
+      // The overlay window (or the deck's panel) follows the page's height: its content's, not its frame's (the
+      // document's scrollHeight is never less than the frame, so a page that got shorter, or was zoomed to fit,
+      // 5.8.8, kept the window it had). Anything placed out of the flow still has to fit in the window.
+      const contentHeight = () => {
+        const doc = root.document;
+        let bottom = doc.documentElement.getBoundingClientRect().bottom;
+        for (const el of doc.body ? doc.body.querySelectorAll("*") : []) {
+          const style = root.getComputedStyle(el);
+          if ((style.position === "absolute" || style.position === "fixed") && style.display !== "none" && style.visibility !== "hidden") {
+            bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+          }
+        }
+        return Math.ceil(bottom + root.scrollY);
+      };
+      const tell = () => root.parent.postMessage({vc: "height", height: contentHeight()}, "*");
       root.addEventListener("load", tell);
       if (root.ResizeObserver) new root.ResizeObserver(tell).observe(root.document.documentElement);
       root.parent.postMessage({vc: "hello"}, "*");

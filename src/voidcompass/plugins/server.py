@@ -12,6 +12,8 @@ or token, and none can reach the deck's. The Host header names the plugin.
   GET  /__void/crew/<file>    the crew's own displays (the Watcher's eye, Aster, Axiom, Meridian, Lyra, Nova), as their
                               overlay draws them, on the same Three.js: /__void/crew-display.js puts one in a page
   GET  /__void/skins/plugin-skins.css, /__void/fonts/<font>   the skin themes' look and fonts (vc.js wears the skin)
+  GET  /__void/ships/<ship>.png   a ship's portrait, as the deck draws it, by its journal symbol (krait_mkii) or its
+                              name (Krait Mk II)
   POST /__void/call           {method, args} with X-Void-Token: one SDK call
   POST /__void/save?name=     a file's bytes with X-Void-Token: kept in its saved/ folder (vc.files.save)
   GET  /__void/cache?name=    with X-Void-Token: what it kept in its cache (vc.cache.get), 204 when nothing is
@@ -35,7 +37,7 @@ import re
 import secrets
 import shutil
 import threading
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 MAX_BODY_BYTES = 12 * 1024 * 1024     # a file (vc.files, 8 MB) as base64, with room
 # The Galactic Atlas's modules a plugin may load (its page's own app, recorder and boot stay the deck's).
@@ -81,12 +83,13 @@ class PluginServer:
     """``runtime`` answers: plugin(host_id) -> manifest or None (enabled only), token(plugin_id),
     call(manifest, method, args), poll(manifest, since, wait)."""
 
-    def __init__(self, runtime, sdk_root, three_root=None, assets_root=None, atlas_root=None):
+    def __init__(self, runtime, sdk_root, three_root=None, assets_root=None, atlas_root=None, ships_root=None):
         self.runtime = runtime
         self.sdk_root = Path(sdk_root).resolve()
         self.three_root = Path(three_root).resolve() if three_root else None
         self.assets_root = Path(assets_root).resolve() if assets_root else None
         self.atlas_root = Path(atlas_root).resolve() if atlas_root else None
+        self.ships_root = Path(ships_root).resolve() if ships_root else None
         self._server = None
         self._thread = None
         self.port = 0
@@ -279,6 +282,8 @@ class PluginServer:
                     return self._atlas(handler, path[len("/__void/atlas/"):], manifest)
                 if path.startswith("/__void/crew/"):
                     return self._crew(handler, path[len("/__void/crew/"):], manifest)
+                if path.startswith("/__void/ships/"):
+                    return self._ship(handler, path[len("/__void/ships/"):], manifest)
                 # 5.8.7: the skin themes, as the deck and the overlays wear them.
                 if path == "/__void/skins/plugin-skins.css" and self.assets_root is not None:
                     return self._file(handler, self.assets_root / "skins", "plugin-skins.css", manifest)
@@ -347,6 +352,24 @@ class PluginServer:
         if re.fullmatch(r"nova/[a-z0-9-]+\.(webp|json)", name):
             return self._file(handler, self.assets_root, name, manifest)
         raise PluginError(404, "No such file")
+
+    def _ship(self, handler, name, manifest):
+        """5.8.8: a ship's portrait, the one the deck shows, by its journal symbol (Loadout's Ship, /commander's
+        ship.ship: krait_mkii) or its name (Krait Mk II): a plugin can draw the ship you're flying."""
+        if self.ships_root is None:
+            raise PluginError(404, "No such file")
+        wanted = unquote(name)
+        if wanted.casefold().endswith(".png"):
+            wanted = wanted[:-4]
+        found = self.ship_file(wanted)
+        if found is None:
+            raise PluginError(404, f"No picture of that ship: {wanted}")
+        return self._file(handler, self.ships_root, found, manifest)
+
+    def ship_file(self, wanted):
+        """The portrait's file name for a ship's journal symbol or name, or None (the maps find theirs the same way)."""
+        from voidcompass.exploration.map_styles import ship_picture
+        return ship_picture(wanted, self.ships_root) or None
 
     def _music(self, handler, manifest, identifier):
         """5.8.7: a track from your music library, streamed to its page ("music"): a film's soundtrack."""

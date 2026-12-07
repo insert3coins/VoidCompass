@@ -37,7 +37,8 @@ COMMANDS = ("where", "ship", "route", "session", "rigs", "crew", "rank", "top", 
 MOD_COMMANDS = ("quiet", "unquiet", "credits")
 # !ask: what a viewer may ask about. Credits, rebuy and missions stay private;
 # places only when the stream says where you are.
-ASK_TOPICS = {"survey", "life", "planet", "world", "codex", "ship", "ships", "cargo", "ranks", "record", "galnet", "music", "materials"}
+ASK_TOPICS = {"survey", "life", "planet", "world", "codex", "ship", "ships", "cards", "cargo", "ranks", "record", "galnet", "music",
+              "materials"}
 ASK_PLACES = {"where", "route", "station", "factions", "market", "carrier", "expedition"}
 PRIVATE_LINE = ("Credits:", "Rebuy", "Legal", "Wanted", "Bounty", "Fines", "Earned aboard")
 # The overlay's look (Overlay Studio): a chat box in the Neon styles, or the

@@ -83,7 +83,9 @@ class DashboardSurfacePadsMixin:
             return None
         here = self._surface_here()
         market = raw.get("MarketID")
-        if here is None or market is None or orbital_pads.layout(raw.get("StationType"), raw.get("StationName") or "", market):
+        # An outpost in orbit near enough for a latitude still moves under you: not a surface station.
+        if (here is None or market is None or orbital_pads.layout(raw.get("StationType"), raw.get("StationName") or "", market)
+                or orbital_pads.in_space(raw.get("StationType"))):
             self._surface_pad_pending = None
             return None
         station = str(raw.get("StationName_Localised") or raw.get("StationName") or "")

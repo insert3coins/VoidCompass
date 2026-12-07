@@ -12,13 +12,30 @@
   let origin = "";
   let height = 0;
   let last = null;
+  let fit = 1;
+
+  // Fit to the window it really got (5.8.8, as the deck's own overlays do: notes on overlay fit). The window is the
+  // plugin's width x the text size x the monitor's scaling; when Windows draws the page at another scale than that,
+  // the page is narrower than its width. Its frame then tells it how much (--vc-fit: a .vc-overlay page zooms by it,
+  // a page of its own may scale itself by it), and its height goes to the app as it would be at its width, or the
+  // window comes out too short for its last rows.
+  function fitFor(snapshot) {
+    const scale = Math.min(2, Math.max(.75, Number(snapshot?.effects?.text_scale) || 1));
+    const wanted = (Number(snapshot?.plugin?.width) || 0) * scale;
+    const ratio = window.innerWidth > 0 && wanted > 0 ? window.innerWidth / wanted : 1;
+    return ratio < .985 ? Math.max(.4, ratio) : 1;
+  }
 
   function post() {
     if (!last || !origin || !frame.contentWindow) return;
+    fit = fitFor(last);
     // The theme with the skin the overlays wear (5.8.1), so a plugin's overlay matches the rest.
     const theme = {...(last.theme || {}), skin: last.skin || ""};
-    frame.contentWindow.postMessage({vc: "overlay", model: last.plugin.model, theme, effects: last.effects || {}}, origin);
+    frame.contentWindow.postMessage({vc: "overlay", model: last.plugin.model, theme, effects: last.effects || {}, fit}, origin);
   }
+  window.addEventListener("resize", () => {
+    if (last && fitFor(last) !== fit) post();
+  });
 
   window.addEventListener("message", (event) => {
     if (event.source !== frame.contentWindow || event.origin !== origin) return;
@@ -58,8 +75,9 @@
     }
   }
 
+  // The frame is as tall as the page says (its own pixels); the app hears it in the plugin's units.
   function contentHeight() {
-    return height || Number(last?.plugin?.height) || 0;
+    return height ? Math.ceil(height / fit) : Number(last?.plugin?.height) || 0;
   }
 
   VoidCompassOverlay.startPolling({token, overlay, render, contentHeight, interval: 250});

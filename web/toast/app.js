@@ -85,8 +85,28 @@
     return finish(card, item);
   }
 
+  // What makes a card: a notice the game repeats while it's up (UNDER ATTACK, hit after hit) stays the same card, its
+  // count going up and its time starting again (refresh), without coming in again.
   const signature = (item) => JSON.stringify([item.kind, item.title, item.message, item.icon, item.severity,
-    item.created_at, item.expire_at, item.meta]);
+    item.created_at, item.meta]);
+
+  function refresh(card, item) {
+    const repeat = Math.max(1, Math.round(number(item.repeat, 1)));
+    let count = card.querySelector(".card-count");
+    if (repeat > 1) {
+      if (!count) count = card.querySelector(".card-title")?.appendChild(node("span", "card-count"));
+      if (count) count.textContent = `×${repeat}`;
+    } else {
+      count?.remove();
+    }
+    const expires = String(item.expire_at);
+    if (card.dataset.expireAt !== expires) {
+      const first = card.dataset.expireAt === undefined;
+      card.dataset.expireAt = expires;
+      card.style.setProperty("--life", `${Math.max(.2, number(item.expire_at) - Date.now() / 1000).toFixed(2)}s`);
+      if (!first) card.querySelector(".card-life")?.replaceWith(decorative(node("i", "card-life")));   // a new bar drains anew
+    }
+  }
 
   function render(snapshot = {}) {
     const effects = snapshot.effects || {};
@@ -103,6 +123,7 @@
         card = item.kind === "achievement" ? achievementCard(item) : noticeCard(item);
         card.dataset.signature = next;
       }
+      refresh(card, item);
       if (root.children[index] !== card) root.insertBefore(card, root.children[index] || null);
       kept.add(card);
     }

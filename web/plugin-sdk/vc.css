@@ -4,7 +4,7 @@
   --bg: #070b10; --panel: #0d141c; --panel-alt: #111b25; --panel-raised: #16222d; --header: #0a1017;
   --input: #091018; --inset: #0a1118; --border: #243746; --border-soft: #192a36; --selection: #12313c;
   --accent: #00d1ff; --orange: #ff8a3d; --text: #dcebf3; --muted: #91a8b7; --dim: #607584;
-  --green: #54e39a; --yellow: #f5c76d; --red: #ff6b70; --vc-scale: 1;
+  --green: #54e39a; --yellow: #f5c76d; --red: #ff6b70; --vc-scale: 1; --vc-fit: 1;
 }
 /* Pages are dark; an overlay keeps the normal scheme, or the cockpit would see an opaque box around it. */
 :root:not(.vc-overlay-root) { color-scheme: dark; }
@@ -13,7 +13,8 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--text); font: 13px/1.5 "Segoe UI", sans-serif; }
 body.vc-page { padding: 16px 18px; }
-body.vc-overlay { background: transparent; zoom: var(--vc-scale); }
+/* An overlay grows with its text size, and fits a window Windows draws at another scale (--vc-fit, 5.8.8). */
+body.vc-overlay { background: transparent; zoom: calc(var(--vc-scale) * var(--vc-fit)); }
 h1, h2, h3 { margin: 0 0 8px; color: var(--accent); font: 600 20px/1.2 "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .04em; }
 h3 { font-size: 15px; color: var(--text); }
 h4 { margin: 10px 0 6px; color: var(--accent); font: 700 9.5px Consolas, monospace; letter-spacing: .16em; text-transform: uppercase; }

@@ -53,6 +53,8 @@ body { font-family: "Cascadia Mono", "Consolas", monospace; pointer-events: none
   background: color-mix(in srgb, var(--tone) 35%, var(--soft)); }
 .card-title { display: block; min-width: 0; overflow-wrap: break-word; text-transform: uppercase;
   font: 700 calc(15.5px * var(--scale))/1.1 "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .02em; }
+/* How many times a notice came while it was up (5.8.8): UNDER ATTACK ×4. */
+.card-count { margin-left: .45em; color: var(--tone); font-size: .8em; letter-spacing: .04em; }
 .card-message { margin: 0; min-width: 0; overflow-wrap: break-word; color: var(--muted);
   font-size: calc(10.5px * var(--scale)); line-height: 1.25; }
 

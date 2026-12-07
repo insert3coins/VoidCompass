@@ -9,6 +9,7 @@ import copy
 from voidcompass.features.bgs.feature import BgsFeature
 from voidcompass.features.bridge.feature import BridgeFeature
 from voidcompass.features.colonisation.feature import ColonisationFeature
+from voidcompass.features.discovery_cards.feature import DiscoveryCardsFeature
 from voidcompass.features.expeditions.feature import ExpeditionsFeature
 from voidcompass.features.galnet.feature import GalnetFeature
 from voidcompass.features.games.feature import GamesFeature
@@ -42,6 +43,7 @@ BUILT_IN = (
     StreamChatFeature,
     BridgeFeature,
     ShipHistoryFeature,
+    DiscoveryCardsFeature,
     PluginsFeature,
     # Last: Crew Orders and banter read the others' records as the journal arrives.
     OrdersFeature,

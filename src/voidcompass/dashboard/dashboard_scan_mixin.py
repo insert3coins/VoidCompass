@@ -8,7 +8,7 @@ from voidcompass.core.discovery import DSS_RECORD, beacon_read, own_mapping, unc
 from voidcompass.exploration import bio_values
 from voidcompass.core import operational_state
 from voidcompass.core.config import COLOR_ACCENT, COLOR_TEXT
-from voidcompass.exploration.stellar_types import star_type_label
+from voidcompass.exploration.stellar_types import star_type_label, star_value
 
 
 class DashboardScanMixin:
@@ -1480,13 +1480,6 @@ class DashboardScanMixin:
                 k += 93328
         return k
 
-    def _get_star_k_value(self, star_type):
-        if star_type in ("NS", "BH", "SupermassiveBlackHole"):
-            return 22628
-        if star_type and star_type.startswith("W"):
-            return 14057
-        return 1200
-
     def _get_body_value(self, planet_class, star_type, is_terraformable, mass, is_first_discoverer, is_mapped, is_first_mapped, with_efficiency_bonus=True):
         is_star = False
         if star_type:
@@ -1495,9 +1488,7 @@ class DashboardScanMixin:
             is_star = True
 
         if is_star:
-            kk = self._get_star_k_value(star_type or planet_class or "")
-            star_value = kk + (mass * kk / 66.25)
-            return int(round(star_value))
+            return star_value(star_type or planet_class or "", mass)
 
         k = self._get_body_k_value(planet_class or "", is_terraformable)
 
@@ -1580,13 +1571,15 @@ class DashboardScanMixin:
 
         reward = item.get("reward")
         dss_reward = item.get("dss_reward")
-        if reward is None or dss_reward is None:
+        # A star's value is its type and mass alone, so one saved before 5.8.8 (white dwarfs, neutron stars and
+        # black holes at an ordinary star's value) is put right.
+        if reward is None or dss_reward is None or star_type:
             is_first_discoverer = not was_discovered
             is_first_mapped = not was_mapped
             reward = self._get_body_value(planet_class, star_type, terraformable, mass, is_first_discoverer, False, is_first_mapped, True)
             dss_reward = self._get_body_value(planet_class, star_type, terraformable, mass, is_first_discoverer, True, is_first_mapped, True)
         dss_reward_plain = item.get("dss_reward_plain")
-        if dss_reward_plain is None:
+        if dss_reward_plain is None or star_type:
             # Saved before 5.5.3.1: the mapped value without the efficiency bonus.
             dss_reward_plain = self._get_body_value(
                 planet_class, star_type, terraformable, mass,

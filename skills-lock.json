@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "papercraft": {
+      "commit": "30e9aaff8aa244e2237f3ea8921952dcd2e8cda8",
+      "computedHash": "0f9cda0c6b2456fe0d9e063134800acdc0bef305e3fd297182414da2156606dc",
+      "skillPath": "skills/papercraft/SKILL.md",
+      "source": "xikhar/papercraft",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

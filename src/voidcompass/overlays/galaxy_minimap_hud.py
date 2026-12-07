@@ -14,6 +14,7 @@ import math
 from voidcompass.core import home_anchor, themes
 from voidcompass.core.application_runtime import OverlayWindowState
 from voidcompass.exploration.galactic_regions import find_region, region_names
+from voidcompass.exploration.map_styles import map_style
 from voidcompass.overlays import overlay_chrome
 
 SIZES = (180, 240, 320)
@@ -54,6 +55,8 @@ def minimap_options(config):
         "orders": bool(config.get("galaxy_minimap_orders", True)),
         # The region names' size (5.5.4): 0 follows the minimap's text size.
         "region_text": region_text_size(config.get("galaxy_minimap_region_text_percent")),
+        # The Galactic Atlas's style (5.8.8): Standard, or the Atlas's paper chart.
+        "style": map_style(config),
     }
 
 
@@ -236,10 +239,11 @@ def _plugin_marks():
 
 
 def build_minimap_model(rows, position=None, system="", route_entries=None, options=None, regions_visited=0, trip=None,
-                        capsules=None, home=None, orders=None):
+                        capsules=None, home=None, orders=None, ship=None):
     """The page's model. ``rows`` are this session's travel-history rows
     (oldest first, starting where the session began), ``position`` the ship's
-    [x, y, z] when known, ``route_entries`` NavRoute.json's route."""
+    [x, y, z] when known, ``route_entries`` NavRoute.json's route, ``ship``
+    the ship you fly as the maps show it (map_styles.ship_on_map)."""
     options = dict(options or minimap_options({}))
     if position is None and rows:
         last = rows[-1]
@@ -269,6 +273,8 @@ def build_minimap_model(rows, position=None, system="", route_entries=None, opti
         "marks": _plugin_marks(),
         "regions_visited": int(regions_visited or 0),
         "regions_total": len(region_names()),
+        # 5.8.8: the Paper style stands its portrait where you are.
+        "ship": dict(ship) if isinstance(ship, dict) else None,
         "options": options,
     }
 
@@ -286,8 +292,8 @@ class GalaxyMinimapHUD:
         self.win = OverlayWindowState(root)
         self.win.geometry(overlay_chrome.position_geometry(
             _integer(config.get("galaxy_minimap_hud_x"), 40), _integer(config.get("galaxy_minimap_hud_y"), 600)))
-        # session rows, every row, revision, position, system, route entries, trip, capsules, orders
-        self._last = ([], [], None, None, "", None, None, None, None)
+        # session rows, every row, revision, position, system, route entries, trip, capsules, orders, ship
+        self._last = ([], [], None, None, "", None, None, None, None, None)
 
     def _regions_visited(self, rows, revision):
         """How many of the 42 regions the journey has reached, counted once
@@ -307,10 +313,10 @@ class GalaxyMinimapHUD:
         return len(seen)
 
     def update(self, session_rows, all_rows=None, revision=None, position=None, system="", route_entries=None, trip=None,
-               capsules=None, orders=None):
+               capsules=None, orders=None, ship=None):
         """This session's arrivals, the whole journey (only to count regions),
-        where the ship is, the plotted route and the Spansh trip
-        (``spansh_trip``). Rebuilt only when something changed."""
+        where the ship is, the plotted route, the Spansh trip (``spansh_trip``)
+        and the ship you fly. Rebuilt only when something changed."""
         session_rows = list(session_rows or [])
         all_rows = list(all_rows or session_rows)
         options = minimap_options(self.config)
@@ -322,22 +328,21 @@ class GalaxyMinimapHUD:
                      (trip["source"], trip["name"], trip["stops"], len(trip["points"])) if trip else None,
                      tuple(tuple(point) for point in (capsules or ())), home["name"], tuple(home["pos"]),
                      tuple((row.get("id"), row.get("status"), tuple(row["coords"])) for row in orders or ()),
-                     _places_revision())
-        self._last = (session_rows, all_rows, revision, position, system, route_entries, trip, capsules, orders)
+                     _places_revision(), tuple(sorted((ship or {}).items())))
+        self._last = (session_rows, all_rows, revision, position, system, route_entries, trip, capsules, orders, ship)
         if signature == self._signature:
             return False
         self._signature = signature
         visited = self._regions_visited(all_rows, signature[0])
         self._html_render_model = build_minimap_model(
             session_rows, position=position, system=system, route_entries=route_entries,
-            options=options, regions_visited=visited, trip=trip, capsules=capsules, home=home, orders=orders)
+            options=options, regions_visited=visited, trip=trip, capsules=capsules, home=home, orders=orders, ship=ship)
         return True
 
     def apply_settings(self):
-        """Overlay Studio changed its size, view or route."""
-        session_rows, all_rows, revision, position, system, route_entries, trip, capsules, orders = self._last
+        """Overlay Studio changed its size, view or route (or the Atlas its style)."""
         self._signature = None
-        self.update(session_rows, all_rows, revision, position, system, route_entries, trip, capsules, orders)
+        self.update(*self._last)
 
     def apply_theme(self, palette=None):
         self._palette = themes.normalize_theme(palette or themes.ACTIVE_PALETTE)

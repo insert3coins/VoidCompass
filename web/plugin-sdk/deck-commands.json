@@ -161,6 +161,61 @@
     ]
    }
   },
+  "cards": {
+   "copy_picture": {
+    "payload": [],
+    "needs": "clipboard"
+   },
+   "copy_text": {
+    "payload": [
+     "text"
+    ],
+    "needs": "clipboard"
+   },
+   "find_nearest": {
+    "payload": [
+     "id"
+    ]
+   },
+   "gift_accept": {
+    "payload": [
+     "code"
+    ]
+   },
+   "gift_copy": {
+    "payload": [
+     "id"
+    ],
+    "needs": "clipboard"
+   },
+   "notices": {
+    "payload": [
+     "value"
+    ]
+   },
+   "open_folder": {
+    "payload": [],
+    "closed": "Plugins don't reach the PC: open_folder opens, saves or fetches files, folders or links"
+   },
+   "picture": {
+    "payload": [
+     "key"
+    ]
+   },
+   "pictures": {
+    "payload": [
+     "value"
+    ]
+   },
+   "save_picture": {
+    "payload": []
+   },
+   "seen": {
+    "payload": [
+     "ids"
+    ]
+   }
+  },
   "carrier": {
    "add_stop": {
     "payload": [

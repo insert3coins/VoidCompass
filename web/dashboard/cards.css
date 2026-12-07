@@ -1,0 +1,219 @@
+/* Discovery Cards (5.8.8): the binder, a page of numbered slots per set under its lore and progress, and one
+   card at a time beside it that turns over and tilts to the pointer. Rarity takes the theme's colours: common
+   muted, uncommon green, rare accent, epic orange, legendary yellow. Holo (your own first discoveries)
+   shimmers in the theme's colours; the shimmer, the tilt and the turn stop with reduced motion. */
+.cards-page { --tier: var(--muted); display: grid; gap: 14px; }
+.cards-page h3 { margin: 0; color: var(--accent); font: 700 10px Consolas, monospace; letter-spacing: .14em; }
+.cards-page h4 { margin: 0 0 6px; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.tier-common { --tier: var(--muted); }
+.tier-uncommon { --tier: var(--green); }
+.tier-rare { --tier: var(--accent); }
+.tier-epic { --tier: var(--orange); }
+.tier-legendary { --tier: var(--yellow); }
+.cards-empty { margin: 0; padding: 18px; color: var(--dim); font: italic 12px "Segoe UI", sans-serif; text-align: center; }
+
+/* The binder's cover: what's in it, and the notices switch. */
+.cards-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 18px; align-items: center; padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--yellow) 35%, var(--border));
+  background: radial-gradient(ellipse at 0 50%, color-mix(in srgb, var(--yellow) 12%, transparent), transparent 55%),
+    color-mix(in srgb, var(--panel) 94%, transparent); }
+@media (max-width: 1300px) { .cards-head { grid-template-columns: auto minmax(0, 1fr); } .cards-figures, .cards-notices { grid-column: 1 / -1; } }
+.cards-head h3 { color: var(--yellow); }
+.cards-head p { margin: 4px 0 0; color: var(--text); font: italic 13px "Segoe UI", sans-serif; }
+.cards-head-mark { position: relative; width: 44px; height: 50px; }
+.cards-head-mark i { position: absolute; left: 9px; top: 3px; width: 28px; height: 40px; border: 2px solid var(--yellow); border-radius: 4px;
+  background: color-mix(in srgb, var(--panel) 85%, var(--yellow)); transform-origin: 50% 100%; }
+.cards-head-mark i:nth-child(1) { transform: rotate(-16deg); opacity: .5; }
+.cards-head-mark i:nth-child(2) { transform: rotate(-4deg); opacity: .75; }
+.cards-head-mark i:nth-child(3) { transform: rotate(9deg); }
+.cards-figures { display: flex; flex-wrap: wrap; gap: 1px; margin: 0; border: 1px solid var(--border); background: var(--border); }
+.cards-figures div { min-width: 96px; padding: 7px 12px; background: var(--panel); }
+.cards-figures dt { color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .1em; }
+.cards-figures dd { margin: 2px 0 0; color: var(--text); font: 700 14px "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; }
+.cards-notices { display: grid; gap: 5px; justify-items: start; }
+.cards-notices > span { color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .12em; }
+.cards-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); }
+.cards-seg button { padding: 6px 11px; border: 0; border-right: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--muted);
+  font: 700 9px Consolas, monospace; letter-spacing: .12em; }
+.cards-seg button:last-child { border-right: 0; }
+.cards-seg button[aria-checked="true"] { background: var(--accent); color: var(--panel); }
+
+/* Reading the history in. */
+.cards-import { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 14px;
+  border: 1px solid var(--border-soft); background: var(--panel); color: var(--muted); font: 11px Consolas, monospace; }
+.cards-import i { display: block; height: 4px; background: var(--inset); }
+.cards-import b { display: block; height: 100%; background: var(--accent); transition: width .4s ease; }
+
+/* The newest pulls, a strip across the top. */
+.cards-recent { display: grid; gap: 8px; padding: 10px 14px; border: 1px solid var(--border-soft); background: var(--panel); }
+.cards-recent > div { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.cards-pull { position: relative; display: grid; gap: 2px; flex: 0 0 auto; min-width: 150px; max-width: 220px; padding: 7px 10px 7px 12px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tier) 45%, var(--border)); border-left: 3px solid var(--tier); background: var(--panel-alt); cursor: pointer; }
+.cards-pull b { overflow: hidden; color: var(--text); font: 600 12px "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.cards-pull small { overflow: hidden; color: var(--dim); font: 10px Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.cards-pull:hover, .cards-pull:focus-visible, .cards-pull.picked { background: color-mix(in srgb, var(--tier) 12%, var(--panel-alt)); outline: none; }
+
+/* The binder and the card beside it. */
+.cards-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 410px); gap: 16px; align-items: start; }
+@media (max-width: 1200px) { .cards-body { grid-template-columns: minmax(0, 1fr); } }
+.cards-binder { display: grid; gap: 10px; min-width: 0; padding: 12px 14px 16px; border: 1px solid var(--border-soft); background: var(--panel); }
+.cards-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.cards-bar-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cards-sets { display: flex; flex-wrap: wrap; gap: 4px; }
+.cards-emblem { flex: none; width: 13px; height: 13px; align-self: center; }
+.cards-sets button { position: relative; display: inline-flex; gap: 7px; align-items: baseline; padding: 7px 11px; border: 1px solid var(--border);
+  background: transparent; color: var(--muted); font: 700 9.5px Consolas, monospace; letter-spacing: .12em; }
+.cards-sets button small { color: var(--dim); font-size: 9px; letter-spacing: .04em; }
+.cards-sets button b { color: var(--green); }
+.cards-sets button i { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); }
+.cards-sets button.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+.cards-sets button.active small { color: var(--muted); }
+.cards-sets button.active .cards-emblem { color: var(--accent); }
+
+/* The set's page head: its mark, its lore, and how far through each rarity you are. */
+.cards-set-intro { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(210px, auto); gap: 14px; align-items: center; padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 8%, var(--panel-alt)), var(--panel-alt) 62%); }
+.cards-set-intro:empty { display: none; }
+@media (max-width: 1450px) { .cards-set-intro { grid-template-columns: auto minmax(0, 1fr); } .cards-tiers { grid-column: 1 / -1; } }
+.cards-set-mark { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 50%; color: var(--accent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+.cards-set-mark .cards-emblem { width: 24px; height: 24px; }
+.cards-set-words h4 { margin: 0 0 5px; color: var(--accent); }
+.cards-set-lore { margin: 0 0 5px; color: var(--text); font: italic 12.5px/1.5 "Segoe UI", sans-serif; }
+.cards-set-line { margin: 0; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.cards-tiers { display: grid; gap: 5px; min-width: 210px; }
+.cards-tier { display: grid; grid-template-columns: 78px 44px minmax(60px, 1fr); gap: 8px; align-items: center; }
+.cards-tier b { color: var(--tier); font: 700 8.5px Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; }
+.cards-tier small { color: var(--muted); font: 700 9.5px Consolas, monospace; text-align: right; }
+.cards-tier i { display: block; height: 5px; overflow: hidden; border-radius: 3px; background: var(--inset); }
+.cards-tier s { display: block; height: 100%; border-radius: 3px; background: var(--tier); text-decoration: none; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+
+/* A slot: a small card. */
+.card-slot { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 4px; aspect-ratio: 5 / 7; padding: 6px;
+  overflow: hidden; border: 2px solid var(--tier); border-radius: 8px; cursor: pointer;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--tier) 16%, var(--panel-raised)), var(--panel) 60%);
+  transition: transform .15s ease, box-shadow .15s ease; }
+.card-slot:hover, .card-slot:focus-visible { transform: translateY(-2px); outline: none;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--tier) 35%, transparent); }
+.card-slot.picked { box-shadow: 0 0 0 2px var(--text), 0 6px 18px color-mix(in srgb, var(--tier) 40%, transparent); }
+.card-slot.tier-legendary.owned { box-shadow: 0 0 14px color-mix(in srgb, var(--tier) 35%, transparent); }
+.card-slot.tier-epic.owned { box-shadow: 0 0 9px color-mix(in srgb, var(--tier) 22%, transparent); }
+/* A card in its sleeve: a gloss across the top. */
+.card-slot.owned::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(155deg, color-mix(in srgb, white 9%, transparent), transparent 36%); }
+.card-slot-top { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
+.card-slot-top b { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: .06em; }
+.card-slot-top em { padding: 1px 5px; border-radius: 3px; background: var(--yellow); color: var(--panel); font: normal 700 8px Consolas, monospace; letter-spacing: .1em; }
+.card-slot-top em.gift { background: var(--green); }
+.card-slot-art { position: relative; min-height: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--tier) 55%, transparent); border-radius: 4px; background: var(--inset); }
+.card-slot-art canvas { display: block; width: 100%; height: 100%; }
+.card-slot-name { overflow: hidden; color: var(--text); font: 600 11px/1.25 "Segoe UI", sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.5em; }
+.card-slot-foot { display: flex; gap: 4px; align-items: center; min-height: 13px; }
+.card-slot-foot abbr { padding: 0 3px; border: 1px solid var(--tier); border-radius: 2px; color: var(--tier); font: 700 7.5px Consolas, monospace; letter-spacing: .06em; text-decoration: none; }
+.card-slot-foot small { margin-left: auto; color: var(--muted); font: 700 9px Consolas, monospace; }
+.card-gems::before { color: var(--tier); font: normal 8px "Segoe UI Symbol", sans-serif; letter-spacing: 1px; }
+.card-gems[data-tier="common"]::before { content: "◆◇◇◇◇"; }
+.card-gems[data-tier="uncommon"]::before { content: "◆◆◇◇◇"; }
+.card-gems[data-tier="rare"]::before { content: "◆◆◆◇◇"; }
+.card-gems[data-tier="epic"]::before { content: "◆◆◆◆◇"; }
+.card-gems[data-tier="legendary"]::before { content: "◆◆◆◆◆"; }
+.card-slot.missing { border-style: dashed; border-color: color-mix(in srgb, var(--tier) 30%, var(--border)); background: var(--inset); }
+.card-slot.missing .card-slot-art canvas { filter: grayscale(1) brightness(.32); }
+.card-slot.missing .card-slot-name { color: var(--dim); }
+.card-slot.missing .card-gems::before { opacity: .45; }
+.card-slot.gifted { border-style: double; border-width: 3px; }
+
+/* Holo: a foil that catches the light, in the theme's colours; on the card on show it follows the pointer. */
+.card-slot.holo::after, .cards-face-wrap.holo .cards-face-sheen { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 18%, color-mix(in srgb, var(--red) 30%, transparent) 32%, color-mix(in srgb, var(--yellow) 30%, transparent) 42%,
+    color-mix(in srgb, var(--green) 30%, transparent) 52%, color-mix(in srgb, var(--accent) 34%, transparent) 62%, transparent 78%) 0 0 / 300% 300%;
+  animation: cards-holo 7s linear infinite; }
+.cards-face-wrap.holo.tilting .cards-face-sheen { animation: none; background-position: var(--mx) var(--my); }
+@keyframes cards-holo { from { background-position: 100% 100%; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .card-slot.holo::after, .cards-face-wrap.holo .cards-face-sheen { animation: none; background-position: 50% 50%; }
+  .cards-face-wrap { transition: none; }
+}
+body.reduced-motion .card-slot.holo::after, body.reduced-motion .cards-face-wrap.holo .cards-face-sheen { animation: none; background-position: 50% 50%; }
+body.reduced-motion .cards-face-wrap { transition: none; }
+
+/* The card on show, and all about it. */
+.cards-side { position: sticky; top: 8px; display: grid; gap: 14px; align-content: start; min-width: 0; max-height: calc(100vh - 140px); overflow-y: auto; }
+@media (max-width: 1200px) { .cards-side { position: static; max-height: none; } }
+.cards-view, .cards-gift-in { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border-soft); background: var(--panel); }
+/* The card: two sides in 3D; it turns over (TURN OVER) and tilts to the pointer, a glare where the light catches it. */
+.cards-stage { justify-self: center; width: min(100%, 340px); perspective: 1400px; }
+.cards-face-wrap { --rx: 0deg; --ry: 0deg; --flip: 0deg; --mx: 50%; --my: 50%; position: relative; width: 100%; aspect-ratio: 750 / 1050;
+  transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(calc(var(--ry) + var(--flip)));
+  transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+.cards-face-wrap.tilting { transition: transform .08s linear; }
+.cards-face-wrap.flipped { --flip: 180deg; }
+.cards-leaf { position: absolute; inset: 0; overflow: hidden; border-radius: 15px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--tier) 25%, transparent); }
+.cards-leaf-back { transform: rotateY(180deg); }
+.cards-face { display: block; width: 100%; height: 100%; }
+.cards-face-sheen { display: none; }
+.cards-face-wrap.holo .cards-face-sheen { display: block; opacity: .8; }
+.cards-glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s ease; mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--mx) var(--my), color-mix(in srgb, white 28%, transparent), transparent 55%); }
+.cards-face-wrap.tilting .cards-glare { opacity: 1; }
+.cards-view.missing .cards-leaf-front .cards-face, .cards-big.missing .cards-leaf-front .cards-face { filter: grayscale(.85) brightness(.55); }
+.cards-stage .cards-face-wrap { cursor: zoom-in; }
+/* ENLARGE: the card as big as the window allows, over everything; a click turns it over. It hides while another
+   page is on. */
+body:has([data-page-name="cards"]:not(.active)) > .cards-big { display: none; }
+.cards-big { position: fixed; inset: 0; z-index: 5000; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center;
+  align-items: center; gap: 10px; padding: 3vh 3vw 2vh; background: color-mix(in srgb, var(--bg) 93%, transparent); outline: none; }
+.cards-big-stage { display: grid; align-items: center; height: 100%; min-height: 0; max-width: 94vw; aspect-ratio: 750 / 1050; perspective: 2600px; }
+.cards-big .cards-face-wrap { width: 100%; cursor: pointer; }
+.cards-big .cards-leaf { border-radius: 4.5% / 3.2%; box-shadow: 0 18px 60px color-mix(in srgb, var(--tier) 30%, transparent); }
+.cards-big-keys { margin: 0; color: var(--dim); font: 10px Consolas, monospace; letter-spacing: .08em; }
+.cards-turn { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.cards-pictures button { padding: 6px 9px; font: 700 8px Consolas, monospace; letter-spacing: .12em; }
+.cards-photo-line { margin: 0; color: var(--dim); font: 10px Consolas, monospace; text-align: center; }
+.cards-turn button { padding: 6px 16px; font: 700 9px Consolas, monospace; letter-spacing: .16em; }
+.cards-turn button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.cards-facts { display: grid; gap: 10px; }
+.cards-facts h3.tier-text { color: var(--tier); font: 700 18px "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif; letter-spacing: .02em; }
+.cards-fact { margin: 0; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.cards-here { color: var(--green); font: 700 9px Consolas, monospace; letter-spacing: .12em; }
+.cards-words { margin: 0; padding-left: 10px; border-left: 2px solid var(--tier); color: var(--text); font: italic 13px/1.45 "Segoe UI", sans-serif; }
+.cards-record { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--border); background: var(--border); }
+.cards-record div { min-width: 0; padding: 6px 8px; background: var(--panel-alt); }
+.cards-record dt { color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .1em; }
+.cards-record dd { margin: 2px 0 0; overflow: hidden; color: var(--text); font: 700 13px "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif;
+  text-overflow: ellipsis; white-space: nowrap; }
+.cards-codex p { margin: 0; color: var(--text); font: 12.5px/1.55 "Segoe UI", sans-serif; }
+.cards-stats dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; margin: 0; }
+.cards-stats dt { color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .1em; }
+.cards-stats dd { margin: 1px 0 0; color: var(--text); font: 600 12.5px "Segoe UI", sans-serif; }
+.cards-look { display: grid; gap: 7px; padding: 9px 11px; border-left: 2px solid color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.cards-look.wanted { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.cards-look h4 { margin: 0; }
+.cards-look p { margin: 0; color: var(--muted); font: 12px/1.45 "Segoe UI", sans-serif; }
+.cards-copies { display: grid; gap: 4px; }
+.cards-copies > span { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 1px 8px; padding: 6px 8px; border: 1px solid var(--border-soft); background: var(--panel-alt); cursor: pointer; }
+.cards-copies > span > b { grid-row: span 2; align-self: center; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .12em; }
+.cards-copies > span > span { overflow: hidden; color: var(--text); font: 12px "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.cards-copies > span > small { color: var(--dim); font: 9.5px Consolas, monospace; }
+.cards-copies > span:hover, .cards-copies > span:focus-visible { border-color: var(--border); outline: none; }
+.cards-copies > span.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-alt)); }
+.cards-copies > span.picked > b { color: var(--accent); }
+.cards-variants { display: flex; flex-wrap: wrap; gap: 4px; }
+.cards-variants h4 { flex-basis: 100%; }
+.cards-variants span { display: inline-flex; gap: 4px; align-items: baseline; padding: 2px 7px; border: 1px dashed var(--border); color: var(--dim); font: 11px "Segoe UI", sans-serif; }
+.cards-variants span.got { border-style: solid; border-color: color-mix(in srgb, var(--green) 50%, var(--border)); color: var(--text); }
+.cards-variants small { color: var(--muted); font: 9px Consolas, monospace; }
+.cards-near { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cards-near span { color: var(--text); font: 12px "Segoe UI", sans-serif; }
+.cards-postcard { display: grid; gap: 4px; margin: 0; cursor: pointer; }
+.cards-postcard img { width: 100%; border: 1px solid var(--border); }
+.cards-postcard figcaption { color: var(--dim); font: 10px Consolas, monospace; }
+.cards-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cards-gift-in p { margin: 0; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.cards-gift-in textarea { min-width: 0; padding: 7px 9px; border: 1px solid var(--border); background: var(--input); color: var(--text);
+  font: 11px Consolas, monospace; resize: vertical; }
+.cards-bar-tools > button, .cards-near button, .cards-actions button { padding: 6px 11px; font: 700 9px Consolas, monospace; letter-spacing: .12em; }

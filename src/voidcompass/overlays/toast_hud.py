@@ -103,9 +103,25 @@ class ToastHUD:
         return self._show()
 
     def push(self, title, message='', severity='info', duration_s=6.0, icon=None, kind='notice', meta=None):
-        """Queue a new toast. Oldest is dropped if the stack is already full."""
+        """Queue a new toast. Oldest is dropped if the stack is already full. The same notice again while it's still
+        up (the game repeats some: UnderAttack on every hit) keeps that one up and counts it, rather than stacking
+        another copy."""
         now = time.time()
-        toast = {'id': self._next_id, 'title': str(title or ''), 'message': str(message or ''), 'icon': str(icon or ''), 'severity': severity if severity in _SEVERITIES else 'info', 'kind': 'achievement' if str(kind) == 'achievement' else 'notice', 'meta': dict(meta or {}), 'created_at': now, 'expire_at': now + max(2.0, float(duration_s or 6.0))}
+        title, message = str(title or ''), str(message or '')
+        severity = severity if severity in _SEVERITIES else 'info'
+        kind = 'achievement' if str(kind) == 'achievement' else 'notice'
+        life = max(2.0, float(duration_s or 6.0))
+        if kind == 'notice':
+            same = next((toast for toast in self._toasts if toast['kind'] == 'notice' and toast['expire_at'] > now
+                         and (toast['title'], toast['message'], toast['severity']) == (title, message, severity)), None)
+            if same is not None:
+                same['repeat'] = int(same.get('repeat') or 1) + 1
+                same['expire_at'] = max(same['expire_at'], now + life)
+                self._html_revision += 1
+                self._ensure_tick()
+                self._show()
+                return same
+        toast = {'id': self._next_id, 'title': title, 'message': message, 'icon': str(icon or ''), 'severity': severity, 'kind': kind, 'meta': dict(meta or {}), 'created_at': now, 'expire_at': now + life, 'repeat': 1}
         self._next_id += 1
         self._toasts.append(toast)
         if len(self._toasts) > _MAX_STACK:
@@ -114,6 +130,7 @@ class ToastHUD:
         self._redraw()
         self._ensure_tick()
         self._show()
+        return toast
 
     def dismiss(self, title=None, title_prefix=None):
         """Dismiss matching stale notifications without clearing the stack."""

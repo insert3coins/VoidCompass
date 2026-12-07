@@ -311,7 +311,7 @@ def machine(samples, rate):
 
 
 def vox(samples, rate):
-    """A vox-caster (5.8.7): the voice through a small speaker's band (300 Hz to 3.4 kHz), ring-modulated at 55 Hz
+    """Over the comms (5.8.7): the voice through a small speaker's band (300 Hz to 3.4 kHz), ring-modulated at 55 Hz
     and driven a little, at the loudness it had."""
     if not samples:
         return samples
@@ -610,9 +610,10 @@ class WatcherSpeaker:
             raw = voice_assets.voice_dir(self.base) / "cache" / companions.identity(self._voice_settings(voice)) / f"speech-{turn % 3}.wav"
             try:
                 raw.parent.mkdir(parents=True, exist_ok=True)
-                line = {"text": job["text"], "output_file": str(raw)}
+                guest = bool(voice) and guest_crew.is_guest(voice)
+                line = {"text": guest_crew.respelled(voice, job["text"]) if guest else job["text"], "output_file": str(raw)}
                 # 5.8.7: a plugin companion's voice may be one speaker of several (its plugin names it).
-                number = guest_crew.speaker_id(voice) if voice and guest_crew.is_guest(voice) else None
+                number = guest_crew.speaker_id(voice) if guest else None
                 if number is not None:
                     line["speaker_id"] = number
                 proc.stdin.write(json.dumps(line) + "\n")

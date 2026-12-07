@@ -1,0 +1,107 @@
+/* The Galactic Atlas in its Paper style: the page's paper. Everything over the chart is card: the index tabs down its
+   left edge, the margin sheet that slides in when you pick something, the round buttons, the options card, the loading
+   slip. Ink, not black; cream, not white; no glow. Only for html.paper-style (boot.js sets it), so the Standard style's
+   look never meets it. */
+html.paper-style {
+  --fs-ink: #241d36; --fs-ink-rgb: 36 29 54;
+  --fs-page: #ece0c3; --fs-core: #fbf6ea; --fs-edge: #cbb991;
+  --fs-accent: #a94f2e; --fs-gold: #e3b955;
+  --fs-surround: #161b36;
+  --fs-cut: inset 1px 1px 0 rgb(251 246 234 / .75), 0 0 0 1px rgb(var(--fs-ink-rgb) / .75), 1px 1px 0 1px rgb(var(--fs-ink-rgb) / .75);
+  --fs-contact: 2px 3px 2px rgb(10 8 24 / .5);
+  --fs-cast: 10px 14px 22px rgb(10 8 24 / .32);
+  --fs-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .6' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .15 .4 0 0 0 -.16'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --fs-serif: Georgia, 'Times New Roman', serif;
+  color-scheme: light;
+}
+html.paper-style, html.paper-style body { margin: 0; height: 100%; overflow: hidden; background: var(--fs-surround); color: var(--fs-ink); font: 16px/1.5 var(--fs-serif); }
+html.paper-style body > canvas { display: block; touch-action: none; cursor: grab; }
+html.paper-style [hidden] { display: none !important; }
+
+.fs-label { display: block; font: 600 .7rem/1.2 var(--fs-serif); letter-spacing: .16em; text-transform: uppercase; color: rgb(var(--fs-ink-rgb) / .72); }
+
+/* a card: layered paper with a thickness edge and two shadows */
+.fs-card, .fs-sheet, .fs-btn, .fs-tag, .fs-options {
+  background: var(--fs-paper), var(--fs-page);
+  box-shadow: var(--fs-cut), 1px 2px 0 var(--fs-edge), var(--fs-contact), var(--fs-cast);
+}
+
+/* the loading slip */
+.fs-loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5; transition: opacity .6s ease; }
+.fs-loading.done { opacity: 0; pointer-events: none; }
+.fs-loading .fs-card { padding: 1.1rem 1.5rem 1rem; min-width: 18rem; max-width: 26rem; border-radius: 3px 5px 4px 6px; transform: rotate(-1.2deg); }
+.fs-loading p { margin: .35rem 0 0; font-style: italic; color: rgb(var(--fs-ink-rgb) / .86); }
+.fs-loading .fs-btn { margin-top: .8rem; }
+
+/* the hint: one line, no panel, gone at the first touch */
+.fs-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; z-index: 3; pointer-events: none; white-space: nowrap;
+  font: 500 13px/1.3 var(--fs-serif); letter-spacing: .14em; color: rgb(255 240 214 / .78); text-shadow: 0 1px 3px rgb(8 6 20 / .9), 0 0 12px rgb(8 6 20 / .6);
+  transition: opacity 1.4s ease; }
+.fs-hint.gone { opacity: 0; }
+
+/* index tabs down the chart's left edge: card cut with a slanted end, pushed in a little until you point at one */
+.fs-places { position: fixed; left: 0; top: 18px; display: flex; flex-direction: column; gap: 7px; z-index: 3; }
+.fs-tag { position: relative; border: 0; margin: 0; cursor: pointer; text-align: left; color: var(--fs-ink);
+  font: 600 .72rem/1 var(--fs-serif); letter-spacing: .14em; text-transform: uppercase;
+  padding: .62em 1.5em .62em 1.1em; border-radius: 0 4px 5px 0; transform: translateX(-6px);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); filter: drop-shadow(2px 3px 1.5px rgb(10 8 24 / .45));
+  transition: transform .12s ease; }
+.fs-tag:hover { transform: translateX(-2px); }
+.fs-tag:active { transform: translate(-1px, 1px); }
+.fs-tag:focus-visible { outline: 2px dashed var(--fs-page); outline-offset: 3px; }
+.fs-tag[data-kind="you"] { background: var(--fs-paper), #e7c3a4; }
+.fs-tag[data-kind="destination"] { background: var(--fs-paper), #e8d297; }
+
+/* the margin sheet: a plate from an atlas that slides in from the right edge */
+.fs-sheet { position: fixed; top: 18px; right: 18px; width: min(372px, calc(100vw - 36px)); max-height: calc(100vh - 110px); overflow: auto;
+  padding: 1.15rem 1.35rem 1.1rem; border-radius: 3px 5px 4px 6px; z-index: 4;
+  transform: translateX(calc(100% + 40px)) rotate(3deg); transition: transform .7s cubic-bezier(.65, 0, .35, 1); }
+.fs-sheet.open { transform: none; }
+.fs-sheet::before { content: ''; position: absolute; inset: 7px; pointer-events: none; border: 1.5px solid rgb(var(--fs-ink-rgb) / .7);
+  box-shadow: inset 0 0 0 3px var(--fs-page), inset 0 0 0 4px rgb(var(--fs-ink-rgb) / .4); border-radius: 2px; }
+.fs-sheet h1 { margin: .2rem 0 .35rem; font: 600 1.45rem/1.2 var(--fs-serif); color: var(--fs-ink); overflow-wrap: anywhere; }
+.fs-line { margin: 0 0 .7rem; font-size: .95rem; color: rgb(var(--fs-ink-rgb) / .86); }
+.fs-line:empty { display: none; }
+.fs-facts { margin: 0; padding: .55rem 0 0; border-top: 1px solid rgb(var(--fs-ink-rgb) / .22); }
+.fs-fact { display: grid; grid-template-columns: 8.4rem 1fr; gap: .6rem; padding: .22rem 0; }
+.fs-fact dt { font: 600 .66rem/1.9 var(--fs-serif); letter-spacing: .14em; text-transform: uppercase; color: rgb(var(--fs-ink-rgb) / .72); }
+.fs-fact dd { margin: 0; font-size: .93rem; font-style: italic; color: rgb(var(--fs-ink-rgb) / .9); overflow-wrap: anywhere; }
+.fs-close { position: absolute; top: 12px; right: 13px; width: 26px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer;
+  font: 400 1.35rem/1 var(--fs-serif); color: rgb(var(--fs-ink-rgb) / .72); border-radius: 50%; }
+.fs-close:hover { color: var(--fs-ink); }
+.fs-close:focus-visible { outline: 2px dashed var(--fs-ink); outline-offset: 2px; }
+
+/* buttons that press like card, and the Style list in a card of its own */
+.fs-tools { position: fixed; right: 18px; bottom: 18px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; align-items: center; z-index: 3; max-width: calc(100vw - 36px); }
+.fs-btn { border: 0; margin: 0; cursor: pointer; color: var(--fs-ink); font: 600 .74rem/1 var(--fs-serif); letter-spacing: .14em; text-transform: uppercase;
+  padding: .78em 1.2em; border-radius: 3px 4px 3px 5px; transition: transform .08s, box-shadow .08s; }
+.fs-btn.fs-round { width: 2.4rem; height: 2.4rem; padding: 0; border-radius: 50%; font-size: 1.15rem; letter-spacing: 0; }
+.fs-btn:hover { transform: translateY(-1px); }
+.fs-btn:active { transform: translate(1px, 2px); box-shadow: var(--fs-cut), 0 0 0 var(--fs-edge), 1px 1px 1px rgb(10 8 24 / .45); }
+.fs-btn:focus-visible, .fs-style select:focus-visible { outline: 2px dashed var(--fs-page); outline-offset: 3px; }
+.fs-btn[aria-pressed="true"], .fs-btn[aria-expanded="true"] { background: var(--fs-paper), var(--fs-accent); color: var(--fs-core); }
+.fs-style { display: inline-flex; align-items: center; gap: .55em; padding: .42em .6em .42em 1em; cursor: default; }
+.fs-style:hover { transform: none; }
+.fs-style select { border: 0; margin: 0; padding: .32em 1.7em .32em .55em; border-radius: 2px; cursor: pointer; appearance: none;
+  font: italic 600 .8rem/1.2 var(--fs-serif); letter-spacing: .02em; text-transform: none; color: var(--fs-ink);
+  background: linear-gradient(45deg, transparent 50%, var(--fs-ink) 50%) right .75em top 55% / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--fs-ink) 50%) right calc(.75em - 5px) top 55% / 5px 5px no-repeat, var(--fs-core);
+  box-shadow: inset 0 0 0 1px rgb(var(--fs-ink-rgb) / .45); }
+
+/* the options: a small card above the buttons */
+.fs-options { position: fixed; right: 18px; bottom: 74px; z-index: 4; width: min(17rem, calc(100vw - 36px)); padding: .9rem 1.1rem .8rem;
+  border-radius: 3px 5px 4px 6px; display: grid; gap: .55rem; }
+.fs-options .fs-label { margin-bottom: .1rem; }
+.fs-options label { display: flex; align-items: center; justify-content: space-between; gap: .8rem; font-size: .9rem; font-style: italic; color: rgb(var(--fs-ink-rgb) / .9); }
+.fs-options input[type="checkbox"] { width: 1.05rem; height: 1.05rem; accent-color: var(--fs-accent); }
+.fs-options select { font: italic 600 .82rem/1.2 var(--fs-serif); color: var(--fs-ink); background: var(--fs-core); border: 1px solid rgb(var(--fs-ink-rgb) / .45); border-radius: 2px; padding: .2em .4em; }
+
+@media (max-width: 720px) {
+  .fs-hint { white-space: normal; width: 80vw; text-align: center; }
+  .fs-sheet { top: auto; bottom: 74px; max-height: 52vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-sheet, .fs-tag, .fs-btn, .fs-hint, .fs-loading { transition: none; }
+}
+html.paper-style.reduced-motion .fs-sheet, html.paper-style.reduced-motion .fs-tag, html.paper-style.reduced-motion .fs-btn,
+html.paper-style.reduced-motion .fs-hint, html.paper-style.reduced-motion .fs-loading { transition: none; }

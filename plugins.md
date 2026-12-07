@@ -266,6 +266,8 @@ vc.overlay.onModel((model) => { document.getElementById("jumps").textContent = m
 
 Each overlay of a plugin that's on takes one of four plugin overlay slots and shows up in **Overlay Studio** under its title. There you place it, put it in groups, and set its opacity, its text size and whether it hides in menus. Its window follows its page's height. Keep the page's background transparent, as `vc-overlay` does.
 
+The window is its `width` times its text size, and it fits that window the way Void Compass's own overlays do. On a PC where Windows draws the page at another scale than its window was sized for, the page comes out narrower than its width. `vc-overlay` zooms it to fit, and the window still holds all of it. Two variables follow along: `--vc-scale` (its text size, 1 at 100%) and `--vc-fit` (below 1 when the page is drawn smaller than its window). A page that lays itself out without `vc-overlay` (a canvas as wide as the window, say) can size its own text by `calc(11px * var(--vc-scale) * var(--vc-fit))`. Wrap long names rather than cutting them short, and give nothing a fixed width that text has to fit in.
+
 ### Its parts, talking
 
 ```js
@@ -403,24 +405,32 @@ Void Compass's Piper is the 2023.11.14 release. In Piper's own collection, take 
 **Deeper or higher, and what it speaks through.** Beside its voice:
 
 - `"pitch"`: 0.75 (deeper) to 1.25 (higher), at its own pace (Piper speaks it that much quicker, and it's read back slower).
-- `"effect": "vox"`: through a vox-caster, a small speaker's band, ring-modulated, as if it spoke through a grille.
+- `"effect": "vox"`: over the comms, a small speaker's band, ring-modulated, as if it spoke through a grille.
 - `"effect": "machine"`: a voice of the machine: a rumble an octave below it that follows it, a metal throat, slowly ring-modulated.
 
-**A familiar: a second voice.** A companion may bring a familiar (a servo-skull, a drone, a pet) that speaks in turn with it. Write a line in turns, ` || ` between them: the companion says the first turn, its familiar the next, and so on, each in its own voice and name, the way a conversation goes. A line that opens with `||` is the familiar's to begin. It works everywhere your companion's words do: its callouts, greetings, story and crew lines, and `vc.companion.say`.
+**Words its voice says wrong.** Piper reads by rules, so invented and borrowed words can come out wrong (*Merope* as "meh-ROPE"). `"say"`, beside its voice, respells them for the voice alone: the words on screen stay as written, and its familiar shares them.
+
+```json
+"say": {"Merope": "Merra-pee", "Pleiades": "Plee-a-deez", "Achenar": "Ak-en-ar"}
+```
+
+Up to 200 words, each respelled in letters (a space, `'` or `-` between parts is fine). A word matches whole and in any case: *Merope*, *merope* and *MEROPE*, never *Meropean*.
+
+**A familiar: a second voice.** A companion may bring a familiar (a drone, a limpet, a pet) that speaks in turn with it. Write a line in turns, ` || ` between them: the companion says the first turn, its familiar the next, and so on, each in its own voice and name, the way a conversation goes. A line that opens with `||` is the familiar's to begin. It works everywhere your companion's words do: its callouts, greetings, story and crew lines, and `vc.companion.say`.
 
 ```json
 "companion": {
-  "name": "Dravus",
+  "name": "Sable",
   "voice": {"model": {...}, "config": {...}, "credit": "..."},
-  "familiar": {"name": "Tertius", "role": "Servo-skull", "accent": "#ff3b2f", "speaker": "spike", "pace": 0.9, "effect": "vox"}
+  "familiar": {"name": "Pip", "role": "Survey drone", "accent": "#7fd4ff", "speaker": "spike", "pace": 0.9, "effect": "vox"}
 }
 ```
 
 ```json
-"fuel_low": ["|| Fuel at {fuel}. Fuel at {fuel}. || We heard you the first time, Tertius."]
+"fuel_low": ["|| Fuel at {fuel}. Fuel at {fuel}. || We heard you the first time, Pip."]
 ```
 
-- `name` heads its turns ("TERTIUS · SERVO-SKULL", with `role`); you talk to its companion, not to it.
+- `name` heads its turns ("PIP · SURVEY DRONE", with `role`); you talk to its companion, not to it.
 - Its voice is its companion's unless it brings its own: `"voice"` as above (a file in your folder, or downloaded with its companion's, one **DOWNLOAD VOICE** for both), or `"speaker"`, another speaker of its companion's voice (cheapest: nothing more to download, and the two take turns without a pause).
 - `pace`: 0.85 (quicker) to 1.2 (slower). `pitch` and `effect` as above.
 - It shares its companion's face page: while it speaks, `state.familiar` is true there, so the face can show which of them is talking.
@@ -601,6 +611,12 @@ The *Flight Notebook* example does them all: its notes on places (on the Atlas a
   ```
 
   Void Wrapped shows whoever is narrating this way, moving with their voice.
+- **A ship's portrait**, the one the deck shows: `/__void/ships/<ship>.png`, by the journal's name for the ship (a `Loadout`'s `Ship`, or `/commander`'s `ship.ship`: `krait_mkii`) or by its name (`Krait Mk II`). A ship with no picture answers 404.
+
+  ```js
+  const {ship} = await vc.api.get("/commander");   // "read"
+  document.getElementById("ship").src = `/__void/ships/${encodeURIComponent(ship.ship)}.png`;
+  ```
 
 ## Keeping an eye on it
 

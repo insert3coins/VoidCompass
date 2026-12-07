@@ -44,7 +44,7 @@ _CACHE_S = 10 * 60
 _VIEWS = ("overview", "route", "cargo", "find", "station", "history")
 # Ships that need a large landing pad (journal Ship symbols, folded).
 LARGE_SHIPS = {"anaconda", "anacondamkii", "cutter", "federation_corvette", "belugaliner", "type7", "type9", "type9_military",
-               "panthermkii"}
+               "panthermkii", "empire_trader", "explorer_nx", "orca"}
 
 
 def _text(value, limit=200):

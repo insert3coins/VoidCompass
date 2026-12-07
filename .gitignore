@@ -124,3 +124,5 @@ models/picard/installed.json
 /tests/
 # 5.8.7: plugins installed while running from source (the examples live in plugin_examples/, not in the app)
 /plugins/
+# Agent skills installed into this checkout (the papercraft skill), kept on this PC.
+/.agents/

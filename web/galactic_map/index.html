@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <title>Void Compass // Galactic Atlas</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/paper/atlas.css">
   <link rel="stylesheet" href="/assets/cursor.css">
 </head>
 <body>
@@ -16,6 +17,7 @@
 
     <header class="brand card">
       <p class="eyebrow">UNIVERSAL CARTOGRAPHICS</p>
+      <label class="map-style" title="How the map looks: the Galaxy Minimap follows it"><span>STYLE</span><select id="map-style" aria-label="Map style"></select></label>
       <h1>Galactic Atlas</h1>
       <div class="brand-here">
         <i class="here-dot" aria-hidden="true"></i>
@@ -176,6 +178,40 @@
       <p id="loading-status">Connecting to your commander record…</p>
     </div>
   </main>
+
+  <!-- The Paper style (paper/atlas.js puts this in the page in place of the Standard style's). -->
+  <template id="paper-ui">
+    <div class="fs-loading" id="fs-loading" role="status" aria-live="polite">
+      <div class="fs-card">
+        <small class="fs-label">Unfolding the chart</small>
+        <p id="fs-loading-line">Opening the box&hellip;</p>
+        <button type="button" class="fs-btn" id="fs-standard" hidden>Use the Standard style</button>
+      </div>
+    </div>
+    <nav class="fs-places" id="fs-places" hidden aria-label="Places on the chart"></nav>
+    <aside class="fs-sheet" id="fs-sheet" hidden aria-live="polite">
+      <button type="button" class="fs-close" id="fs-sheet-close" aria-label="Close">&times;</button>
+      <small class="fs-label" id="fs-sheet-kind"></small>
+      <h1 id="fs-sheet-name"></h1>
+      <p class="fs-line" id="fs-sheet-line"></p>
+      <dl class="fs-facts" id="fs-sheet-facts"></dl>
+    </aside>
+    <form class="fs-options" id="fs-options" hidden aria-label="Paper chart options">
+      <small class="fs-label">The paper chart</small>
+      <label>Detail <select id="fs-detail"><option>Fine</option><option>Balanced</option><option>Light</option></select></label>
+      <label>Your travels in thread <input type="checkbox" id="fs-thread"></label>
+      <label>Paper sounds <input type="checkbox" id="fs-sounds"></label>
+      <label>Rest when left alone <input type="checkbox" id="fs-rest"></label>
+    </form>
+    <div class="fs-tools" id="fs-tools" hidden>
+      <button type="button" class="fs-btn fs-round" id="fs-zoom-in" aria-label="Lean in" title="Lean in">+</button>
+      <button type="button" class="fs-btn fs-round" id="fs-zoom-out" aria-label="Lean back" title="Lean back">&minus;</button>
+      <button type="button" class="fs-btn" id="fs-fold" aria-pressed="false">Fold</button>
+      <button type="button" class="fs-btn" id="fs-options-toggle" aria-expanded="false" aria-controls="fs-options">Options</button>
+      <label class="fs-btn fs-style" title="How the map looks: the Galaxy Minimap follows it">Style <select id="fs-style" aria-label="Map style"></select></label>
+    </div>
+    <p class="fs-hint" id="fs-hint">Drag the chart &middot; scroll to lean in &middot; click anything standing on it</p>
+  </template>
   <script src="/boot.js" defer></script>
 </body>
 </html>

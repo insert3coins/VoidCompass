@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from voidcompass.exploration import bio_values, nearby
+from voidcompass.exploration.stellar_types import star_value
 from voidcompass.outrider import codex_bodies, codex_geo, ggg
 
 LIGHT_SECOND_M = 299_792_458.0
@@ -125,9 +126,7 @@ def carto_value(record, mapped=True):
     same formula our own scans use; for bodies only Spansh knows."""
     mass = _num(record.get("mass")) or 0.0
     if str(record.get("type") or "").casefold() == "star":
-        cls = nearby.star_class(record.get("subtype"))
-        k = 22628 if cls in ("N", "BH") else 14057 if cls.startswith("W") else 1200
-        return int(round(k + mass * k / 66.25))
+        return star_value(record.get("subtype"), mass)
     kind = nearby.planet_kind(record.get("subtype"))
     tf = bool(record.get("terraformable"))
     k = {"mr": 21790, "aw": 96932, "gg1": 1656, "gg2": 9654, "hmc": 9654, "ww": 64831, "elw": 64831 + 116295}.get(kind, 300)

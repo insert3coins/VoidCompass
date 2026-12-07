@@ -41,7 +41,8 @@ WATCHER_SELECTS = (
 WATCHER_SWITCHES = ("heartbeat_thought_backdrop", "heartbeat_thought_heading")
 TEST_LINE = "This is my voice, Commander. I can hear you. Well. I can hear the ship."
 # The lookups that need what you asked: the world you name, the material you name.
-ASKS_THE_QUESTION = {"life", "planet", "materials", "codex", "world", "record", "cargo", "market", "engineers", "ships"}
+ASKS_THE_QUESTION = {"life", "planet", "materials", "codex", "world", "record", "cargo", "market", "engineers", "ships",
+                     "cards"}
 # The nearest station with a service: this many results asked of Spansh, the
 # carriers among them dropped unless you asked for one.
 STATION_SEARCH_SIZE = 8
@@ -502,6 +503,9 @@ class DashboardWatcherVoiceMixin:
 
     def _watcher_lookup_ships(self, question=""):
         return self.features.of("ships").talk_lines(question) or []
+
+    def _watcher_lookup_cards(self, question=""):
+        return self.features.of("cards").talk_lines(question) or []
 
     def _watcher_lookup_cargo(self, question=""):
         hold = str(getattr(self, "current_cargo_vessel", "Ship") or "Ship")

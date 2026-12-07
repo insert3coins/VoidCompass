@@ -10,6 +10,7 @@ from voidcompass.core.config import get_active_profile, get_profile_dir, get_pro
 from voidcompass.core.discovery import own_mapping
 from voidcompass.core.journal_files import journal_sort_key
 from voidcompass.core.profile_backups import automatic_backup
+from voidcompass.exploration.stellar_types import star_value
 
 SCAN_HISTORY_FILE = "scan_history.json"
 DB_FILE = "exploration_data.db"
@@ -83,7 +84,8 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
             "CREATE TABLE IF NOT EXISTS scan_history_meta (key TEXT PRIMARY KEY, value TEXT)"
         )
         # 3 (5.8.7): your own maps from SAAScanComplete; the game's WasMapped had counted as yours.
-        feature_version = 3
+        # 4 (5.8.8): stars valued by the journal's own codes; a sweep of the saved stars, no re-index.
+        feature_version = 4
         old_version = conn.execute(
             "SELECT value FROM scan_history_meta WHERE key='feature_version'"
         ).fetchone()
@@ -92,7 +94,8 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
         except (TypeError, ValueError):
             imported_feature_version = 0
         sweep_mapped = imported_feature_version < 3
-        if imported_feature_version < feature_version:
+        sweep_stars = imported_feature_version < 4
+        if imported_feature_version < 3:
             # One deliberate re-index adds historical ScanBaryCentre support;
             # event-derived body totals remain idempotent. The new version is
             # written with the results, so an interrupted pass runs again.
@@ -228,7 +231,8 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
             if parsed or os.path.exists(path):
                 signatures[name] = signature
 
-        if not signatures:
+        # Nothing new to read: only the stars' sweep, which needs no journal, still runs (once).
+        if not signatures and (sweep_mapped or not sweep_stars):
             return result
 
         now = time.time()
@@ -321,6 +325,28 @@ def import_scan_journal_history(db_path, journal_path, commander=None, fid=None)
                         )
                         result["systems"].add(system)
                         result["unmapped"] = result.get("unmapped", 0) + 1
+            if sweep_stars:
+                # Once: white dwarfs, neutron stars and black holes had been saved at an ordinary star's value.
+                for system, body_id, data_json in conn.execute(
+                        "SELECT system_name, body_id, data_json FROM scan_hud_items "
+                        "WHERE data_json LIKE '%\"star_type\": \"%'").fetchall():
+                    try:
+                        payload = json.loads(data_json)
+                    except (TypeError, ValueError):
+                        continue
+                    if not isinstance(payload, dict) or not payload.get("star_type"):
+                        continue
+                    mass = payload.get("mass")
+                    value = star_value(payload["star_type"], 1.0 if mass is None else mass)
+                    if all(payload.get(key) == value for key in ("reward", "dss_reward", "dss_reward_plain")):
+                        continue
+                    payload.update(reward=value, dss_reward=value, dss_reward_plain=value, value_table={"base": value})
+                    conn.execute(
+                        "UPDATE scan_hud_items SET data_json=? WHERE system_name=? AND body_id=?",
+                        (json.dumps(payload), system, body_id),
+                    )
+                    result["systems"].add(system)
+                    result["stars"] = result.get("stars", 0) + 1
             for name, signature in signatures.items():
                 conn.execute(
                     "INSERT OR REPLACE INTO scan_journal_imports "

@@ -975,6 +975,8 @@ Who you are, where you are, and the ship you're in, as the game last told Void C
 | GET | `/api/v1/commander/fleet` | Your stored ships, and the loadout of each ship you've flown |
 | GET | `/api/v1/ships` | Ship Biographies: every ship you've owned (sold and lost ones too), each with its odometer, trip meters, time aboard, earnings, firsts, kills, scars, places and timeline |
 | GET | `/api/v1/ships/{id}` | One ship's story (`id` from `/api/v1/ships`) |
+| GET | `/api/v1/cards` | Discovery Cards: the binder, set by set (`stars`, `worlds`, `rings`, `life`, `phenomena`, `landmarks`, `ships`, `regions`), each set with its `lore`, how many of each rarity you have (`tiers`) and what its cards have `paid`, each card's number, name, rarity and how many copies you have, your totals (with what they've paid and your farthest find from Sol) and the newest finds |
+| GET | `/api/v1/cards/{set}` | One set in full: each card's face line, codex entry, where to look and facts, its first, best and latest copies, what it has paid, its colours or kinds, and gifts from other commanders |
 | GET | `/api/v1/commander/earnings` | What you've earned, by kind and month, where you sold most, the species that paid most and each ship's record (`period`: `all`, a year `2026` or a month `2026-11`). Mining counts only ore you mined |
 | GET | `/api/v1/history` | History's books: a row per session, the summary rows, trips from sale to sale, your top 25 finds and records (`period`: `all` or a year) |
 | GET | `/api/v1/statistics` | The game's own statistics for you (the Statistics journal event), and when they last came in |
@@ -1035,6 +1037,36 @@ GET /api/v1/ships/126
 ```
 
 Times are seconds since 1970 (UTC). `gone` is `null` while the ship is yours, else when and how it left (`sold`, `lost`, or `unknown` when the journal never said). `trips` are the two trip meters you can reset in the Ship Builder; `since` is `null` until you first do. The game reuses a sold ship's ID for the next ship you buy, so an old ship's `id` can carry a suffix (`136-1794092920`). The timeline is newest first.
+
+### Discovery Cards
+
+```http
+GET /api/v1/cards/worlds
+```
+
+```json
+{
+  "set": "worlds", "title": "Worlds",
+  "cards": [
+    {"card": {"id": "worlds:elw", "set": "worlds", "no": 1, "name": "Earth-like world", "tier": "legendary",
+              "text": "Liquid water, breathable-looking air and green land: the jewel of any survey.",
+              "lore": "Earth-like worlds have oceans of liquid water, a nitrogen and oxygen sky and ...",
+              "hint": "Rare: they orbit at just the right distance from a steady star. ...",
+              "facts": [["SCAN PAYS", "280,000 CR"], ["MAPPED", "1.5M CR"], ["LANDABLE", "Never"]],
+              "set_title": "Worlds", "total": 22},
+     "owned": true, "new": false, "n": 8,
+     "first": {"at": 1770059642, "sys": "Example AB-C d1-23", "body": "Example AB-C d1-23 4", "v": 1524857, "m": 1,
+               "ship": "Dawn Treader", "d": 1180.4},
+     "best": {"at": 1783034768, "sys": "Example DE-F c4-5", "body": "Example DE-F c4-5 2", "v": 1418078, "h": 1, "m": 1,
+              "ship": "Dawn Treader", "crew": "Aster", "d": 9302.7},
+     "recent": [], "paid": 9832410, "holos": 3, "far": {"d": 22031.9, "sys": "Example GH-I e5-6"}, "gifts": []}
+  ]
+}
+```
+
+A card's `tier` is how rare it is in the galaxy: `common`, `uncommon`, `rare`, `epic` or `legendary` (life by what Vista Genomics pays; a ship's by the light years you've flown in that hull). A copy is one time you found it: `at` (seconds since 1970, UTC), the system (`sys`) and body, `v` what it pays, and its stamps: `h` holo (your own first discovery), `m` MAPPED (your own map), `w` FIRST FOOTFALL (yours). `x` is the colour or kind of a species or phenomenon, or `pristine` on a ring. `crew` is who was on watch, for finds made while Void Compass was running. `d` is how far from Sol it was, in light years, when the journal said where you were. A card you don't have yet has `"owned": false` and no copies.
+
+`text` is the line on the card's face, `lore` its codex entry, `hint` where to look for one, and `facts` the figures on its back as label and value pairs. `paid` is what every copy has paid together, `holos` how many copies are holo, and `far` your farthest copy from Sol. The `regions` set is the galaxy's 42 regions: you collect one each time you cross into it, its rarity is how far its nearest edge is from Sol, and `"here": true` marks the one you're in now.
 
 ## Journal
 
@@ -1451,6 +1483,7 @@ Every event looks like this:
 | `voice` | The voice started or stopped: `state` (`started` with its `text`, then `finished`, `stopped` or `hushed`), and `from` (`watcher` or `api`) |
 | `music` | The music started, stopped or changed track: `playing`, `track_id`, `title`, `artist` |
 | `stream` | Your companion answered stream chat: `kind` (`answer`), `who` (the viewer), `asked` (the command) and `text` (the answer) |
+| `cards` | Discovery Cards: `news`, a list of what just happened, each with `kind` (`card_new` a card you didn't have, `card_rare` another legendary one, `card_set` a set completed), `id`, `card` (its name), `tier`, `set`, `where`, `owned` and `total` (cards of that set) and `copies` |
 | `exploration` | Worked out by Void Compass from the journal, with `commander` and `system`. `kind` is `first_discovery` (`body`, `class`, `value` in credits, `mapped_value` once mapped, `first_footfall_available`), `bio_analysed` (`species`, `genus`, `variant`, `body`, `value`, `estimated_value` that Vista Genomics pays, `first_logged_bonus`) or `first_footfall` (`body`) |
 
 ### Ask and wait

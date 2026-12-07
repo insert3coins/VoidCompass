@@ -1,6 +1,6 @@
 # Void Compass
 
-**Current version: 5.8.7**
+**Current version: 5.8.8**
 
 Void Compass is a companion app for *Elite Dangerous*. It reads the journal and status files the game already writes, and turns them into a command deck on your desktop and a set of overlays in your cockpit. Everything runs and stays on your own PC: there's no account and no cloud service.
 
@@ -21,7 +21,7 @@ The command deck has a tab for each part of the game:
   - Checklist: the Codex's organics for the region you're in, colour by colour.
   - System Map and Archive (with the Journal Log, every event as a readable line).
 - **System Map** (a tab of Explore & Survey): a live Three.js view of your current system, with detailed planets, stars, atmospheres and rings. Spansh supplies known architecture while your journal scans take priority. Open a body from the Survey list, move between overview and true scale, and follow orbital time and starlight without losing your camera when new scans arrive. It marks where you are, your target, stations, settlements, fleet carriers, ring hotspots and your saved places; gives the distance and supercruise time to any body, its coming eclipses, day and night on locked worlds and a sky view from the surface; and has a survey layer with filters and a Quality setting. Public records remain separate from your discoveries; surface patterns are illustrative.
-- **Galactic Atlas**: an offline map of the galaxy's regions and everywhere you've been. Its **Flight Recorder** plays any past session back on the map, jump by jump, with your discoveries, sales and postcards where they happened and the music you were listening to.
+- **Galactic Atlas**: an offline map of the galaxy's regions and everywhere you've been. Its **Flight Recorder** plays any past session back on the map, jump by jump, with your discoveries, sales and postcards where they happened and the music you were listening to. Its **Style** changes how it looks: the Standard map, or **Paper**, the galaxy as a pop-up paper chart with your ship cut out of card where you are. The Galaxy Minimap wears the same style.
 - **Route**: Spansh's neutron, exact, road to riches, exobiology, Earth-like, ammonia, terraformable and tourist routes, followed as you jump, with fuel warnings and pace. A plotted route becomes your waypoint route, so the Nav HUD, the Galaxy Minimap and the Atlas follow it; Expeditions plots on the same plotter. The nearest place to dock is on it too.
 - **Planetary Operations**: everything on a planet's surface, in three tabs.
   - On the ground: a compass to any coordinates (or back to your ship), a field map of your trail, samples and markers, and the planet itself.
@@ -45,6 +45,7 @@ The command deck has a tab for each part of the game:
 - **Powerplay**: your pledge, rank, merits and the current cycle, system by system.
 - **Void Wrapped**: your year in Elite as a film across the Galactic Atlas, chapter by chapter at the real places of your year, told aloud by your crew, with music composed from the year or your own, and the Watcher's verdict; then an atlas of the year a day at a time. Save it as a film, or its poster. A plugin since 5.8.7: a new install has it in its plugins folder, off, with Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the Pilot's Handbook (Settings › Plugins turns each on).
 - **Keepsakes**: postcards from your screenshots, time capsules (notes you leave in a system, handed back when you return) and On this day.
+- **Discovery Cards**: everything you find as a card in a binder of eight sets (stars, worlds, rings, life, phenomena, landmarks, the ships you fly and the galaxy's regions), rarer the rarer it is in the galaxy, holo only for your own first discoveries, and filled from your journals on day one. Life and phenomena can wear Canonn's Codex pictures, and any card but a ship or a region your own screenshot from where you found it. Turn a card over for its codex entry, its facts and your record with it; find the nearest card you're missing through Spansh, save a card as a picture, or give one to another commander as a gift code.
 - **Music**: a player for your own music files, with an overlay you can show in game.
 - **Games**: thirteen arcade cabinets in Elite's world to play in the deck, from Docking Computer to Trumble Trouble.
 - **The Watcher**: an eye that watches your journal and thinks out loud beside it, about what you're doing, where you've been and its own long story. It remembers you between sessions and, once you know each other, asks whether it may use your name. Its thoughts and story come from written lines, spoken by its optional Piper voice. The TALK tab takes typed or spoken commands and answers questions from your ship's systems. Whisper hears push-to-talk speech on this PC; the uplink can look up commodity prices through Spansh.

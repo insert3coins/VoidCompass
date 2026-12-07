@@ -32,7 +32,8 @@ KINDS = ("starport", "fleet", "squadron", "colonisation")
 def layout(station_type, station_name="", market_id=None):
     """The layout of a station a DockingGranted names: "starport", "fleet" (a fleet carrier), "squadron" (a squadron
     carrier: a four-letter name, as the plugin tells them), "colonisation" (a colonisation ship: a surface-station or
-    unknown type with one of their market ids or names), or None (outposts, ports, settlements: number only)."""
+    unknown type with one of their market ids or names), or None (outposts, megaships and depots: plain(); ports and
+    settlements: learnt as you land)."""
     typ = str(station_type or "unknown").lower()
     name = str(station_name or "")
     if typ in ("surfacestation", "unknown") and (market_id in COLONISATION_SHIP_MARKETS
@@ -144,6 +145,64 @@ def where(kind, n):
         return {"words": w, "say": w, "map": {"kind": kind, "pad": n, "pads": carrier_boxes(kind),
                                               "outline": [list(p) for p in CARRIER_OUTLINE]}}
     return None
+
+
+# ---- stations out in space with no plan (5.8.8): outposts, megaships, construction depots ----
+
+# Nobody has published where their pads are, and in space the game never says where you are, so they can't be learnt by
+# landing either (surface stations' pads are: core/surface_pads.py). The journal does say how many pads of each size
+# there are (DockingRequested's LandingPads), and an orbital outpost numbers its small pads first and its one medium
+# pad last: every grant to a medium ship in 20 outpost dockings (Dec 2026) was the highest number.
+SPACE_TYPES = {"outpost": "outpost", "megaship": "megaship", "spaceconstructiondepot": "construction depot"}
+SIZES = ("small", "medium", "large")
+
+
+def in_space(station_type):
+    """True for a station out in space with no plan here: an outpost, a megaship, a construction depot."""
+    return str(station_type or "").lower() in SPACE_TYPES
+
+
+def pad_counts(landing_pads):
+    """(small, medium, large) from the journal's LandingPads, or None."""
+    if not isinstance(landing_pads, dict):
+        return None
+    try:
+        counts = tuple(max(0, int(landing_pads.get(size.title()) or 0)) for size in SIZES)
+    except (TypeError, ValueError):
+        return None
+    return counts if any(counts) else None
+
+
+def outpost_sizes(counts):
+    """Each pad's size at an orbital outpost, pad 1 first; None without its counts, or with a large pad (an outpost
+    has none, so the order would be a guess)."""
+    if not counts or counts[2] or sum(counts) > 12:
+        return None
+    return [size for size, count in zip(SIZES, counts) for _ in range(count)]
+
+
+def plain(station_type, landing_pads, n):
+    """Pad n at a station out in space with no plan. An outpost: which size it is and how it stands among the rest
+    ({words, say, map: {kind "outpost", pad, sizes}}); a megaship or construction depot: how many pads of each size it
+    has ({words}). None when it isn't one of them or its pads aren't known."""
+    typ = str(station_type or "").lower()
+    counts = pad_counts(landing_pads)
+    if typ not in SPACE_TYPES or not counts or not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        return None
+    sizes = outpost_sizes(counts) if typ == "outpost" else None
+    if not sizes or n > len(sizes):
+        total = sum(counts)
+        each = ", ".join(f"{count} {size}" for size, count in zip(SIZES, counts) if count)
+        return {"words": f"{SPACE_TYPES[typ]} · {total} pad{'s' if total != 1 else ''}: {each}"}
+    size = sizes[n - 1]
+    same = sizes.count(size)
+    if size == max(sizes, key=SIZES.index) and same == 1:
+        detail, say = "the biggest pad here", f"the {size} pad, the biggest one here"
+    elif same == 1:
+        detail = say = f"the only {size} pad"
+    else:
+        detail, say = f"one of {same} {size} pads", f"one of the {same} {size} pads"
+    return {"words": f"{size} · {detail}", "say": say, "map": {"kind": "outpost", "pad": n, "sizes": sizes}}
 
 
 def spoken(info, green):

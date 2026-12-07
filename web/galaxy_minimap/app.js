@@ -44,6 +44,12 @@ let shownHere = null;
 let galaxyView = null;
 let gliding = 0;
 const GLIDE_MS = 750;
+// The Galactic Atlas's style (5.8.8): Paper draws the Atlas's paper chart here instead (web/galactic_map/paper),
+// built the first time it's wanted and put to sleep while the style is Standard again.
+let paper = null;
+let paperLoading = false;
+let paperFailed = false;
+let shownStyle = "standard";
 
 const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const ly = (value) => Math.round(number(value)).toLocaleString("en-GB");
@@ -590,7 +596,40 @@ function glide(from, to, fromHere, toHere) {
   gliding = requestAnimationFrame(step);
 }
 
+function wantPaper() {
+  if (paper || paperLoading || paperFailed || !regions) return;
+  paperLoading = true;
+  import("/galactic_map/paper/minimap.js")
+    .then((module) => module.createPaperMinimap({regions, model, still: root.classList.contains("reduced-motion")}))
+    .then((made) => { paper = made; paperFailed = !made; })
+    .catch((error) => { console.error("The paper minimap could not be built:", error); paperFailed = true; })
+    .finally(() => { paperLoading = false; draw(); });
+}
+
 function draw() {
+  // Paper, when the Atlas wears it and this PC can draw it (until it's built, the strip says where you are).
+  const style = model.options?.style === "paper" && !paperFailed ? "paper" : "standard";
+  root.classList.toggle("paper", style === "paper");
+  if (style !== shownStyle) {
+    shownStyle = style;
+    backdropKey = "";
+    shownView = null;
+    shownHere = null;
+  }
+  if (style === "paper") {
+    cancelAnimationFrame(gliding);
+    gliding = 0;
+    if (!paper) {
+      wantPaper();
+      drawStrip();
+      return;
+    }
+    paper.wake();
+    paper.update(model);
+    paper.strip(model, {region: regionLabel, mode: viewMode, facts, root});
+    return;
+  }
+  paper?.sleep();
   const target = bounds();
   const here = model.here ? [number(model.here.x), number(model.here.z)] : null;
   const moved = shownView && (Math.abs(shownView.left - target.left) > 1 || Math.abs(shownView.top - target.top) > 1
@@ -631,6 +670,7 @@ async function loadRegions() {
 }
 
 new ResizeObserver(() => { backdropKey = ""; shownView = null; draw(); }).observe(map);
-window.__minimap = {bounds, project, ready: () => Boolean(regions), model: () => model, spots: () => regionSpots};
+window.__minimap = {bounds, project, ready: () => Boolean(regions), model: () => model, spots: () => regionSpots,
+  style: () => shownStyle, paper: () => paper};
 window.VoidCompassOverlay.startPolling({token, overlay, render, contentHeight: () => document.body.getBoundingClientRect().height, interval: 500});
 loadRegions();
