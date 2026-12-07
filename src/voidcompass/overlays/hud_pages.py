@@ -561,9 +561,22 @@ _STAGE_FIELDS = {
     1: (("pilot", "PilotName_Localised", str), ("rank", "PilotRank", str)),
     2: (("shields", "ShieldHealth", float), ("hull", "HullHealth", float)),
     3: (("faction", "Faction", str), ("legal_status", "LegalStatus", str), ("bounty", "Bounty", float),
-        ("subsystem", "Subsystem_Localised", str), ("subsystem_health", "SubsystemHealth", float), ("power", "Power", str)),
+        ("subsystem", "Subsystem_Localised", str), ("subsystem_health", "SubsystemHealth", float), ("power", "Power", str),
+        # 5.8.9 (Law & Disorder): bounties and fines beyond the local one, global or not yet confirmed
+        ("global_bounty", "GlobalBounty", float), ("global_fine", "GlobalFine", float),
+        ("unconfirmed_bounty", "LocalUnconfirmedFactionBounty", float), ("unconfirmed_fine", "LocalUnconfirmedFactionFine", float)),
 }
 _HOSTILE = ("WANTED", "ENEMY", "HOSTILE", "WARRANT", "HUNTER")
+_LAW = (("global_bounty", "GLOBAL BOUNTY"), ("unconfirmed_bounty", "UNCONFIRMED BOUNTY"),
+        ("global_fine", "GLOBAL FINE"), ("unconfirmed_fine", "UNCONFIRMED FINE"))
+
+
+def target_wanted(target):
+    """A target you may fire on: wanted by its legal status, or carrying a global or an unconfirmed bounty (since Law &
+    Disorder, other commanders may attack a ship with an unconfirmed bounty)."""
+    target = target or {}
+    legal = str(target.get("legal_status") or "").upper()
+    return any(word in legal for word in _HOSTILE) or any((target.get(key) or 0) > 0 for key in ("global_bounty", "unconfirmed_bounty"))
 
 
 def ship_name(symbol, localised=None):
@@ -612,10 +625,9 @@ def combat_page(target=None, session=None, contacts=None):
     blocks = []
     if target:
         legal = str(target.get("legal_status") or "").upper()
-        wanted = any(word in legal for word in _HOSTILE)
         blocks.append(hero(target.get("ship") or "TARGET", _credits(target.get("bounty")) if target.get("bounty") else "",
                            " · ".join(part for part in (target.get("pilot"), str(target.get("rank") or "").upper(), legal) if part),
-                           "red" if wanted else "hud"))
+                           "red" if target_wanted(target) else "hud"))
         health = [(label, f"{value:.0f}%", value / 100.0, "accent" if label == "SHIELDS" else "hud")
                   for label, value in (("SHIELDS", target.get("shields")), ("HULL", target.get("hull")),
                                        (str(target.get("subsystem") or "").upper(), target.get("subsystem_health")))
@@ -624,6 +636,10 @@ def combat_page(target=None, session=None, contacts=None):
             blocks.append(bars(health, columns=min(3, len(health))))
         if target.get("faction"):
             blocks.append(note(str(target["faction"]).upper(), "dim"))
+        law = [f"{label} {_credits(target[key])}" for key, label in _LAW if (target.get(key) or 0) > 0]
+        if law:
+            bounty = any((target.get(key) or 0) > 0 for key in ("global_bounty", "unconfirmed_bounty"))
+            blocks.append(note(" · ".join(law), "red" if bounty else "dim", wrap=True))
     if session and session.get("active"):
         blocks.append(stats(("KILLS", session.get("kills") or 0, "text"),
                             ("BOUNTIES", _credits(session.get("bounty_cr")) if session.get("bounty_cr") else "", "green"),

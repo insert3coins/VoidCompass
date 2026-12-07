@@ -7269,14 +7269,14 @@ class MainDashboard(
 
     def _navigation_combat_target(self):
         """Your locked target, as far as your scanner has got (5.6.9)."""
+        from voidcompass.overlays.hud_pages import target_wanted
         target = getattr(self, "_hud_target", None) or {}
         if not target.get("symbol"):
             return None
-        legal = str(target.get("legal_status") or "").upper()
         return {
             "symbol": str(target["symbol"]), "stage": int(target.get("stage") or 0),
             "shields": target.get("shields"), "hull": target.get("hull"),
-            "wanted": any(word in legal for word in ("WANTED", "ENEMY", "HOSTILE", "WARRANT", "HUNTER")),
+            "wanted": target_wanted(target),
         }
 
     def _navigation_body_form(self):
