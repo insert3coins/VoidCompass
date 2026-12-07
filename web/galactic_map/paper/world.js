@@ -1,7 +1,7 @@
 // The Galactic Atlas's Paper style: the chart itself, the same for the Atlas page (atlas.js) and the Galaxy Minimap
 // (minimap.js). It prints the chart (ground.js), stands the galaxy's landmarks and its stars on it (pieces.js), puts
 // your ship on your system, and follows your jumps, your plotted route and the ship you fly as the page tells it of
-// them. The harness (papercraft) does the paper: cards on hinges, light, shadows and the tilt-shift lens. Each page
+// them. The harness (papercraft) does the paper: cards on hinges, light and shadows (its lens without the blur). Each page
 // brings its own camera and its own data, and hears what changed through world.on().
 import './chart.js';
 import { createHarness } from './papercraft/harness.js';
@@ -82,7 +82,7 @@ export function createWorld(data, { detail = DETAIL.Balanced, view = {}, aspect 
     focus: [ship[0], 1.5, ship[1]],
     light: { key: '#ffe2bd', keyIntensity: 2.7, keyDir: [-0.8, 0.95, 0.55], fill: '#8494d0', fillIntensity: 0.8, fillDir: [0.45, 0.5, 1.0],
       sky: '#5a68a6', ground: '#1c2140', skyIntensity: 0.65, leak: '#2a3478', shadowExtent: 62, distance: 110, mapSize: detail.shadows },
-    lens: { haze: '#151c40', hazeStart: 34, hazeEnd: 100, hazeAmount: 0.55, focusBand: 0.32, ramp: 0.32, maxBlur: 15, exposure: 0.98, contrast: 1.1,
+    lens: { haze: '#151c40', hazeStart: 34, hazeEnd: 100, hazeAmount: 0.55, maxBlur: 0, exposure: 0.98, contrast: 1.1,
       saturation: 1.04, tint: [1.0, 0.99, 1.02], greenDesat: 0.08, vignette: 0.1, vignetteColor: '#0b0d24', shadowTint: '#151a40', shadowLift: 0.05,
       aoTint: '#1b1f4a', edgeLineColor: '#8a90b8' },
     autoOpen: false, roam: true, play: false, aspect,

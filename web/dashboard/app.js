@@ -1321,7 +1321,7 @@ function renderRoute(state) {
   const horizon = route.horizon || {};
   const rows = Array.isArray(horizon.jumps) ? horizon.jumps : [];
   const parent = byId("route-horizon");
-  const horizonFingerprint = JSON.stringify({summary: horizon.summary || "", rows});
+  const horizonFingerprint = JSON.stringify({summary: horizon.summary || "", rows, more: horizon.more || 0});
   if (horizonFingerprint === routeHorizonFingerprint) return;
   routeHorizonFingerprint = horizonFingerprint;
   if (!rows.length) {
@@ -1344,6 +1344,17 @@ function renderRoute(state) {
       item.title = row.region_crossing ? `Region crossing: ${row.region || "unknown"}` : row.region || "";
       return item;
     }));
+    // The jumps after these: every stop is on the Route page.
+    const more = number(horizon.more);
+    if (more > 0) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "route-horizon-more";
+      link.dataset.page = "route";
+      link.title = "Every stop on the route, on the Route page";
+      link.textContent = `+${more} MORE · ALL STOPS ›`;
+      parent.append(link);
+    }
   }
 }
 
@@ -4303,7 +4314,9 @@ function showPage(name) {
 // The Route page (5.7.8): PLOT ROUTE out of Explore & Survey, as it was.
 function renderRoutePage() {
   if (currentPage !== "route") return;
-  renderRoutePlotter(byId("route-workspace"), EXPLORE_WORKSPACE_UI, `${model?.survey_rev ?? 0}:${model?.flight?.system || ""}`);
+  // Elite's own route is listed there too while the page has none: a new one plotted in the galaxy map redraws it.
+  const game = model?.tiles?.route;
+  renderRoutePlotter(byId("route-workspace"), EXPLORE_WORKSPACE_UI, `${model?.survey_rev ?? 0}:${model?.flight?.system || ""}:${game?.destination || ""}:${game?.jumps ?? ""}`);
 }
 
 let soloBeat = 0;

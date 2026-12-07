@@ -85,6 +85,7 @@ def route_horizon(entries, current_system="", current_position=None, limit=5):
         if row["system"].casefold() == current_key
     ), None)
     pending = rows[current_index + 1:] if current_index is not None else rows
+    ahead = len(pending)
     pending = pending[:max(1, min(8, _integer(limit, 5)))]
     previous_position = _position(current_position)
     previous_region = find_region(*previous_position) if previous_position else None
@@ -127,6 +128,8 @@ def route_horizon(entries, current_system="", current_position=None, limit=5):
     return {
         "active": bool(output),
         "jumps": output,
+        # The jumps after these: the card links to the Route page for every stop.
+        "more": ahead - len(output),
         "summary": " · ".join(parts) if parts else "No plotted jump horizon",
         "scoopable_count": scoopable_count,
         "hazard_count": len(hazards),

@@ -767,7 +767,7 @@ function tradersView() {
 function rawSitesView() {
   const sites = last.raw_sites || [];
   if (!sites.length) return empty("No known sites.");
-  return `<p class="mt-dim">Sites commanders have reported (2021–2023): check them in game. Materials your ship wishlist is short of are marked, and their sites come first.</p>${siteTable(sites)}`;
+  return `<p class="mt-dim">Sites commanders have reported (2021–2026): check them in game, and fly to a spot by its coordinates. Materials your ship wishlist is short of are marked, and their sites come first.</p>${siteTable(sites)}`;
 }
 
 function siteTable(sites) {
@@ -778,7 +778,7 @@ function siteTable(sites) {
       const symbol = symbolOf(name);
       return symbol ? `<span class="mt-link" data-mt-op="where_go" data-key="${esc(symbol)}">${label}</span>` : label;
     }).join(", ");
-    const where = (site.points || []).slice(0, 2).map(([lat, lon]) => `${n(lat).toFixed(2)}, ${n(lon).toFixed(2)}`).join(" · ");
+    const where = (site.points || []).map(([lat, lon]) => `${n(lat).toFixed(2)}, ${n(lon).toFixed(2)}`).join(" · ");
     return `<tr${(site.short || []).length ? ' class="short"' : ""}><td><b>${esc(site.system)}</b> ${esc(site.body)}<br><small class="mt-dim">${esc(site.kind)}</small></td>
       <td>${materials}</td><td class="mt-dim">${esc(site.how)}${where ? `<br>At ${esc(where)}` : ""}</td><td class="num">${ly(site.ly)}</td>
       <td><button type="button" class="ghost" data-mt-op="copy" data-text="${esc(site.system)}">COPY</button></td></tr>`;

@@ -1,7 +1,7 @@
 """Danger and the law, in the companions' words (5.7.6; see life_events).
 
 Fields: {crime} what you did, mid-sentence ("firing in a no-fire zone");
-{penalty} "a 400 credit fine" or "a 2,000 credit bounty" (not always given);
+{penalty} "a 400 credit fine", "a 2,000 credit bounty" or (5.8.9) "an unconfirmed 2,000 credit bounty" (not always given);
 {offender} who wronged you; {credits}, {kind} ("fines" or "bounties");
 {ship}; {target} who you pulled out of supercruise."""
 

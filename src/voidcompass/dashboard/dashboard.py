@@ -22,7 +22,7 @@ from voidcompass.core.config import (
     rename_commander_profile, resolve_commander_profile,
     get_profile_dir, get_profile_file, save_config, save_active_profile_config,
 )
-from voidcompass.core import home_anchor, themes
+from voidcompass.core import crimes, home_anchor, themes
 from voidcompass.overlays import overlay_chrome
 from voidcompass.core.theme_state import apply_theme_live
 from voidcompass.core.version import APP_VERSION
@@ -8338,6 +8338,12 @@ class MainDashboard(
         elif ev in ("CommitCrime", "Bounty"):
             detail = raw.get("CrimeType_Localised") or raw.get("CrimeType") or raw.get("Victim") or raw.get("Target_Localised") or raw.get("Target") or "Legal status changed"
             self._push_live_toast("CRIME REPORTED" if ev == "CommitCrime" else "BOUNTY AWARDED", str(detail), "warn", 15)
+        elif ev == "CrimeConfirm":
+            # 5.8.9 (Law & Disorder): what was unconfirmed is on your record now.
+            bounty, fine = crimes.bounty(raw), crimes.fine(raw)
+            parts = [f"{bounty:,} CR BOUNTY" if bounty else "", f"{fine:,} CR FINE" if fine else "",
+                     ", ".join(dict.fromkeys(row["name"] for row in crimes.jurisdictions(raw) if row["name"]))]
+            self._push_live_toast("CRIME CONFIRMED", " · ".join(part for part in parts if part) or "On your record now", "warn", 15)
         elif ev == "SystemsShutdown":
             self._push_live_toast(
                 "SYSTEMS SHUTDOWN", "Ship systems have been forced offline", "fail", 18,

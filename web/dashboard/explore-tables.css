@@ -211,6 +211,8 @@
 .xr-left { color: var(--yellow); font-size: 11px; }
 .xr-bodies { color: var(--muted); font-size: 11px; }
 .xr-neutron { color: var(--accent); }
+.xr-cls { margin-left: 5px; padding: 0 3px; border: 1px solid var(--border-soft); color: var(--dim); font: normal 700 8px Consolas, monospace; }
+.xr-cls.scoop { border-color: color-mix(in srgb, var(--yellow) 40%, var(--border)); color: var(--yellow); }
 .xr-refuel { color: var(--yellow); }
 .xr-permit { color: var(--orange); }
 .xr-dock { display: flex; flex-direction: column; gap: 6px; }

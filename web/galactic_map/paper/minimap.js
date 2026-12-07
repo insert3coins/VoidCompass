@@ -78,9 +78,6 @@ export function createPaperMinimap({ regions, model, still = false }) {
       ctx.fitShadow(ctx.lights, ctx.target);
     }
     ctx.setFocus(cam.x, 1.4, cam.z);
-    // the far views read as a printed map, the near one keeps the lens's shallow focus
-    const far = clamp((cam.dist - NEAR) / (FAR - NEAR), 0, 1);
-    ctx.post.o.maxBlur = 9 - 8 * far;
   });
 
   let checkT = 0;

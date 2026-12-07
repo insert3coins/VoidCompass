@@ -5,6 +5,7 @@ carrier, colonies and Powerplay, the crew, wings and the kit you wear.
 
 The words are in the life_* modules; ship_life merges them in, so every
 companion picks them up the way it does the ship's everyday life."""
+from voidcompass.core import crimes
 from voidcompass.overlays import life_carrier, life_crew, life_danger, life_engineering, life_missions, life_ships
 
 GROUPS = (life_danger, life_missions, life_ships, life_carrier, life_crew, life_engineering)
@@ -90,10 +91,12 @@ def _moment(event, raw):
         return "self_destruct", {}
     if event == "CommitCrime":
         fields = {"crime": crime(raw.get("CrimeType"))}
-        if _whole(raw.get("Bounty")):
-            fields["penalty"] = f"a {_whole(raw['Bounty']):,} credit bounty"
-        elif _whole(raw.get("Fine")):
-            fields["penalty"] = f"a {_whole(raw['Fine']):,} credit fine"
+        bounty, fine = crimes.bounty(raw), crimes.fine(raw)
+        if bounty:
+            # 5.8.9 (Law & Disorder): a bounty is unconfirmed until an authority's scan confirms it.
+            fields["penalty"] = f"{'an unconfirmed' if crimes.unconfirmed(raw) else 'a'} {bounty:,} credit bounty"
+        elif fine:
+            fields["penalty"] = f"a {fine:,} credit fine"
         return "crime_committed", fields
     if event == "CrimeVictim":
         offender = _text(raw, "Offender_Localised", "Offender")

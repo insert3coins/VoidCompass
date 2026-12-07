@@ -10,6 +10,7 @@ import { api, command, styleOptions, switchStyle } from '../map-styles.js';
 const C = self.StarChart;
 const $ = (id) => document.getElementById(id);
 const DIST = { start: 56, min: 30, max: 150 };
+const PAGE = 60;                         // the paper runs -60..60 both ways
 const PREFS = { detail: 'Balanced', thread: true, sounds: true, rest: true };
 
 const say = (line) => { const el = $('fs-loading-line'); if (el) el.textContent = line; };
@@ -101,10 +102,32 @@ function wire(world, prefs, still) {
   const cam = { x: world.here.at[0], z: world.here.at[1], dist: DIST.start, tx: world.here.at[0], tz: world.here.at[1], tdist: DIST.start, glide: null };
   let clock = 0, lastFit = null, lastInput = performance.now(), resting = false;
 
-  // leaning back, the camera looks more nearly down and the lens softens less: the whole chart can be read at once
+  // leaning back, the camera looks more nearly down: the whole chart can be read at once
   const far = (dist) => clamp((dist - DIST.start) / (DIST.max - DIST.start), 0, 1);
   const pitchFor = (dist) => 44 + 4 * clamp((dist - DIST.min) / (DIST.start - DIST.min), 0, 1) + 12 * far(dist);
   const reach = (dist) => dist * 0.78;
+  // how far where you look may go: leaning far back it's drawn in toward the galaxy's middle (the whole chart fills the
+  // frame), yet you can always drag until the frame's edge meets the page's. One rule for the camera, a drag and the keys.
+  const frameCam = H.camera.clone(), frameRay = new THREE.Raycaster(), pagePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let frameKey = '', frame = null;
+  function frameAt(dist) {
+    const key = `${dist.toFixed(1)}:${H.camera.aspect.toFixed(3)}`;
+    if (key === frameKey) return frame;
+    frameCam.copy(H.camera);
+    frameCam.position.set(...polarCameraPos({ target: [0, 1.2, 0], azim: 0, pitchDeg: pitchFor(dist), dist, time: 0, drift: 0 }));
+    frameCam.lookAt(0, 1.2, 0); frameCam.updateMatrixWorld();
+    const on = (sx, sy) => { frameRay.setFromCamera({ x: sx, y: sy }, frameCam); return frameRay.ray.intersectPlane(pagePlane, new THREE.Vector3()); };
+    const top = on(0, 1), bottom = on(1, -1);
+    frame = { top: top ? top.z : -PAGE, bottom: bottom.z, half: bottom.x };
+    frameKey = key;
+    return frame;
+  }
+  function holdIn(dist) {
+    const k = smoother(clamp((far(dist) - 0.25) / 0.75, 0, 1)), room = 58 * (1 - k), f = frameAt(dist);
+    const side = Math.max(room, PAGE - f.half);
+    cam.tx = clamp(cam.tx, -side, side);
+    cam.tz = clamp(cam.tz, Math.min(2 - room, -PAGE - f.top), Math.max(2 + room, PAGE - f.bottom));
+  }
   const reveal = () => world.reveal(cam.x, cam.z, reach(cam.dist));
 
   function wake() {
@@ -123,9 +146,7 @@ function wire(world, prefs, still) {
 
   H.setCameraController((t, dt, ctx) => {
     clock = t;
-    // leaning far back, where you look is drawn in toward the galaxy's middle, so the whole chart fills the frame
-    const k = smoother(clamp((far(cam.glide ? cam.glide.to.dist : cam.tdist) - 0.25) / 0.75, 0, 1)), room = 58 * (1 - k);
-    cam.tx = clamp(cam.tx, -room, room); cam.tz = clamp(cam.tz, 2 - room, 2 + room);
+    holdIn(cam.glide ? cam.glide.to.dist : cam.tdist);
     if (cam.glide) {
       const g = cam.glide, u = clamp((t - g.t0) / g.dur, 0, 1), e = smoother(u);
       cam.x = g.from.x + (g.to.x - g.from.x) * e;
@@ -145,7 +166,6 @@ function wire(world, prefs, still) {
       ctx.fitShadow(ctx.lights, ctx.target);
     }
     ctx.setFocus(cam.x, 1.4, cam.z);
-    ctx.post.o.maxBlur = 15 - 9 * far(cam.dist);
   });
 
   // what's near where you look rises as you come to it; left alone a minute, it rests (no drawing, no fan)
@@ -340,8 +360,8 @@ function wire(world, prefs, still) {
     const [sx, sy] = ndc(event), now = H.groundAt(sx, sy);
     if (!now) return;
     cam.glide = null;
-    cam.tx = clamp(cam.tx + drag.ground.x - now.x, -58, 58);
-    cam.tz = clamp(cam.tz + drag.ground.z - now.z, -58, 58);
+    cam.tx += drag.ground.x - now.x; cam.tz += drag.ground.z - now.z;
+    holdIn(cam.tdist);
     cam.x = cam.tx; cam.z = cam.tz;
   });
   canvas.addEventListener('pointerup', (event) => {
@@ -359,7 +379,7 @@ function wire(world, prefs, still) {
   addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.metaKey || event.ctrlKey || event.altKey) return;
     const step = cam.tdist * 0.08, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (moves[event.key]) { cam.glide = null; cam.tx += moves[event.key][0]; cam.tz += moves[event.key][1]; }
+    if (moves[event.key]) { cam.glide = null; cam.tx += moves[event.key][0]; cam.tz += moves[event.key][1]; holdIn(cam.tdist); }
     else if (event.key === '+' || event.key === '=') cam.tdist = clamp(cam.tdist * 0.85, DIST.min, DIST.max);
     else if (event.key === '-') cam.tdist = clamp(cam.tdist / 0.85, DIST.min, DIST.max);
     else if (event.key === 'Escape') { hideSheet(); $('fs-options').hidden = true; $('fs-options-toggle').setAttribute('aria-expanded', 'false'); }

@@ -1074,6 +1074,36 @@ class DashboardSurveyMoreMixin:
             "current": str(getattr(self, "current_sys", "") or ""),
         }
 
+    def _game_route_payload(self):
+        """The route plotted in Elite's galaxy map, stop by stop: the Route page
+        lists it while it has no route of its own (the top bar's route opens it)."""
+        entries = [row for row in getattr(self, "nav_route_entries", None) or ()
+                   if isinstance(row, dict) and row.get("StarSystem")][:1000]
+        if not entries:
+            return None
+        current = str(getattr(self, "current_sys", "") or "").casefold()
+        at = next((i for i, row in enumerate(entries) if str(row.get("StarSystem") or "").casefold() == current), -1)
+        if at == len(entries) - 1:
+            return None
+        # Off the route, the first leg starts where you are (as the top bar counts it).
+        previous = getattr(self, "current_coords", None) if at < 0 else None
+        rows = []
+        for index, row in enumerate(entries):
+            coords = row.get("StarPos")
+            leg = math.dist(previous, coords) if previous and coords else None
+            cls = nearby.star_class(row.get("StarClass"))
+            rows.append({"index": index, "system": _text(row.get("StarSystem")), "star_class": cls,
+                         "scoop": cls in nearby.SCOOPABLE, "neutron": cls == "N", "distance": leg, "passed": index < at, "here": index == at, "next": index == at + 1,
+                         "game": True})
+            previous = coords or previous
+        left = 0.0
+        for row in reversed(rows):
+            row["remaining"] = left
+            left += row["distance"] or 0
+        ahead = rows[at + 1:]
+        return {"rows": rows, "from": rows[0]["system"], "to": rows[-1]["system"], "next": ahead[0]["system"],
+                "jumps_left": len(ahead), "ly_left": sum(row["distance"] or 0 for row in ahead)}
+
     # -- the nearest place to dock -------------------------------------------------------------------------
     def _dock_state(self):
         # Not "_dock_search": the transient is an attribute, and would replace the method.
@@ -1626,6 +1656,7 @@ class DashboardSurveyMoreMixin:
             return self._search_payload()
         if name == "explore-route":
             payload = self._route_payload()
+            payload["game"] = None if payload.get("route") else self._game_route_payload()
             dock = self._dock_state()
             payload["dock"] = {k: dock.get(k) for k in ("status", "detail", "rows")}
             return payload

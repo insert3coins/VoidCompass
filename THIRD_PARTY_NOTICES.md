@@ -76,37 +76,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## papercraft
-
-The Galactic Atlas's Paper style (and the Galaxy Minimap's, which follows it) is
-made with the papercraft kit by xikhar, version 0.7.0
-([xikhar/papercraft](https://github.com/xikhar/papercraft), commit
-30e9aaff8aa244e2237f3ea8921952dcd2e8cda8), carried in
-`web/galactic_map/paper/papercraft` with its licence beside it. Its only change
-is where it imports three.js from: the Atlas's own copy.
-
-MIT License
-
-Copyright (c) xikhar
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 ## pywebview
 
 The Windows HTML command deck and cockpit overlay suite use [pywebview](https://pywebview.flowrl.com/)
@@ -235,10 +204,18 @@ body's panel opens; nothing is stored or sent about you. Each source's data stay
 
 The Materials page's raw material sites and its table of which faction states and allegiances give each High Grade
 Emission material (`src/voidcompass/engineering/material_sites.py`, 5.8.7) are community knowledge, gathered by
-commanders and shared on [Inara](https://inara.cz):
+commanders and shared on [Inara](https://inara.cz) and elsewhere:
 
 - "Raw Materials Gathering" by Spacejock's Spares (Inara squadron document): the crystal shard sites at HIP 36601,
   Outotz GZ-M c21-0 and Outotz JI-J d9-4, with their surface coordinates.
+- "Raw mat' coordinates" by CMDR Torumon (Inara logbook, December 2022): spots on the crystal shard bodies at HIP 36601
+  and Outotz LS-K d8-3 and on the HR 3230 brain tree moon, and the way in to the first ruthenium spot.
+- The raw materials database (version 2026-08.2) of
+  [ED Engineering Companion](https://github.com/CMDRForcer/ED-Engineering-Companion) by CMDRForcer, released under
+  the GNU GPL v3: spots on the crystal shard and HR 3230 bodies, the brain tree sites at 35 G. Carinae,
+  Synuefe AA-P c22-7 and Synuefe SE-V b49-4, and the Orrere crash site.
+- "Crystalline Shards" by ED Blackbox ([edblackbox.com](https://edblackbox.com), July 2026): a spot on each of the
+  HIP 36601 crystal shard bodies, and that relogging doesn't bring shards or brain tree pods back.
 - "Material Gathering" by CMDR Fyrefly (Inara logbook, December 2022): the Koli Discii crash site, the brain tree
   sites, the HIP 36601, Outotz LS-K d8-3 and LHS 417 sites, and the High Grade Emission states.
 - "Farming Engineering Materials, a Compiled Guide" by CMDR Billy Butcher (Inara logbook, October 2021): the same

@@ -564,11 +564,14 @@ _STAGE_FIELDS = {
         ("subsystem", "Subsystem_Localised", str), ("subsystem_health", "SubsystemHealth", float), ("power", "Power", str),
         # 5.8.9 (Law & Disorder): bounties and fines beyond the local one, global or not yet confirmed
         ("global_bounty", "GlobalBounty", float), ("global_fine", "GlobalFine", float),
-        ("unconfirmed_bounty", "LocalUnconfirmedFactionBounty", float), ("unconfirmed_fine", "LocalUnconfirmedFactionFine", float)),
+        ("unconfirmed_bounty", "LocalUnconfirmedFactionBounty", float), ("unconfirmed_fine", "LocalUnconfirmedFactionFine", float),
+        ("unconfirmed_power_bounty", "LocalUnconfirmedPowerBounty", float), ("unconfirmed_power_fine", "LocalUnconfirmedPowerFine", float)),
 }
 _HOSTILE = ("WANTED", "ENEMY", "HOSTILE", "WARRANT", "HUNTER")
+# A Power's unconfirmed bounty is shown but doesn't make the target fair game: who may act on it isn't known yet.
 _LAW = (("global_bounty", "GLOBAL BOUNTY"), ("unconfirmed_bounty", "UNCONFIRMED BOUNTY"),
-        ("global_fine", "GLOBAL FINE"), ("unconfirmed_fine", "UNCONFIRMED FINE"))
+        ("unconfirmed_power_bounty", "UNCONFIRMED POWER BOUNTY"), ("global_fine", "GLOBAL FINE"),
+        ("unconfirmed_fine", "UNCONFIRMED FINE"), ("unconfirmed_power_fine", "UNCONFIRMED POWER FINE"))
 
 
 def target_wanted(target):

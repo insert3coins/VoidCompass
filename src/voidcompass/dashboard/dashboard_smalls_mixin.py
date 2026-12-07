@@ -26,7 +26,7 @@ import logging
 import statistics
 import time
 
-from voidcompass.core import companions
+from voidcompass.core import companions, crimes
 from voidcompass.core.config import get_active_profile
 from voidcompass.outrider import fsd, ggg, pads
 
@@ -296,10 +296,12 @@ class DashboardSmallsMixin:
 
     # -- crew warnings --------------------------------------------------------------------------------
     def _smalls_on_crime(self, raw):
-        bounty = int(_num(raw.get("Bounty")) or 0)
+        bounty = crimes.bounty(raw)
         if not bounty or not self.config.get("crew_warnings", True):
             return
-        faction = str(raw.get("Faction") or "")
+        faction = crimes.faction(raw)
+        # Unconfirmed (5.8.9): other commanders may attack you for it until it's confirmed or cleared.
+        kind = "an unconfirmed" if crimes.unconfirmed(raw) else "a"
         system = str(getattr(self, "current_sys", "") or "")
 
         def work():
@@ -311,7 +313,7 @@ class DashboardSmallsMixin:
             near = ""
             if isinstance(result, dict):
                 near = f" Nearest Interstellar Factors: {result.get('name') or result.get('station')} in {result.get('system')}."
-            self._small_say(f"You're wanted{f' by {faction}' if faction else ''}: a {bounty:,} cr bounty.{near}",
+            self._small_say(f"You're wanted{f' by {faction}' if faction else ''}: {kind} {bounty:,} cr bounty.{near}",
                             heading="WANTED", topic="wanted")
 
         if hasattr(self, "_survey_task") and system:

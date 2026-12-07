@@ -27,6 +27,7 @@ import hashlib
 import json
 
 from voidcompass.bgs.states import HAPPINESS, STATES, clean
+from voidcompass.core import crimes
 
 _ARRIVALS = ("FSDJump", "Location", "CarrierJump")
 CZ_GROUND_LOW_CB_MAX = 5000
@@ -357,8 +358,9 @@ class BgsJournal:
             record = self._activity(raw, "murder", faction or "")
             return [record] if record and faction in self.factions else []
         if kind == "onFoot_murder":
-            record = self._activity(raw, "ground_murder", raw.get("Faction") or "")
-            return [record] if record and raw.get("Faction") in self.factions else []
+            faction = crimes.faction(raw)
+            record = self._activity(raw, "ground_murder", faction)
+            return [record] if record and faction in self.factions else []
         return []
 
 

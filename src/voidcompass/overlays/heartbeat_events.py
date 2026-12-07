@@ -126,6 +126,7 @@ _EVENTS = {
     "FighterRebuilt": ("danger", "green", "clear", .4),
     "CrimeVictim": ("danger", "orange", "alarm", .6),
     "CommitCrime": ("danger", "orange", "alarm", .6),
+    "CrimeConfirm": ("danger", "red", "alarm", .7),   # 5.8.9: a bounty or fine on you, confirmed
     "Bounty": ("danger", "yellow", "strike", .6),
     "FactionKillBond": ("danger", "yellow", "strike", .6),
     "CapShipBond": ("danger", "yellow", "strike", .8),

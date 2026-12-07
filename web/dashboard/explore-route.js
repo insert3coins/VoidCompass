@@ -53,7 +53,8 @@ function rowCell(row) {
   const marks = [row.neutron ? `<span class="xr-neutron" title="neutron star: supercharge">⚡</span>` : "",
     row.refuel ? `<span class="xr-refuel" title="refuel here">⛽</span>` : "",
     row.permit ? `<span class="xr-permit" title="needs a permit">🔒</span>` : ""].join("");
-  return `${starPip(row.star_class || (row.neutron ? "N" : ""))}<b>${esc(row.system)}</b>${row.here ? ` <em class="xn-here">HERE</em>` : ""}${marks ? ` ${marks}` : ""}${row.left ? `<div class="xr-left">${esc(row.left)}</div>` : ""}${(row.bodies || []).length ? `<div class="xr-bodies">${row.bodies.slice(0, 5).map((body) =>
+  const cls = row.game && row.star_class ? ` <i class="xr-cls${row.scoop ? " scoop" : ""}" title="${row.scoop ? "Scoopable star" : "Not scoopable"}">${esc(row.star_class)}</i>` : "";
+  return `${starPip(row.star_class || (row.neutron ? "N" : ""))}<b>${esc(row.system)}</b>${cls}${row.here ? ` <em class="xn-here">HERE</em>` : ""}${marks ? ` ${marks}` : ""}${row.left ? `<div class="xr-left">${esc(row.left)}</div>` : ""}${(row.bodies || []).length ? `<div class="xr-bodies">${row.bodies.slice(0, 5).map((body) =>
     `${esc(body.name)}${body.species?.length ? ` <small>${esc(body.species.map((s) => s.name).join(", "))}</small>` : body.map ? ` <small>${credits(body.map)}</small>` : ""}`).join(" · ")}</div>` : ""}`;
 }
 
@@ -66,13 +67,15 @@ const COLUMNS = [
   {id: "left", label: "TO GO", cell: (row) => fixed(row.remaining, 0), cls: "xt-num", fit: 3},
   {id: "act", label: "", cell: actCell},
 ];
+// Elite's own route: a jump a stop, and no fuel plan.
+const GAME_COLUMNS = COLUMNS.filter((col) => col.id !== "jumps" && col.id !== "fuel");
 
 // Each stop copies; the next one's copy stands out, and a stop ahead can be
 // marked done to go on to the one after it.
 function actCell(row) {
   if (!row.system) return "";
   const copy = `<button type="button" class="${row.next ? "xr-copy-next" : ""}" data-xr-copy="${esc(row.system)}" title="${row.next ? "Copy the next stop" : "Copy this system"}">${row.next ? "⧉ NEXT" : "⧉"}</button>`;
-  const ahead = !row.passed && !row.here && row.index > 0;
+  const ahead = !row.passed && !row.here && row.index > 0 && !row.game;
   const skip = ahead ? `<button type="button" data-xr-skip="${row.index}" aria-pressed="${Boolean(row.skipped)}" title="${row.skipped ? "Fly to this stop after all" : "Mark done: skip this stop"}">${row.skipped ? "↺" : "✓"}</button>` : "";
   return `<span class="xn-acts">${copy}${skip}</span>`;
 }
@@ -80,6 +83,14 @@ function actCell(row) {
 function headMarkup(data) {
   const route = data.route;
   const plotting = data.plotting || {};
+  const game = data.game;
+  if (!route && game) {
+    return `<div class="xr-head"><div><small>IN-GAME ROUTE · ${esc(game.from)} → ${esc(game.to)}</small>
+      <b>Next: ${esc(game.next)}</b>
+      <span>${game.jumps_left} jump${game.jumps_left === 1 ? "" : "s"} left${game.ly_left ? ` · ${fixed(game.ly_left, 0)} ly` : ""}</span></div></div>
+      <div class="xr-note">Plotted in Elite's galaxy map. Plot a route here and this list follows that one instead.</div>
+      <p class="xn-status">${esc(plotting.detail || "")}</p>`;
+  }
   if (!route) return `<p class="xn-status">${esc(plotting.detail || "No route yet: plot one, or follow your waypoints.")}</p>`;
   const eta = route.eta_s ? `${Math.floor(route.eta_s / 3600)} h ${Math.round(route.eta_s % 3600 / 60)} min at your pace` : "";
   const warnings = [route.off_route ? `<div class="xr-warn">↯ Off the route: a detour. <button type="button" data-ws-page="explore" data-ws-op="plot_replot">RE-PLOT FROM HERE</button></div>` : "",
@@ -216,8 +227,9 @@ function draw() {
     head._html = headHtml;
     head.innerHTML = headHtml;
   }
+  const game = !st.data.route && st.data.game;
   renderTable(root.querySelector("[data-xr-table]"), {
-    id: "route", profile: st.profile, columns: COLUMNS, rows: st.data.route?.rows || [], key: (row) => `${row.index}`,
+    id: "route", profile: st.profile, columns: game ? GAME_COLUMNS : COLUMNS, rows: (game ? game.rows : st.data.route?.rows) || [], key: (row) => `${row.index}`,
     rowClass: (row) => [row.passed ? "xr-passed" : "", row.here ? "xr-here" : "", row.finished ? "xr-finished" : "",
       row.skipped ? "xr-skipped" : "", row.next ? "xr-next" : ""].join(" "),
     sort: {col: "n", dir: "asc"}, empty: "No route.",
