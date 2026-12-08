@@ -4160,7 +4160,9 @@ function renderState(state) {
   }
   model = incoming;
   if (SOLO_PAGE && model.popout_workspaces?.[SOLO_PAGE] && model.workspace?.page !== SOLO_PAGE) {
-    model = {...model, workspace: {page: SOLO_PAGE, ready: true, data: model.popout_workspaces[SOLO_PAGE]}};
+    // Sent as the main window's is, {page, ready, data}: wrapped again, the page saw none of its data
+    // (a popped-out companion page fell back to The Watcher once the main window moved on).
+    model = {...model, workspace: model.popout_workspaces[SOLO_PAGE]};
   }
   if (model.watcher_renderer_logging) {
     window.bootScene?.watchRenderer?.((renderer, reason) => command("watcher_renderer", {surface: "boot", renderer, ...(reason ? {reason} : {})}));

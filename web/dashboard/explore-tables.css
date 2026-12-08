@@ -47,6 +47,7 @@
 .xn-bar label { display: inline-flex; align-items: center; gap: 4px; }
 .xn-bar select, .xn-bar input:not([type=checkbox]), .xs-form input:not([type=checkbox]), .xs-form select, .xs-find input,
 .xr-form input:not([type=checkbox]), .xr-form select, .xr-dock-form select, .xr-dock-form input:not([type=checkbox]), .xl-bar input, .xl-bar select,
+.xr-trade-form input:not([type=checkbox]),
 .xc-head select { min-height: 26px; padding: 0 6px; border: 1px solid var(--border); background: var(--input); color: var(--text); font: 12px "Segoe UI", sans-serif; }
 .xn-bar .xn-system { width: 180px; }
 .xn-filters { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
@@ -170,14 +171,23 @@
 #explore-workspace .explore-route-view, #route-workspace { overflow: auto; }
 /* The plotter and its route on the left, the nearest place to dock beside them
    (a long route used to push it out of sight). */
-.xr-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 34%); grid-template-rows: auto 1fr;
-  grid-template-areas: "form dock" "main dock"; align-items: start; gap: 10px 16px; }
+.xr-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 34%); grid-template-rows: auto auto 1fr;
+  grid-template-areas: "form dock" "main dock" "trades dock"; align-items: start; gap: 10px 16px; }
 .xr-shell > .xr-plot { grid-area: form; min-width: 0; }
 .xr-shell > .xr-main { grid-area: main; }
 .xr-shell > [data-xr-dockslot] { grid-area: dock; min-width: 0; }
 .xr-shell > [data-xr-dockslot] .xt-box { max-height: calc(60vh + 60px); }
+/* Trade along the way (5.8.8), under the route it follows. */
+.xr-shell > .xr-trades { grid-area: trades; min-width: 0; border-top-color: var(--green); }
+.xr-shell > .xr-trades[hidden] { display: none; }
+.xr-trade-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 8px; }
+.xr-trade-body > .xn-status:empty { display: none; }
+.xr-trade-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.xr-trade-form label { display: inline-flex; align-items: center; gap: 4px; }
+.xr-trade-form input[type=number] { width: 64px; }
+.xr-trades > .xt-box { max-height: 420px; border: 0; border-top: 1px solid var(--border-soft); }
 @media (max-width: 1300px) {
-  .xr-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "form" "dock" "main"; }
+  .xr-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "form" "dock" "main" "trades"; }
   .xr-shell > [data-xr-dockslot] .xt-box { max-height: 260px; }
 }
 .xr-plotters { display: flex; flex-wrap: wrap; gap: 4px; }

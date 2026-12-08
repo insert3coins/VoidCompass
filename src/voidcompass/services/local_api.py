@@ -432,6 +432,7 @@ class LocalApi:
             ("GET", r"/explore/nearby", lambda req: self._call("api_explore_nearby"), False),
             ("GET", r"/explore/system", lambda req: self._call("api_explore_system", str(req.query.get("name") or "")[:140]), False),
             ("GET", r"/explore/route", lambda req: self._call("api_explore_route"), False),
+            ("GET", r"/explore/route/trades", lambda req: self._call("api_explore_route_trades"), False),
             ("GET", r"/journal/log", lambda req: self._call(
                 "api_journal_log", str(req.query.get("q") or "")[:120], _int(req.query.get("days"), 7, 1, 3650)), False),
             ("GET", r"/commander/earnings", lambda req: self._call("api_earnings", str(req.query.get("period") or "all")[:7]), False),

@@ -125,7 +125,9 @@ function routeLine(r) {
   const chips = shown.map((chip) => `<i class="st-chip${chip.scoop ? " scoop" : ""}" title="${esc(chip.name)}: ${esc(chip.cls || "?")}${chip.scoop ? " · scoopable" : ""}">${esc(chip.cls || "?")}</i>`).join("");
   const more = Math.max(0, (r.chips || []).length - shown.length) + (Number(r.more) || 0);
   const plotted = r.source === "plot";
-  return `<small>${plotted ? `NEXT STOP <em>${esc(String(r.label || "").toUpperCase())} · ${num(r.stops)} STOPS · ${num(r.jumps)} JUMPS · ${num(r.ly)} LY</em>` : `NEXT JUMP <em>${num(r.jumps)} JUMPS · ${num(r.ly)} LY</em>`}</small>
+  // 5.8.8: the best trade found along the way (the Route page's FIND TRADES).
+  const trade = r.trade ? ` · <b class="st-trade" title="Best trade along the way: ${esc(r.trade.name)}. ${num(r.trade.count)} on the Route page">TRADE +${esc(cr(r.trade.total))}</b>` : "";
+  return `<small>${plotted ? `NEXT STOP <em>${esc(String(r.label || "").toUpperCase())} · ${num(r.stops)} STOPS · ${num(r.jumps)} JUMPS · ${num(r.ly)} LY${trade}</em>` : `NEXT JUMP <em>${num(r.jumps)} JUMPS · ${num(r.ly)} LY${trade}</em>`}</small>
     <strong title="Next stop: ${esc(r.next)}">${esc(r.next)} <em>${esc(r.next_cls)}${r.neutron ? " ⚡" : ""}</em></strong>
     <span class="st-route-destination" title="Destination: ${esc(r.destination)}">TO ${esc(r.destination || r.next)}${r.to_scoop ? ` · SCOOP IN ${num(r.to_scoop)}` : " · NO SCOOP AHEAD"}</span>
     <span class="st-chips" aria-label="Stars ahead; highlighted stars are scoopable">${chips}${more ? `<em title="${num(more)} more: click for every stop">+${num(more)}</em>` : ""}</span>`;

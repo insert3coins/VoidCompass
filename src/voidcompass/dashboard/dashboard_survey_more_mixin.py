@@ -29,6 +29,7 @@ from voidcompass.exploration import bio_values, journal_events, nearby, sample_r
 from voidcompass.exploration.galactic_regions import find_region, region_names
 from voidcompass.outrider import fsd, ggg, records as outrider_records
 from voidcompass.services import spansh
+from voidcompass.trading import market as trade_market
 
 logger = logging.getLogger(__name__)
 
@@ -1211,6 +1212,145 @@ class DashboardSurveyMoreMixin:
         self._survey_task("dock", work, done)
         return True
 
+    # -- trade along the way (5.8.8) ------------------------------------------------------------------
+    # What's worth buying at one stop and selling at a later one, from the markets Spansh has (a system's dump
+    # each). Only when asked: a populated system's dump can be a few megabytes.
+    TRADE_STOPS = 30
+
+    def _route_trades_state(self):
+        # Not "_route_trades_state": the transient is an attribute, and would replace this method.
+        return self._html_profile_transient("_route_trades_found", {"status": "ready", "detail": "", "rows": [], "key": "",
+                                                                     "rev": 0, "generation": 0})
+
+    def _route_trade_route(self):
+        """The route the page shows: (key, [(position, system, id64)] from where you are, your position, jumps
+        between two positions). The page's own plotted route first, else Elite's; -1 is you, off its start."""
+        current = str(getattr(self, "current_sys", "") or "")
+        here = (-1, current, getattr(self, "current_system_address", None))
+        route = self._route()
+        if route and not route.get("done_at"):
+            rows = route["rows"]
+            at = route.get("at")
+            skipped = self._route_skipped(route)
+            stops = [(i, str(row.get("system") or ""), row.get("id64")) for i, row in enumerate(rows)
+                     if (at is None or i >= at) and i not in skipped and row.get("system")]
+            if at is None and current and (not stops or stops[0][1].casefold() != current.casefold()):
+                stops.insert(0, here)
+
+            def jumps(a, b):
+                return sum(max(1, int(rows[i].get("jumps") or 1)) for i in range(max(a, 0) + 1, b + 1)) + (a < 0)
+            return f"plot:{route.get('created')}:{route.get('to')}", stops, -1 if at is None else at, jumps
+        entries = [row for row in getattr(self, "nav_route_entries", None) or () if isinstance(row, dict) and row.get("StarSystem")]
+        if not entries:
+            return "", [], -1, lambda a, b: b - a
+        names = [str(row["StarSystem"]) for row in entries]
+        at = next((i for i, name in enumerate(names) if name.casefold() == current.casefold()), -1)
+        stops = [(i, names[i], entries[i].get("SystemAddress")) for i in range(max(at, 0), len(names))]
+        if at < 0 and current:
+            stops.insert(0, here)
+        return f"game:{names[0]}>{names[-1]}:{len(names)}", stops, at, lambda a, b: b - a
+
+    def _route_trade_form(self, payload=None):
+        """Trading's own rules, from your ship and credits (Trading's route form), with the page's choices."""
+        trading = self.features.get("trading")
+        form = dict(trading.form_defaults()) if trading is not None else {}
+        payload = payload or {}
+        age = _num(payload.get("max_age_days"))
+        form.update(max_price_age_days=int(min(max(age, 1), 90)) if age else 7,
+                    allow_player_owned=1 if payload.get("carriers") else 0,
+                    allow_planetary=0 if payload.get("planetary") is False else 1)
+        return form
+
+    def _route_trades(self, payload):
+        state = self._route_trades_state()
+        key, stops, _at, _jumps = self._route_trade_route()
+        trading = self.features.get("trading")
+        form = self._route_trade_form(payload)
+        cargo, credits = int(form.get("max_cargo") or 0), int(form.get("starting_capital") or 0)
+        problem = ("Plot a route first, in Elite or on this page." if not stops
+                   else "Trading searches are off. Turn them on in Settings > Integrations." if trading is None or not trading.online()
+                   else "Your ship has no cargo space to trade with." if cargo <= 0 else "")
+        if problem:
+            state.update(status="failed", detail=problem)
+            state["rev"] += 1
+            self._survey_bump()
+            return False
+        stops = stops[:self.TRADE_STOPS]
+        generation = state["generation"] + 1
+        state.update(generation=generation, status="working", rows=[], key=key,
+                     detail=f"Looking at the markets in the next {len(stops)} systems…")
+        self._survey_bump()
+        now = time.time()
+
+        def progress(index, name):
+            if state.get("generation") == generation and state.get("status") == "working":
+                state["detail"] = f"Markets in {name} ({index + 1} of {len(stops)})…"
+                self._survey_bump()
+
+        def work():
+            stations, markets = [], 0
+            for index, (position, name, id64) in enumerate(stops):
+                self._ui_post(progress, index, name, key="route-trades-progress")
+                try:
+                    if not id64:
+                        name, id64 = spansh.system_id64(name)
+                    found = trade_market.parse_dump(spansh.system_dump(id64))
+                except spansh.SpanshError:
+                    continue
+                markets += len(found["stations"])
+                stations += [(position, {**row, "system": found["system"] or name}) for row in found["stations"]
+                             if not trade_market.rule_out(row, form, now)]
+            return {"rows": trade_market.along_route(stations, cargo, credits), "markets": markets, "fit": len(stations)}
+
+        def done(result, error):
+            if state.get("generation") != generation:
+                return
+            if error:
+                state.update(status="failed", detail=error)
+            else:
+                rows, fit = result["rows"], result["fit"]
+                state.update(status="ready", rows=rows, detail=(
+                    f"The best of {fit} markets in the next {len(stops)} systems." if rows
+                    else f"Nothing worth carrying between the {fit} markets that fit in the next {len(stops)} systems."
+                    if fit else f"No market in the next {len(stops)} systems fits your ship and choices."
+                    if result["markets"] else f"No markets in the next {len(stops)} systems."))
+            state["rev"] += 1
+            self._survey_bump()
+
+        self._survey_task("route-trades", work, done)
+        return True
+
+    def _route_trade_rows(self):
+        """The trades found for the route as it is now: the ones you can still buy (at or ahead of you), with how
+        many jumps away each is. None when the route has changed since they were found."""
+        state = self._route_trades_state()
+        if not state.get("key"):
+            return []
+        key, _stops, at, jumps = self._route_trade_route()
+        if state["key"] != key:
+            return None
+        return [{**row, "here": row["from_at"] == at, "to_buy": jumps(at, row["from_at"]) if row["from_at"] > at else 0,
+                 "jumps": jumps(row["from_at"], row["to_at"])}
+                for row in state["rows"] if row["from_at"] >= at]
+
+    def _route_trades_payload(self):
+        state = self._route_trades_state()
+        trading = self.features.get("trading")
+        form = self._route_trade_form()
+        rows = self._route_trade_rows()
+        out = {"status": state["status"], "detail": state["detail"], "rows": rows or [], "stale": rows is None,
+               "online": bool(trading is not None and trading.online()),
+               "hold": {"cargo": int(form.get("max_cargo") or 0), "credits": int(form.get("starting_capital") or 0),
+                        "large": bool(form.get("requires_large_pad"))}}
+        if rows is None:
+            out.update(status="ready", detail="Your route has changed: find trades again.")
+        return out
+
+    def _route_trades_best(self):
+        """The best trade still ahead, for the top bar's route: {total, name, count}, or None."""
+        rows = self._route_trade_rows()
+        return {"total": rows[0]["total"], "name": rows[0]["name"], "count": len(rows)} if rows else None
+
     # -- FIRSTS -----------------------------------------------------------------------------------------
     def _survey_records(self):
         """Your records over every body you've scanned (outrider/records.py)."""
@@ -1588,6 +1728,9 @@ class DashboardSurveyMoreMixin:
     def api_explore_route(self):
         return self._route_payload().get("route") or {"route": None}
 
+    def api_explore_route_trades(self):
+        return self._route_trades_payload()
+
     def api_journal_log(self, q, days):
         return self._log_payload({"q": q, "days": days})
 
@@ -1635,6 +1778,8 @@ class DashboardSurveyMoreMixin:
             return bool(data.get("next")) and self._html_copy_text(data["next"], "next stop")
         if operation == "plot_dock":
             return self._dock_search(payload)
+        if operation == "plot_trades":
+            return self._route_trades(payload)
         if operation == "firsts_watch":
             return self._firsts_watch()
         if operation == "firsts_copy_trip":
@@ -1659,6 +1804,7 @@ class DashboardSurveyMoreMixin:
             payload["game"] = None if payload.get("route") else self._game_route_payload()
             dock = self._dock_state()
             payload["dock"] = {k: dock.get(k) for k in ("status", "detail", "rows")}
+            payload["trades"] = self._route_trades_payload()
             return payload
         if name == "explore-firsts":
             return self._firsts_payload()

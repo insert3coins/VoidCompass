@@ -70,6 +70,50 @@ const COLUMNS = [
 // Elite's own route: a jump a stop, and no fuel plan.
 const GAME_COLUMNS = COLUMNS.filter((col) => col.id !== "jumps" && col.id !== "fuel");
 
+// Trade along the way (5.8.8): bought at one stop, sold at a later one, from Spansh's markets.
+const TRADE_DEFAULTS = {max_age_days: 7, carriers: false, planetary: true};
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function tradeStation(stop, where, here = false) {
+  const age = stop.updated ? Math.floor((Date.now() / 1000 - stop.updated) / 86400) : null;
+  const bits = [stop.system, where, stop.pad ? `pad ${stop.pad}` : "", age === null ? "" : age < 1 ? "prices today" : `prices ${age} d old`];
+  return `<b>${esc(stop.station)}</b>${here ? ' <em class="xn-here">HERE</em>' : ""}<div class="xn-dim">${esc(bits.filter(Boolean).join(" · "))}</div>`;
+}
+
+const TRADE_COLUMNS = [
+  {id: "goods", label: "GOODS", cell: (row) => `<b>${esc(row.name)}</b><div class="xn-dim">${fixed(row.amount, 0)} t · buy ${fixed(row.buy, 0)} · sell ${fixed(row.sell, 0)}</div>`},
+  {id: "buy", label: "BUY AT", cell: (row) => tradeStation(row.from, row.here ? "" : `in ${plural(row.to_buy, "jump")}`, row.here)},
+  {id: "sell", label: "SELL AT", cell: (row) => tradeStation(row.to, `${plural(row.jumps, "jump")} on`)},
+  {id: "per", label: "PER T", cell: (row) => fixed(row.profit, 0), cls: "xt-num", fit: 3},
+  {id: "total", label: "PROFIT", cell: (row) => credits(row.total), cls: "xt-num"},
+  {id: "act", label: "", cell: (row) => `<span class="xn-acts"><button type="button" data-xr-copy="${esc(row.here ? row.to.system : row.from.system)}" title="${row.here ? "Copy where to sell" : "Copy where to buy"}">⧉</button></span>`},
+];
+
+function tradeChoices() {
+  return {...TRADE_DEFAULTS, ...(form().trade || {})};
+}
+
+function tradesMarkup(data) {
+  const trades = data.trades || {};
+  const choice = tradeChoices();
+  const hold = trades.hold || {};
+  const working = trades.status === "working";
+  const forHold = hold.cargo ? `For your ${fixed(hold.cargo, 0)} t hold and ${credits(hold.credits) || "0"} cr${hold.large ? " (large pads only)" : ""}:`
+    : "No cargo space on record for your ship.";
+  return `<header class="xe-card-head"><div><small>SPANSH MARKETS</small><h3>Trade along the way</h3></div></header>
+    <div class="xr-trade-body">
+      <div class="xr-trade-form">
+        <label>PRICES UNDER<input type="number" data-xr-trade="max_age_days" min="1" max="90" value="${esc(choice.max_age_days)}"> DAYS</label>
+        <label><input type="checkbox" data-xr-trade-flag="carriers" ${choice.carriers ? "checked" : ""}> fleet carriers</label>
+        <label><input type="checkbox" data-xr-trade-flag="planetary" ${choice.planetary ? "checked" : ""}> planetary ports</label>
+        <button type="button" class="primary" data-xr-trade-go ${working ? "disabled" : ""}>${working ? "LOOKING…" : "FIND TRADES"}</button>
+      </div>
+      <p class="xn-note">${esc(forHold)} buy where you are or ahead, sell at a stop further on.</p>
+      <p class="xn-status">${esc(trades.detail || (trades.online === false ? "Trading searches are off: turn them on in Settings > Integrations." : ""))}</p>
+    </div>
+    <div class="xt-box" data-xr-trade-table></div>`;
+}
+
 // Each stop copies; the next one's copy stands out, and a stop ahead can be
 // marked done to go on to the one after it.
 function actCell(row) {
@@ -147,6 +191,10 @@ function readForm() {
   for (const box of root.querySelectorAll("[data-xr-dock-flag]")) dock[box.dataset.xrDockFlag] = box.checked;
   dock.services = [...root.querySelectorAll("[data-xr-dock-service]:checked")].map((box) => box.value);
   next.dock = dock;
+  const trade = tradeChoices();
+  for (const input of root.querySelectorAll("[data-xr-trade]")) trade[input.dataset.xrTrade] = Number(input.value) || TRADE_DEFAULTS[input.dataset.xrTrade];
+  for (const box of root.querySelectorAll("[data-xr-trade-flag]")) trade[box.dataset.xrTradeFlag] = box.checked;
+  next.trade = trade;
   setPref(st.profile, "route.form", next);
   return next;
 }
@@ -155,7 +203,7 @@ function bind(root) {
   if (root.dataset.xrBound) return;
   root.dataset.xrBound = "1";
   root.addEventListener("change", (event) => {
-    if (!event.target.closest(".xr-form, .xr-dock")) return;
+    if (!event.target.closest(".xr-form, .xr-dock, .xr-trade-form")) return;
     readForm();
     if (event.target.matches('[data-xr-flag="conservative"]')) drawForm(true);
   });
@@ -170,7 +218,7 @@ function bind(root) {
     if (event.target.closest("[data-xr-plot]")) {
       const f = readForm();
       const from = root.querySelector('[data-xr-field="from"]')?.value.trim() || "";
-      ui.command("workspace", {page: "explore", operation: "plot_route", ...f, dock: undefined, from,
+      ui.command("workspace", {page: "explore", operation: "plot_route", ...f, dock: undefined, trade: undefined, from,
         range: f.ship ? "" : f.range, systems: f.plotter === "sweep" ? pref(st.profile, "sweep.systems", []) : undefined});
       return;
     }
@@ -190,6 +238,10 @@ function bind(root) {
     if (event.target.closest("[data-xr-dock-go]")) {
       const f = readForm();
       ui.command("workspace", {page: "explore", operation: "plot_dock", ...f.dock});
+      return;
+    }
+    if (event.target.closest("[data-xr-trade-go]")) {
+      ui.command("workspace", {page: "explore", operation: "plot_trades", ...readForm().trade});
       return;
     }
     const copy = event.target.closest("[data-xr-dock-copy], [data-xr-copy]");
@@ -234,14 +286,32 @@ function draw() {
       row.skipped ? "xr-skipped" : "", row.next ? "xr-next" : ""].join(" "),
     sort: {col: "n", dir: "asc"}, empty: "No route.",
   });
+  const typing = document.activeElement?.matches?.("input, select") ? document.activeElement : null;
   const dock = root.querySelector("[data-xr-dockslot]");
   // Kept while you type or pick in its form; a focused button (FIND) doesn't hold it.
-  if (dock && !dock.contains(document.activeElement?.matches?.("input, select") ? document.activeElement : null)) {
+  if (dock && !dock.contains(typing)) {
     const html = dockMarkup(st.data);
     if (dock._html !== html) {
       dock._html = html;
       dock.innerHTML = html;
     }
+  }
+  const trades = root.querySelector("[data-xr-trades]");
+  if (trades) {
+    trades.hidden = !(st.data.route || st.data.game);
+    if (!trades.contains(typing)) {
+      const html = tradesMarkup(st.data);
+      if (trades._html !== html) {
+        trades._html = html;
+        trades.innerHTML = html;
+      }
+    }
+    const status = st.data.trades?.status;
+    renderTable(trades.querySelector("[data-xr-trade-table]"), {
+      id: "route-trades", profile: st.profile, columns: TRADE_COLUMNS, rows: st.data.trades?.rows || [],
+      key: (row) => `${row.from.market_id}:${row.name}`, sort: {col: "total", dir: "desc"},
+      empty: status === "working" ? "Looking at the markets…" : "FIND TRADES looks at the markets along your route.",
+    });
   }
 }
 
@@ -252,7 +322,8 @@ export function renderRoute(panel, ui, rev) {
   if (!panel.querySelector(".xr-shell")) {
     // Three cards (5.7.8 redesign): the plotter, the route it made, and the nearest place to dock beside them.
     panel.innerHTML = `<div class="xr-shell"><section class="xr-plot xe-card"><header class="xe-card-head"><div><small>SPANSH PLOTTERS</small><h3>Plot a route</h3></div></header><div class="xr-plot-body" data-xr-form></div></section>
-      <section class="xr-main xe-card"><div class="xr-list"><div class="xr-head-slot" data-xr-head></div><div class="xt-box" data-xr-table></div></div></section><div class="xr-dock-slot" data-xr-dockslot></div></div>`;
+      <section class="xr-main xe-card"><div class="xr-list"><div class="xr-head-slot" data-xr-head></div><div class="xt-box" data-xr-table></div></div></section><div class="xr-dock-slot" data-xr-dockslot></div>
+      <section class="xr-trades xe-card" data-xr-trades hidden></section></div>`;
     st.root = panel;
     bind(panel);
     st.rev = -1;

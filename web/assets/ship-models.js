@@ -186,6 +186,14 @@
       return merge(hull, drives(hull, .8, .5), canopy(.2, 1.2, .25, .18, -.42),
         both((side) => slab([[.6, side * .8], [-1.9, side * 1], [-2, side * 1.45], [-.6, side * 1.4]], .05, .14, 'trim')));
     },
+    // 5.8.9 (Law & Disorder): broad and low, a caged nose, a raised spine and a boxed drive on a pylon either side.
+    copperhead() {
+      const hull = loft([S(2, .45, .22, .18, .6), S(1, 1.2, .36, .24, .55), S(-.4, 1.55, .4, .26, .55), S(-1.5, 1.05, .38, .24, .6)]);
+      const spine = loft([S(.9, .2, .12, 0), S(-.3, .42, .2, 0), S(-1.4, .36, .18, 0)], 'trim');
+      return merge(hull, drives(hull, .6, .4), move(spine, 0, -.36, 0), canopy(1.25, 2.05, .3, .14, -.2),
+        both((side) => pod(-1.95, -.75, .26, -.12, side * 1.55, {sides: 4, taper: .85})),
+        both((side) => block(-1.5, -.18, side * .95, -1.05, -.04, side * 1.45, 'trim')));
+    },
     aspexplorer() {
       const hull = loft([S(1.8, .45, .25, .2), S(.5, 1, .48, .35), S(-1.3, 1.15, .45, .3)]);
       const wings = both((side) => slab([[-.1, side * .9], [-1.4, side * 1.05], [-1.7, side * 2.2], [-.7, side * 2.3]], .05, .1));

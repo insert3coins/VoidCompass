@@ -1163,6 +1163,7 @@ Everything you've found, kept by Void Compass across every session: the value yo
 | GET | `/api/v1/explore/nearby` | Explore & Survey's Nearby list: every known system round its centre, with status, main star, bodies, notable worlds and value (the first ask fetches it from Spansh: `status` says `working` until then) |
 | GET | `/api/v1/explore/system` | One system's body table, yours laid over Spansh's (`name`; the system you're in without one): class, distance, gravity, biology and geology, rings, firsts, value now and max |
 | GET | `/api/v1/explore/route` | The route the Route page follows: every stop, where you are on it, jumps and light years left, refuel stops, fuel warnings and the target check |
+| GET | `/api/v1/explore/route/trades` | Trade along the way, as the Route page's FIND TRADES found it: what to buy where you are or at a stop ahead, where to sell it further on, the jumps between and the profit for your hold, still ahead of you (`stale` once the route has changed; finding them asks Spansh, so it's done on the deck) |
 | GET | `/api/v1/codex` | Your Codex: each organic logged, how often, when, and in which regions (`region` to narrow) |
 
 `/api/v1/exploration/bodies` takes:

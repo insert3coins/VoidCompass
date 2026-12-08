@@ -16,6 +16,7 @@
 .top-route { display: flex !important; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 8px 20px; overflow: hidden; }
 .top-route small { display: flex; justify-content: space-between; gap: 8px; color: var(--orange); font: 700 9px Consolas, monospace; letter-spacing: .08em; white-space: nowrap; }
 .top-route small em { overflow: hidden; color: var(--dim); font-style: normal; letter-spacing: 0; text-overflow: ellipsis; }
+.top-route small em .st-trade { color: var(--green); font-weight: 700; }
 .top-route strong { overflow: hidden; margin: 0; color: var(--text); font: 700 17px "Bahnschrift SemiCondensed", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .top-route strong em { color: var(--yellow); font: 700 11px Consolas, monospace; }
 .top-route .st-route-idle { color: var(--muted); }

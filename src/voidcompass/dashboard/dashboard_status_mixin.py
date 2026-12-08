@@ -235,7 +235,9 @@ class DashboardStatusMixin:
         nxt = chips[0]
         return {"jumps": len(ahead), "ly": round(total), "chips": chips, "more": max(0, len(ahead) - len(chips)),
                 "next": nxt["name"], "next_cls": nxt["cls"], "neutron": nxt["cls"] in ("N", "D", "DA", "DB", "DC", "DQ"),
-                "to_scoop": to_scoop, "destination": str(ahead[-1].get("StarSystem") or ""), "source": "game"}
+                "to_scoop": to_scoop, "destination": str(ahead[-1].get("StarSystem") or ""), "source": "game",
+                # 5.8.8: the best trade found along it (the Route page's FIND TRADES).
+                "trade": getattr(self, "_route_trades_best", lambda: None)()}
 
     def _status_plotted_line(self):
         """No route in the game: the one on PLOT ROUTE, stop by stop (5.7.8)."""
@@ -266,7 +268,8 @@ class DashboardStatusMixin:
                 "more": max(0, len(ahead) - len(chips)), "next": nxt["name"], "next_cls": nxt["cls"],
                 "neutron": bool(ahead[0].get("neutron")), "to_scoop": refuel or to_scoop,
                 "destination": str(rows[-1].get("system") or ""), "source": "plot",
-                "label": str(plotted.get("label") or "Plot Route"), "stops": len(ahead)}
+                "label": str(plotted.get("label") or "Plot Route"), "stops": len(ahead),
+                "trade": getattr(self, "_route_trades_best", lambda: None)()}
 
     def _status_tiles(self):
         # While the journal catches up at start, the replay walks through recent

@@ -224,6 +224,53 @@ LEFT_OUT = {
 }
 
 
+def rule_out(row, form, now):
+    """The first of the route form's own rules a station breaks (a LEFT_OUT key: pad, carrier, planetary, old,
+    far), or "" when it keeps them all."""
+    max_age = max(1, int(_num(form.get("max_price_age_days"), 3))) * 86400
+    max_ls = _num(form.get("max_system_distance"), 0)
+    if form.get("requires_large_pad") and row.get("pad") != "L":
+        return "pad"
+    if row.get("carrier") and not form.get("allow_player_owned"):
+        return "carrier"
+    if row.get("planetary") and not form.get("allow_planetary"):
+        return "planetary"
+    updated = row.get("updated")
+    if updated is None or now - updated > max_age:
+        return "old"
+    if max_ls and row.get("arrival_ls") is not None and row["arrival_ls"] > max_ls:
+        return "far"
+    return ""
+
+
+def _stop(station):
+    return {key: station.get(key) for key in ("station", "system", "market_id", "pad", "arrival_ls", "planetary",
+                                              "carrier", "updated")}
+
+
+def along_route(stops, cargo, capital, top=8):
+    """Trade along a route (5.8.8): ``stops`` are (position, station) in flying order, each station shaped like
+    parse_dump's. The best cargo to buy at one and sell at another further on, within cargo, credits, stock and
+    demand: one per system and commodity bought (two stations there often charge the same), the most profit
+    first, then the fewest jumps, then the station nearest the star."""
+    legs = []
+    for at_a, a in stops:
+        for at_b, b in stops:
+            if at_b <= at_a:
+                continue
+            leg = best_leg(a.get("market"), b.get("market"), cargo, capital)
+            if leg:
+                legs.append({**leg, "from": _stop(a), "to": _stop(b), "from_at": at_a, "to_at": at_b})
+    legs.sort(key=lambda leg: (-leg["total"], leg["to_at"] - leg["from_at"], leg["from"]["arrival_ls"] or 0))
+    out, seen = [], set()
+    for leg in legs:
+        key = (leg["from_at"], fold(leg["name"]))
+        if key not in seen:
+            seen.add(key)
+            out.append(leg)
+    return out[:max(1, int(top))]
+
+
 def start_candidates(stations, form, now, limit=3):
     """The stations in a system most worth starting a trade route from
     (5.5.3.4), within the route form's own rules (pad, carriers, planetary,
@@ -233,26 +280,12 @@ def start_candidates(stations, form, now, limit=3):
     hold leads, then the most goods in stock, then the freshest prices, then
     the nearest the star. Spansh's router then says what each is worth."""
     cargo = max(1, int(_num(form.get("max_cargo"), 1)))
-    max_age = max(1, int(_num(form.get("max_price_age_days"), 3))) * 86400
-    max_ls = _num(form.get("max_system_distance"), 0)
     left_out = {key: 0 for key in LEFT_OUT}
     picks = []
     for row in stations or ():
-        if form.get("requires_large_pad") and row.get("pad") != "L":
-            left_out["pad"] += 1
-            continue
-        if row.get("carrier") and not form.get("allow_player_owned"):
-            left_out["carrier"] += 1
-            continue
-        if row.get("planetary") and not form.get("allow_planetary"):
-            left_out["planetary"] += 1
-            continue
-        updated = row.get("updated")
-        if updated is None or now - updated > max_age:
-            left_out["old"] += 1
-            continue
-        if max_ls and row.get("arrival_ls") is not None and row["arrival_ls"] > max_ls:
-            left_out["far"] += 1
+        reason = rule_out(row, form, now)
+        if reason:
+            left_out[reason] += 1
             continue
         stocked = [item for item in row.get("market") or () if item["buy"] > 0 and item["supply"] > 0]
         if not stocked:
