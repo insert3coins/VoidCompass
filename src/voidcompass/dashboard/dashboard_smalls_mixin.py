@@ -44,6 +44,7 @@ MODULES_SETTLE_S = 20
 JUMP_HOLD_S = 60
 # After an arrival, the remark about the next target waits for the arrival's own words.
 ARRIVAL_SETTLE_S = 8
+CRIME_SETTLE_MS = 15000   # a crime spree's warning waits this long after its last crime
 
 
 def module_rank(item):
@@ -299,9 +300,32 @@ class DashboardSmallsMixin:
         bounty = crimes.bounty(raw)
         if not bounty or not self.config.get("crew_warnings", True):
             return
-        faction = crimes.faction(raw)
-        # Unconfirmed (5.8.9): other commanders may attack you for it until it's confirmed or cleared.
-        kind = "an unconfirmed" if crimes.unconfirmed(raw) else "a"
+        # 5.8.9: a spree is one warning, with its total, once it's been quiet for a moment (five crimes were five lines).
+        confirmed = any(row["confirmed"] and row["bounty"] for row in crimes.jurisdictions(raw))
+        spree = self.__dict__.setdefault("_crime_spree", {})
+        key = (crimes.faction(raw), confirmed)
+        spree[key] = spree.get(key, 0) + bounty
+        self.__dict__["_crime_spree_n"] = stamp = self.__dict__.get("_crime_spree_n", 0) + 1
+        root = getattr(self, "root", None)
+        if root is None or not hasattr(root, "call_later"):
+            self._smalls_crime_spree_said()
+            return
+        root.call_later(CRIME_SETTLE_MS, lambda: self.__dict__.get("_crime_spree_n") == stamp
+                        and self._smalls_crime_spree_said())
+
+    def _smalls_crime_spree_said(self):
+        spree, self.__dict__["_crime_spree"] = self.__dict__.get("_crime_spree") or {}, {}
+        for (faction, confirmed), bounty in spree.items():
+            if not confirmed:
+                # Unconfirmed: the game still says Clean, so not "wanted"; other commanders may attack you for it until
+                # it's confirmed or cleared.
+                self._small_say(f"{faction} has put an unconfirmed {bounty:,} cr bounty on you." if faction
+                                else f"There's an unconfirmed {bounty:,} cr bounty on you.", heading="UNCONFIRMED BOUNTY",
+                                topic="wanted")
+            else:
+                self._smalls_wanted(faction, bounty)
+
+    def _smalls_wanted(self, faction, bounty):
         system = str(getattr(self, "current_sys", "") or "")
 
         def work():
@@ -310,10 +334,13 @@ class DashboardSmallsMixin:
             return rows[0] if rows else None
 
         def done(result, error):
+            # The lookup can take minutes: by then the bounty may be paid or cleared, and the game says Clean again.
+            if getattr(self, "current_legal_state", None) == "Clean":
+                return
             near = ""
             if isinstance(result, dict):
                 near = f" Nearest Interstellar Factors: {result.get('name') or result.get('station')} in {result.get('system')}."
-            self._small_say(f"You're wanted{f' by {faction}' if faction else ''}: {kind} {bounty:,} cr bounty.{near}",
+            self._small_say(f"You're wanted{f' by {faction}' if faction else ''}: a {bounty:,} cr bounty.{near}",
                             heading="WANTED", topic="wanted")
 
         if hasattr(self, "_survey_task") and system:
@@ -598,6 +625,8 @@ class DashboardSmallsMixin:
                 self._smalls_on_scoop(raw)
             elif event == "CommitCrime":
                 self._smalls_on_crime(raw)
+            elif event in ("CrimeBountyPayoff", "Died"):
+                self.__dict__["_crime_spree"] = {}   # paid off or settled: a warning still waiting has nothing to say
             elif event == "Disembark":
                 self._smalls_on_disembark(raw)
             elif event == "Undocked":
