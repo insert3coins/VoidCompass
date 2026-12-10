@@ -554,18 +554,19 @@ def mining_page(prospect=None, cargo=None, contents=()):
     return _page("mining", "MINING", *blocks, tone=(prospect or {}).get("content_tone") or "hud")
 
 
-# ShipTargeted reveals more as your scanner works on the target: the pilot at
-# stage 1, shields and hull at 2, faction, legal status, bounty and the
-# subsystem you've picked at 3. Each stage repeats what came before.
+# ShipTargeted reveals more as your scanner works on the target, each stage repeating what came before. Before Law &
+# Disorder: the pilot at stage 1, shields and hull at 2, faction, legal status, bounty and the subsystem you've picked
+# at 3. Since (journals of 9 Dec): the faction, its Power, the legal status and the unconfirmed amounts at 2 already,
+# the pilot and the global amounts at 3, and no local Bounty.
 _STAGE_FIELDS = {
     1: (("pilot", "PilotName_Localised", str), ("rank", "PilotRank", str)),
-    2: (("shields", "ShieldHealth", float), ("hull", "HullHealth", float)),
-    3: (("faction", "Faction", str), ("legal_status", "LegalStatus", str), ("bounty", "Bounty", float),
-        ("subsystem", "Subsystem_Localised", str), ("subsystem_health", "SubsystemHealth", float), ("power", "Power", str),
-        # 5.8.9 (Law & Disorder): bounties and fines beyond the local one, global or not yet confirmed
-        ("global_bounty", "GlobalBounty", float), ("global_fine", "GlobalFine", float),
+    2: (("shields", "ShieldHealth", float), ("hull", "HullHealth", float),
+        ("faction", "Faction", str), ("legal_status", "LegalStatus", str), ("power", "Power", str),
+        # 5.8.9 (Law & Disorder): bounties and fines not yet confirmed
         ("unconfirmed_bounty", "LocalUnconfirmedFactionBounty", float), ("unconfirmed_fine", "LocalUnconfirmedFactionFine", float),
         ("unconfirmed_power_bounty", "LocalUnconfirmedPowerBounty", float), ("unconfirmed_power_fine", "LocalUnconfirmedPowerFine", float)),
+    3: (("bounty", "Bounty", float), ("subsystem", "Subsystem_Localised", str), ("subsystem_health", "SubsystemHealth", float),
+        ("global_bounty", "GlobalBounty", float), ("global_fine", "GlobalFine", float)),
 }
 _HOSTILE = ("WANTED", "ENEMY", "HOSTILE", "WARRANT", "HUNTER")
 # A Power's unconfirmed bounty is shown but doesn't make the target fair game: who may act on it isn't known yet.
@@ -628,7 +629,9 @@ def combat_page(target=None, session=None, contacts=None):
     blocks = []
     if target:
         legal = str(target.get("legal_status") or "").upper()
-        blocks.append(hero(target.get("ship") or "TARGET", _credits(target.get("bounty")) if target.get("bounty") else "",
+        # Its bounty: the local one, or since Law & Disorder (no local Bounty any more) the global one.
+        shown = next((key for key in ("bounty", "global_bounty") if (target.get(key) or 0) > 0), "")
+        blocks.append(hero(target.get("ship") or "TARGET", _credits(target[shown]) if shown else "",
                            " · ".join(part for part in (target.get("pilot"), str(target.get("rank") or "").upper(), legal) if part),
                            "red" if target_wanted(target) else "hud"))
         health = [(label, f"{value:.0f}%", value / 100.0, "accent" if label == "SHIELDS" else "hud")
@@ -639,7 +642,7 @@ def combat_page(target=None, session=None, contacts=None):
             blocks.append(bars(health, columns=min(3, len(health))))
         if target.get("faction"):
             blocks.append(note(str(target["faction"]).upper(), "dim"))
-        law = [f"{label} {_credits(target[key])}" for key, label in _LAW if (target.get(key) or 0) > 0]
+        law = [f"{label} {_credits(target[key])}" for key, label in _LAW if (target.get(key) or 0) > 0 and key != shown]
         if law:
             bounty = any((target.get(key) or 0) > 0 for key in ("global_bounty", "unconfirmed_bounty"))
             blocks.append(note(" · ".join(law), "red" if bounty else "dim", wrap=True))

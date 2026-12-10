@@ -70,6 +70,10 @@ def credit_delta(event, raw):
         return _money(raw.get("ShipPrice") or raw.get("SellPrice"))
     if event in {"PayFines", "PayBounties", "PayLegacyFines"}:
         return -_money(raw.get("Amount") or raw.get("Cost"))
+    if event == "CrimeBountyPayoff":
+        # 5.8.9 (Law & Disorder): fines and bounties paid in one, with no fee (checked against Status.json's Balance).
+        from voidcompass.core import crimes
+        return -(crimes.bounty(raw) + crimes.fine(raw))
 
     negative_cost = {
         "BuyExplorationData", "BuyTradeData",

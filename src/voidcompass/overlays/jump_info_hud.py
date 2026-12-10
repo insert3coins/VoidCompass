@@ -134,6 +134,19 @@ def intel_lines(intel):
         return [{"key": "edsm", "tone": "accent", "source": "EDSM",
                  "items": [{"label": "NOT LOGGED", "value": "NO COMMANDER HAS REPORTED IT"}]}]
     lines = []
+    law = intel.get("law") or {}
+    security, government = str(law.get("security") or ""), str(law.get("government") or "")
+    if "anarchy" in (security.casefold(), government.casefold()) or "criminal" in (security + government).casefold():
+        # 5.8.9 (Law & Disorder): an anarchy is a criminal system now. The game says "Criminal" (security "High
+        # Criminal" and the like) where EDSM still says Anarchy, so the game's word is the one shown.
+        faction = str(law.get("faction") or "").upper()
+        lines.append({"key": "law", "tone": "yellow", "source": "EDSM", "items": [
+            {"label": "CRIMINAL SYSTEM", "value": f"RUN BY {faction}" if faction else "CRIMINAL"}]})
+    elif security or government:
+        lines.append({"key": "law", "tone": "text", "source": "EDSM", "items": [
+            {"label": label, "value": str(value).upper()}
+            for label, value in (("SECURITY", security), ("GOVERNMENT", government), ("ALLEGIANCE", law.get("allegiance")))
+            if value]})
     history = []
     commander = str(intel.get("discovered_by") or "").strip()
     discovered, discovered_at = elite_date(intel.get("discovered_at"))

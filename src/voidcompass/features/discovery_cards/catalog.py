@@ -25,6 +25,7 @@ import logging
 import re
 
 from voidcompass.core.paths import resource_path
+from voidcompass.core.new_hulls import NEW_HULLS
 from voidcompass.core.ship_names import SHIP_NAMES
 from voidcompass.exploration import stellar_types
 from voidcompass.features.discovery_cards import lore
@@ -535,8 +536,9 @@ def _hulls():
 
 
 def _ship_facts(symbols):
-    hull = next((_hulls()[key] for key in (re.sub(r"[^a-z0-9]", "", str(symbol).casefold()) for symbol in symbols)
-                 if key in _hulls()), None)
+    keys =[re.sub(r"[^a-z0-9]", "", str(symbol).casefold()) for symbol in symbols]
+    hull = next((_hulls()[key] for key in keys if key in _hulls()), None) or next(
+        (NEW_HULLS[key] for key in keys if key in NEW_HULLS), None)
     if not hull:
         return []
     pad = {1: "Small", 2: "Medium", 3: "Large"}.get(hull.get("class"), "")

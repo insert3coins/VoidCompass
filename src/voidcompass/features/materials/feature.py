@@ -12,6 +12,7 @@ import os
 import threading
 import time
 
+from voidcompass.core.new_hulls import NEW_HULLS
 from voidcompass.engineering import material_sites
 from voidcompass.engineering import materials_page as mp
 from voidcompass.features.base import Feature
@@ -316,8 +317,9 @@ class MaterialsFeature(Feature):
             "imported_build": state.get("imported_build"),
             # What your own rolls showed each blueprint grade does (for blueprints with no published figures).
             "learned_figures": mp.learned_figures(state),
-            # The latest Loadout of each ship type you've flown, for hulls the builder's tables don't have yet.
-            "seen_hulls": state.get("seen_hulls") or {}, "ship_names": state.get("ship_names") or {},
+            # The latest Loadout of each ship type you've flown, for hulls the builder's tables don't have yet, and the
+            # shipyard's figures for the newest of them.
+            "seen_hulls": state.get("seen_hulls") or {}, "ship_names": state.get("ship_names") or {}, "new_hulls": NEW_HULLS,
             # Every ship you own as its latest Loadout, the one you're in first.
             "fleet": mp.fleet_list(state),
             # What to do next, worked out from all of the above (NEXT RUN on both sides).
@@ -334,7 +336,7 @@ class MaterialsFeature(Feature):
         return {
             "ship_builds": state.get("ship_builds") or [], "ship_loadout": state.get("ship_loadout"),
             "fleet": mp.fleet_list(state), "seen_hulls": state.get("seen_hulls") or {}, "ship_names": state.get("ship_names") or {},
-            "learned_figures": mp.learned_figures(state), "imported_build": state.get("imported_build"),
+            "new_hulls": NEW_HULLS, "learned_figures": mp.learned_figures(state), "imported_build": state.get("imported_build"),
             "have": {"horizons": mp.horizons_have(state)}, "options": self._materials_options(),
         }
 

@@ -53,7 +53,8 @@ def clean(value):
     text = str(value or "").strip()
     if text.startswith("$") and text.endswith(";"):
         text = text[1:-1]
-        for prefix in ("government_", "economy_", "SYSTEM_SECURITY_", "GAlAXY_MAP_INFO_state_", "Faction_"):
+        for prefix in ("government_", "economy_", "SYSTEM_SECURITY_", "GAlAXY_MAP_INFO_state_", "GALAXY_MAP_SECURITY_",
+                       "Faction_"):
             if text.startswith(prefix):
                 text = text[len(prefix):]
         text = text.replace("_", " ")

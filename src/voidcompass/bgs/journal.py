@@ -66,6 +66,7 @@ KINDS = {
     "exobiology": "Exobiology data", "search_rescue": "Search and rescue", "space_cz": "Space conflict zones",
     "ground_cz": "Ground conflict zones", "capship": "Capital ship bonds", "murder": "Murders", "ground_murder": "On-foot murders",
 }
+STATION_KINDS = ("cartography", "exobiology", "trade_buy", "trade_profit", "trade_loss", "black_market", "search_rescue")
 
 
 def journal_time(timestamp):
@@ -157,6 +158,13 @@ class BgsJournal:
             "system_address": self.system_address if system_address is None else system_address,
             "system": self.system if system is None else system,
         })
+
+    def _at_station(self, raw, kind, **values):
+        """Work handed in at a station counts for its faction only if that's one of the system's (BGS-Tally's rule): not
+        for Jameson Memorial's Pilots' Federation Local Branch, which has no influence anywhere."""
+        if self.station_faction not in self.factions:
+            return None
+        return self._activity(raw, kind, self.station_faction, **values)
 
     def _arrive(self, raw):
         if raw.get("event") == "CarrierJump" and not raw.get("Docked") and not raw.get("OnFoot"):
@@ -279,21 +287,21 @@ class BgsJournal:
 
     def _on_SellExplorationData(self, raw):
         total = max(int(raw.get("TotalEarnings") or 0), int(raw.get("BaseValue") or 0) + int(raw.get("Bonus") or 0))
-        record = self._activity(raw, "cartography", self.station_faction, amount=total)
+        record = self._at_station(raw, "cartography", amount=total)
         return [record] if record and total else []
 
     _on_MultiSellExplorationData = _on_SellExplorationData
 
     def _on_SellOrganicData(self, raw):
         total = sum(int(row.get("Value") or 0) + int(row.get("Bonus") or 0) for row in raw.get("BioData") or ())
-        record = self._activity(raw, "exobiology", self.station_faction, amount=total)
+        record = self._at_station(raw, "exobiology", amount=total)
         return [record] if record and total else []
 
     def _on_MarketBuy(self, raw):
         if self.station_type == "FleetCarrier":
             return []
-        record = self._activity(raw, "trade_buy", self.station_faction, amount=int(raw.get("TotalCost") or 0),
-                                count=int(raw.get("Count") or 0), detail=raw.get("Type_Localised") or raw.get("Type") or "")
+        record = self._at_station(raw, "trade_buy", amount=int(raw.get("TotalCost") or 0),
+                                  count=int(raw.get("Count") or 0), detail=raw.get("Type_Localised") or raw.get("Type") or "")
         return [record] if record else []
 
     def _on_MarketSell(self, raw):
@@ -301,16 +309,16 @@ class BgsJournal:
             return []
         profit = int(raw.get("TotalSale") or 0) - int(raw.get("Count") or 0) * int(raw.get("AvgPricePaid") or 0)
         kind = "black_market" if raw.get("BlackMarket") else "trade_profit" if profit >= 0 else "trade_loss"
-        record = self._activity(raw, kind, self.station_faction, amount=profit, count=int(raw.get("Count") or 0),
-                                detail=raw.get("Type_Localised") or raw.get("Type") or "")
+        record = self._at_station(raw, kind, amount=profit, count=int(raw.get("Count") or 0),
+                                  detail=raw.get("Type_Localised") or raw.get("Type") or "")
         return [record] if record else []
 
     def _on_SearchAndRescue(self, raw):
         key = str(raw.get("Name") or "").casefold()
         if key not in SEARCH_RESCUE or not int(raw.get("Count") or 0):
             return []
-        record = self._activity(raw, "search_rescue", self.station_faction, amount=int(raw.get("Reward") or 0),
-                                count=int(raw.get("Count") or 0), detail=SEARCH_RESCUE[key])
+        record = self._at_station(raw, "search_rescue", amount=int(raw.get("Reward") or 0),
+                                  count=int(raw.get("Count") or 0), detail=SEARCH_RESCUE[key])
         return [record] if record else []
 
     # -- combat ----------------------------------------------------------

@@ -105,6 +105,12 @@ def _moment(event, raw):
         if not _whole(raw.get("Amount")):
             return None
         return "paid_off", {"credits": credits(raw["Amount"]), "kind": "fines" if event == "PayFines" else "bounties"}
+    if event == "CrimeBountyPayoff":   # 5.8.9: Law & Disorder pays both in one event
+        bounty, fine = crimes.bounty(raw), crimes.fine(raw)
+        if not bounty + fine:
+            return None
+        return "paid_off", {"credits": credits(bounty + fine),
+                            "kind": "fines and bounties" if bounty and fine else "bounties" if bounty else "fines"}
     if event == "ClearImpound":
         ship = _ship(raw)
         return ("impound_cleared", {"ship": ship}) if ship else None

@@ -248,7 +248,8 @@ def ship_lines(kind="", name="", jump_range=0, fuel_percent=None, cargo_tons=0, 
 
 LEGAL_STATES = {
     "Clean": "clean", "IllegalCargo": "carrying illegal cargo", "Speeding": "speeding", "Wanted": "wanted",
-    "Hostile": "hostile (wanted, with a large bounty)", "PassengerWanted": "carrying a wanted passenger",
+    # Powerplay: pledged and in another Power's system (seen 10 Dec: Pranav Antal's commander in Yuri Grom's Senones).
+    "Hostile": "hostile, in a rival Power's territory", "PassengerWanted": "carrying a wanted passenger",
     "Warrant": "a warrant out for the commander", "Allied": "allied", "Thargoid": "flagged by Thargoid hostility",
 }
 
@@ -402,6 +403,7 @@ STATION_KINDS = {
 # The services worth saying, by the game's own names for them.
 STATION_SERVICES = (
     ("shipyard", "shipyard"), ("outfitting", "outfitting"), ("commodities", "market"), ("blackmarket", "black market"),
+    ("underworldcontact", "a Record Cleaner"),    # 5.8.9: the journal's name for it, seen in a criminal system
     ("materialtrader", "material trader"), ("techbroker", "technology broker"), ("facilitator", "interstellar factors"),
     ("exploration", "Universal Cartographics"), ("vistagenomics", "Vista Genomics"), ("refuel", "refuel"),
     ("repair", "repair"), ("rearm", "rearm"), ("engineer", "an engineer"), ("pioneersupplies", "Pioneer Supplies"),

@@ -19,6 +19,8 @@ import sqlite3
 import threading
 import time
 
+from voidcompass.bgs.journal import STATION_KINDS
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshots (
     system_address INTEGER NOT NULL, ts REAL NOT NULL, source TEXT NOT NULL, system TEXT,
@@ -61,6 +63,28 @@ class BgsStore:
             self.conn.execute("PRAGMA journal_mode=WAL")
             self.conn.executescript(_SCHEMA)
             self.conn.commit()
+            self._migrate()
+
+    def _migrate(self):
+        """user_version 1 (5.8.9): work handed in at a station once counted for a station faction that isn't one of the
+        system's (a fleet carrier's, an engineer's, the Pilots' Federation Local Branch). Drop those rows, judged by the
+        factions your own arrivals listed, as BgsJournal judges them now."""
+        if self.conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
+            return
+        present = {}
+        for address, data in self.conn.execute("SELECT system_address, data FROM snapshots WHERE source = 'journal'"):
+            try:
+                rows = json.loads(data).get("factions") or ()
+            except (TypeError, ValueError, AttributeError):
+                continue
+            present.setdefault(address, set()).update(row.get("name") for row in rows if isinstance(row, dict))
+        marks = ",".join("?" * len(STATION_KINDS))
+        stale = [(uid,) for uid, faction, address in
+                 self.conn.execute(f"SELECT uid, faction, system_address FROM activity WHERE kind IN ({marks})", STATION_KINDS)
+                 if faction not in present.get(address, ())]
+        self.conn.executemany("DELETE FROM activity WHERE uid = ?", stale)
+        self.conn.execute("PRAGMA user_version = 1")
+        self.conn.commit()
 
     def close(self):
         with self.lock:

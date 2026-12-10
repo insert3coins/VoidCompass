@@ -21,8 +21,8 @@
     ['Cobra Mk III', 'Cobra Mk III.png', ['cobramkiii']],
     ['Cobra Mk IV', 'Cobra Mk IV.png', ['cobramkiv']],
     ['Cobra Mk V', 'Cobra Mk V.png', ['cobramkv']],
-    // 5.8.9 (Law & Disorder): the journal symbol is a guess until a Loadout or FDevIDs shows it.
-    ['Copperhead', 'Copperhead.png', ['copperhead']],
+    // 5.8.9 (Law & Disorder): the journal calls it mediumsmuggler01 (its Loadout, 10 Dec).
+    ['Copperhead', 'Copperhead.png', ['mediumsmuggler01']],
     ['Corsair', 'Corsair.png', ['corsair', 'empiretradernx']],
     ['Diamondback Explorer', 'DiamondBack Explorer.png', ['diamondbackxl']],
     ['Diamondback Scout', 'Diamondback Scout.png', ['diamondback']],

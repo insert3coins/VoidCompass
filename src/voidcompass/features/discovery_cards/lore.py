@@ -663,6 +663,10 @@ SHIPS = {
     "cobra-mk-v": ("The newest Cobra, quick and well armed.",
                    "The Mk V brings the Cobra line up to date: a small ship with three seats, quick and well armed.",
                    _YARD),
+    "copperhead": ("A smuggler's ship, built not to be noticed.",
+                   "Faulcon DeLacy's Copperhead hides its engines and heat vents under plating to run cool, and carries "
+                   "modules of its own that keep a hold's contents from a scan. It lands on a medium pad.",
+                   "Early access for ARX at first; shipyards after."),
     "diamondback-scout": ("A small ship that runs cool.",
                           "Lakon's Diamondback Scout is built to keep its heat down, which suits pilots who need to stay "
                           "hidden, or to fight with heat-hungry weapons.", _YARD),

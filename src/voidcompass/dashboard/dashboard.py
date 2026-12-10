@@ -23,7 +23,7 @@ from voidcompass.core.config import (
     get_profile_dir, get_profile_file, save_config, save_active_profile_config,
 )
 from voidcompass.core import crimes, home_anchor, themes
-from voidcompass.overlays import overlay_chrome
+from voidcompass.overlays import life_events, overlay_chrome
 from voidcompass.core.theme_state import apply_theme_live
 from voidcompass.core.version import APP_VERSION
 from voidcompass.exploration import bio_values
@@ -8335,9 +8335,14 @@ class MainDashboard(
             name = d.get("name") or raw.get("Name_Localised") or raw.get("Name") or "New Codex entry"
             category = d.get("category") or raw.get("Category_Localised") or "Discovery"
             self._push_live_toast("CODEX DISCOVERY", f"{category}: {name}", "success", 15)
-        elif ev in ("CommitCrime", "Bounty"):
-            detail = raw.get("CrimeType_Localised") or raw.get("CrimeType") or raw.get("Victim") or raw.get("Target_Localised") or raw.get("Target") or "Legal status changed"
-            self._push_live_toast("CRIME REPORTED" if ev == "CommitCrime" else "BOUNTY AWARDED", str(detail), "warn", 15)
+        elif ev == "CommitCrime":
+            # 5.8.9 (Law & Disorder): the crime in words, what it costs and who charges it (its jurisdictions).
+            words = (life_events.moment("CommitCrime", raw) or ("", {}))[1]
+            parts = [words.get("Crime") or str(raw.get("CrimeType") or ""), words.get("penalty") or "", crimes.faction(raw)]
+            self._push_live_toast("CRIME REPORTED", " · ".join(part for part in parts if part) or "Legal status changed", "warn", 15)
+        elif ev == "Bounty":
+            detail = raw.get("Target_Localised") or raw.get("Target") or "Legal status changed"
+            self._push_live_toast("BOUNTY AWARDED", str(detail), "warn", 15)
         elif ev == "CrimeConfirm":
             # 5.8.9 (Law & Disorder): what was unconfirmed is on your record now.
             bounty, fine = crimes.bounty(raw), crimes.fine(raw)

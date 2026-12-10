@@ -139,6 +139,8 @@ body { font-family: var(--font-hud); pointer-events: none; user-select: none; }
 .line .source { margin-left: auto; color: var(--label-dim); font: 700 7.5px var(--font-wide); letter-spacing: .16em; }
 .line.tone-accent { --line-tone: var(--accent); }
 .line.tone-accent .pair small, .line.tone-accent .pair b { color: var(--accent); }
+.line.tone-yellow { --line-tone: var(--yellow); }
+.line.tone-yellow .pair small, .line.tone-yellow .pair b { color: var(--yellow); }
 .line.tone-dim { --line-tone: var(--dim); }
 .line.tone-dim .pair b { color: var(--muted); }
 .line.fresh { animation: line-in .5s cubic-bezier(.2, .8, .2, 1) both; }

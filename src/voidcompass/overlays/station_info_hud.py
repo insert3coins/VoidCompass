@@ -14,7 +14,7 @@ _CHROMA = '#ff00ff'
 WIDTH = 520
 _CORE_SERVICES = (('REFUEL', ('refuel',)), ('REPAIR', ('repair',)), ('REARM', ('rearm',)), ('OUTFITTING', ('outfitting',)))
 _EXPLORATION_SERVICES = (('UNIVERSAL CARTOGRAPHICS', ('exploration',)), ('VISTA GENOMICS', ('vistagenomics',)), ('SEARCH & RESCUE', ('searchrescue',)), ('COLONISATION', ('registeringcolonisation', 'colonisationconstruction')))
-_SPECIAL_SERVICES = (('SHIPYARD', ('shipyard',)), ('TECH BROKER', ('techbroker',)), ('MATERIAL TRADER', ('materialtrader',)), ('BLACK MARKET', ('blackmarket',)), ('ENGINEER', ('engineer',)))
+_SPECIAL_SERVICES = (('SHIPYARD', ('shipyard',)), ('TECH BROKER', ('techbroker',)), ('MATERIAL TRADER', ('materialtrader',)), ('BLACK MARKET', ('blackmarket',)), ('RECORD CLEANER', ('underworldcontact',)), ('ENGINEER', ('engineer',)))
 _STATION_TYPE_LABELS = {'asteroidbase': 'ASTEROID BASE', 'coriolis': 'CORIOLIS STARPORT', 'fleetcarrier': 'FLEET CARRIER', 'megaship': 'MEGASHIP', 'ocellus': 'OCELLUS STARPORT', 'orbis': 'ORBIS STARPORT', 'outpost': 'OUTPOST', 'planetaryconstructiondepot': 'SURFACE DEPOT', 'spaceconstructiondepot': 'ORBITAL DEPOT', 'surfacestation': 'SURFACE PORT'}
 
 def _truncate(text, max_chars):

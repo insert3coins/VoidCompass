@@ -17,7 +17,7 @@ SHIP_NAMES = {
     'cobramkiii': 'Cobra Mk III',
     'cobramkiv': 'Cobra Mk IV',
     'cobramkv': 'Cobra Mk V',
-    'copperhead': 'Copperhead',   # 5.8.9: a guess at the symbol, until a Loadout or FDevIDs shows it
+    'mediumsmuggler01': 'Copperhead',   # 5.8.9 (Law & Disorder)
     'corsair': 'Corsair',
     'empiretradernx': 'Corsair',
     'diamondbackxl': 'Diamondback Explorer',

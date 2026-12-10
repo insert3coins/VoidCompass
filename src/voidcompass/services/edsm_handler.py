@@ -860,6 +860,16 @@ class EDSMHandler:
                     ports["starports"] += 1
         except Exception as exc:
             logging.debug("EDSM stations unavailable for %s: %s", name, exc)
+        try:
+            # 5.8.9 (Law & Disorder): how it's policed and who runs it. An unpopulated system has no information.
+            reply = self._limited_get("https://www.edsm.net/api-v1/system", params={**params, "showInformation": 1},
+                                      timeout=12, retries=0).json()
+            information = reply.get("information") if isinstance(reply, dict) else None
+            if isinstance(information, dict) and information:
+                intel["law"] = {key: str(information.get(key) or "")[:80]
+                                for key in ("security", "government", "allegiance", "faction")}
+        except Exception as exc:
+            logging.debug("EDSM system information unavailable for %s: %s", name, exc)
         return intel
 
     def fetch_system_bodies(self, system_name, callback):

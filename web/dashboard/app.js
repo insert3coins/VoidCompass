@@ -212,6 +212,8 @@ const STRUCTURAL_BUTTON_SELECTOR = [
   ".pe button", ".pc-show button", ".pc-hero-card", ".pc-timeline li button",
   ".companion-switch button", ".talk-prompt", ".talk-send", ".talk-mic", ".talk-link",
   ".bf-slot", ".bf-link", ".bf-tab", ".bf-chip", ".bf-pick",
+  // 5.8.9: a ship builder mount sits on its hull plate (absolute); a cockpit button is relative and drifts.
+  ".mt-mark",
 ].join(",");
 
 function decorateCockpitButtons(root = document) {

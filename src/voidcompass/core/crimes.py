@@ -18,7 +18,8 @@ def jurisdictions(raw):
     raw = raw or {}
     rows = [row for row in raw.get("Jurisdictions") or () if isinstance(row, dict)]
     if rows:
-        return [{"type": str(row.get("Type") or ""), "name": str(row.get("Name") or ""),
+        # A Name can be the game's symbol ("$faction_PilotsFederation;", schemas 1d8bf3d): its Name_Localised is the name.
+        return [{"type": str(row.get("Type") or ""), "name": str(row.get("Name_Localised") or row.get("Name") or ""),
                  "bounty": _whole(row.get("Bounty", row.get("ConfirmedBounty"))),
                  "fine": _whole(row.get("Fine", row.get("ConfirmedFine"))),
                  # CrimeConfirm's rows are confirmed by being there.

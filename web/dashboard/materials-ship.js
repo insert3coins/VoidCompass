@@ -138,12 +138,18 @@ function describedHull(loadout, hull) {
       name: /^Military/.test(row.Slot) ? "Military" : /^Cargo/.test(row.Slot) ? "Cargo" : /Approach/.test(row.Slot) ? "PlanetaryApproachSuite" : ""}))
     .sort((a, b) => a.jname.localeCompare(b.jname));
   const h = hull || {};
-  const pretty = h.name || symbol.replace(/mkii$/, " Mk II").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  return {symbol, name: pretty, manufacturer: "", described: true, hullMass: n(h.mass), speed: n(h.topspd), boost: n(h.bstspd),
-    minthrust: n(h.minthrust), boostEnergy: n(h.boostcost), baseShieldStrength: n(h.shields), baseArmour: n(h.armour), hardness: n(h.hardness),
-    heatCapacity: n(h.heatcap), masslock: n(h.masslock), reserveFuelCapacity: n(h.fuelreserve), crew: n(h.crew), cost: 0, hullCost: 0,
-    bulkheads: standardBulkheads(),
-    slots: {standard, hardpoints, internal}, defaults: {}};
+  // 5.8.9: the shipyard's figures for a hull newer than the tables (data.new_hulls), where nothing better is known.
+  // Its core slots too: a Loadout shows only the size of the module fitted in each.
+  const f = h.figures || {};
+  const pretty = h.name || f.name || symbol.replace(/mkii$/, " Mk II").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return {symbol, name: pretty, manufacturer: f.manufacturer || "", class: n(f.class), described: true,
+    hullMass: n(h.mass) || n(f.hullMass), speed: n(h.topspd) || n(f.speed), boost: n(h.bstspd) || n(f.boost),
+    minthrust: n(h.minthrust), boostEnergy: n(h.boostcost), baseShieldStrength: n(h.shields) || n(f.baseShieldStrength),
+    baseArmour: n(h.armour) || n(f.baseArmour), hardness: n(h.hardness),
+    heatCapacity: n(h.heatcap), masslock: n(h.masslock), reserveFuelCapacity: n(h.fuelreserve), crew: n(h.crew) || n(f.crew),
+    cost: n(f.cost), hullCost: 0, bulkheads: standardBulkheads(),
+    slots: {standard: Array.isArray(f.standard) && f.standard.length === STANDARD_SLOTS.length ? f.standard.map(n) : standard,
+      hardpoints, internal}, defaults: {}};
 }
 
 // Ship types you've flown that the tables don't have yet, from their latest Loadout:
@@ -165,7 +171,8 @@ function learnHulls() {
       else if (FITTED_SLOT.test(row.Slot)) unknown = true;
     }
     const mass = !unknown && n(seen.unladen) > moduleMass ? Math.round((n(seen.unladen) - moduleMass) * 100) / 100 : 0;
-    const hull = describedHull({Ship: symbol, Modules: seen.modules}, {name: (data.ship_names || {})[symbol], mass, fuelreserve: seen.reserve});
+    const hull = describedHull({Ship: symbol, Modules: seen.modules}, {name: (data.ship_names || {})[symbol], mass, fuelreserve: seen.reserve,
+      figures: (data.new_hulls || {})[symbol]});
     if (!hull) continue;
     hull.learned = true;
     // The armour's own mass is in the hull's: whichever grade you pick, the mass stays as you fly it.
