@@ -552,6 +552,28 @@ class DashboardSmallsMixin:
                 reputation = _num(row.get("MyReputation"))
         self._system_standing = {"system": str(raw.get("StarSystem") or ""), "faction": str(name or ""),
                                  "reputation": reputation}
+        # The Dashboard's Law and standing: how it's policed and who runs it.
+        clean = lambda value: str(value or "").strip()[:60]
+        state = next((row.get("FactionState") for row in raw.get("Factions") or ()
+                      if isinstance(row, dict) and name and row.get("Name") == name), None)
+        if not state and isinstance(controlling, dict):
+            state = controlling.get("FactionState")
+        war = raw.get("ThargoidWar") if isinstance(raw.get("ThargoidWar"), dict) else {}
+        try:
+            population = int(raw.get("Population") or 0)
+        except (TypeError, ValueError):
+            population = 0
+        self._system_status = {
+            "system": str(raw.get("StarSystem") or ""), "population": population,
+            "security": clean(raw.get("SystemSecurity_Localised") or raw.get("SystemSecurity")),
+            "allegiance": clean(raw.get("SystemAllegiance")),
+            "government": clean(raw.get("SystemGovernment_Localised") or raw.get("SystemGovernment")),
+            "economy": clean(raw.get("SystemEconomy_Localised") or raw.get("SystemEconomy")),
+            "controlling": clean(name), "controlling_state": clean(state if state not in (None, "None") else ""),
+            "reputation": reputation, "power": clean(raw.get("ControllingPower")),
+            "power_state": clean(raw.get("PowerplayState")),
+            "thargoid": clean(war.get("CurrentState")) if war.get("CurrentState") not in (None, "", "None") else "",
+        }
 
     def _hud_system_lines(self):
         """The distance from Sol (or your home system), and in a populated system

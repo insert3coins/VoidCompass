@@ -33,6 +33,19 @@ _STALL_AFTER_S = 15
 _HELD_THOUGHT_S = 30
 # Enough history for the orb to catch up on a burst between two polls.
 _EVENT_HISTORY = 24
+# The deck header's pulse: the journal's beats over the last ten minutes or so,
+# each with its time and what it was about (the orb keeps only its last 24).
+_BEAT_HISTORY = 240
+# What a beat is about, for the pulse's hover: the field that names it, by event.
+_BEAT_LABEL = {"Scan": "BodyName", "FSSDiscoveryScan": "SystemName", "FSDJump": "StarSystem", "Location": "StarSystem",
+               "CarrierJump": "StarSystem", "Docked": "StationName", "Undocked": "StationName", "ApproachBody": "Body",
+               "LeaveBody": "Body", "Touchdown": "Body", "Liftoff": "Body", "SAAScanComplete": "BodyName",
+               "SAASignalsFound": "BodyName", "FSSBodySignals": "BodyName", "ScanOrganic": "Species_Localised",
+               "CodexEntry": "Name_Localised", "MarketSell": "Type_Localised", "MarketBuy": "Type_Localised",
+               "MiningRefined": "Type_Localised", "Interdicted": "Interdictor", "Died": "KillerName",
+               "SupercruiseEntry": "StarSystem", "SupercruiseExit": "Body", "FSDTarget": "Name",
+               "ReceiveText": "From_Localised", "Bounty": "Target_Localised", "MissionAccepted": "LocalisedName",
+               "MissionCompleted": "LocalisedName", "SellExplorationData": "Systems"}
 
 ORB_SIZES = companions.DISPLAY_SIZES["watcher"]
 DEFAULT_ORB_SIZE = 54
@@ -203,6 +216,7 @@ class HeartbeatHUD:
         self._status_serial = 0
         self._event_serial = 0
         self._events = deque(maxlen=_EVENT_HISTORY)
+        self._beats = deque(maxlen=_BEAT_HISTORY)
         self._vitals = vitals(0)
         # 5.7.6: the officers' own moments on their displays (headings, the
         # watch, scanned bodies, docking pad). The dashboard sets the provider.
@@ -431,6 +445,25 @@ class HeartbeatHUD:
             self._redraw()
         return thought
 
+    @staticmethod
+    def _beat(event, detail):
+        """One beat for the deck header's pulse: when, how strong, its colour, and what it was about."""
+        detail = detail if isinstance(detail, dict) else {}
+        about = detail.get(_BEAT_LABEL.get(event.get('event'), ''), '')
+        if isinstance(about, list):
+            about = f"{len(about)} systems"
+        return {'seq': event['seq'], 'at': round(time.time(), 2), 'event': event.get('event', 'Journal'),
+                'tone': event.get('tone', 'muted'), 'weight': event.get('weight', 0), 'rare': bool(event.get('rare')),
+                'about': str(about or '')[:60]}
+
+    def beats_since(self, seq):
+        """The pulse's beats after this one (the deck asks for only what it hasn't had)."""
+        try:
+            seq = int(seq)
+        except (TypeError, ValueError):
+            seq = 0
+        return [beat for beat in list(self._beats) if beat['seq'] > seq]
+
     def pulse(self, kind='status', activity=None, state=None, detail=None):
         """Record one journal event or Status.json write for the orb."""
         self._pulse_serial += 1
@@ -442,7 +475,9 @@ class HeartbeatHUD:
         self._state_changed = bool(previous_state and self._activity_state != previous_state)
         if self._activity_kind == 'journal':
             self._event_serial += 1
-            self._events.append({'seq': self._event_serial, **classify(activity, detail)})
+            event = {'seq': self._event_serial, **classify(activity, detail)}
+            self._events.append(event)
+            self._beats.append(self._beat(event, detail))
             if activity in {'LoadGame', 'Commander'}:
                 self._check_profile()
             self.mind.observe(str(activity or ''), detail if isinstance(detail, dict) else {})

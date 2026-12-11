@@ -848,6 +848,7 @@ class EDSMHandler:
             stations_reply = self._limited_get("https://www.edsm.net/api-system-v1/stations",
                                                params=params, timeout=12, retries=0).json() or {}
             ports = intel["ports"]
+            intel["stations"] = self._jump_stations(stations_reply.get("stations"))
             for station in stations_reply.get("stations") or ():
                 kind = str((station or {}).get("type") or "").casefold()
                 if "carrier" in kind:
@@ -871,6 +872,26 @@ class EDSMHandler:
         except Exception as exc:
             logging.debug("EDSM system information unavailable for %s: %s", name, exc)
         return intel
+
+    @staticmethod
+    def _jump_stations(rows):
+        """A system's stations, nearest first, cut to what the Dashboard lists."""
+        stations = []
+        for row in rows or ():
+            if not isinstance(row, dict) or not row.get("name"):
+                continue
+            try:
+                distance = round(float(row.get("distanceToArrival")), 1)
+            except (TypeError, ValueError):
+                distance = None
+            services = [label for key, label in (("haveMarket", "market"), ("haveShipyard", "shipyard"),
+                                                  ("haveOutfitting", "outfitting")) if row.get(key)]
+            faction = row.get("controllingFaction") if isinstance(row.get("controllingFaction"), dict) else {}
+            stations.append({"name": str(row["name"])[:80], "type": str(row.get("type") or "")[:40],
+                             "distance_ls": distance, "services": services,
+                             "faction": str(faction.get("name") or "")[:80]})
+        stations.sort(key=lambda row: (row["distance_ls"] is None, row["distance_ls"] or 0))
+        return stations[:60]
 
     def fetch_system_bodies(self, system_name, callback):
         """Fetch public body architecture for a known system."""

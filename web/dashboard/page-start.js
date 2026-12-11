@@ -9,6 +9,8 @@
   // A popped-out page (5.7.8) joins a deck that's already running: no boot
   // screen, not even for the moment before app.js has loaded.
   if (new URLSearchParams(location.search).get("solo") === "1") document.documentElement.classList.add("solo-window");
+  // The header folded to its slim bar stays folded, from the first frame.
+  try { if (localStorage.getItem("voidcompass.deck.header") === "slim") document.documentElement.classList.add("console-slim"); } catch (_error) { /* private storage */ }
   const started = performance.now();
   const seen = [];
   const styleRetries = new Map();

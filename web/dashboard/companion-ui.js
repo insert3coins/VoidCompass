@@ -32,6 +32,32 @@ export function registerPluginCompanions(list = []) {
   return changed;
 }
 
+// 5.8.7: a plugin's companion on watch: its own face page over the display.
+export function pluginFace(holder, identity, thought) {
+  if (!holder) return;
+  const url = identity.startsWith("plugin-") ? String(COMPANIONS[identity]?.face || "") : "";
+  let frame = holder.querySelector("iframe.plugin-face");
+  if (!url) { frame?.remove(); holder.classList.remove("plugin-face-on"); return; }
+  if (!frame || frame.dataset.url !== url) {
+    frame?.remove();
+    frame = document.createElement("iframe");
+    frame.className = "plugin-face";
+    frame.dataset.url = url;
+    frame.title = `${COMPANIONS[identity]?.name || "Companion"}'s face`;
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.addEventListener("load", () => frame.dispatchEvent(new Event("vc-state")));
+    frame.addEventListener("vc-state", () => {
+      try { frame.contentWindow?.postMessage({vc: "face", state: frame.vcState || {}}, new URL(url).origin); } catch (_error) { /* loading */ }
+    });
+    frame.src = url;
+    holder.appendChild(frame);
+  }
+  holder.classList.add("plugin-face-on");
+  frame.vcState = {name: COMPANIONS[identity]?.name || "", accent: "", mood: String(thought?.mood || ""), text: String(thought?.text || "")};
+  frame.dispatchEvent(new Event("vc-state"));
+}
+
 export function companionInfo(source = {}) {
   const selected = source.identity || source.companion_identity;
   const identity = Object.hasOwn(COMPANIONS, selected) ? selected : "watcher";

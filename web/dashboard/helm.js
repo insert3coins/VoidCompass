@@ -1,16 +1,15 @@
-// Settings › Helm (5.8.6): Elite's controls and
-// Void Compass's own shortcuts, in one place.
+// Settings › Helm (5.8.6): Elite's own controls (Void Compass's own
+// shortcuts are Settings › Shortcuts).
 //   BINDS      every control of a binds file, by section; click a slot to change it
 //   PRESETS    which binds file each section reads (StartPreset), and editable copies
 //   CREW KEYS  the keys the crew's ship commands press, and ASSIGN MISSING KEYS
-//   SHORTCUTS  Void Compass's own shortcuts (they were Settings › Hotkeys)
 //   BACKUPS    every backup, BACK UP NOW, RESTORE, and the game installs found
 // Edits wait on screen until APPLY, which checks, backs up and writes. Its status
 // comes from /api/data/helm-status while it's on screen (Settings redraws
 // round it: its host is data-morph-keep); a file's big table comes from
 // /api/data/helm-file when its revision changes.
 
-const TABS = [["binds", "BINDS"], ["devices", "DEVICES"], ["presets", "PRESETS"], ["crew", "CREW KEYS"], ["shortcuts", "SHORTCUTS"], ["backups", "BACKUPS"]];
+const TABS = [["binds", "BINDS"], ["devices", "DEVICES"], ["presets", "PRESETS"], ["crew", "CREW KEYS"], ["backups", "BACKUPS"]];
 const SECTIONS = [["general", "General"], ["ship", "Ship"], ["srv", "SRV"], ["onfoot", "On foot"]];
 const SECTION_LABEL = Object.fromEntries([...SECTIONS, ["other", "Other"]]);
 const MODIFIER_CODES = {ControlLeft: "Key_LeftControl", ControlRight: "Key_RightControl", ShiftLeft: "Key_LeftShift",
@@ -206,7 +205,6 @@ function draw(force = false) {
   const root = ui?.byId("helm-workspace");
   const main = root?.querySelector(".bf-main");
   if (!main) return;
-  if (tab === "shortcuts" && ui.shortcutsBusy?.()) return;
   const focused = document.activeElement;
   if (!force && main.contains(focused) && focused.matches("input:not([type=checkbox]), select, textarea")) return;
   const markup = `${bar()}<nav class="bf-tabs" role="tablist">${TABS.map(([key, label]) => `<button type="button" class="bf-tab${tab === key ? " on" : ""}" data-bf="tab" data-tab="${key}" role="tab" aria-selected="${tab === key}">${label}${tabCount(key)}</button>`).join("")}</nav><div class="bf-body bf-body-${tab}">${body()}</div>`;
@@ -217,10 +215,6 @@ function draw(force = false) {
   if (caret !== null) {
     const input = main.querySelector("[data-bf-search]");
     if (input) { input.focus(); try { input.setSelectionRange(caret, caret); } catch { /* search */ } }
-  }
-  if (tab === "shortcuts") {
-    ui.applyHotkeyFilter?.();
-    ui.startControllerLive?.();
   }
   if (testing) {
     if (!(last.devices?.rows || []).some((row) => row.connected && row.ident === testing.ident)) stopTest();
@@ -293,7 +287,6 @@ function body() {
   if (tab === "devices") return devicesBody();
   if (tab === "presets") return presetsBody();
   if (tab === "crew") return crewBody();
-  if (tab === "shortcuts") return `<div class="bf-shortcuts" data-settings-host>${ui.shortcuts ? ui.shortcuts(last.shortcuts || {}) : ""}</div>`;
   if (tab === "backups") return backupsBody();
   return bindsBody();
 }

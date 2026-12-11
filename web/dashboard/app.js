@@ -56,7 +56,9 @@ import {groupChips, groupChipsFingerprint, handleOverlayGroupsClick, handleOverl
 import {handleExpeditionsChange, handleExpeditionsClick, handleExpeditionsInput, handleExpeditionsSubmit, renderExpeditions, resetExpeditions} from "./expeditions.js";
 import {handlePlanetaryChange, handlePlanetaryClick, handlePlanetaryInput, handlePlanetarySubmit, renderPlanetary, resetPlanetary, setPlanetaryView} from "./planetary.js";
 import {renderWatcher, openWatcherTab} from "./watcher.js";
-import {renderCompanionChrome, renderCompanionStudio} from "./companion-ui.js";
+import {renderCompanionChrome, renderCompanionStudio, companionInfo} from "./companion-ui.js";
+import {startFaces, updateFaces, faceState, shipVitals} from "./console-face.js";
+import {startPulse} from "./console-pulse.js";
 import {renderPostcards} from "./postcards.js";
 import {renderScreenshots} from "./screenshots.js";
 import {renderCapsules} from "./capsules.js";
@@ -214,6 +216,8 @@ const STRUCTURAL_BUTTON_SELECTOR = [
   ".bf-slot", ".bf-link", ".bf-tab", ".bf-chip", ".bf-pick",
   // 5.8.9: a ship builder mount sits on its hull plate (absolute); a cockpit button is relative and drifts.
   ".mt-mark",
+  // The header's fold sits in the face's corner (absolute).
+  ".console-header-toggle",
 ].join(",");
 
 function decorateCockpitButtons(root = document) {
@@ -316,13 +320,7 @@ const WORKSHOP_UI = {
 };
 // Settings › Helm (5.8.6) draws Void Compass's own shortcuts with Settings' own
 // pieces (they were Settings › Hotkeys): the same rows, saves and live readout.
-const HELM_UI = {
-  ...WORKSHOP_UI,
-  shortcuts: (data) => settingsSectionBody("hotkeys", data),
-  shortcutsBusy: () => Boolean(hotkeyCaptureAction || settingsPendingSaves.size),
-  startControllerLive: () => startControllerLive(),
-  applyHotkeyFilter: () => applyHotkeyFilter(),
-};
+const HELM_UI = {...WORKSHOP_UI};
 const duration = (seconds) => {
   const total = Math.max(0, Math.round(number(seconds)));
   const hours = Math.floor(total / 3600);
@@ -876,6 +874,60 @@ function renderHeader(state) {
   renderOverlaySwitchboard(state.overlay_studio || {});
   text("overview-link-state", `JOURNAL ${source}`);
   byId("overview-link-state").dataset.source = source.toLowerCase();
+  renderConsoleBand(state, source);
+}
+
+// The console's band over the top bar, and the face in its corner. The
+// line is your companion's latest; another crewmate speaking signs theirs.
+const FACE_STATE = {idle: "ON WATCH", speaking: "SPEAKING", listening: "LISTENING", working: "ASSESSING", alert: "ATTENTION"};
+function renderConsoleBand(state, source) {
+  text("console-link", `JOURNAL ${source}`);
+  byId("console-link").dataset.source = source.toLowerCase();
+  const companion = state.companion || {};
+  const watcher = state.watcher || {};
+  const other = watcher.text && watcher.speaker && watcher.speaker !== companionInfo(companion).identity ? ` — ${watcher.name || watcher.speaker}` : "";
+  text("console-comms-line", watcher.text ? `“${watcher.text}”${other}` : "On watch.");
+  const minutes = Math.max(0, Math.round((Date.now() / 1000 - number(watcher.at)) / 60));
+  const when = !watcher.text || !number(watcher.at) ? "" : minutes < 1 ? "JUST NOW" : minutes < 60 ? `${minutes} MIN AGO` : `${Math.round(minutes / 60)} H AGO`;
+  const rota = (state.activity?.panels || []).find((panel) => panel.id === "crew")?.rota || "";
+  text("console-comms-when", [rota.toUpperCase(), when].filter(Boolean).join("  ·  "), "");
+  updateFaces(companion, watcher.text ? {text: watcher.text} : null);
+  renderFaceState();
+  // One click silences (or wakes) your companion's voice; offered once it's installed.
+  const voice = byId("console-voice");
+  voice.hidden = !companion.voice?.can;
+  const speaking = Boolean(companion.voice?.on);
+  if (voice.getAttribute("aria-pressed") !== String(speaking)) {
+    voice.setAttribute("aria-pressed", String(speaking));
+    voice.textContent = speaking ? "VOICE ON" : "VOICE OFF";
+    voice.title = speaking ? "Silence your companion's voice" : "Let your companion speak aloud again";
+  }
+}
+
+// What the face is doing, by the face and on the companion card.
+function renderFaceState() {
+  const state = faceState();
+  // The jump's moment: the pulse races and the ship card's stars stream while the drive charges and jumps.
+  const vitals = shipVitals();
+  const moment = vitals.jumping ? "jump" : vitals.fsd_charging ? "charging" : vitals.danger ? "danger" : "";
+  if ((document.documentElement.dataset.shipMoment || "") !== moment) document.documentElement.dataset.shipMoment = moment;
+  for (const id of ["console-core-state", "console-comms-light"]) {
+    const node = byId(id);
+    if (!node) continue;
+    if (node.dataset.state !== state) node.dataset.state = state;
+    if (id !== "console-comms-light") text(id, FACE_STATE[state] || "ON WATCH");
+  }
+}
+
+// The header folds to the slim bar it used to be, and stays that way.
+function setConsoleHeader(slim) {
+  document.documentElement.classList.toggle("console-slim", slim);
+  const toggle = byId("console-header-toggle");
+  toggle.setAttribute("aria-expanded", String(!slim));
+  toggle.title = slim ? "Open the header: your companion and the console" : "Fold the header to a slim bar";
+  toggle.innerHTML = slim ? 'EXPAND <i aria-hidden="true">▾</i>' : 'COLLAPSE <i aria-hidden="true">▴</i>';
+  try { localStorage.setItem("voidcompass.deck.header", slim ? "slim" : "open"); } catch (_error) { /* private storage */ }
+  updateFaces();
 }
 
 // The header switchboard: one switch per overlay (its Overlay Studio on/off)
@@ -1028,10 +1080,10 @@ function renderFlightLog(state) {
   renderFlightLogStrip(state);
   const priorities = Array.isArray(state.priorities) ? state.priorities.slice(0, 3) : [];
   const priorityList = byId("flightlog-priorities");
-  const priorityKey = JSON.stringify(priorities.map((row) => [row.title, row.detail]));
+  const priorityKey = JSON.stringify(priorities.map((row) => [row.title, row.detail, row.severity]));
   if (priorityList.dataset.renderKey !== priorityKey) {
     priorityList.dataset.renderKey = priorityKey;
-    priorityList.innerHTML = priorities.map((row) => `<li><b>${escapeHtml(row.title || "To do")}</b>${row.detail ? `<span>${escapeHtml(row.detail)}</span>` : ""}</li>`).join("");
+    priorityList.innerHTML = priorities.map((row) => `<li${row.severity === "DANGER" ? ' class="danger"' : ""}><b>${escapeHtml(row.title || "To do")}</b>${row.detail ? `<span>${escapeHtml(row.detail)}</span>` : ""}</li>`).join("");
     priorityList.hidden = !priorities.length;
   }
   renderFlightLogEvents(state);
@@ -1403,6 +1455,147 @@ function renderMetrics(state) {
   text("record-bio", number(state.survey?.bio_complete));
 }
 
+// The ship you're flying: its illustration (ship-art/<symbol>/, a mask
+// the theme fills, as the Shipyard's), make and ident, hull and hold.
+let shipArtIndex = null;
+let shipArtAsked = false;
+function renderShipCard(state) {
+  const flight = state.flight || {};
+  if (!shipArtAsked && flight.ship_symbol) {
+    shipArtAsked = true;
+    // A missed index (the server still starting) is asked for again in a minute.
+    fetch(apiUrl("/ship-art/index.json"), {cache: "no-cache"})
+      .then((response) => (response.ok ? response.json() : response.arrayBuffer().then(() => null)))
+      .catch(() => null)
+      .then((index) => {
+        shipArtIndex = index || {};
+        if (!index) window.setTimeout(() => { shipArtAsked = false; }, 60000);
+        renderShipCard(model);
+      });
+  }
+  const symbol = String(flight.ship_symbol || "");
+  const art = byId("ship-card-art");
+  const known = Boolean(symbol && shipArtIndex && Object.hasOwn(shipArtIndex, symbol));
+  art.hidden = !known;
+  const url = known ? `url("${apiUrl(`/ship-art/${encodeURIComponent(symbol)}/illustration.webp`)}")` : "";
+  if (art.style.getPropertyValue("--art") !== url) art.style.setProperty("--art", url);
+  const where = flight.ship_state ? [flight.ship_state, flight.ship_state_label || "IN FLIGHT"]
+    : flight.on_foot ? ["foot", "ON FOOT"] : flight.landed ? ["landed", "LANDED"] : flight.docked ? ["docked", "DOCKED"] : ["flight", "NORMAL SPACE"];
+  const status = byId("ship-card-status");
+  if (status.dataset.state !== where[0] || status.lastChild.textContent !== where[1]) {
+    status.dataset.state = where[0];
+    status.lastChild.textContent = where[1];
+  }
+  const switches = Array.isArray(flight.ship_switches) ? flight.ship_switches : [];
+  const switchHost = byId("ship-card-switches");
+  if (switchHost.dataset.renderKey !== switches.join("|")) {
+    switchHost.dataset.renderKey = switches.join("|");
+    switchHost.replaceChildren(...switches.map((label) => Object.assign(document.createElement("span"),
+      {textContent: label, className: /OVERHEATING|LOW FUEL/.test(label) ? "warn" : ""})));
+  }
+  const shields = byId("ship-card-shields");
+  text("ship-card-shields", flight.shields_up === true ? "UP" : flight.shields_up === false ? "DOWN" : "—");
+  shields.closest("div").dataset.tone = flight.shields_up === false ? "danger" : flight.shields_up ? "good" : "";
+  const pips = Array.isArray(flight.pips) && flight.pips.length === 3 ? flight.pips : null;
+  const pipHost = byId("ship-card-pips");
+  pipHost.hidden = !pips;
+  if (pips) {
+    ["sys", "eng", "wep"].forEach((key, index) => {
+      const bar = pipHost.querySelector(`[data-pip="${key}"] em`);
+      const height = `${Math.round(pips[index] * 100 / 8)}%`;
+      if (bar.style.height !== height) bar.style.height = height;
+    });
+    pipHost.setAttribute("aria-label", `Power: systems ${pips[0] / 2}, engines ${pips[1] / 2}, weapons ${pips[2] / 2}`);
+  }
+  const named = flight.ship && flight.ship !== "SHIP" ? flight.ship : "";
+  text("ship-card-name", String(named || flight.ship_type || "Your ship").toUpperCase());
+  text("ship-card-type", [named ? flight.ship_type : "", flight.ship_ident].filter(Boolean).join("  ·  ") || "Awaiting the loadout");
+  text("ship-card-badge", flight.ship_type ? String(flight.ship_type).toUpperCase() : "—");
+  const hull = Number.isFinite(Number(flight.hull_percent)) && flight.hull_percent !== null ? Number(flight.hull_percent) : null;
+  text("ship-card-hull", hull === null ? "—" : `${numeric(hull, hull % 1 ? 1 : 0)}%`);
+  percentWidth("ship-card-hull-bar", hull ?? 0);
+  byId("ship-card-hull").closest("div").dataset.tone = hull === null ? "" : hull < 40 ? "danger" : hull < 75 ? "warn" : "good";
+  const capacity = number(flight.cargo_capacity_t);
+  text("ship-card-cargo", capacity ? `${numeric(flight.cargo_t)} / ${numeric(capacity)} T` : "NO HOLD");
+  percentWidth("ship-card-cargo-bar", capacity ? number(flight.cargo_t) * 100 / capacity : 0);
+  text("ship-card-rebuy", Number(flight.rebuy) > 0 ? formatCredits(flight.rebuy) : "—");
+}
+
+// Law and standing where you are: from the journal's arrival, and Status.json's
+// legal state. Shown where someone lives, or wherever you're wanted.
+const LEGAL = {Clean: ["CLEAN", "good"], IllegalCargo: ["ILLEGAL CARGO", "warn"], Speeding: ["SPEEDING", "warn"], Wanted: ["WANTED", "danger"],
+  Hostile: ["HOSTILE", "danger"], PassengerWanted: ["WANTED PASSENGER", "warn"], Warrant: ["WARRANT", "danger"], Allied: ["ALLIED", "good"],
+  Thargoid: ["THARGOID SPACE", "danger"]};
+function renderSystemStatus(state) {
+  const status = state.system_status || {};
+  const card = document.querySelector('[data-deck-module="status"]');
+  const legal = LEGAL[status.legal] || (status.legal ? [String(status.legal).toUpperCase(), ""] : ["CLEAN", "good"]);
+  const peopled = Boolean(status.population || status.controlling);
+  card.hidden = !peopled && legal[1] !== "danger";
+  const badge = byId("status-card-legal");
+  text("status-card-legal", legal[0]);
+  if (badge.dataset.tone !== legal[1]) badge.dataset.tone = legal[1];
+  text("status-card-security", status.security || (peopled ? "—" : "NONE"));
+  text("status-card-allegiance", status.allegiance || "INDEPENDENT");
+  text("status-card-government", status.government || "—");
+  text("status-card-economy", status.economy || "—");
+  text("status-card-faction", status.controlling || "No one");
+  text("status-card-faction-state", status.controlling_state ? String(status.controlling_state).toUpperCase() : "", "");
+  const rep = Number(status.reputation);
+  const known = status.reputation !== null && status.reputation !== undefined && Number.isFinite(rep);
+  const standing = !known ? "" : rep >= 90 ? "ALLIED" : rep >= 35 ? "FRIENDLY" : rep >= 4 ? "CORDIAL" : rep > -35 ? "NEUTRAL" : rep > -90 ? "UNFRIENDLY" : "HOSTILE";
+  text("status-card-rep", known ? `YOUR STANDING · ${standing} (${numeric(rep, 0)})` : "", "");
+  const bar = byId("status-card-rep-bar");
+  bar.parentElement.hidden = !known;
+  if (known) {
+    bar.style.left = rep < 0 ? `${50 + rep / 2}%` : "50%";
+    bar.style.width = `${Math.abs(rep) / 2}%`;
+    bar.dataset.tone = rep < -35 ? "danger" : rep < 4 ? "" : "good";
+  }
+  const power = byId("status-card-power");
+  power.hidden = !status.power;
+  text("status-card-power", status.power ? `${status.power}${status.power_state ? ` · ${status.power_state}` : ""}` : "", "");
+  const thargoid = byId("status-card-thargoid");
+  thargoid.hidden = !status.thargoid;
+  text("status-card-thargoid", status.thargoid ? `Thargoid war: ${status.thargoid}` : "", "");
+}
+
+// The ports here (EDSM, through Jump Info's ask): nearest first, by kind.
+let portFilter = "all";
+const portKind = (type) => {
+  const kind = String(type || "").toLowerCase();
+  return kind.includes("carrier") ? "carrier" : kind.includes("mega") ? "megaship"
+    : /planetary|settlement|odyssey|surface/.test(kind) ? "surface" : "orbital";
+};
+const portPad = (type) => {
+  const kind = String(type || "").toLowerCase();
+  return kind.includes("outpost") && !kind.includes("planetary") ? "M" : /settlement|odyssey/.test(kind) ? "?" : "L";
+};
+function renderPorts(state) {
+  const ports = state.ports || {};
+  const stations = Array.isArray(ports.stations) ? ports.stations : [];
+  const card = document.querySelector('[data-deck-module="ports"]');
+  card.hidden = ports.status !== "ready" && ports.status !== "loading";
+  const shown = stations.filter((row) => portFilter === "all" || portKind(row.type) === portFilter);
+  text("ports-card-count", ports.status === "loading" ? "ASKING EDSM" : `${stations.length} ${stations.length === 1 ? "PORT" : "PORTS"}`);
+  card.querySelectorAll("[data-port-filter]").forEach((button) => {
+    const pressed = String(button.dataset.portFilter === portFilter);
+    if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+    button.hidden = button.dataset.portFilter !== "all" && !stations.some((row) => portKind(row.type) === button.dataset.portFilter);
+  });
+  const list = byId("ports-card-list");
+  const key = JSON.stringify([portFilter, shown.slice(0, 8).map((row) => [row.name, row.distance_ls, row.here, row.services])]);
+  if (list.dataset.renderKey !== key) {
+    list.dataset.renderKey = key;
+    list.innerHTML = shown.slice(0, 8).map((row) => `<li class="${row.here ? "here" : ""}" data-kind="${portKind(row.type)}">
+      <b class="ports-pad" title="Largest pad">${portPad(row.type)}</b>
+      <span><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.here ? "DOCKED HERE · " : "")}${escapeHtml(row.type || "Station")}${row.services?.length ? ` · ${escapeHtml(row.services.join(", "))}` : ""}</small></span>
+      <em>${row.distance_ls === null || row.distance_ls === undefined ? "—" : `${numeric(row.distance_ls, row.distance_ls < 100 ? 1 : 0)} Ls`}</em></li>`).join("")
+      || `<li class="empty"><span><small>${ports.status === "loading" ? "Asking EDSM for this system's ports…" : "No ports of that kind here."}</small></span></li>`;
+  }
+  text("ports-card-note", shown.length > 8 ? `+${shown.length - 8} more · as EDSM lists them` : "As EDSM lists them.");
+}
+
 function renderSessionPulse(state) {
   const session = state.session || {};
   text("pulse-jumps", numeric(session.jumps));
@@ -1463,10 +1656,14 @@ function renderCodexHunt(state) {
   byId("codex-add-objective").title = hunt.active_expedition_id ? `Add ${hunt.target_category || "Codex"} to ${hunt.active_expedition_name || "the active expedition"}` : "Start or resume an expedition first";
 }
 
-// The Dashboard's two lanes: each panel in its lane, in its order. A panel is
-// only moved when its place changes, so the feed keeps its scroll.
-const DECK_DEFAULT_ORDER = ["system", "activity", "route", "session", "priorities", "codex", "feed"];
-const DECK_DEFAULT_LANES = {system: "main", route: "main", feed: "main", activity: "side", session: "side", priorities: "side", codex: "side"};
+// The Dashboard's three lanes: each panel in its lane, in its order. A
+// panel is only moved when its place changes, so the feed keeps its scroll.
+const DECK_DEFAULT_ORDER = ["flight", "system", "status", "ports", "activity", "route", "session", "priorities", "codex", "feed"];
+// Ports sit under Law and standing: the system's own side of things, together.
+const DECK_DEFAULT_LANES = {flight: "main", system: "main", route: "main", feed: "main", session: "left", priorities: "left",
+  status: "side", ports: "side", activity: "side", codex: "side"};
+const DECK_LANES = ["left", "main", "side"];
+const deckLane = (lanes, id) => (DECK_LANES.includes(lanes[id]) ? lanes[id] : "main");
 const DECK_FIXED = ["system"];
 
 // The deck sends a whole order; one saved before a panel existed gets it in its usual place.
@@ -1489,11 +1686,10 @@ function renderDeckLayout(state) {
   const lanes = normal.lanes;
   const host = byId("overview-modules");
   if (host) {
-    const laneOf = {main: host.querySelector('[data-lane="main"]'), side: host.querySelector('[data-lane="side"]')};
-    for (const lane of ["main", "side"]) {
-      const target = laneOf[lane];
+    for (const lane of DECK_LANES) {
+      const target = host.querySelector(`[data-lane="${lane}"]`);
       if (!target) continue;
-      const wanted = order.filter((id) => (lanes[id] === "side" ? "side" : "main") === lane)
+      const wanted = order.filter((id) => deckLane(lanes, id) === lane)
         .map((id) => host.querySelector(`[data-deck-module="${CSS.escape(id)}"]`)).filter(Boolean);
       const current = [...target.children];
       if (wanted.length !== current.length || wanted.some((node, index) => node !== current[index])) target.append(...wanted);
@@ -1525,7 +1721,7 @@ let deckAvailable = [];
 function renderDeckModuleControls(available = []) {
   if (!deckLayoutDraft) return;
   const info = Object.fromEntries(available.map((row) => [row.id, row]));
-  const rows = (lane) => deckLayoutDraft.order.filter((id) => (deckLayoutDraft.lanes[id] === "side" ? "side" : "main") === lane);
+  const rows = (lane) => deckLayoutDraft.order.filter((id) => deckLane(deckLayoutDraft.lanes, id) === lane);
   const row = (id, lane, index, count) => {
     const fixed = Boolean(info[id]?.fixed) || DECK_FIXED.includes(id);
     const shown = fixed || !deckLayoutDraft.hidden.includes(id);
@@ -1534,18 +1730,19 @@ function renderDeckModuleControls(available = []) {
       <label>${escapeHtml(info[id]?.label || id)}</label>
       <button type="button" data-deck-move="${escapeHtml(id)}" data-step="-1"${index === 0 ? " disabled" : ""} aria-label="Up">▲</button>
       <button type="button" data-deck-move="${escapeHtml(id)}" data-step="1"${index === count - 1 ? " disabled" : ""} aria-label="Down">▼</button>
-      <button type="button" data-deck-lane="${escapeHtml(id)}" title="Move to the other lane">${lane === "main" ? "→ RIGHT" : "← LEFT"}</button></div>`;
+      <button type="button" data-deck-lane="${escapeHtml(id)}" data-step="-1"${lane === "left" ? " disabled" : ""} title="Move a lane to the left" aria-label="Move left">◀</button>
+      <button type="button" data-deck-lane="${escapeHtml(id)}" data-step="1"${lane === "side" ? " disabled" : ""} title="Move a lane to the right" aria-label="Move right">▶</button></div>`;
   };
   const column = (lane, title) => {
     const ids = rows(lane);
     return `<div class="deck-lane-controls"><small>${title}</small>${ids.map((id, index) => row(id, lane, index, ids.length)).join("") || "<p>Nothing here.</p>"}</div>`;
   };
-  byId("deck-module-controls").innerHTML = column("main", "LEFT · THE WIDE LANE") + column("side", "RIGHT · THE NARROW LANE");
+  byId("deck-module-controls").innerHTML = column("left", "LEFT · A NARROW LANE") + column("main", "MIDDLE · THE WIDE LANE") + column("side", "RIGHT · THE NARROW LANE");
 }
 
 function moveDeckModule(id, step) {
-  const lane = (deckLayoutDraft.lanes[id] === "side" ? "side" : "main");
-  const same = deckLayoutDraft.order.filter((other) => (deckLayoutDraft.lanes[other] === "side" ? "side" : "main") === lane);
+  const lane = deckLane(deckLayoutDraft.lanes, id);
+  const same = deckLayoutDraft.order.filter((other) => deckLane(deckLayoutDraft.lanes, other) === lane);
   const at = same.indexOf(id), swap = same[at + step];
   if (swap === undefined) return;
   const order = deckLayoutDraft.order;
@@ -1567,9 +1764,10 @@ function renderPriorities(state) {
     detail.textContent = row.detail || "Journal-backed field objective.";
     copy.append(title, detail);
     item.append(rank, copy);
+    if (row.severity) item.dataset.severity = String(row.severity).toLowerCase();
     return item;
   }));
-  text("priority-badge", priorities.some((row) => row.severity === "WARN") ? "ATTENTION" : "NOMINAL");
+  text("priority-badge", priorities.some((row) => row.severity === "DANGER") ? "DANGER" : priorities.some((row) => row.severity === "WARN") ? "ATTENTION" : "NOMINAL");
 }
 
 function eventGroup(tag, severity) {
@@ -2857,9 +3055,10 @@ const SETTINGS_SECTIONS = [
   {id: "journal", title: "Journal & files", heading: "Journal & files", category: "FLIGHT RECORDS", detail: "Connect your flight journals and screenshots. Every discovery begins with a good record."},
   {id: "appearance", title: "Appearance", heading: "Make yourself at home", category: "PRESENTATION", detail: "Choose your palette, find a comfortable text size and make the deck your own."},
   {id: "flight", title: "Flight & exploration", heading: "Flight & exploration", category: "FIELD PREFERENCES", detail: "Tune the helpers that travel with you, from fuel warnings to your next expedition."},
-  // 5.8.6: Helm took over Hotkeys: Elite's own controls and Void Compass's
-  // shortcuts, edited, checked and backed up.
-  {id: "controls", title: "Helm", heading: "Take the helm", category: "CONTROLS", detail: "Elite's controls on every device and Void Compass's own shortcuts: checked, edited, and your control files backed up before anything is written."},
+  // Helm: Elite's own controls, edited, checked and backed up.
+  {id: "controls", title: "Helm", heading: "Take the helm", category: "CONTROLS", detail: "Elite's controls on every device: checked, edited, and your control files backed up before anything changes. Void Compass's own keys are in Shortcuts."},
+  // Void Compass's own keys, out of Helm into a section of their own (they were hard to find there).
+  {id: "hotkeys", title: "Shortcuts", heading: "Keys of your own", category: "SHORTCUTS", detail: "Void Compass's own keys, on the keyboard or a controller button: overlays and their groups, your companion, music, Rhino rigs, expeditions and more. Elite's own controls are in Helm."},
   {id: "voice", title: "Voice", heading: "Say the word", category: "VOICE CONTROL", detail: "Talk to your companion by voice, and let it work the ship: maps, gear, lights, pips and more, with Elite's own keys."},
   {id: "galnet", title: "Galnet", heading: "A signal from the Bubble", category: "NEWS RELAY", detail: "Choose how often the news arrives and how headlines move through your deck."},
   {id: "integrations", title: "Integrations", heading: "Connections you choose", category: "EXTERNAL SERVICES", detail: "Manage community services, sharing and your local API. Each connection has its own controls."},
@@ -2901,8 +3100,8 @@ let hotkeyFilter = (() => {
 
 // Settings › Hotkeys' filter: all, bound, clashes or free (the rows stay in the page, for its search).
 function applyHotkeyFilter() {
-  // Settings › Helm › SHORTCUTS (5.8.6).
-  const panel = document.querySelector(".bf-shortcuts");
+  // Settings › Shortcuts.
+  const panel = document.querySelector('[data-settings-panel="hotkeys"]');
   if (!panel) return;
   panel.querySelectorAll(".hotkey-row").forEach((row) => {
     const shown = hotkeyFilter === "all" || (hotkeyFilter === "clashes" ? row.dataset.hotkeyClash === "1"
@@ -3196,7 +3395,7 @@ function settingsSectionBody(id, data) {
   }
   if (id === "appearance") {
     return settingGroup("THEME", `<div data-search="${settingSearchText("theme palette colour color skin font workshop custom", (data.themes || []).map((theme) => theme.name).join(" "))}">${themeSettings(data)}</div>`)
-      + settingGroup("DISPLAY", `${settingSelect({key: "ui_text_scale_percent", label: "Text size", detail: "Makes all the deck's text bigger, keeping the layout as it is.", value: number(value.ui_text_scale_percent, 100), options: [[100, "Standard"], [110, "110%"], [120, "120%"], [135, "135%"], [150, "150%"]], type: "number"})}${settingSelect({key: "ui_text_min_px", label: "Smallest text", detail: "Raises the small labels to at least this size and leaves the headings alone. The easiest fix if the fine print is hard to read.", value: number(value.ui_text_min_px, 0), options: [[0, "As designed"], [10, "10 px"], [11, "11 px"], [12, "12 px"], [13, "13 px"], [14, "14 px"]], type: "number"})}${settingSelect({key: "overlay_text_scale_percent", label: "Overlay text size", detail: "Text on every cockpit overlay. Overlays grow to fit it; one overlay can have its own size in Overlay Studio.", value: number(value.overlay_text_scale_percent, 100), options: [75, 90, 100, 110, 125, 140, 160, 180, 200].map((item) => [item, item === 100 ? "Standard" : `${item}%`]), type: "number"})}${settingSelect({key: "ui_scale_percent", label: "Command deck scale", detail: "Zooms everything in this window, text, panels and maps, as Ctrl+ does in a browser. Less fits on screen.", value: number(value.ui_scale_percent, 100), options: [90, 100, 110, 125, 140, 160].map((item) => [item, `${item}%`]), type: "number"})}${settingSwitch({key: "reduced_motion_enabled", label: "Reduced motion", detail: "Still frames instead of animation on the deck and every overlay.", checked: value.reduced_motion_enabled})}${settingSelect({key: "start_page", label: "Start page", detail: "The page the deck opens on.", value: value.start_page || "last", options: [["last", "The page you last had open"], ["overview", "Dashboard"], ["explore", "Explore & Survey"]]})}`);
+      + settingGroup("DISPLAY", `${settingSelect({key: "ui_text_scale_percent", label: "Text size", detail: "Makes all the deck's text bigger, keeping the layout as it is.", value: number(value.ui_text_scale_percent, 100), options: [[100, "Standard"], [110, "110%"], [120, "120%"], [135, "135%"], [150, "150%"]], type: "number"})}${settingSelect({key: "ui_text_min_px", label: "Smallest text", detail: "Raises the small labels to at least this size and leaves the headings alone. The easiest fix if the fine print is hard to read.", value: number(value.ui_text_min_px, 0), options: [[0, "As designed"], [10, "10 px"], [11, "11 px"], [12, "12 px"], [13, "13 px"], [14, "14 px"]], type: "number"})}${settingSelect({key: "overlay_text_scale_percent", label: "Overlay text size", detail: "Text on every cockpit overlay. Overlays grow to fit it; one overlay can have its own size in Overlay Studio.", value: number(value.overlay_text_scale_percent, 100), options: [75, 90, 100, 110, 125, 140, 160, 180, 200].map((item) => [item, item === 100 ? "Standard" : `${item}%`]), type: "number"})}${settingSelect({key: "ui_scale_percent", label: "Command deck scale", detail: "Zooms everything in this window, text, panels and maps, as Ctrl+ does in a browser. Less fits on screen.", value: number(value.ui_scale_percent, 100), options: [90, 100, 110, 125, 140, 160].map((item) => [item, `${item}%`]), type: "number"})}${settingSwitch({key: "reduced_motion_enabled", label: "Reduced motion", detail: "Still frames instead of animation on the deck and every overlay.", checked: value.reduced_motion_enabled})}${settingSwitch({key: "console_pulse_music", label: "Music on the ship's pulse", detail: "While your music plays, the line in the header follows it (your companion, the drive and danger still come first).", checked: value.console_pulse_music !== false})}${settingSelect({key: "start_page", label: "Start page", detail: "The page the deck opens on.", value: value.start_page || "last", options: [["last", "The page you last had open"], ["overview", "Dashboard"], ["explore", "Explore & Survey"]]})}`);
   }
   if (id === "flight") {
     return settingGroup("FLIGHT", `${settingSelect({key: "low_fuel_threshold_pct", label: "Low fuel warning", detail: "Warn when the main tank falls below this.", value: String(number(value.low_fuel_threshold_pct, .25)), options: [.1, .15, .2, .25, .3, .4, .5].map((item) => [String(item), `${Math.round(item * 100)}%`]), type: "number"})}${settingSwitch({key: "auto_copy_waypoint", label: "Auto-copy the next waypoint", detail: "As you arrive in a system, your next saved waypoint goes on the clipboard, ready to paste into the galaxy map. Also on the Command Deck, under COPY NEXT DESTINATION.", checked: value.auto_copy_waypoint})}`)
@@ -3233,13 +3432,13 @@ function settingsSectionBody(id, data) {
     const names = chosen && !mics.includes(chosen) ? [...mics, chosen] : mics;
     const choice = (key, selected, options, disabled = false) => `<div class="voice-choices" role="group">${options.map(([id, title, detail]) => `<button type="button" data-voice-choice="${key}" data-value="${escapeHtml(id)}" aria-pressed="${String(selected) === String(id)}"${disabled ? " disabled" : ""}><b>${escapeHtml(title)}</b><small>${escapeHtml(detail || "")}</small></button>`).join("")}</div>`;
     const models = listen.models || [];
-    const keyNote = !listen.hotkey ? "Set a talk key in Helm › Shortcuts › your companion."
-      : listen.hotkeys_on === false ? "Turn on system-wide hotkeys in Helm › Shortcuts." : "Use your keyboard shortcut or controller talk button.";
+    const keyNote = !listen.hotkey ? "Set a talk key in Shortcuts › your companion."
+      : listen.hotkeys_on === false ? "Turn on system-wide hotkeys in Shortcuts." : "Use your keyboard shortcut or controller talk button.";
     const hearing = settingGroup("TALK BY VOICE",
       settingSwitch({key: "watcher_listen_enabled", label: "Talk to your companion", detail: "Speak a command or ask a question. Release the key to send it.", checked: listen.enabled})
       + `<div class="input-cards voice-setup-grid"><section class="input-card" data-search="recognition model whisper fast accuracy speed download"><header><b>1 · RECOGNITION</b><span>LOCAL TO THIS PC</span></header>${choice("watcher_listen_model", listen.model || "accurate", [["fast", "Fast · recommended", "Base English · 148 MB. Quick commands; may miss unusual names."], ["accurate", "Accuracy", "Small English · 488 MB. Better with names; more time to recognise."]], listen.downloading)}<div class="setting-row voice-hearing" id="voice-hearing" data-search="hearing download whisper speech model"><span class="setting-copy"><b>${escapeHtml(models.find((item) => item.id === listen.model)?.name || "Speech model")}</b><small id="voice-hearing-state">${listen.installed ? "Downloaded." : "Download this model to use it."}</small><small id="voice-latency">Recognition warms in the background while voice is on.</small></span><span class="setting-control voice-actions"><button type="button" id="voice-download"${listen.installed || listen.downloading ? " hidden" : ""}>DOWNLOAD · ${numeric(listen.download_mb)} MB</button><button type="button" id="voice-cancel"${listen.downloading ? "" : " hidden"}>CANCEL</button><button type="button" class="danger-action" id="voice-remove"${models.some((item) => item.installed) || listen.installed ? "" : " hidden"}>REMOVE MODELS</button></span><div class="voice-progress" id="voice-progress" hidden><i></i><span></span></div></div>${settingFlag()}</section>
       <section class="input-card" data-search="${settingSearchText("microphone input device", names.join(" "))}"><header><b>2 · MICROPHONE</b><span>CHOOSE AN INPUT</span></header>${choice("watcher_listen_mic", chosen, [["", "Windows default", "Follows Windows Sound settings."], ...names.map((name) => [name, name, mics.includes(name) ? "Available" : "Not connected"])])}${settingFlag()}</section>
-      <section class="input-card" data-search="talk key hold tap hotkey control"><header><b>3 · TALK CONTROL</b><span>${escapeHtml(listen.hotkey || "NO KEY SET")}</span></header>${choice("watcher_listen_mode", listen.mode === "tap" ? "tap" : "hold", [["hold", "Hold to talk", "Hold, speak, release for the quickest reply."], ["tap", "Tap to talk", "Tap to start; tap again to send."]])}<div class="voice-key"><kbd>${escapeHtml(listen.hotkey || "NONE")}</kbd><button type="button" data-settings-goto="controls" data-helm-tab="shortcuts">CHANGE IN HELM</button><p>${escapeHtml(keyNote)}</p></div>${settingFlag()}</section></div>`
+      <section class="input-card" data-search="talk key hold tap hotkey control"><header><b>3 · TALK CONTROL</b><span>${escapeHtml(listen.hotkey || "NO KEY SET")}</span></header>${choice("watcher_listen_mode", listen.mode === "tap" ? "tap" : "hold", [["hold", "Hold to talk", "Hold, speak, release for the quickest reply."], ["tap", "Tap to talk", "Tap to start; tap again to send."]])}<div class="voice-key"><kbd>${escapeHtml(listen.hotkey || "NONE")}</kbd><button type="button" data-settings-goto="hotkeys">CHANGE IN SHORTCUTS</button><p>${escapeHtml(keyNote)}</p></div>${settingFlag()}</section></div>`
       + `<div class="setting-row voice-test" data-search="test microphone mic level hear it back"><span class="setting-copy"><b>Check your microphone</b><small id="voice-test-note">Say something for a few seconds, then hear it back.</small></span><span class="setting-control"><span class="voice-meter" id="voice-meter" aria-hidden="true"><i></i></span><button type="button" id="voice-test"${listen.enabled && listen.installed ? "" : " disabled"}>TEST MIC</button><button type="button" id="voice-play"${listen.has_test ? "" : " hidden"}>HEAR IT BACK</button></span></div>`
       + settingNote("Replies aloud also need your companion’s voice switched on (its page, SETUP), and its display enabled in Overlay Studio.")
       + settingNote("Your overlay groups answer to their names: “show the Rhino group”, “hide the exploring group”, “switch to the combat group”.")
@@ -3277,11 +3476,12 @@ function settingsSectionBody(id, data) {
   }
   if (id === "controls") {
     // Helm draws itself (helm.js) and refreshes on its own; Settings' redraws leave it be.
-    return `<div id="helm-workspace" class="helm-host" data-morph-keep data-search="${settingSearchText("helm hotkeys shortcuts keyboard controller buttons elite bindings keybinds binds controls presets crew keys backup restore conflicts joystick hotas pad")}"></div>`;
+    return `<div id="helm-workspace" class="helm-host" data-morph-keep data-search="${settingSearchText("helm elite bindings keybinds binds controls presets crew keys devices backup restore conflicts joystick hotas pad")}"></div>`;
   }
   if (id === "hotkeys") {
-    // Settings › Hotkeys, redone for 5.7.3: what Void Compass listens to (keyboard,
-    // controllers) and what Elite already uses; then the shortcuts, in groups.
+    // Settings › Shortcuts (Settings › Hotkeys, redone for 5.7.3; in Helm for a while):
+    // what Void Compass listens to (keyboard, controllers) and what Elite already
+    // uses; then the shortcuts, in groups.
     const controllers = data.controllers || {};
     const buttons = controllers.buttons || {};
     const keyClashes = controllers.keys || {};
@@ -4039,7 +4239,12 @@ function renderWorkspace(state) {
 }
 
 function renderOverview(state) {
-  renderBridge(state.activity || {}, WORKSHOP_UI);
+  // Your companion is the header's (face, line and rota), so not a panel here as well.
+  const activity = state.activity || {};
+  renderBridge({...activity, panels: (activity.panels || []).filter((panel) => panel.id !== "crew")}, WORKSHOP_UI);
+  renderShipCard(state);
+  renderSystemStatus(state);
+  renderPorts(state);
   renderDecision(state);
   renderPreflight(state);
   renderSurvey(state);
@@ -4291,6 +4496,7 @@ function showPage(name) {
     text("atlas-focus-toggle", "FOCUS MAP");
   }
   document.querySelector(".pages").scrollTo({top: 0, behavior: "instant"});
+  updateFaces();
   requestPageChange(name);
   if (name === "map" && !model.boot?.active) ensureAtlas();
   if (name === "map") syncAtlasViewport();
@@ -5134,7 +5340,8 @@ byId("deck-module-controls").addEventListener("click", (event) => {
   if (move) moveDeckModule(move.dataset.deckMove, Number(move.dataset.step));
   if (lane) {
     const id = lane.dataset.deckLane;
-    deckLayoutDraft.lanes[id] = deckLayoutDraft.lanes[id] === "side" ? "main" : "side";
+    const at = DECK_LANES.indexOf(deckLane(deckLayoutDraft.lanes, id)) + Number(lane.dataset.step || 1);
+    if (DECK_LANES[at]) deckLayoutDraft.lanes[id] = DECK_LANES[at];
   }
   renderDeckModuleControls(deckAvailable);
 });
@@ -5417,6 +5624,28 @@ byId("studio-delete-preset").addEventListener("click", async () => {
 });
 
 installSetup(SETUP_UI);
+// A popped-out page is the page alone: no header, so no face drawing behind it.
+if (!SOLO_PAGE) {
+  startFaces([byId("console-core-face")], apiUrl);
+  startPulse(document.querySelector(".console-pulse"));
+}
+byId("console-voice").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const wanted = button.getAttribute("aria-pressed") !== "true";
+  button.disabled = true;
+  const done = await command("workspace", {page: "watcher", operation: "voice_toggle", value: wanted});
+  button.disabled = false;
+  showToast(done ? (wanted ? "Your companion speaks aloud again" : "Your companion's voice is off") : "The voice couldn't be changed");
+});
+document.querySelector('[data-deck-module="ports"]')?.addEventListener("click", (event) => {
+  const filter = event.target.closest("[data-port-filter]");
+  if (!filter) return;
+  portFilter = filter.dataset.portFilter;
+  renderPorts(model);
+});
+byId("console-header-toggle").addEventListener("click", () => setConsoleHeader(!document.documentElement.classList.contains("console-slim")));
+setConsoleHeader(document.documentElement.classList.contains("console-slim"));
+window.setInterval(renderFaceState, 500);
 
 byId("atlas-frame").addEventListener("load", () => {
   text("atlas-status", "Initialising map scene and commander layers…");

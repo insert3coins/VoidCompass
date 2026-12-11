@@ -1,5 +1,5 @@
 import "../assets/companion-caption.js";
-import {renderCompanionChrome, COMPANIONS, renderCompanionDisplay, crewChanges} from "./companion-ui.js";
+import {renderCompanionChrome, COMPANIONS, renderCompanionDisplay, crewChanges, pluginFace} from "./companion-ui.js";
 import {companionColours} from "../assets/companion-colours.js";
 import {renderOrders} from "./orders.js";
 // The Watcher's page (5.5.3.2): its eye, live; everything it has said; what
@@ -153,32 +153,6 @@ function crewButtons() {
   const crew = Object.entries(COMPANIONS).sort(([, a], [, b]) => a.name.replace(/^The\s+/i, "").localeCompare(b.name.replace(/^The\s+/i, "")));
   const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
   return crew.map(([id, row]) => `<button type="button" data-companion="${esc(id)}" aria-pressed="${id === activeCompanion}" title="${esc(row.description)}"><i aria-hidden="true">${COMPANION_ICONS[id] || (row.plugin ? "✦" : "◉")}</i><span><b>${esc(row.name)}</b><small>${esc(row.role)}</small></span></button>`).join("");
-}
-
-// 5.8.7: a plugin's companion on watch: its own face page over the display.
-function pluginFace(holder, identity, thought) {
-  if (!holder) return;
-  const url = identity.startsWith("plugin-") ? String(COMPANIONS[identity]?.face || "") : "";
-  let frame = holder.querySelector("iframe.plugin-face");
-  if (!url) { frame?.remove(); holder.classList.remove("plugin-face-on"); return; }
-  if (!frame || frame.dataset.url !== url) {
-    frame?.remove();
-    frame = document.createElement("iframe");
-    frame.className = "plugin-face";
-    frame.dataset.url = url;
-    frame.title = `${COMPANIONS[identity]?.name || "Companion"}'s face`;
-    frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
-    frame.setAttribute("referrerpolicy", "no-referrer");
-    frame.addEventListener("load", () => frame.dispatchEvent(new Event("vc-state")));
-    frame.addEventListener("vc-state", () => {
-      try { frame.contentWindow?.postMessage({vc: "face", state: frame.vcState || {}}, new URL(url).origin); } catch (_error) { /* loading */ }
-    });
-    frame.src = url;
-    holder.appendChild(frame);
-  }
-  holder.classList.add("plugin-face-on");
-  frame.vcState = {name: COMPANIONS[identity]?.name || "", accent: "", mood: String(thought?.mood || ""), text: String(thought?.text || "")};
-  frame.dispatchEvent(new Event("vc-state"));
 }
 
 function shell(root, ui) {
@@ -851,10 +825,10 @@ export function renderWatcher(data = {}, ui) {
   ui.byId("watcher-last-event").textContent = eventName.replace(/([a-z])([A-Z])/g, "$1 $2").toUpperCase();
   const captionChanged = panelText(ui);
   if ((!companionPoll || captionChanged) && !companionAsking) { clearTimeout(companionPoll); companionPoll = 0; companionLiveLoop(ui); }
-  ui.byId("watcher-hotkey").textContent = data.hotkey ? `or ${data.hotkey} in game` : "Bind a key in Settings › Helm › Shortcuts to poke it in game";
+  ui.byId("watcher-hotkey").textContent = data.hotkey ? `or ${data.hotkey} in game` : "Bind a key in Settings › Shortcuts to poke it in game";
   ui.byId("watcher-poke").disabled = !data.enabled || Boolean(COMPANIONS[identity]?.overlay_only);
   ui.byId("watcher-poke").textContent = identity !== "watcher" ? `CALL ${selectedName.toUpperCase()}` : "POKE";
-  if (identity !== "watcher") ui.byId("watcher-hotkey").textContent = data.hotkey ? `or ${data.hotkey} in game` : "Set a companion key in Settings › Helm › Shortcuts";
+  if (identity !== "watcher") ui.byId("watcher-hotkey").textContent = data.hotkey ? `or ${data.hotkey} in game` : "Set a companion key in Settings › Shortcuts";
   ui.byId("watcher-character").innerHTML = [
     identity !== "watcher" ? ["ROLE", COMPANIONS[identity]?.role || "Companion"] : ["NATURE", NATURES[data.nature] || data.nature || "—"],
     ["THOUGHTS", FREQUENCIES[data.frequency] || data.frequency || "—"],
@@ -959,7 +933,7 @@ function renderDeeper(deeper, lore, ui) {
       <div class="watcher-answers">${question.answers.map((answer, index) => `<button type="button" class="watcher-answer" data-watcher-answer="${esc(answer.key)}">
         <b>${esc(answer.label)}</b>${keys[index] ? `<kbd>${esc(keys[index])}</kbd>` : ""}</button>`).join("")}</div>`
     : `<header><span>NOTHING ASKED</span><b></b></header>
-      <p class="watcher-note">Now and then it asks you something, in the cockpit and here. It remembers what you say. Bind its answer keys in Settings › Helm › Shortcuts to answer without leaving the game.</p>`);
+      <p class="watcher-note">Now and then it asks you something, in the cockpit and here. It remembers what you say. Bind its answer keys in Settings › Shortcuts to answer without leaving the game.</p>`);
 
   const feeling = deeper.feeling || {};
   const trust = Math.max(0, Math.min(100, Number(feeling.trust_value) || 0));

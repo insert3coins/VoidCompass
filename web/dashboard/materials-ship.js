@@ -138,45 +138,67 @@ function describedHull(loadout, hull) {
       name: /^Military/.test(row.Slot) ? "Military" : /^Cargo/.test(row.Slot) ? "Cargo" : /Approach/.test(row.Slot) ? "PlanetaryApproachSuite" : ""}))
     .sort((a, b) => a.jname.localeCompare(b.jname));
   const h = hull || {};
-  // 5.8.9: the shipyard's figures for a hull newer than the tables (data.new_hulls), where nothing better is known.
-  // Its core slots too: a Loadout shows only the size of the module fitted in each.
+  // 5.8.9: the hull's own figures when it's newer than the tables (data.new_hulls), where nothing better is known:
+  // its armour too, and its core slots (a Loadout shows only the size of the module fitted in each).
   const f = h.figures || {};
   const pretty = h.name || f.name || symbol.replace(/mkii$/, " Mk II").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return {symbol, name: pretty, manufacturer: f.manufacturer || "", class: n(f.class), described: true,
     hullMass: n(h.mass) || n(f.hullMass), speed: n(h.topspd) || n(f.speed), boost: n(h.bstspd) || n(f.boost),
-    minthrust: n(h.minthrust), boostEnergy: n(h.boostcost), baseShieldStrength: n(h.shields) || n(f.baseShieldStrength),
-    baseArmour: n(h.armour) || n(f.baseArmour), hardness: n(h.hardness),
-    heatCapacity: n(h.heatcap), masslock: n(h.masslock), reserveFuelCapacity: n(h.fuelreserve), crew: n(h.crew) || n(f.crew),
-    cost: n(f.cost), hullCost: 0, bulkheads: standardBulkheads(),
+    minthrust: n(h.minthrust) || n(f.minthrust), boostEnergy: n(h.boostcost) || n(f.boostEnergy),
+    baseShieldStrength: n(h.shields) || n(f.baseShieldStrength), baseArmour: n(h.armour) || n(f.baseArmour),
+    hardness: n(h.hardness) || n(f.hardness), heatCapacity: n(h.heatcap) || n(f.heatCapacity), masslock: n(h.masslock),
+    reserveFuelCapacity: n(h.fuelreserve) || n(f.reserveFuelCapacity), crew: n(h.crew) || n(f.crew),
+    cost: n(f.cost), hullCost: n(f.hullCost), bulkheads: f.bulkheads?.length ? f.bulkheads.map((b) => ({...b})) : standardBulkheads(),
     slots: {standard: Array.isArray(f.standard) && f.standard.length === STANDARD_SLOTS.length ? f.standard.map(n) : standard,
       hardpoints, internal}, defaults: {}};
 }
 
+// 5.8.9: modules newer than the tables (data.new_modules), and which hulls may fit them.
+function addNewModules() {
+  const extra = data.new_modules || {};
+  Object.assign(ships.groups, extra.groups || {});
+  for (const [id, module] of Object.entries(extra.modules || {})) {
+    if (ships.bySymbol[module.symbol] && ships.bySymbol[module.symbol] !== id) continue;
+    ships.modules[id] = module;
+    ships.bySymbol[module.symbol] = id;
+  }
+  for (const [grp, hulls] of Object.entries(extra.any_slot_on || {})) {
+    for (const module of Object.values(ships.modules)) if (module.grp === grp) module.anySlotOn = hulls;
+  }
+}
+
 // Ship types you've flown that the tables don't have yet, from their latest Loadout:
 // slots and modules as fitted, the name the shipyard gave it, and the hull's mass
-// (with its armour) as the ship's unladen mass less what its modules weigh.
+// (with its armour, unless the hull's own armour figures are known) as the ship's
+// unladen mass less what its modules weigh.
 function learnHulls() {
   if (!ships) return;
+  addNewModules();
   correctHullMasses();
   const known = new Set(Object.values(ships.ships).filter((ship) => !ship.described).map((ship) => ship.symbol));
   for (const [symbol, seen] of Object.entries(data.seen_hulls || {})) {
     const key = `described:${symbol}`;
     if (known.has(symbol) || (ships.ships[key] && !ships.ships[key].learned)) continue;
+    const figures = (data.new_hulls || {})[symbol];
     let moduleMass = 0;
     let unknown = false;
     for (const row of seen.modules || []) {
-      if (row.Slot === "Armour") continue;
+      if (row.Slot === "Armour") {
+        const grade = BULKHEAD_GRADES.findIndex((g) => String(row.Item || "").toLowerCase().includes(`_${g}`));
+        if (figures?.bulkheads && grade >= 0) moduleMass += n(figures.bulkheads[grade]?.mass) * (row.mass_ratio || 1);
+        continue;
+      }
       const id = ships.bySymbol[row.Item];
       if (id) moduleMass += n(ships.modules[id].mass) * (row.mass_ratio || 1);
       else if (FITTED_SLOT.test(row.Slot)) unknown = true;
     }
     const mass = !unknown && n(seen.unladen) > moduleMass ? Math.round((n(seen.unladen) - moduleMass) * 100) / 100 : 0;
     const hull = describedHull({Ship: symbol, Modules: seen.modules}, {name: (data.ship_names || {})[symbol], mass, fuelreserve: seen.reserve,
-      figures: (data.new_hulls || {})[symbol]});
+      figures});
     if (!hull) continue;
     hull.learned = true;
     // The armour's own mass is in the hull's: whichever grade you pick, the mass stays as you fly it.
-    hull.armourInMass = Boolean(mass);
+    hull.armourInMass = Boolean(mass) && !figures?.bulkheads;
     ships.ships[key] = hull;
   }
 }
@@ -620,14 +642,18 @@ function slotLabel(slot) {
 
 // Every module that fits a slot, as [id, module].
 function fits(slot) {
+  const hull = ships.ships[build?.ship]?.symbol;
   return Object.entries(ships.modules).filter(([, m]) => {
     if (slot.group === "standard") return m.grp === ships.standard[slot.index] && m.class <= slot.size;
+    // A module only some hulls can fit (the Copperhead's Manifest Scan Neutraliser).
+    if (m.ships && !m.ships.includes(hull)) return false;
     const kind = ships.groups[m.grp]?.kind;
     if (slot.group === "utility") return kind === "hardpoints" && m.class === 0;
     if (slot.group === "hardpoints") return kind === "hardpoints" && m.class > 0 && m.class <= slot.size;
     if (kind !== "internal" || m.class > slot.size) return false;
-    // Mk II cargo racks fit only a ship's dedicated cargo slots.
-    if (m.restriction && String(slot.name || "").toLowerCase() !== String(m.restriction).toLowerCase()) return false;
+    // Mk II cargo racks fit only a ship's dedicated cargo slots, or any slot on a hull that has none for them.
+    if (m.restriction && !m.anySlotOn?.includes(hull)
+      && String(slot.name || "").toLowerCase() !== String(m.restriction).toLowerCase()) return false;
     if (slot.eligible) return slot.eligible.includes(m.grp);
     return !["pas"].includes(m.grp);
   });

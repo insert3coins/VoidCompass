@@ -400,8 +400,9 @@ class DashboardWatcherVoiceMixin:
             speaker.stop()
             speaker._stop_engine()
 
-    def _watcher_live_levels(self):
-        """The orb's live feed: the Music player's levels and its own voice."""
+    def _watcher_live_levels(self, query=None):
+        """The orb's live feed: the Music player's levels and its own voice
+        (and, for the deck header's pulse, the journal's beats after beats_since)."""
         music = self.features.get("music")
         levels = dict((music.levels() if music is not None else None) or {})
         speaker = getattr(self, "_watcher_voice", None)
@@ -415,6 +416,17 @@ class DashboardWatcherVoiceMixin:
         model = getattr(getattr(self, "heartbeat_hud", None), "_html_render_model", None)
         thought = model.get("thought") if isinstance(model, dict) else None
         levels["thought"] = dict(thought) if isinstance(thought, dict) else None
+        # The header's face feels the ship as the overlay's does; the jump's moment for the deck.
+        vitals = getattr(getattr(self, "heartbeat_hud", None), "_vitals", None)
+        levels["vitals"] = dict(vitals) if isinstance(vitals, dict) else {}
+        levels["vitals"]["jumping"] = bool(getattr(self, "current_fsd_jumping", False)) \
+            or str(getattr(self, "_navigation_jump_phase", "") or "") == "hyperspace"
+        since = (query or {}).get("beats_since")
+        if isinstance(since, list):
+            since = since[0] if since else None
+        beats = getattr(getattr(self, "heartbeat_hud", None), "beats_since", None)
+        if since is not None and callable(beats):
+            levels["beats"] = beats(since)
         return levels
 
     def _watcher_voice_close(self):

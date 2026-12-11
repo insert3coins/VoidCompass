@@ -37,6 +37,7 @@ from voidcompass.exploration.explorer_decision_deck import (
 from voidcompass.core import themes
 from voidcompass.core.watcher_retirement import written_log
 from voidcompass.core import companions
+from voidcompass.core.ship_names import ship_name as _ship_type_name
 from voidcompass.core.version import APP_VERSION
 from voidcompass.features import catalog as _feature_catalog
 from voidcompass.features.galnet.feature import snapshot_of as galnet_snapshot
@@ -96,17 +97,22 @@ THIRD_PARTY_NOTICES_URL = f"{PROJECT_URL}/blob/master/THIRD_PARTY_NOTICES.md"
 
 _CORE_RANKS = ranks.RANKS
 
-# The Dashboard's panels, two lanes: the wide one on the left, the narrow
-# stack on the right. Each lane is a plain stack, so a panel that comes and
-# goes never leaves a hole. The current system is always shown.
+# The Dashboard's panels, three lanes: a narrow one on the left, the wide
+# lane in the middle and a narrow one on the right. Each lane is a plain
+# stack, so a panel that comes and goes never leaves a hole. The current
+# system is always shown. Your companion is the header's (its face and line).
 DASHBOARD_MODULES = {
-    "system": "This system", "activity": "What's under way (crew, orders, mining, trade…)",
+    "flight": "Your ship",
+    "system": "This system", "status": "Law and standing (security, allegiance, your legal status)",
+    "ports": "Ports in this system", "activity": "What's under way (orders, mining, trade…)",
     "route": "Route", "session": "Session pulse", "priorities": "Field priorities",
     "codex": "Regional Codex hunt", "feed": "Live feed",
 }
 DASHBOARD_FIXED = ("system",)
-DASHBOARD_LANES = {"system": "main", "route": "main", "feed": "main",
-                   "activity": "side", "session": "side", "priorities": "side", "codex": "side"}
+DASHBOARD_LANE_NAMES = ("left", "main", "side")
+DASHBOARD_LANES = {"flight": "main", "system": "main", "route": "main", "feed": "main",
+                   "session": "left", "priorities": "left",
+                   "status": "side", "ports": "side", "activity": "side", "codex": "side"}
 
 
 def dashboard_modules(config):
@@ -123,7 +129,7 @@ def dashboard_modules(config):
     hidden = list(dict.fromkeys(str(name) for name in (config.get("dashboard_hidden_modules") or ())
                                 if str(name) in DASHBOARD_MODULES and str(name) not in DASHBOARD_FIXED))
     lanes_saved = config.get("dashboard_module_lanes") or {}
-    lanes = {name: (lanes_saved.get(name) if isinstance(lanes_saved, dict) and lanes_saved.get(name) in ("main", "side")
+    lanes = {name: (lanes_saved.get(name) if isinstance(lanes_saved, dict) and lanes_saved.get(name) in DASHBOARD_LANE_NAMES
                     else DASHBOARD_LANES[name]) for name in DASHBOARD_MODULES}
     return order, hidden, lanes
 
@@ -165,6 +171,7 @@ SETTINGS_FIELDS = {
     "automatic_profile_backups_enabled": bool,
     "galnet_enabled": bool,
     "galnet_auto_rotate_enabled": bool,
+    "console_pulse_music": bool,
     "galnet_rotation_seconds": int,
     "galnet_refresh_minutes": int,
     "low_fuel_threshold_pct": float,
@@ -428,6 +435,149 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         elif inara is not None and (inara.stats or {}).get("status") == "rejected":
             row = {"state": "warn", "label": "KEY REJECTED"}
         return {"edsm": edsm, "inara": row}
+
+    @staticmethod
+    def _html_hull_percent(value):
+        """The journal's HullHealth (0 to 1) as a percentage, or None."""
+        health = _number(value)
+        if health is None:
+            return None
+        return round(max(0.0, min(100.0, health * 100.0 if health <= 1.0 else health)), 1)
+
+    def _html_ship_live(self):
+        """The ship's state from Status.json for the Dashboard's ship card: what
+        it's doing in a word, its shields, pips and the switches worth seeing."""
+        flags = int(getattr(self, "current_status_flags", 0) or 0)
+        on = lambda name: bool(getattr(self, name, False))
+        phase = str(getattr(self, "_navigation_jump_phase", "") or "")
+        states = (
+            (on("current_on_foot"), "foot", "ON FOOT"), (on("current_in_taxi"), "taxi", "IN TAXI"),
+            (on("current_in_srv"), "srv", "IN SRV"), (on("current_in_fighter"), "fighter", "IN FIGHTER"),
+            (on("current_docked"), "docked", "DOCKED"), (on("current_landed"), "landed", "LANDED"),
+            (on("current_fsd_jumping") or phase == "hyperspace", "jump", "IN WITCH SPACE"),
+            (on("current_interdicted"), "danger", "INTERDICTED"),
+            (on("current_fsd_charging") or on("current_fsd_hyperdrive_charging"), "charging", "FSD CHARGING"),
+            (bool(flags & 0x00400000), "danger", "IN DANGER"),
+            (on("current_scooping_fuel"), "scooping", "SCOOPING FUEL"),
+            (on("current_glide_mode"), "glide", "GLIDE"),
+            (bool(flags & 0x00000010), "cruise", "SUPERCRUISE"),
+            (bool(getattr(self, "on_planet", False)), "surface", "PLANETARY FLIGHT"),
+        )
+        state, label = next(((key, text) for hit, key, text in states if hit), ("flight", "NORMAL SPACE"))
+        switches = [label for hit, label in (
+            (on("current_hardpoints_deployed"), "HARDPOINTS OUT"), (on("current_silent_running"), "SILENT RUNNING"),
+            (on("current_flight_assist_off"), "FLIGHT ASSIST OFF"), (on("current_fsd_mass_locked"), "MASS LOCKED"),
+            (on("current_overheating"), "OVERHEATING"), (on("current_low_fuel"), "LOW FUEL")) if hit]
+        pips = list(getattr(self, "current_pips", None) or ())
+        shields = getattr(self, "current_shields_up", None)
+        return {"ship_state": state, "ship_state_label": label, "ship_switches": switches,
+                "shields_up": None if shields is None or state in ("foot", "taxi", "srv") else bool(shields),
+                "pips": [max(0, min(8, _integer(value))) for value in pips[:3]] if len(pips) >= 3 else None,
+                "legal_state": _text(getattr(self, "current_legal_state", None), 30)}
+
+    # Wanted or worse where you are: Status.json's LegalState.
+    _HAZARD_LEGAL = {"Wanted": "You're wanted in this jurisdiction", "Hostile": "This system's authorities are hostile to you",
+                     "Warrant": "There's a warrant out for you here", "PassengerWanted": "A wanted passenger is aboard",
+                     "IllegalCargo": "You're carrying illegal cargo"}
+
+    def _html_ship_hazards(self):
+        """What's wrong right now, in the order it matters: Field Priorities'
+        red rows (and the Focused Log's). Low fuel is the field cue's."""
+        on = lambda name: bool(getattr(self, name, False))
+        hazards = []
+        if on("current_interdicted"):
+            hazards.append(("Interdiction under way", "Submit and boost, or fight the tether: something wants you out of supercruise."))
+        elif int(getattr(self, "current_status_flags", 0) or 0) & 0x00400000:
+            hazards.append(("You're in danger", "The game flags a threat nearby."))
+        if on("current_overheating"):
+            hazards.append(("Overheating", "Heat is above 100%: modules are taking damage. Cut the heat or leave the star."))
+        hull = self._html_hull_percent((getattr(self, "cmdr_ship", None) or {}).get("hull_health"))
+        if hull is not None and hull < 40 and not on("current_on_foot"):
+            hazards.append((f"Hull at {hull:.0f}%", "Repair at the next station with outfitting, or keep clear of trouble."))
+        if on("current_suit_low_oxygen"):
+            hazards.append(("Suit oxygen low", "Get back inside, or to your ship."))
+        if on("current_suit_low_health"):
+            hazards.append(("Suit health low", "Take cover and heal."))
+        legal = str(getattr(self, "current_legal_state", "") or "")
+        if legal in self._HAZARD_LEGAL:
+            hazards.append((self._HAZARD_LEGAL[legal], "Security will act on it; a Record Cleaner or Interstellar Factors can settle it."))
+        return [{"title": title, "detail": detail, "severity": "DANGER"} for title, detail in hazards]
+
+    def _html_system_status(self):
+        """Law and standing where you are (the journal's arrival): security,
+        allegiance, government, who controls it and your standing with them,
+        and your legal status. Nothing for a system you've left."""
+        status = dict(getattr(self, "_system_status", None) or {})
+        if not status or str(status.get("system") or "").casefold() != str(getattr(self, "current_sys", "") or "").casefold():
+            return {}
+        status.pop("system", None)
+        status["legal"] = _text(getattr(self, "current_legal_state", None), 30)
+        return status
+
+    def _html_system_ports(self):
+        """The ports here, as EDSM lists them (Jump Info asked when you
+        targeted the system; a system you arrived in some other way is asked
+        now, once, if anyone lives there). Where you're docked is marked."""
+        name = str(getattr(self, "current_sys", "") or "").strip()
+        status = getattr(self, "_system_status", None) or {}
+        here = str(status.get("system") or "").casefold() == name.casefold()
+        if not name or (here and not status.get("population") and not status.get("controlling")):
+            return {"status": "none", "stations": []}
+        cached = (getattr(self, "_jump_info_intel", None) or {}).get(name.casefold())
+        intel = cached[1] if cached else None
+        if intel is None or "stations" not in intel:
+            # Asked at most once every five minutes a system: an EDSM that's down isn't asked every snapshot.
+            asked = self.__dict__.setdefault("_html_ports_asked", {})
+            prefetch = getattr(self, "_jump_info_prefetch", None)
+            if here and callable(prefetch) and not getattr(self, "batch_mode", False) \
+                    and time.monotonic() - asked.get(name.casefold(), -1e9) > 300:
+                asked[name.casefold()] = time.monotonic()
+                prefetch(name)
+            failed = intel is not None and intel.get("available") is False
+            return {"status": "none" if failed or not here else "loading", "stations": []}
+        docked = str(getattr(self, "current_station_name", "") or "").casefold() if getattr(self, "current_docked", False) else ""
+        stations = [{**row, "here": bool(docked) and str(row.get("name") or "").casefold() == docked}
+                    for row in intel.get("stations") or () if isinstance(row, dict)]
+        return {"status": "ready" if stations else "none", "stations": stations[:40], "source": "EDSM"}
+
+    def _html_companion_face(self):
+        """Who's on watch, and how their display is set, for the face in the
+        header's corner (as the boot screen has it)."""
+        # live: /api/data/companion-live answers (the header's face polls it only then).
+        face = {"identity": companions.identity(self.config), "name": companions.name(self.config), "live": True}
+        try:
+            options = companions.display_options(self.config)
+        except Exception:
+            return face
+        face["voice"] = self._html_companion_voice()
+        # The header's pulse follows the music while it plays (Settings › Appearance).
+        face["pulse_music"] = self.config.get("console_pulse_music", True) is not False
+        face.update({"accent": _text(options.get("companion_accent"), 20),
+                     "motion": bool(options.get("companion_motion", True)),
+                     "focus": _text(options.get("companion_focus") or "tracking", 20),
+                     "liveliness": _text(options.get("companion_liveliness") or "standard", 20)})
+        return face
+
+    def _html_companion_voice(self):
+        """Whether the header's mute can be offered (a voice installed) and if
+        it's speaking aloud; the install check is kept ten seconds."""
+        installed_check = getattr(self, "_companion_voice_installed", None)
+        speaking = getattr(self, "_watcher_voice_on", None)
+        if not callable(installed_check) or not callable(speaking):
+            return {"can": False, "on": False}
+        key = companions.identity(self.config)
+        kept = getattr(self, "_html_voice_installed", None)
+        if not kept or kept[0] != key or time.monotonic() - kept[1] > 10:
+            try:
+                kept = (key, time.monotonic(), bool(installed_check()))
+            except Exception:
+                kept = (key, time.monotonic(), False)
+            self._html_voice_installed = kept
+        try:
+            on = bool(speaking())
+        except Exception:
+            on = False
+        return {"can": kept[2], "on": on}
 
     def _html_vehicle_fuel(self):
         active = getattr(self, "_surface_vehicle_fuel_active", None)
@@ -1211,7 +1361,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         from voidcompass.overlays.crew_banter import NAMES
         speaker = str(thought.get("speaker") or companions.identity(self.config) or "watcher")
         return {"text": _text(thought.get("text"), 240), "at": float(thought.get("at") or 0),
-                "name": NAMES.get(speaker, speaker.upper())}
+                "name": NAMES.get(speaker, speaker.upper()), "speaker": _text(speaker, 60)}
 
     def _html_field_cue_facts(self, flight, intelligence):
         """The facts behind the Mission Directive's field cues (5.5.3.1)."""
@@ -1264,7 +1414,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         return facts
 
     def _html_dashboard_priorities(self, intelligence, route, survey, cues=()):
-        output = []
+        # What's wrong with the ship (or you) right now leads, in red.
+        output = self._html_ship_hazards()
         # Live field cues first (fuel, rare worlds, trade, colonisation), the
         # most pressing at the top; then the survey's own actions.
         for row in sorted((row for row in cues or () if isinstance(row, dict)), key=lambda row: -int(row.get("score") or 0)):
@@ -2176,7 +2327,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         return {"rows": rows, "total": sum(_integer(row.get("value")) for row in rows)}
 
     def _html_hotkey_rows(self):
-        """Void Compass's own shortcuts (Helm › Shortcuts since 5.8.6)."""
+        """Void Compass's own shortcuts (Settings › Shortcuts)."""
         hotkeys = [
             {
                 "action": action, "key": key, "label": label.replace("The Watcher", companions.name(self.config)) if action.startswith("watcher_") else (companions.name(self.config) if attr == "heartbeat_hud" else label),
@@ -2190,18 +2341,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         # A to Z, so a shortcut is easy to find ("The Watcher" files under W).
         hotkeys.sort(key=lambda row: row["label"].casefold().removeprefix("the "))
         return hotkeys
-
-    def _html_shortcuts(self):
-        """Helm's SHORTCUTS tab: the shortcuts, their controller buttons and their switches."""
-        controllers = getattr(self, "_html_controller_settings", None)
-        return {
-            "hotkeys": self._html_hotkey_rows(),
-            "controllers": controllers() if callable(controllers) else {},
-            "values": {"overlay_hotkeys_enabled": bool(self.config.get("overlay_hotkeys_enabled", True)),
-                       "controller_hotkeys_enabled": self.config.get("controller_hotkeys_enabled", True) is not False,
-                       "elite_game_folder": _text(self.config.get("elite_game_folder"), 400)},
-            "last_save": dict(getattr(self, "_html_settings_last_save", None) or {"id": 0, "ok": True, "detail": ""}),
-        }
 
     def _html_settings_workspace(self):
         hotkeys = self._html_hotkey_rows()
@@ -2232,7 +2371,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "runtime_trace_enabled", "crash_reporting_enabled",
             "recovery_safe_mode_enabled", "edsm_backfill_on_cache_rebuild",
             "automatic_profile_backups_enabled",
-            "galnet_enabled", "galnet_auto_rotate_enabled",
+            "galnet_enabled", "galnet_auto_rotate_enabled", "console_pulse_music",
             "galnet_rotation_seconds", "galnet_refresh_minutes",
             "low_fuel_threshold_pct", "auto_copy_waypoint", "expedition_risk_cr",
             "expedition_gec_enabled", "expedition_poi_range_ly",
@@ -2718,6 +2857,15 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "docked": bool(getattr(self, "current_docked", False)),
             "landed": bool(getattr(self, "current_landed", False)),
             "on_foot": bool(getattr(self, "current_on_foot", False)),
+            # The Dashboard's ship card: its illustration (ship-art/<symbol>/), make, ident and condition.
+            "ship_symbol": re.sub(r"[^a-z0-9_]", "", str(ship.get("ship") or "").casefold())[:40],
+            "ship_type": _text(_ship_type_name(ship.get("ship"), ship.get("ship_localised")), 80),
+            "ship_ident": _text(ship.get("ship_ident"), 20),
+            "hull_percent": self._html_hull_percent(ship.get("hull_health")),
+            "cargo_t": _integer(getattr(self, "current_cargo_tons", 0)),
+            "cargo_capacity_t": _integer(ship.get("cargo_capacity") or getattr(self, "cargo_capacity", 0)),
+            "rebuy": _number(ship.get("rebuy")),
+            **self._html_ship_live(),
         }
         data = {
             "unsold_exploration": unsold_exploration,
@@ -2758,7 +2906,9 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 page_layouts[_text(page, 40).casefold()] = clean_containers
         return {
             "app": {"renderer": "html-command-deck", "platform": "windows"},
-            "companion": {"identity": companions.identity(self.config), "name": companions.name(self.config)},
+            "companion": self._html_companion_face(),
+            "system_status": self._html_system_status(),
+            "ports": self._html_system_ports(),
             "update": {
                 "checked": bool(release_update.get("checked")),
                 "checking": bool(release_update.get("checking")),

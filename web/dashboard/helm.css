@@ -154,7 +154,6 @@
 .bf-backup small { color: var(--muted); font: 11px "Segoe UI", sans-serif; }
 .bf-backup.first b, .bf-backup.user b { color: var(--accent); }
 
-.bf-shortcuts { min-width: 0; }
 
 /* The dialogs: one at a time, over the page. */
 .bf-dialog { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 72%, transparent); }

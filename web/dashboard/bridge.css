@@ -4,20 +4,27 @@
 .bridge-activity { display: contents; }
 .bridge-activity[hidden] { display: none; }
 .page.overview-page { max-width: none; }
-/* Two lanes (5.8.1): the wide one on the left, the narrow stack on the right.
-   Each lane is a plain column, so a panel that comes and goes never leaves a
-   hole; Deck Options says which lane each panel sits in, and in what order. */
-.overview-page #overview-modules.bridge-lanes { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(340px, 1fr); gap: 12px; align-items: start; }
-.overview-page #overview-modules.bridge-lanes:has(> [data-lane="side"]:empty) { grid-template-columns: minmax(0, 1fr); }
-.overview-page #overview-modules.bridge-lanes:has(> [data-lane="main"]:empty) { grid-template-columns: minmax(0, 1fr); }
+/* Three lanes: a narrow one on the left, the wide one in the middle and
+   a narrow stack on the right. Each lane is a plain column, so a panel that
+   comes and goes never leaves a hole, and an empty lane takes no room; Deck
+   Options says which lane each panel sits in, and in what order. Below 1250 px
+   the right lane goes under the others; below 900 px every lane is a row. */
+.overview-page #overview-modules.bridge-lanes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.overview-page #overview-modules.bridge-lanes > .bridge-lane { flex: 1 1 460px; }
+.overview-page #overview-modules.bridge-lanes > [data-lane="left"] { flex: 0 0 clamp(250px, 18vw, 460px); }
+.overview-page #overview-modules.bridge-lanes > [data-lane="side"] { flex: 0 0 clamp(300px, 21vw, 540px); }
+.overview-page #overview-modules.bridge-lanes > [data-lane="left"]:has(~ [data-lane="main"]:empty) { flex-grow: 1; }
 .bridge-lane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .bridge-lane:empty { display: none; }
 .bridge-lane > *, .bridge-lane > .bridge-activity > .card { min-width: 0; margin: 0; }
 .bridge-lane .deck-hidden { display: none !important; }
 /* Cards are as tall as what's in them: no fixed heights to leave space inside. */
 .overview-page #overview-modules .bridge-lane > .card { min-height: 0; height: auto; }
-@media (max-width: 1100px) {
-  .overview-page #overview-modules.bridge-lanes { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1250px) {
+  .overview-page #overview-modules.bridge-lanes > [data-lane="side"] { flex: 1 1 100%; }
+}
+@media (max-width: 900px) {
+  .overview-page #overview-modules.bridge-lanes > .bridge-lane { flex: 1 1 100%; }
 }
 .overview-page #overview-modules .card { border-color: var(--bridge-line); background: var(--bridge-surface); box-shadow: inset 0 1px color-mix(in srgb, var(--text) 3%, transparent); }
 .overview-page #overview-modules .card > header { min-height: 34px; padding-inline: 13px; background: var(--header); border-bottom: 1px solid var(--bridge-line); }
@@ -82,19 +89,20 @@
 .overview-page #overview-modules .event-row > :last-child { grid-column: 2; white-space: normal; line-height: 1.4; }
 .overview-page #overview-modules .feed-filters { flex-wrap: wrap; }
 /* In the wide lane a panel shows its detail; in the narrow one it stays compact. */
-.bridge-lane[data-lane="side"] .survey-card :is(.survey-body-deck, #survey-notables) { display: none; }
-.bridge-lane[data-lane="side"] .route-card .route-horizon { display: none; }
+.bridge-lane:is([data-lane="side"], [data-lane="left"]) .survey-card :is(.survey-body-deck, #survey-notables) { display: none; }
+.bridge-lane:is([data-lane="side"], [data-lane="left"]) .route-card .route-horizon { display: none; }
 .route-card .route-horizon:has(> p:only-child) { display: none; }
 .bridge-lane[data-lane="main"] .survey-card .survey-body-list { max-height: 300px; overflow: auto; }
 .bridge-lane[data-lane="main"] .session-pulse-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .overview-page #overview-modules .event-feed { height: auto; max-height: 360px; min-height: 120px; overflow: auto; }
 .overview-page #overview-modules .survey-stats span { display: block; margin-top: 2px; color: var(--muted); font: 9px/1.35 Consolas, monospace; letter-spacing: .04em; }
-/* Deck Options: the two lanes side by side, a row a panel. */
-.deck-module-controls.deck-module-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Deck Options: the three lanes side by side, a row a panel. */
+.deck-module-controls.deck-module-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .deck-module-controls.deck-module-controls { grid-template-columns: minmax(0, 1fr); } }
 .deck-lane-controls { display: grid; align-content: start; gap: 4px; }
 .deck-lane-controls > small { margin-bottom: 2px; }
 .deck-lane-controls > p { margin: 0; color: var(--dim); font: 11px "Segoe UI", sans-serif; }
-.deck-lane-controls .deck-module-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid var(--border-soft); background: var(--inset); }
+.deck-lane-controls .deck-module-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid var(--border-soft); background: var(--inset); }
 .deck-lane-controls .deck-module-row.off label { color: var(--dim); text-decoration: line-through; }
 .deck-lane-controls .deck-module-row label { color: var(--text); font: 12px "Segoe UI", sans-serif; text-transform: none; }
 .deck-lane-controls .deck-module-row button { min-height: 24px; padding: 0 7px; font: 700 9px Consolas, monospace; }

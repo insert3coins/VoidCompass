@@ -14,8 +14,8 @@
    their sizes; Command deck scale zooms those along with everything. */
 
 const PX = /^(\d*\.?\d+)px$/;
-// The logo lockup is branding sized to the fixed top bar, not reading text.
-const FIXED = /^\.brand(?![\w-])/;
+// The logo lockups (the rail's, and the header band's wordmark) are branding sized to their bars, not reading text.
+const FIXED = /^\.brand(?![\w-])|^\.console-wordmark(?![\w-])/;
 let prepared = false;
 
 function rewrite(rules) {

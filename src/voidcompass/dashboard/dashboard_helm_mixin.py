@@ -481,8 +481,6 @@ class DashboardHelmMixin:
             "notice": note,
             "capture": capture,
             "close_controls": CLOSE_CONTROLS,
-            # Void Compass's own shortcuts live here too (they were Settings › Hotkeys).
-            "shortcuts": self._html_shortcuts(),
             "devices": self._helm_devices_view() if store.set_up() else None,
             "game_running": self._helm_game_running(),
         }

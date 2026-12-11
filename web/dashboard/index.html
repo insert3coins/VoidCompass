@@ -46,6 +46,7 @@
   <link rel="stylesheet" href="boot.css">
   <link rel="stylesheet" href="controls.css">
   <link rel="stylesheet" href="plugins.css">
+  <link rel="stylesheet" href="console.css">
   <script defer src="/assets/heartbeat-life.js"></script>
   <script defer src="/assets/heartbeat-orb.js"></script>
   <script type="module" src="/assets/heartbeat-3d.js"></script>
@@ -219,6 +220,13 @@
       <header class="brand">
         <div class="brand-glyph"><span></span></div>
         <div><strong>VOID COMPASS</strong><small>EXPLORATION CONSOLE</small></div>
+        <!-- Your companion's live face in the corner, in a framed core. -->
+        <div class="console-core" aria-hidden="true">
+          <div id="console-core-face" class="console-core-face"></div>
+          <i class="console-core-ring"></i><i class="console-core-ticks"></i>
+          <b id="console-core-state" class="console-core-state" data-state="idle">ON WATCH</b>
+        </div>
+        <button type="button" id="console-header-toggle" class="console-header-toggle" aria-expanded="true" aria-controls="console-band" title="Fold the header to a slim bar">COLLAPSE <i aria-hidden="true">▴</i></button>
       </header>
 
       <nav class="nav" aria-label="Command deck">
@@ -263,6 +271,21 @@
     </aside>
 
     <section class="deck">
+      <!-- The console's band: the wordmark, the ship's pulse (console-pulse.js), and the latest word from your companion. -->
+      <header id="console-band" class="console-band" aria-label="Void Compass">
+        <div class="console-wordmark">
+          <p><i aria-hidden="true"></i>EXPLORATION CONSOLE <b id="console-link" data-source="cached">JOURNAL CACHED</b></p>
+          <h1>VOID <span>COMPASS</span></h1>
+          <small>YOUR COMPANION IN THE BLACK</small>
+        </div>
+        <div class="console-pulse" role="button" tabindex="0" data-page="journal-log" data-mode="resting"
+             aria-label="The ship's pulse: the last ten minutes of your journal. Open the Journal Log" title="The last ten minutes of your journal · open the Journal Log"></div>
+        <section class="console-comms" aria-label="The latest word from your companion">
+          <header><span><i id="console-comms-light" data-state="idle"></i>COMMS</span><b id="console-comms-when"></b></header>
+          <p id="console-comms-line" aria-live="polite">On watch.</p>
+          <div class="console-comms-actions"><button type="button" id="console-voice" class="console-voice" aria-pressed="true" title="Silence your companion's voice" hidden>VOICE ON</button><button type="button" data-page="watcher" id="console-comms-talk">TALK ›</button></div>
+        </section>
+      </header>
       <header class="topbar">
         <div class="system-identity">
           <div class="header-eyebrow"><small>CURRENT SYSTEM</small><b id="header-state">STANDBY</b></div>
@@ -305,16 +328,73 @@
               <label>EXPLORATION DOCTRINE<select id="exploration-doctrine"></select></label>
               <div><small>PANELS · SHOWN, LANE AND ORDER</small><div id="deck-module-controls" class="deck-module-controls"></div></div>
             </div>
-            <footer><span>Two lanes: the wide one on the left, the narrow one on the right. Each panel's lane and place are yours; panels with nothing in them stay out of the way.</span><button id="save-deck-layout" class="primary">SAVE TO THIS PROFILE</button></footer>
+            <footer><span>Three lanes: a narrow one on the left, the wide one in the middle and a narrow one on the right. Each panel's lane and place are yours; panels with nothing in them stay out of the way.</span><button id="save-deck-layout" class="primary">SAVE TO THIS PROFILE</button></footer>
           </section>
 
-          <!-- Two lanes, each a plain stack: panels that come and go never leave a hole.
+          <!-- Three lanes, each a plain stack: panels that come and go never leave a hole.
                Deck Options says which panel goes in which lane, and in what order. -->
           <section id="overview-modules" class="overview-modules bridge-lanes">
+            <div class="bridge-lane" data-lane="left"></div>
             <div class="bridge-lane" data-lane="main"></div>
             <div class="bridge-lane" data-lane="side"></div>
             <!-- What's under way, led by what you're doing now; each panel only when it has something in it. -->
             <section class="bridge-activity core-module" id="bridge-activity" data-deck-module="activity" aria-label="What's under way" hidden></section>
+
+            <!-- The ship you're flying, its picture over the black, and how it's holding up. -->
+            <article class="card ship-card" data-deck-module="flight" aria-label="Your ship">
+              <header><span>YOUR SHIP</span><b id="ship-card-badge">—</b></header>
+              <div class="ship-card-stage">
+                <i class="ship-card-sky" aria-hidden="true"></i>
+                <i id="ship-card-art" class="ship-card-art" aria-hidden="true" hidden></i>
+                <div class="ship-card-copy">
+                  <small id="ship-card-status" data-state="flight"><i aria-hidden="true"></i>NORMAL SPACE</small>
+                  <h3 id="ship-card-name">YOUR SHIP</h3>
+                  <span id="ship-card-type">Awaiting the loadout</span>
+                  <div id="ship-card-switches" class="ship-card-switches" aria-label="Switches worth seeing"></div>
+                </div>
+                <div id="ship-card-pips" class="ship-card-pips" role="img" aria-label="Power distribution" hidden>
+                  <div data-pip="sys"><i><em></em></i><small>SYS</small></div><div data-pip="eng"><i><em></em></i><small>ENG</small></div><div data-pip="wep"><i><em></em></i><small>WEP</small></div>
+                </div>
+              </div>
+              <div class="ship-card-figures">
+                <div><small>HULL</small><strong id="ship-card-hull">—</strong><i class="ship-card-meter"><em id="ship-card-hull-bar"></em></i></div>
+                <div><small>SHIELDS</small><strong id="ship-card-shields">—</strong></div>
+                <div><small>CARGO</small><strong id="ship-card-cargo">—</strong><i class="ship-card-meter"><em id="ship-card-cargo-bar"></em></i></div>
+                <div><small>REBUY</small><strong id="ship-card-rebuy">—</strong></div>
+              </div>
+            </article>
+
+            <!-- How the system is policed, who runs it, and where you stand. Only where someone lives, or you're wanted. -->
+            <article class="card status-card" data-deck-module="status" aria-label="Law and standing">
+              <header><span>LAW &amp; STANDING</span><b id="status-card-legal" data-tone="">CLEAN</b></header>
+              <div class="status-card-grid">
+                <div><small>SECURITY</small><strong id="status-card-security">—</strong></div>
+                <div><small>ALLEGIANCE</small><strong id="status-card-allegiance">—</strong></div>
+                <div><small>GOVERNMENT</small><strong id="status-card-government">—</strong></div>
+                <div><small>ECONOMY</small><strong id="status-card-economy">—</strong></div>
+              </div>
+              <div class="status-card-faction">
+                <small>CONTROLLED BY</small><strong id="status-card-faction">—</strong>
+                <span id="status-card-faction-state"></span>
+                <i class="status-card-rep" aria-hidden="true"><em id="status-card-rep-bar"></em></i>
+                <span id="status-card-rep"></span>
+              </div>
+              <p id="status-card-power" class="status-card-note" hidden></p>
+              <p id="status-card-thargoid" class="status-card-note warn" hidden></p>
+            </article>
+
+            <!-- The ports here, as EDSM lists them: nearest first, the one you're docked at marked. -->
+            <article class="card ports-card" data-deck-module="ports" aria-label="Ports in this system">
+              <header><span>PORTS HERE</span><b id="ports-card-count">—</b></header>
+              <div class="ports-card-filters" role="group" aria-label="Show ports by kind">
+                <button type="button" data-port-filter="all" aria-pressed="true">ALL</button>
+                <button type="button" data-port-filter="orbital" aria-pressed="false">ORBITAL</button>
+                <button type="button" data-port-filter="surface" aria-pressed="false">SURFACE</button>
+                <button type="button" data-port-filter="carrier" aria-pressed="false">CARRIERS</button>
+              </div>
+              <ol id="ports-card-list" class="ports-card-list"></ol>
+              <footer class="ports-card-foot"><span id="ports-card-note">Stations as EDSM lists them.</span><button type="button" data-page="trading">MARKETS ›</button></footer>
+            </article>
 
             <article class="card survey-card accent-card core-module" data-deck-module="system">
               <header><span>01 / CURRENT SYSTEM</span><b id="survey-badge">AWAITING</b></header>
@@ -743,7 +823,7 @@
                     <label class="studio-field"><span>Pages<small>One overlay for everything: the lower half changes with what you're doing</small></span><select id="studio-hud-pages" data-studio-setting="hud_pages"><option value="off">Navigation only</option><option value="auto">Auto: follow what you're doing</option><option value="manual">Manual: choose with the next page key</option></select></label>
                     <label class="studio-switch"><span><b>Show these here instead</b><small>The overlays the pages show stay off while the pages are on, and come back when they're off.</small></span><input type="checkbox" data-overlay-option="hud_pages_takeover"><i></i></label>
                     <label class="studio-field"><span>Pages text size<small>Just the pages and the alert line, on top of the HUD's own text size. The HUD grows to fit.</small></span><select id="studio-hud-pages-text" data-studio-setting="hud_pages_text_percent"><option value="85">85%</option><option value="100">Standard</option><option value="115">115%</option><option value="130">130%</option><option value="150">150%</option></select></label>
-                    <p class="studio-option-note">The pages it can change to. Two hotkeys in Settings › Helm › Shortcuts: the page mode (auto or manual), and the next page. The HUD grows to fit each page and your text size.</p>
+                    <p class="studio-option-note">The pages it can change to. Two hotkeys in Settings › Shortcuts: the page mode (auto or manual), and the next page. The HUD grows to fit each page and your text size.</p>
                     <label class="studio-switch studio-page-switch"><span><b>Cargo</b><small>What's in the hold, under the hold bar on the Mining, Rhino, Station and Trade pages.</small></span><input type="checkbox" data-overlay-option="hud_hold_lists"><i></i></label>
                     <label class="studio-switch studio-page-switch"><span><b>Carrier</b><small>Your fleet carrier's jump, tritium and cargo.</small></span><input type="checkbox" data-overlay-option="hud_page_carrier"><i></i></label>
                     <label class="studio-switch studio-page-switch"><span><b>Colony</b><small>What a construction site still needs.</small></span><input type="checkbox" data-overlay-option="hud_page_colony"><i></i></label>
