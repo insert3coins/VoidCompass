@@ -15,10 +15,36 @@ const rows = (points) => (points || []).map((xz) => ({ pos: at(xz) })).filter((r
 const hereOf = (model) => (model.here ? { system: String(model.here.system || ''), pos: [Number(model.here.x), 0, Number(model.here.z)] } : null);
 const homeOf = (model) => (model.home?.custom ? { system: String(model.home.name || 'Home'), pos: [Number(model.home.x), 0, Number(model.home.z)] } : null);
 const keyOf = (value) => JSON.stringify(value ?? null);
+// a moment for the page's other work (its overlay host hears from it) between the seconds of building
+const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Every shader the first frame needs, compiled by the GPU's process while the page goes on: the chart's, for the
+ *  lens's scene target (a shader is made for the target it draws to), then the lens's own passes. */
+async function compileAway(renderer, H, post) {
+  const jobs = [];
+  const compile = (scene, camera, target) => {
+    renderer.setRenderTarget(target);
+    try { jobs.push(renderer.compileAsync(scene, camera)); } finally { renderer.setRenderTarget(null); }
+  };
+  try {
+    compile(H.scene, H.camera, post?.rtScene ?? null);
+    if (post?.quad) {
+      const was = post.quad.material;
+      for (const [material, target] of [[post.dof, post.rtDof], [post.grade, null]]) {
+        if (!material) continue;
+        post.quad.material = material;
+        compile(post.quad, post.quadCam, target ?? null);
+      }
+      post.quad.material = was;
+    }
+  } catch (_error) { /* the first frame compiles whatever is left, as before */ }
+  await Promise.allSettled(jobs);
+}
 
 /** The paper minimap, built over the page (null when this PC offers no WebGL 2): update(model) with each model,
- *  strip(model, elements) for the strip's words, sleep() and wake() as the style changes. */
-export function createPaperMinimap({ regions, model, still = false }) {
+ *  strip(model, elements) for the strip's words, sleep() and wake() as the style changes. Building it is a few
+ *  seconds' work, done in steps: printing the chart, then its shaders compiled away from the page, then its first frame. */
+export async function createPaperMinimap({ regions, model, still = false }) {
   if (!webglWorks()) return null;
   // small and still: fewer stars, prints as fine as its size needs (the kit's are made for a frame 1080 pixels high),
   // a coarser chart, no drifting dust (it would keep it drawing every frame), and never a sound over the game
@@ -26,6 +52,7 @@ export function createPaperMinimap({ regions, model, still = false }) {
   const world = createWorld({ regions, trail: rows(model.trail), here: hereOf(model), home: homeOf(model), commander: '',
     route: rows(model.route?.points), trip: rows(model.trip?.points), ship: model.ship || null },
   { detail: DETAIL.Light, view: { dist: NEAR, pitch: 54 }, aspect: 1, life: false, ground: 13, print, printed: false, sounds: false, still });
+  await breathe();
   const { H } = world;
   const canvas = H.renderer.domElement;
   canvas.classList.add('paper-minimap');
@@ -92,7 +119,12 @@ export function createPaperMinimap({ regions, model, still = false }) {
     }
   });
 
-  world.start();                         // with your route and trip: the route view frames them
+  // with your route and trip (the route view frames them); its first frame waits for its shaders, compiled away from the
+  // page (on its own, that frame held the page for seconds: long enough, beside the game, for the overlay host to reload it)
+  const { renderer } = H, setLoop = renderer.setAnimationLoop.bind(renderer);
+  let loop = null;
+  renderer.setAnimationLoop = (fn) => { loop = fn; };
+  try { world.start(); } finally { renderer.setAnimationLoop = setLoop; }
   Object.assign(cam, frameFor(view));
   H.cue(0.05, () => world.reveal(cam.x, cam.z, reach(cam.dist)));
   wake(4);
@@ -103,6 +135,8 @@ export function createPaperMinimap({ regions, model, still = false }) {
   world.on('reveal', () => { world.reveal(cam.x, cam.z, reach(cam.dist)); wake(); });
   world.on('ship', () => wake(1.5));
   addEventListener('resize', () => wake(1.5));
+  await compileAway(renderer, H, window.__papercraft?.post);
+  setLoop(loop);
 
   let shown = model;
   return {

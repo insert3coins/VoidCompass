@@ -90,9 +90,10 @@
 .cards-tier s { display: block; height: 100%; border-radius: 3px; background: var(--tier); text-decoration: none; }
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
 
-/* A slot: a small card. */
+/* A slot: a small card. It lifts under the pointer, so the page doesn't hold its scroll by one (overflow-anchor): the
+   card the wheel brought under the pointer lifting sent the page back down with each turn of the wheel (5.8.9). */
 .card-slot { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 4px; aspect-ratio: 5 / 7; padding: 6px;
-  overflow: hidden; border: 2px solid var(--tier); border-radius: 8px; cursor: pointer;
+  overflow: hidden; overflow-anchor: none; border: 2px solid var(--tier); border-radius: 8px; cursor: pointer;
   background: linear-gradient(170deg, color-mix(in srgb, var(--tier) 16%, var(--panel-raised)), var(--panel) 60%);
   transition: transform .15s ease, box-shadow .15s ease; }
 .card-slot:hover, .card-slot:focus-visible { transform: translateY(-2px); outline: none;

@@ -65,6 +65,10 @@ class HtmlOverlayBridgeLifecycle:
 HIDDEN_HEARTBEAT_S = 75.0
 # A page that was just shown may still be waking from that throttling.
 VISIBLE_SETTLE_S = 5.0
+# A shown page answers every 4 s, or it's reloaded. The Galaxy Minimap's Paper style builds its chart in WebGL, seconds
+# of work in which the page can't answer; beside the game it ran past 4 s and was reloaded, to build it again (5.8.9).
+VISIBLE_HEARTBEAT_S = 4.0
+SLOW_PAGE_HEARTBEAT_S = {"galaxy-minimap": 15.0}
 
 
 class HtmlOverlayRuntime:
@@ -395,7 +399,7 @@ class HtmlOverlaySurface:
         elif self._visible_since is None:
             self._visible_since = now
         settled = self._visible_since is not None and now - self._visible_since > VISIBLE_SETTLE_S
-        heartbeat_s = 4.0 if settled else HIDDEN_HEARTBEAT_S
+        heartbeat_s = SLOW_PAGE_HEARTBEAT_S.get(self.overlay_id, VISIBLE_HEARTBEAT_S) if settled else HIDDEN_HEARTBEAT_S
         recently_seen = bool(last_seen and now - last_seen < heartbeat_s)
         browser_rendered = server.rendered_revision(self.overlay_id) >= 0
         # Page acknowledgements (or legacy revision checks) are the browser's
