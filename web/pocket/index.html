@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05080c">
+  <meta name="referrer" content="no-referrer">
+  <title>Void Compass · Pocket Deck</title>
+  <link rel="stylesheet" href="pocket.css">
+  <!-- Your companion's face: the deck's own displays (the Watcher's eye, Aster's and the crew's). -->
+  <script defer src="assets/heartbeat-life.js"></script>
+  <script defer src="assets/heartbeat-orb.js"></script>
+  <script type="module" src="assets/heartbeat-3d.js"></script>
+  <script type="module" src="assets/aster-companion.js"></script>
+  <script type="module" src="assets/crew-companion.js"></script>
+</head>
+<body>
+  <!-- Pairing: the code from Void Compass's Settings (in the link when the QR code was scanned). -->
+  <main id="pair" class="pair" hidden>
+    <section class="hud pair-card">
+      <div class="hud-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="notice"><span class="notice-tag">LINK</span><strong>POCKET DECK</strong></div>
+      <p>In Void Compass on your PC: Settings › Pocket Deck › <b>PAIR A DEVICE</b>. Then type the code it shows, or scan its QR code.</p>
+      <form id="pair-form" autocomplete="off">
+        <label><span class="section-label">PAIRING CODE</span><input id="pair-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
+        <label><span class="section-label">THIS DEVICE</span><input id="pair-name" maxlength="40" placeholder="My tablet"></label>
+        <button type="submit" class="primary">PAIR</button>
+      </form>
+      <p id="pair-status" class="pair-status" role="status"></p>
+    </section>
+  </main>
+
+  <!-- The deck, drawn as the Navigation HUD is: its plate carries your companion where the HUD has your ship. -->
+  <div id="app" class="hud app" hidden>
+    <div class="hud-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header class="status-plate" id="plate">
+      <!-- The face sits here, and moves into TALK while that's open (one display, so one 3D view on the device). -->
+      <figure id="core" class="holo" title="Talk">
+        <div class="holo-bay"><div id="face" class="face" data-plain="false"><i id="orb" class="orb" aria-hidden="true"></i></div><i class="holo-emitter" aria-hidden="true"></i></div>
+        <figcaption><b id="who-role">COMPANION</b><small id="who-name">—</small></figcaption>
+      </figure>
+      <div class="status-main">
+        <div id="notice" class="notice">
+          <span class="notice-tag">COMMS</span><strong id="who-state" data-state="idle">ON WATCH</strong>
+          <span class="top-side"><span id="link" class="link" data-state="ok">LIVE</span><button type="button" id="menu-button" class="ghost" aria-expanded="false" aria-label="Options">⚙</button></span>
+        </div>
+        <div id="comms" class="deck">
+          <p id="who-line" class="who-line">Quiet for now.</p>
+          <span id="ship-readout" class="readout"></span>
+          <div class="deck-rail" aria-hidden="true"><span class="rail-ticks"></span><i id="ship-rail" class="rail-fill"></i></div>
+        </div>
+        <div class="systems-row">
+          <div id="lamps" class="lamps" aria-label="Ship"></div>
+          <div id="fuel-gauge" class="fuel-gauge" aria-label="Fuel"><span>FUEL</span><span id="fuel-cells" class="fuel-cells"></span><strong id="fuel-value">--</strong></div>
+        </div>
+      </div>
+    </header>
+    <nav class="tabs" role="tablist" aria-label="Pocket Deck">
+      <button type="button" role="tab" data-tab="now">NOW</button>
+      <button type="button" role="tab" data-tab="explore">EXPLORE</button>
+      <button type="button" role="tab" data-tab="bio">BIO<i></i></button>
+      <button type="button" role="tab" data-tab="rhino">RHINO<i></i></button>
+      <button type="button" role="tab" data-tab="talk">TALK</button>
+    </nav>
+    <section id="menu" class="menu" hidden>
+      <label class="row"><input type="checkbox" id="opt-follow"><span><b>Follow the game</b><small>Open BIO when you start sampling and RHINO when you take the Rhino out.</small></span></label>
+      <label class="row"><input type="checkbox" id="opt-sounds"><span><b>Sounds on this device</b><small>The deck's sounds here too: a click, the jump, the arrival, danger and the rest.</small></span></label>
+      <button type="button" id="unpair" class="danger">FORGET THIS DEVICE</button>
+    </section>
+    <main class="panes">
+      <section class="pane" data-pane="now">
+        <div class="section location wide">
+          <div class="location-line"><span id="sys-star" class="star-orb star-unknown"><i></i></span><strong id="sys-name" class="big-name">—</strong><span id="sys-star-chip" class="star-chip" hidden></span></div>
+          <div class="location-meta"><span id="sys-region">REGION UNKNOWN</span><span id="ship-where"></span></div>
+        </div>
+        <div id="route-block" class="section route wide" data-route-state="empty">
+          <div class="route-target"><span class="section-label">NEXT JUMP</span><span id="route-star" class="star-orb star-unknown"><i></i></span><strong id="route-next">NO ROUTE</strong><b id="route-leg" class="route-leg"></b></div>
+          <div class="route-track-line"><span class="track-end">HERE</span><div class="route-track"><i class="route-line"></i><i id="route-bar" class="route-progress"></i><span id="route-hops" class="route-hops"></span></div><span class="track-end">DEST</span></div>
+          <div class="route-meta"><span id="route-left"></span><span id="route-final">Plot a route in the game.</span></div>
+          <p id="route-warning" class="hud-warning" hidden></p>
+        </div>
+        <div class="section ship">
+          <div class="section-head"><span class="section-label">YOUR SHIP</span><b id="ship-state" class="state-chip">—</b></div>
+          <div class="name-line"><strong id="ship-name" class="mid-name">—</strong><small id="ship-type"></small></div>
+          <div class="chips">
+            <span id="chip-hull" class="chip"><b>HULL</b><em id="ship-hull">—</em></span>
+            <span class="chip"><b>CARGO</b><em id="ship-cargo">—</em></span>
+            <span id="chip-legal" class="chip"><b>LEGAL</b><em id="ship-legal">—</em></span>
+          </div>
+        </div>
+        <div class="section system">
+          <div class="section-head"><span class="section-label">THIS SYSTEM</span><b id="sys-population" class="state-chip">—</b></div>
+          <dl id="sys-facts" class="facts"></dl>
+          <ol id="sys-factions" class="hud-list"></ol>
+          <ol id="sys-sites" class="hud-list"></ol>
+        </div>
+        <div class="section unsold">
+          <div class="section-head"><span class="section-label">DATA ABOARD</span><b id="unsold-total" class="state-chip">—</b></div>
+          <div id="unsold" class="chips"></div>
+        </div>
+      </section>
+      <section class="pane" data-pane="explore" hidden>
+        <div class="section survey wide">
+          <div class="survey-head"><span class="section-label">SYSTEM SURVEY</span><span id="survey-title" class="survey-system">—</span><strong id="survey-count" class="survey-count">—</strong><b id="survey-percent" class="survey-percent"></b></div>
+          <div class="survey-bar"><i id="survey-fill"></i></div>
+          <ol id="survey-bodies" class="hud-list bodies"></ol>
+        </div>
+      </section>
+      <section class="pane" data-pane="bio" hidden>
+        <div class="section bio wide">
+          <div class="section-head"><span class="section-label">SAMPLING</span><b id="bio-body" class="state-chip">—</b></div>
+          <strong id="bio-species" class="mid-name">Nothing being sampled</strong>
+          <div class="bio-steps" id="bio-steps"><i></i><i></i><i></i></div>
+          <div id="bio-gauge" class="gauge" data-state="idle"><strong id="bio-distance">—</strong><small id="bio-need">Take a sample to begin</small></div>
+          <ol id="bio-samples" class="hud-list"></ol>
+        </div>
+        <div class="section wide"><div class="section-head"><span class="section-label">DONE ON THIS WORLD</span><b id="bio-done-count" class="state-chip"></b></div><ol id="bio-done" class="hud-list"></ol></div>
+      </section>
+      <section class="pane" data-pane="rhino" hidden>
+        <div class="section wide">
+          <div class="section-head"><span class="section-label">YOUR RIGS</span><b id="rig-body" class="state-chip">—</b></div>
+          <p id="rig-spot" class="dim"></p>
+          <ol id="rigs" class="hud-list rigs"></ol>
+        </div>
+        <div class="section wide"><div class="section-head"><span class="section-label">DEPOSITS</span><b id="deposit-value" class="state-chip"></b></div><ol id="deposits" class="hud-list"></ol></div>
+      </section>
+      <section class="pane" data-pane="talk" hidden>
+        <div class="section talk wide">
+          <div class="section-head"><span class="section-label">COMMS</span><b id="talk-who" class="state-chip"></b></div>
+          <div class="talk-body">
+            <div id="talk-face" class="talk-face"></div>
+            <ol id="talk-log" class="talk-log"></ol>
+          </div>
+          <form id="talk-form" class="talk-form" autocomplete="off"><input id="talk-text" maxlength="300" placeholder="Ask your companion…"><button type="submit" class="primary">SEND</button></form>
+        </div>
+      </section>
+    </main>
+    <div class="scanlines" aria-hidden="true"></div><div class="vignette" aria-hidden="true"></div>
+  </div>
+  <script type="module" src="pocket.js"></script>
+</body>
+</html>

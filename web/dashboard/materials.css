@@ -565,55 +565,6 @@
 .mt-cover-list small { color: var(--dim); font: 10.5px Consolas, monospace; text-align: right; }
 .mt-cell.pending { color: var(--dim); }
 
-/* Ship Biographies (5.8.7): the BIOGRAPHY view and HANGAR's Hangar of Memories. */
-.sb-bay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.sbio { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 14px; align-items: start; }
-@container (max-width: 900px) { .sbio { grid-template-columns: minmax(0, 1fr); } .sbio-rail { max-height: 260px; } }
-.sbio-rail { display: grid; gap: 4px; align-content: start; min-width: 0; max-height: 78vh; overflow-y: auto; }
-.sbio-rail h4 small { color: var(--dim); }
-.sbio-rail h4 + .mt-rail-item { margin-top: 4px; }
-.sbio-pick { width: 100%; }
-.sbio-pick b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sbio-flag { padding: 0 5px; border: 1px solid var(--border); color: var(--muted); font: 700 8px Consolas, monospace; font-style: normal; letter-spacing: .12em; }
-.sbio-flag.now { border-color: var(--green); color: var(--green); }
-.sbio-flag.lost { border-color: var(--red); color: var(--red); }
-.sb-badge.sbio-flag { border: 0; background: var(--muted); color: var(--panel); }
-.sb-badge.sbio-flag.lost { background: var(--red); color: var(--panel); }
-.sbio-story { display: grid; gap: 14px; min-width: 0; }
-.sbio-story section { display: grid; gap: 8px; align-content: start; min-width: 0; }
-.sbio-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "id art" "odo odo"; gap: 10px 18px;
-  padding: 14px 16px; border: 1px solid var(--border-soft); background: radial-gradient(ellipse at 75% 40%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%), var(--panel); }
-.sbio-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--accent), transparent 70%); }
-.sbio-hero.gone .sb-hero-art { filter: grayscale(1) opacity(.55); }
-.sbio-hero.gone .sb-hull { color: var(--muted); }
-.sbio-hero .sb-hero-id p.mt-dim { font-size: 11.5px; }
-.sbio-type { margin: 0; color: var(--text); font: 600 14px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
-.sbio-odometer { grid-area: odo; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; z-index: 1; }
-.sbio-odometer > span, .sbio-trip > span { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: .2em; }
-.sbio-odometer > small, .sbio-trip > small { color: var(--muted); font: 11px "Segoe UI", sans-serif; }
-.sbio-odo { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); background: var(--inset); }
-.sbio-odo i { display: inline-grid; place-items: center; min-width: 1.05em; padding: 2px 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--text) 8%, var(--panel)), var(--panel) 45%, color-mix(in srgb, #000 30%, var(--panel)));
-  color: var(--text); font: 600 26px/1 Consolas, monospace; font-style: normal; font-variant-numeric: tabular-nums; }
-.sbio-odo i.lead { color: var(--dim); }
-.sbio-odo b.dot { align-self: end; margin: 0 -1px; color: var(--accent); font: 700 20px/1 Consolas, monospace; }
-.sbio-trip .sbio-odo b.dot { font-size: 14px; }
-.sbio-odo i.tenth { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 35%, var(--panel)), color-mix(in srgb, var(--accent) 18%, var(--panel))); color: var(--text); }
-.sbio-trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-.sbio-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--border-soft); background: var(--panel); }
-.sbio-trip .sbio-odo i { font-size: 18px; }
-.sbio-trip button { margin-left: auto; }
-.sbio-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.sbio-tiles .mt-tile small { overflow: hidden; color: var(--muted); font: 10.5px "Segoe UI", sans-serif; white-space: nowrap; text-overflow: ellipsis; }
-.sbio-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-.sbio-earned .sbio-bar-cell { width: 35%; }
-.sbio-timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--border); }
-.sbio-timeline li { position: relative; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 5px 0 5px 14px; color: var(--text); font: 12px "Segoe UI", sans-serif; }
-.sbio-timeline li::before { content: ""; position: absolute; left: -4px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
-.sbio-timeline li:is(.milestone, .landmark, .anniversary)::before { background: var(--accent); }
-.sbio-timeline li:is(.bought, .first_jump, .first_discovery)::before { background: var(--green); }
-.sbio-timeline li:is(.rebuy, .lost)::before { background: var(--red); }
-.sbio-timeline time { color: var(--dim); font: 10.5px Consolas, monospace; }
-
 /* 5.8.7 redo: one row of tabs, the side switch at its end. */
 .mt-group b { margin-left: 6px; padding: 0 5px; border: 1px solid var(--border-soft); color: var(--muted); font-weight: 400; font-size: 9px; letter-spacing: 0; }
 .mt-group.on b { border-color: color-mix(in srgb, var(--accent) 45%, var(--border-soft)); color: var(--accent); }
@@ -691,3 +642,137 @@
 .sb-eng-label { color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
 .sb-eng-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .sb-analysis td .short { color: var(--yellow); }
+
+/* Ship Biographies (5.8.7, redone 5.9.1): the BIOGRAPHY view and HANGAR's Hangar of Memories. The ships down the
+   side (sticky, with a scroll of their own), the picked one's nameplate over her headline figures, cards for what
+   she has done, and her timeline across the page. */
+.sb-bay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.sbio-flag { padding: 0 5px; border: 1px solid var(--border); color: var(--muted); font: 700 8px Consolas, monospace; font-style: normal; letter-spacing: .12em; }
+.sbio-flag.now { border-color: var(--green); color: var(--green); }
+.sbio-flag.lost { border-color: var(--red); color: var(--red); }
+.sb-badge.sbio-flag { border: 0; background: var(--muted); color: var(--panel); }
+.sb-badge.sbio-flag.now { background: var(--green); }
+.sb-badge.sbio-flag.lost { background: var(--red); color: var(--panel); }
+
+.sbio { display: grid; grid-template-columns: minmax(240px, 290px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.sbio-rail { position: sticky; top: 8px; display: grid; gap: 4px; align-content: start; min-width: 0; max-height: max(320px, calc(100vh - 270px));
+  overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.sbio-rail h4 { margin-top: 2px; }
+.sbio-rail h4 small { color: var(--dim); }
+.sbio-rail h4 + .mt-rail-item { margin-top: 4px; }
+.sbio-rail .mt-rail-item + h4 { margin-top: 14px; }
+.sbio-pick { width: 100%; grid-template-columns: 62px minmax(0, 1fr); align-items: center; justify-items: stretch; gap: 0 10px; padding: 6px 10px 6px 6px; }
+.sbio-pick:hover:not(.on) { border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft)); }
+.sbio-pick-art { position: relative; height: 38px; }
+.sbio-pick-illustration { position: absolute; inset: 0; }
+.sbio-pick.gone .mt-art { background: var(--dim); }
+.sbio-pick-text { display: grid; gap: 2px; min-width: 0; }
+.sbio-pick b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; overflow-wrap: anywhere; }
+.sbio-pick small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sbio-story { display: grid; gap: 12px; min-width: 0; align-content: start; }
+
+/* Her nameplate: the picture, who she is, the odometer and trip meters, her headline figures along the foot. */
+.sb-hero.sbio-hero { grid-template-columns: minmax(170px, 250px) minmax(0, 1fr) auto; grid-template-areas: "art id meters" "read read read";
+  gap: 14px 26px; padding: 16px 18px 14px; }
+.sbio-art { grid-area: art; position: relative; align-self: center; height: 150px; min-width: 0; }
+.sbio-art-illustration { position: absolute; inset: 0 -4%; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 40%, transparent)); }
+.sbio-art .sb-badge { top: 0; left: 0; z-index: 1; }
+.sbio-art-none { display: grid; place-items: center; height: 100%; padding: 8px; border: 1px dashed var(--border); color: var(--dim);
+  font: 700 9px Consolas, monospace; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
+.sbio-hero.gone .sbio-art .mt-art { background: var(--muted); filter: none; opacity: .6; }
+.sbio-hero.gone .sb-hull { color: var(--muted); text-shadow: none; }
+.sbio-id { grid-area: id; display: grid; align-content: center; justify-items: start; gap: 6px; min-width: 0; z-index: 1; }
+.sbio-id .sb-hull { max-width: 100%; font-size: clamp(26px, 2.5vw, 38px); overflow-wrap: anywhere; }
+.sbio-type { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; color: var(--text);
+  font: 600 15px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sbio-type:empty { display: none; }
+.sbio-type span { color: var(--muted); font: 700 9.5px Consolas, monospace; letter-spacing: .16em; }
+.sbio-lines { display: grid; gap: 2px; margin: 2px 0 0; padding: 0; list-style: none; color: var(--muted); font: 12px/1.45 "Segoe UI", sans-serif; }
+.sbio-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sbio-meters { grid-area: meters; display: grid; align-content: center; gap: 12px; min-width: 0; z-index: 1; }
+.sbio-odometer { display: grid; justify-items: start; gap: 5px; }
+.sbio-odometer > span, .sbio-trip > span { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: .2em; white-space: nowrap; }
+.sbio-odometer > small, .sbio-trip > small { color: var(--muted); font: 11px "Segoe UI", sans-serif; }
+.sbio-odo { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); background: var(--inset); }
+.sbio-odo i { display: inline-grid; place-items: center; min-width: 1.05em; padding: 2px 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--text) 8%, var(--panel)), var(--panel) 45%, color-mix(in srgb, #000 30%, var(--panel)));
+  color: var(--text); font: 600 26px/1 Consolas, monospace; font-style: normal; font-variant-numeric: tabular-nums; }
+.sbio-odo i.lead { color: var(--dim); }
+.sbio-odo b.dot { align-self: end; margin: 0 -1px; color: var(--accent); font: 700 20px/1 Consolas, monospace; }
+.sbio-odo i.tenth { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 35%, var(--panel)), color-mix(in srgb, var(--accent) 18%, var(--panel))); color: var(--text); }
+.sbio-trips { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.sbio-trips h4 { margin: 0; }
+.sbio-trip { display: grid; grid-template-columns: 44px auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
+.sbio-trip .sbio-odo { padding: 2px; }
+.sbio-trip .sbio-odo i { min-width: .95em; padding: 1px 2px; font-size: 14px; }
+.sbio-trip .sbio-odo b.dot { font-size: 12px; }
+.sbio-trip > small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sbio-readouts { grid-area: read; }
+.sbio-hero .sb-readout { min-width: 0; }
+.sbio-hero .sb-readout b { font-size: 19px; }
+.sbio-hero .sb-readout > small { overflow: hidden; text-overflow: ellipsis; }
+.sbio-hero .sb-readout.none b { color: var(--dim); }
+
+/* Cards: only what she has done, level with each other. */
+.sbio-cards { display: grid; gap: 12px; align-items: stretch; }
+.sbio-cards.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sbio-cards.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sbio-cards.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sbio-card { --tone: var(--accent); display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border-soft);
+  border-top: 2px solid color-mix(in srgb, var(--tone) 70%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 5%, var(--panel)), var(--panel) 55%); }
+.sbio-card.earned { --tone: var(--green); }
+.sbio-card.scars { --tone: var(--red); }
+.sbio-card.upkeep { --tone: var(--yellow); }
+.sbio-card.quiet { --tone: var(--border); }
+.sbio-card > header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.sbio-card > header h4 { margin: 0; }
+.sbio-card > header b { color: var(--text); font: 600 16px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.sbio-card h5 { margin: 2px 0 0; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.sbio-card.quiet p { margin: 0; color: var(--muted); font: 12.5px/1.5 "Segoe UI", sans-serif; }
+/* A card wider than one column of rows (one or two cards on the page) sets its rows side by side. */
+.sbio-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-content: start; column-gap: 30px; margin: 0; }
+.sbio-fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--border-soft); }
+.sbio-fact dt { min-width: 0; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.sbio-fact dd { margin: 0; color: var(--text); font: 600 12.5px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.sbio-fact small { grid-column: 1 / -1; min-width: 0; color: var(--dim); font: 10.5px "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.sbio-share { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.sbio-share .mt-bar { flex: 1 1 auto; }
+.sbio-share .mt-bar i { background: var(--tone); }
+.sbio-share em { min-width: 34px; color: var(--dim); font: 10.5px Consolas, monospace; font-style: normal; text-align: right; }
+
+/* Her timeline, newest first, in as many columns as the page and the entries fill. */
+.sbio-logbook { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-soft); background: var(--panel); }
+.sbio-logbook > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
+.sbio-logbook > header h4 { margin: 0; }
+.sbio-logbook > header h4 small { color: var(--dim); }
+.sbio-logbook > header span { color: var(--dim); font: 10.5px Consolas, monospace; letter-spacing: .06em; }
+.sbio-timeline { columns: var(--cols, 1) 240px; column-gap: 28px; margin: 0; padding: 0 0 0 4px; list-style: none; }
+.sbio-timeline li { position: relative; display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 10px; padding: 4px 0 4px 16px; border-left: 1px solid var(--border);
+  break-inside: avoid; color: var(--text); font: 12px/1.4 "Segoe UI", sans-serif; }
+.sbio-timeline li::before { content: ""; position: absolute; left: -4px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
+.sbio-timeline li:is(.milestone, .landmark, .anniversary)::before { background: var(--accent); }
+.sbio-timeline li:is(.bought, .first_jump, .first_discovery)::before { background: var(--green); }
+.sbio-timeline li:is(.rebuy, .lost)::before { background: var(--red); }
+.sbio-timeline li.sold::before { background: var(--muted); }
+.sbio-timeline li.landmark span { color: var(--accent); }
+.sbio-timeline time { color: var(--dim); font: 10.5px/1.6 Consolas, monospace; white-space: nowrap; }
+
+@container (max-width: 1500px) { .sbio-readouts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 1450px) {
+  .sbio-cards:is(.n3, .n4) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sbio-cards.n3 > :last-child { grid-column: 1 / -1; }
+}
+@container (max-width: 1300px) {
+  .sb-hero.sbio-hero { grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); grid-template-areas: "art id" "meters meters" "read read"; }
+  .sbio-meters { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px 28px; }
+  .sbio-trips { padding: 0 0 0 26px; border-top: 0; border-left: 1px solid var(--border-soft); }
+}
+@container (max-width: 900px) { .sbio { grid-template-columns: minmax(0, 1fr); } .sbio-rail { position: static; max-height: 260px; } }
+@container (max-width: 760px) {
+  .sb-hero.sbio-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "art" "id" "meters" "read"; }
+  .sbio-art { height: 120px; }
+  .sbio-meters { grid-template-columns: minmax(0, 1fr); }
+  .sbio-trips { padding: 10px 0 0; border-top: 1px solid var(--border-soft); border-left: 0; }
+  .sbio-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sbio-cards:is(.n2, .n3, .n4) { grid-template-columns: minmax(0, 1fr); }
+  .sbio-cards.n3 > :last-child { grid-column: auto; }
+}

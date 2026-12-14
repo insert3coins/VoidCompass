@@ -60,6 +60,21 @@ def crime(kind):
     return words or "a crime"
 
 
+def crime_words(raw, confirmed_only=False):
+    """A CommitCrime in words: {"crime"} and, when it costs something, {"penalty"} ("a 400 credit fine", "an unconfirmed
+    2,000 credit bounty"). confirmed_only counts only what's on your record already."""
+    rows = [row for row in crimes.jurisdictions(raw) if row["confirmed"] or not confirmed_only]
+    bounty, fine = sum(row["bounty"] for row in rows), sum(row["fine"] for row in rows)
+    fields = {"crime": crime((raw or {}).get("CrimeType"))}
+    if bounty:
+        # 5.8.9 (Law & Disorder): a bounty is unconfirmed until an authority's scan confirms it.
+        unconfirmed = any(not row["confirmed"] and row["bounty"] for row in rows)
+        fields["penalty"] = f"{'an unconfirmed' if unconfirmed else 'a'} {bounty:,} credit bounty"
+    elif fine:
+        fields["penalty"] = f"a {fine:,} credit fine"
+    return fields
+
+
 def _material(row):
     """A material's readable name: the journal's own, else ours ("iron" → "Iron")."""
     symbol = _text(row, "Material")
@@ -90,13 +105,10 @@ def _moment(event, raw):
     if event == "SelfDestruct":
         return "self_destruct", {}
     if event == "CommitCrime":
-        fields = {"crime": crime(raw.get("CrimeType"))}
-        bounty, fine = crimes.bounty(raw), crimes.fine(raw)
-        if bounty:
-            # 5.8.9 (Law & Disorder): a bounty is unconfirmed until an authority's scan confirms it.
-            fields["penalty"] = f"{'an unconfirmed' if crimes.unconfirmed(raw) else 'a'} {bounty:,} credit bounty"
-        elif fine:
-            fields["penalty"] = f"a {fine:,} credit fine"
+        # 5.9.1: an unconfirmed bounty or fine gets no word. A pirate runs up dozens, and most are cleared by leaving.
+        fields = crime_words(raw, confirmed_only=True)
+        if crimes.unconfirmed(raw) and "penalty" not in fields:
+            return None
         return "crime_committed", fields
     if event == "CrimeVictim":
         offender = _text(raw, "Offender_Localised", "Offender")

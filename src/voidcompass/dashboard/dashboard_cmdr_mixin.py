@@ -182,10 +182,15 @@ class DashboardCmdrMixin:
 
     def _cmdr_vouchers_where(self):
         """5.7.8, after ED-Outrider: where to cash the vouchers you hold. A
-        faction's own stations take its vouchers at Contacts; Interstellar
-        Factors takes any, less its cut. Asked of Spansh when the page asks."""
+        faction's own stations take its combat bonds at Contacts; Interstellar
+        Factors takes them from elsewhere, less its cut. Asked of Spansh when the
+        page asks. Bounty vouchers need no station of their own since Law &
+        Disorder (9 Dec 2026): any station's Contacts have paid every faction's
+        in full (Jameson Memorial for two absent factions, Rancid Roquefort for
+        seven, no BrokerPercentage), so only the bonds are looked up."""
         vouchers = (self._cmdr_book_payload() or {}).get("vouchers") or {}
-        factions = [str(row.get("name") or "") for row in vouchers.get("factions") or () if row.get("name")][:4]
+        factions = [str(row.get("name") or "") for row in vouchers.get("factions") or ()
+                    if row.get("name") and row.get("bonds")][:4]
         system = str(getattr(self, "current_sys", "") or "")
         coords = getattr(self, "current_coords", None)
         if not factions or not system or not coords:

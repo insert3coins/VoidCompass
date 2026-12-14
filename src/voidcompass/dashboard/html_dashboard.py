@@ -48,6 +48,10 @@ from voidcompass.core.config import get_active_profile, get_profile_dir
 from voidcompass.exploration.exploration_intelligence import body_completion
 from voidcompass.overlays.survey_status_hud import body_codex_flag
 from voidcompass.core.diagnostic_logs import application_base_dir
+from voidcompass.core import deck_sounds
+from voidcompass.exploration.galactic_regions import find_region
+from voidcompass.exploration.route_stars import is_scoopable
+from voidcompass.exploration.stellar_types import star_type_label
 from voidcompass.core.global_hotkeys import (
     DEFAULT_OVERLAY_HOTKEYS,
     OVERLAY_HOTKEY_SPECS,
@@ -55,6 +59,7 @@ from voidcompass.core.global_hotkeys import (
 )
 from voidcompass.core.platform_support import open_path
 from voidcompass.core.profile_backups import schedule_restore, snapshot_profile, validate_backup
+from voidcompass.core import app_backups
 from voidcompass.mining.mining_data import (
     MINING_MATERIALS,
     MiningDataStore,
@@ -104,7 +109,9 @@ _CORE_RANKS = ranks.RANKS
 DASHBOARD_MODULES = {
     "flight": "Your ship",
     "system": "This system", "status": "Law and standing (security, allegiance, your legal status)",
-    "ports": "Ports in this system", "activity": "What's under way (orders, mining, trade…)",
+    "facts": "System facts (population, star, factions, traffic)",
+    "ports": "Ports in this system", "sites": "Sites here (what commanders reported to Canonn)",
+    "activity": "What's under way (orders, mining, trade…)",
     "route": "Route", "session": "Session pulse", "priorities": "Field priorities",
     "codex": "Regional Codex hunt", "feed": "Live feed",
 }
@@ -112,7 +119,7 @@ DASHBOARD_FIXED = ("system",)
 DASHBOARD_LANE_NAMES = ("left", "main", "side")
 DASHBOARD_LANES = {"flight": "main", "system": "main", "route": "main", "feed": "main",
                    "session": "left", "priorities": "left",
-                   "status": "side", "ports": "side", "activity": "side", "codex": "side"}
+                   "status": "side", "facts": "side", "ports": "side", "sites": "side", "activity": "side", "codex": "side"}
 
 
 def dashboard_modules(config):
@@ -169,9 +176,11 @@ SETTINGS_FIELDS = {
     "recovery_safe_mode_enabled": bool,
     "edsm_backfill_on_cache_rebuild": bool,
     "automatic_profile_backups_enabled": bool,
+    "app_backups_on_close": bool,
     "galnet_enabled": bool,
     "galnet_auto_rotate_enabled": bool,
     "console_pulse_music": bool,
+    "deck_sounds": bool, "deck_sounds_volume": int,
     "galnet_rotation_seconds": int,
     "galnet_refresh_minutes": int,
     "low_fuel_threshold_pct": float,
@@ -183,6 +192,7 @@ SETTINGS_FIELDS = {
     "achievement_notifications_enabled": bool,
     "adaptive_command_enabled": bool,
     "api_enabled": bool, "api_port": int,
+    "pocket_enabled": bool, "pocket_port": int,
     "api_allow_lan": bool, "api_allow_control": bool,
     "stream_chat_enabled": bool, "stream_chat_channel": str, "stream_chat_voice": bool,
     "stream_chat_welcomes": bool, "stream_chat_naming": bool,
@@ -450,13 +460,16 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         flags = int(getattr(self, "current_status_flags", 0) or 0)
         on = lambda name: bool(getattr(self, name, False))
         phase = str(getattr(self, "_navigation_jump_phase", "") or "")
+        # 5.9.1: the game's jump countdown is the charge still; witch space is when it ends.
+        counting_check = getattr(self, "_jump_counting", None)
+        counting = bool(callable(counting_check) and counting_check())
         states = (
             (on("current_on_foot"), "foot", "ON FOOT"), (on("current_in_taxi"), "taxi", "IN TAXI"),
             (on("current_in_srv"), "srv", "IN SRV"), (on("current_in_fighter"), "fighter", "IN FIGHTER"),
             (on("current_docked"), "docked", "DOCKED"), (on("current_landed"), "landed", "LANDED"),
-            (on("current_fsd_jumping") or phase == "hyperspace", "jump", "IN WITCH SPACE"),
+            ((on("current_fsd_jumping") and not counting) or phase == "hyperspace", "jump", "IN WITCH SPACE"),
             (on("current_interdicted"), "danger", "INTERDICTED"),
-            (on("current_fsd_charging") or on("current_fsd_hyperdrive_charging"), "charging", "FSD CHARGING"),
+            (on("current_fsd_charging") or on("current_fsd_hyperdrive_charging") or counting, "charging", "FSD CHARGING"),
             (bool(flags & 0x00400000), "danger", "IN DANGER"),
             (on("current_scooping_fuel"), "scooping", "SCOOPING FUEL"),
             (on("current_glide_mode"), "glide", "GLIDE"),
@@ -514,6 +527,68 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         status["legal"] = _text(getattr(self, "current_legal_state", None), 30)
         return status
 
+    def _html_system_facts(self):
+        """The Dashboard's System facts: who lives here, the star you're at, every faction and how many ships came
+        through (EDSM). Law and standing has the rest."""
+        name = str(getattr(self, "current_sys", "") or "").strip()
+        if not name or name == "---":
+            return {}
+        here = lambda row: str((row or {}).get("system") or "").casefold() == name.casefold()
+        status = getattr(self, "_system_status", None) or {}
+        factions = getattr(self, "_system_factions", None) or {}
+        star = str(getattr(self, "star_class", "") or "").strip()
+        out = {"system": name}
+        if here(status):
+            out["population"] = int(status.get("population") or 0)
+        if here(factions):
+            out["factions"] = list(factions.get("rows") or ())
+            out["economy2"] = factions.get("economy2") or ""
+        if star:
+            out["star"] = {"class": _text(star, 30), "label": _text(star_type_label(star, star), 60),
+                           "scoopable": is_scoopable(star)}
+        traffic = getattr(self, "system_traffic", None) or {}
+        if getattr(self, "_system_traffic_resolved", False) and isinstance(traffic, dict):
+            out["traffic"] = {key: _integer(traffic.get(key)) for key in ("day", "week", "total")}
+        return out
+
+    def _html_system_sites(self):
+        """The Dashboard's Sites here: what other commanders reported to Canonn in this system (asked on arrival, or
+        once now for a system you were already in), marking what's new to your Codex."""
+        name = str(getattr(self, "current_sys", "") or "").strip()
+        if not name or name == "---" or not self.config.get("canonn_reports", True):
+            return {"status": "off" if name else "none"}
+        kept = getattr(self, "_canonn_here", None) or {}
+        if str(kept.get("system") or "").casefold() != name.casefold():
+            asked = (getattr(self, "_canonn_sites_asked", None) or {}).get(name.casefold())
+            ask = getattr(self, "_canonn_sites_ask", None)
+            if callable(ask) and not getattr(self, "batch_mode", False) and (asked is None or time.monotonic() - asked > 300):
+                ask(name)
+            return {"status": "loading"}
+        sites = kept.get("sites") or {}
+        codex = getattr(self, "codex_index", None)
+        coords = getattr(self, "current_coords", None)
+        region = None
+        if codex is not None and coords:
+            try:
+                found = find_region(*coords)
+                region = found[0] if found else None
+            except Exception:
+                region = None
+        groups = []
+        for group in sites.get("groups") or ():
+            rows = []
+            for site in group.get("sites") or ():
+                state = None
+                if codex is not None and site.get("entry"):
+                    try:
+                        state = codex.type_state(site["entry"], region)
+                    except Exception:
+                        state = None
+                rows.append({"name": _text(site.get("name"), 80), "new": state == "new"})
+            groups.append({"kind": group.get("kind"), "body": _text(group.get("body"), 30), "sites": rows})
+        return {"status": "ready" if groups or (sites.get("bio") or {}).get("species") else "none", "groups": groups,
+                "bio": sites.get("bio") or {}, "source": "Canonn"}
+
     def _html_system_ports(self):
         """The ports here, as EDSM lists them (Jump Info asked when you
         targeted the system; a system you arrived in some other way is asked
@@ -552,11 +627,30 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         face["voice"] = self._html_companion_voice()
         # The header's pulse follows the music while it plays (Settings › Appearance).
         face["pulse_music"] = self.config.get("console_pulse_music", True) is not False
+        face["sounds"] = self._html_deck_sounds()
+        # The Turn of the Year: midnight, and whether the crew are gathered for it (the pulse's countdown).
+        try:
+            face["year_turn"] = self.features.of("year").pulse_state()
+        except Exception:
+            face["year_turn"] = None
         face.update({"accent": _text(options.get("companion_accent"), 20),
                      "motion": bool(options.get("companion_motion", True)),
                      "focus": _text(options.get("companion_focus") or "tracking", 20),
                      "liveliness": _text(options.get("companion_liveliness") or "standard", 20)})
         return face
+
+    def _html_deck_sounds(self):
+        """The deck's sounds (Settings › Appearance): on or off, how loud, and which cues have the commander's own file
+        (its stamp, so a changed file is fetched again)."""
+        try:
+            volume = max(0, min(100, int(self.config.get("deck_sounds_volume", 50))))
+        except (TypeError, ValueError):
+            volume = 50
+        try:
+            files = deck_sounds.files()
+        except Exception:
+            files = {}
+        return {"on": self.config.get("deck_sounds", False) is True, "volume": volume, "files": files}
 
     def _html_companion_voice(self):
         """Whether the header's mute can be offered (a voice installed) and if
@@ -2370,15 +2464,15 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "eddn_market_upload_enabled", "carrier_discord_webhook_url",
             "runtime_trace_enabled", "crash_reporting_enabled",
             "recovery_safe_mode_enabled", "edsm_backfill_on_cache_rebuild",
-            "automatic_profile_backups_enabled",
-            "galnet_enabled", "galnet_auto_rotate_enabled", "console_pulse_music",
+            "automatic_profile_backups_enabled", "app_backups_on_close",
+            "galnet_enabled", "galnet_auto_rotate_enabled", "console_pulse_music", "deck_sounds", "deck_sounds_volume",
             "galnet_rotation_seconds", "galnet_refresh_minutes",
             "low_fuel_threshold_pct", "auto_copy_waypoint", "expedition_risk_cr",
             "expedition_gec_enabled", "expedition_poi_range_ly",
             "achievement_notifications_enabled", "adaptive_command_enabled",
             "home_system", "start_page", "target_remarks", "crew_warnings", "pad_location", "mining_recap",
             "canonn_reports", "leave_behind_cr", "rhino_commodities_hidden",
-            "api_enabled", "api_port", "api_allow_lan", "api_allow_control",
+            "api_enabled", "api_port", "api_allow_lan", "api_allow_control", "pocket_enabled", "pocket_port",
             "stream_chat_enabled", "stream_chat_channel", "stream_chat_voice", "stream_chat_welcomes", "stream_chat_naming", "stream_chat_where", "stream_chat_cooldown_s", "stream_chat_game_gap_min", "stream_chat_blocked",
             "materials_wanted_toast", "materials_ready_toast", "materials_hide_unused", "materials_locker_sort", "materials_roll",
         ):
@@ -2402,6 +2496,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             ("stream_chat_cooldown_s", 20), ("stream_chat_game_gap_min", 3), ("stream_chat_blocked", ""),
             ("materials_wanted_toast", True), ("materials_ready_toast", True), ("materials_hide_unused", False),
             ("materials_locker_sort", "name"), ("materials_roll", 100),
+            ("app_backups_on_close", True),
         ):
             if values.get(key) is None:
                 values[key] = default
@@ -2468,6 +2563,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "galnet": self._html_dashboard_galnet(),
             # The local API (5.5.7): listening where, or why not.
             "api": self._api_state(),
+            "pocket": self._pocket_state() if hasattr(self, "_pocket_state") else {},
             "stream": self.features.of("stream_chat")._stream_chat_settings() if callable(getattr(self.features.get("stream_chat"), "_stream_chat_settings", None)) else {},
             "profile": {
                 "key": profile,
@@ -2475,6 +2571,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 "fid": _text(self.config.get("active_commander_fid"), 40),
             },
             "paths": self._html_settings_paths(),
+            # 5.9.1: the backups made as it closes, and one set to go back at the next start.
+            "backups": self._html_settings_backups(),
             "last_save": dict(
                 getattr(self, "_html_settings_last_save", None) or {"id": 0, "ok": True, "detail": ""}
             ),
@@ -2536,6 +2634,28 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "screenshots": {"exists": bool(screenshots and os.path.isdir(screenshots))},
         }
         self._html_settings_paths_cache = ((journal, screenshots), now, result)
+        return result
+
+    def _html_settings_backups(self, fresh=False):
+        """The backups made as the app closes (Settings › Diagnostics). Each is a zip to look inside, so the list is
+        kept for 30 seconds, or until a restore is asked for."""
+        cache = getattr(self, "_html_settings_backups_cache", None)
+        now = time.monotonic()
+        if cache and not fresh and now - cache[0] < 30.0:
+            return cache[1]
+        try:
+            rows = app_backups.list_backups()
+            last = app_backups.last_result() or {}
+            pending = app_backups.pending_restore()
+        except Exception:
+            logging.exception("The backups list couldn't be read")
+            rows, last, pending = [], {}, ""
+        result = {
+            "supported": app_backups.supported(), "rows": rows[:app_backups.KEEP + 2], "pending": pending,
+            "failed": "" if last.get("ok", True) else _text(last.get("error"), 300),
+            "failed_at": _number(last.get("at"), 0.0) if not last.get("ok", True) else 0.0,
+        }
+        self._html_settings_backups_cache = (now, result)
         return result
 
     def _html_settings_voice(self):
@@ -2600,6 +2720,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             self.update_hud()
         if changed & {"api_enabled", "api_port", "api_allow_lan", "api_allow_control"}:
             self._api_sync()
+        if changed & {"pocket_enabled", "pocket_port"} and hasattr(self, "_pocket_sync"):
+            self._pocket_sync()
         if any(key.startswith("stream_chat_") for key in changed) and callable(getattr(self.features.get("stream_chat"), "_stream_chat_sync", None)):
             self.features.of("stream_chat")._stream_chat_sync()
         self._html_settings_paths_cache = None
@@ -2772,7 +2894,11 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         release has a Windows zip) or only the GitHub page."""
         downloader = getattr(self, "_release_download", None)
         state = downloader.snapshot() if downloader is not None else {}
+        # The last try to install this very version, if it didn't finish.
+        failure = getattr(self, "_release_last_failure", None) or {}
+        failed = failure.get("to") and failure.get("to") == release_update.get("latest_version")
         return {
+            "last_failure": _text(failure.get("error") or "unknown error", 300) if failed else "",
             "can_install": bool(self._release_installable()),
             "state": _text(state.get("state") or "idle", 20),
             "version": _text(state.get("version"), 40),
@@ -2909,6 +3035,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "companion": self._html_companion_face(),
             "system_status": self._html_system_status(),
             "ports": self._html_system_ports(),
+            "system_facts": self._html_system_facts(),
+            "sites": self._html_system_sites(),
             "update": {
                 "checked": bool(release_update.get("checked")),
                 "checking": bool(release_update.get("checking")),
@@ -3742,6 +3870,25 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             if operation == "capture_end":
                 self._resume_overlay_hotkeys_after_capture()
                 return True
+            # 5.9.1: Pocket Deck: a pairing code (and its QR code) for five minutes, and forgetting a device.
+            if operation in ("pocket_pair", "pocket_pair_stop", "pocket_forget"):
+                if not hasattr(self, "_pocket_server"):
+                    return False
+                pocket = self._pocket_server()
+                if operation == "pocket_pair":
+                    done = pocket.running and pocket.pair_start() is not None
+                    if done:
+                        # Published again as the code runs out, so Settings drops it with nothing else happening.
+                        from voidcompass.services.pocket_deck import PAIR_S
+                        self.root.call_later(int(PAIR_S * 1000) + 500, self._schedule_html_dashboard_publish)
+                elif operation == "pocket_pair_stop":
+                    pocket.pair_stop()
+                    done = True
+                else:
+                    done = pocket.forget(str(payload.get("id") or "") or None) if payload.get("id") else bool(
+                        [pocket.forget(row["id"]) for row in pocket.devices()])
+                self._schedule_html_dashboard_publish(immediate=True)
+                return bool(done)
             if operation == "api_open_docs":
                 import webbrowser
 
@@ -3759,6 +3906,32 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             if operation == "run_setup":
                 self._rerun_first_run_onboarding()
                 return True
+            # 5.9.1: the backups made as it closes.
+            if operation == "open_backups":
+                folder = app_backups.application_dir() / app_backups.FOLDER
+                folder.mkdir(parents=True, exist_ok=True)
+                return bool(open_path(folder))
+            if operation == "backup_restore":
+                if not bool(payload.get("confirmed")):
+                    return False
+                try:
+                    chosen = app_backups.schedule_restore(_text(payload.get("name"), 80))
+                except ValueError as exc:
+                    self.add_event_feed_entry("BACKUP", str(exc), severity="WARN")
+                    return False
+                self.add_event_feed_entry(
+                    "BACKUP", f"{app_backups.label(chosen.name, capital=True)} goes back the next time Void Compass "
+                    "starts: close it and start it again. What's there now is backed up first.", severity="WARN")
+                self._html_settings_backups(fresh=True)
+                self._schedule_html_dashboard_publish(immediate=True)
+                return True
+            if operation == "backup_restore_cancel":
+                done = app_backups.cancel_restore()
+                if done:
+                    self.add_event_feed_entry("BACKUP", "The restore is off: nothing will be put back.", severity="INFO")
+                self._html_settings_backups(fresh=True)
+                self._schedule_html_dashboard_publish(immediate=True)
+                return done
             if operation == "save":
                 # Settings save as they change: a payload carries any subset
                 # of these, and anything it leaves out keeps its value.
@@ -3815,6 +3988,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                         updates[key] = max(4, min(60, _integer(value, 7)))
                     elif key == "galnet_refresh_minutes":
                         updates[key] = max(5, min(240, _integer(value, 30)))
+                    elif key == "deck_sounds_volume":
+                        updates[key] = max(0, min(100, _integer(value, 50)))
                     elif key == "ui_scale_percent":
                         updates[key] = max(75, min(200, _integer(value, 100)))
                     elif key == "overlay_text_scale_percent":
@@ -3826,6 +4001,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                         updates[key] = 0 if _integer(value, 0) <= 0 else max(8, min(18, _integer(value, 0)))
                     elif key == "api_port":
                         updates[key] = max(1024, min(65535, _integer(value, 7380)))
+                    elif key == "pocket_port":
+                        updates[key] = max(1024, min(65535, _integer(value, 7390)))
                     elif key == "low_fuel_threshold_pct":
                         updates[key] = round(max(0.05, min(0.6, _number(value, 0.25))), 2)
                     elif key == "expedition_risk_cr":
@@ -4114,6 +4291,12 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             return True
         if action == "open_logs":
             path = application_base_dir() / "logs"
+            path.mkdir(parents=True, exist_ok=True)
+            open_path(path)
+            return True
+        if action == "open_sounds":
+            # Your own sounds, named for their cue (Settings › Appearance › SOUNDS).
+            path = deck_sounds.folder()
             path.mkdir(parents=True, exist_ok=True)
             open_path(path)
             return True

@@ -111,6 +111,9 @@
     const body = move(loft([{x: x1, pts: ring(r * taper)}, {x: x0, pts: ring(r)}], kind), 0, y, z);
     return drive ? [body, drives(body, .75, .75)] : [body];
   }
+  // A boxed section with chamfered corners (a nacelle): `w` either side, `h` above and below.
+  const box = (w, h, c = .3) => [[-h, -w * (1 - c)], [-h, w * (1 - c)], [-h * (1 - c), w], [h * (1 - c), w],
+    [h, w * (1 - c)], [h, -w * (1 - c)], [h * (1 - c), -w], [-h * (1 - c), -w]];
   // A flat wing: a convex plan [[x, z], ...] at height y, `t` thick.
   function slab(plan, y = 0, t = .06, kind = 'hull') {
     const v = [...plan.map(([x, z]) => [x, y - t / 2, z]), ...plan.map(([x, z]) => [x, y + t / 2, z])], n = plan.length;
@@ -186,13 +189,23 @@
       return merge(hull, drives(hull, .8, .5), canopy(.2, 1.2, .25, .18, -.42),
         both((side) => slab([[.6, side * .8], [-1.9, side * 1], [-2, side * 1.45], [-.6, side * 1.4]], .05, .14, 'trim')));
     },
-    // 5.8.9 (Law & Disorder): broad and low, a caged nose, a raised spine and a boxed drive on a pylon either side.
+    // 5.9.1, drawn to her real plan: a broad flat head with angled shoulders and the caged cockpit at its tip, a long
+    // narrower body with a raised spine, and two big boxed engine nacelles on short wing pylons along the back half,
+    // intakes forward and drives aft.
     copperhead() {
-      const hull = loft([S(2, .45, .22, .18, .6), S(1, 1.2, .36, .24, .55), S(-.4, 1.55, .4, .26, .55), S(-1.5, 1.05, .38, .24, .6)]);
-      const spine = loft([S(.9, .2, .12, 0), S(-.3, .42, .2, 0), S(-1.4, .36, .18, 0)], 'trim');
-      return merge(hull, drives(hull, .6, .4), move(spine, 0, -.36, 0), canopy(1.25, 2.05, .3, .14, -.2),
-        both((side) => pod(-1.95, -.75, .26, -.12, side * 1.55, {sides: 4, taper: .85})),
-        both((side) => block(-1.5, -.18, side * .95, -1.05, -.04, side * 1.45, 'trim')));
+      const head = loft([S(1.86, .2, .1, .08, .6), S(1.44, .56, .3, .2, .7), S(1.08, .8, .34, .22, .75), S(.7, .8, .34, .22, .75),
+        S(.5, .56, .32, .22, .7)]);
+      const hull = loft([S(.9, .5, .31, .21, .7), S(-.25, .52, .32, .22, .7), S(-1.75, .48, .3, .2, .7), S(-2, .24, .2, .14, .6)]);
+      const spine = loft([S(.95, .16, .1, 0), S(.2, .26, .16, 0), S(-1.7, .22, .14, 0)], 'trim');
+      const nacelle = (side) => {
+        const body = move(loft([{x: -.24, pts: box(.22, .21)}, {x: -1.94, pts: box(.24, .23)}]), 0, -.22, side * 1.06);
+        return [body, inset(body, body.f.length - 2, .7, 'dark', .02), drives(body, .78, .7)];
+      };
+      return merge(head, hull, drives(hull, .7, .45), move(spine, 0, -.32, 0), canopy(1.3, 1.98, .2, .14, -.12),
+        both(nacelle),
+        both((side) => slab([[-.32, side * .5], [-1.1, side * .5], [-1.1, side * .86], [-.36, side * .86]], -.16, .14, 'trim')),
+        both((side) => block(.72, -.37, side * .3, 1.1, -.33, side * .66, 'trim')),
+        both((side) => fin([[-1.05, .05], [-1.4, .05], [-1.3, .32]], side * .72, .05, 'trim')));
     },
     aspexplorer() {
       const hull = loft([S(1.8, .45, .25, .2), S(.5, 1, .48, .35), S(-1.3, 1.15, .45, .3)]);

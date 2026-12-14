@@ -58,6 +58,7 @@ import {handlePlanetaryChange, handlePlanetaryClick, handlePlanetaryInput, handl
 import {renderWatcher, openWatcherTab} from "./watcher.js";
 import {renderCompanionChrome, renderCompanionStudio, companionInfo} from "./companion-ui.js";
 import {startFaces, updateFaces, faceState, shipVitals} from "./console-face.js";
+import {CUES as SOUND_CUES, playSound, setSounds, soundsConfig, startSounds} from "./deck-sounds.js";
 import {startPulse} from "./console-pulse.js";
 import {renderPostcards} from "./postcards.js";
 import {renderScreenshots} from "./screenshots.js";
@@ -892,6 +893,7 @@ function renderConsoleBand(state, source) {
   const rota = (state.activity?.panels || []).find((panel) => panel.id === "crew")?.rota || "";
   text("console-comms-when", [rota.toUpperCase(), when].filter(Boolean).join("  ·  "), "");
   updateFaces(companion, watcher.text ? {text: watcher.text} : null);
+  setSounds(companion.sounds);
   renderFaceState();
   // One click silences (or wakes) your companion's voice; offered once it's installed.
   const voice = byId("console-voice");
@@ -1372,6 +1374,22 @@ function renderRoute(state) {
     autoCopy.dataset.enabled = String(!route.auto_copy);
     autoCopy.classList.toggle("on", Boolean(route.auto_copy));
   }
+  // The tank against the stars ahead (the status strip's figures): only when it won't reach the next one to scoop.
+  const ahead = state.tiles?.route;
+  const fuel = state.tiles?.fuel || {};
+  const tank = Number(fuel.own?.jumps ?? fuel.jumps);
+  let warning = "";
+  if (ahead && Number.isFinite(tank) && !state.flight?.docked) {
+    const toScoop = Number(ahead.to_scoop);
+    if (ahead.to_scoop === null || ahead.to_scoop === undefined) {
+      if (tank < number(ahead.jumps)) warning = `NO STAR TO SCOOP AHEAD · FUEL FOR ≈${numeric(tank)} OF ${numeric(ahead.jumps)} JUMPS`;
+    } else if (Number.isFinite(toScoop) && tank < toScoop) {
+      warning = `NEXT STAR TO SCOOP IS ${numeric(toScoop)} JUMPS AWAY · FUEL FOR ≈${numeric(tank)}`;
+    }
+  }
+  const fuelWarning = byId("route-fuel-warning");
+  fuelWarning.hidden = !warning;
+  text("route-fuel-warning", warning, "");
   const horizon = route.horizon || {};
   const rows = Array.isArray(horizon.jumps) ? horizon.jumps : [];
   const parent = byId("route-horizon");
@@ -1502,8 +1520,8 @@ function renderShipCard(state) {
   if (pips) {
     ["sys", "eng", "wep"].forEach((key, index) => {
       const bar = pipHost.querySelector(`[data-pip="${key}"] em`);
-      const height = `${Math.round(pips[index] * 100 / 8)}%`;
-      if (bar.style.height !== height) bar.style.height = height;
+      const width = `${Math.round(pips[index] * 100 / 8)}%`;
+      if (bar.style.width !== width) bar.style.width = width;
     });
     pipHost.setAttribute("aria-label", `Power: systems ${pips[0] / 2}, engines ${pips[1] / 2}, weapons ${pips[2] / 2}`);
   }
@@ -1538,7 +1556,8 @@ function renderSystemStatus(state) {
   text("status-card-security", status.security || (peopled ? "—" : "NONE"));
   text("status-card-allegiance", status.allegiance || "INDEPENDENT");
   text("status-card-government", status.government || "—");
-  text("status-card-economy", status.economy || "—");
+  const economy2 = state.system_facts?.economy2;
+  text("status-card-economy", status.economy ? `${status.economy}${economy2 ? ` / ${economy2}` : ""}` : "—");
   text("status-card-faction", status.controlling || "No one");
   text("status-card-faction-state", status.controlling_state ? String(status.controlling_state).toUpperCase() : "", "");
   const rep = Number(status.reputation);
@@ -1558,6 +1577,76 @@ function renderSystemStatus(state) {
   const thargoid = byId("status-card-thargoid");
   thargoid.hidden = !status.thargoid;
   text("status-card-thargoid", status.thargoid ? `Thargoid war: ${status.thargoid}` : "", "");
+}
+
+// The system's facts: who lives here, the star you're at, every faction by influence, and the ships EDSM counted.
+const bigCount = (value) => {
+  const n = number(value);
+  return n >= 1e9 ? `${numeric(n / 1e9, 2)} BN` : n >= 1e6 ? `${numeric(n / 1e6, 1)} M` : n >= 1e4 ? `${numeric(n / 1e3, 0)} K` : numeric(n);
+};
+const standingWord = (rep) => rep >= 90 ? "ALLIED" : rep >= 35 ? "FRIENDLY" : rep >= 4 ? "CORDIAL" : rep > -35 ? "NEUTRAL" : rep > -90 ? "UNFRIENDLY" : "HOSTILE";
+const ships = (count) => `${numeric(count)} ${number(count) === 1 ? "SHIP" : "SHIPS"}`;
+function renderSystemFacts(state) {
+  const facts = state.system_facts || {};
+  const card = document.querySelector('[data-deck-module="facts"]');
+  if (!card) return;
+  card.hidden = !facts.system;
+  const factions = Array.isArray(facts.factions) ? facts.factions : [];
+  const known = facts.population !== undefined && facts.population !== null;
+  const peopled = number(facts.population) > 0;
+  text("facts-card-badge", factions.length ? `${factions.length} ${factions.length === 1 ? "FACTION" : "FACTIONS"}` : !known ? "—" : peopled ? "INHABITED" : "UNINHABITED");
+  text("facts-card-population", !known ? "—" : peopled ? bigCount(facts.population) : "NONE");
+  const star = facts.star;
+  text("facts-card-star", star ? `${star.label || star.class}${star.scoopable === true ? " · SCOOPABLE" : star.scoopable === false ? " · NO FUEL" : ""}` : "—");
+  const starNode = byId("facts-card-star");
+  const tone = star?.scoopable === true ? "good" : star?.scoopable === false ? "warn" : "";
+  if ((starNode.dataset.tone || "") !== tone) starNode.dataset.tone = tone;
+  const traffic = facts.traffic;
+  text("facts-card-day", traffic ? ships(traffic.day) : "—");
+  text("facts-card-week", traffic ? ships(traffic.week) : "—");
+  byId("facts-card-week").title = traffic ? `${numeric(traffic.total)} since EDSM began counting` : "Asked of EDSM on arrival";
+  const list = byId("facts-card-factions");
+  const shown = factions.slice(0, 8);
+  const key = JSON.stringify(shown);
+  if (list.dataset.renderKey === key) return;
+  list.dataset.renderKey = key;
+  list.hidden = !shown.length;
+  list.innerHTML = shown.map((row) => {
+    const rep = Number(row.reputation);
+    const hasRep = row.reputation !== null && row.reputation !== undefined && Number.isFinite(rep);
+    const notes = [row.controls ? "CONTROLS" : "", row.squadron ? "YOUR SQUADRON'S" : "", ...(row.states || []),
+      ...(row.pending || []).map((state) => `→ ${state}`), row.happiness].filter(Boolean);
+    return `<li class="${row.controls ? "controls" : ""}">
+      <span><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(notes.join(" · "))}</small></span>
+      <em>${numeric(row.influence, 1)}%</em>
+      <i class="facts-inf" aria-hidden="true"><b style="width:${Math.max(0, Math.min(100, number(row.influence)))}%"></b></i>
+      ${hasRep ? `<b class="facts-rep" data-tone="${rep < -35 ? "danger" : rep < 4 ? "" : "good"}" title="Your standing: ${numeric(rep, 0)}">${standingWord(rep)}</b>` : ""}</li>`;
+  }).join("");
+}
+
+// What other commanders reported to Canonn here, a line a body; the life found, counted.
+const SITE_KIND = {guardian: "GUARDIAN", thargoid: "THARGOID", geology: "GEOLOGY", cloud: "CLOUD", anomaly: "ANOMALY", tourist: "TOURIST", other: "REPORTED"};
+function renderSites(state) {
+  const sites = state.sites || {};
+  const card = document.querySelector('[data-deck-module="sites"]');
+  if (!card) return;
+  const groups = Array.isArray(sites.groups) ? sites.groups : [];
+  const bio = sites.bio || {};
+  card.hidden = sites.status !== "ready";
+  const count = groups.reduce((sum, group) => sum + (group.sites || []).length, 0);
+  text("sites-card-count", count ? `${count} ${count === 1 ? "SITE" : "SITES"}` : bio.species ? "LIFE" : "—");
+  const shown = groups.slice(0, 8);
+  const fresh = shown.some((group) => (group.sites || []).some((site) => site.new));
+  text("sites-card-note", `${groups.length > shown.length ? `+${groups.length - shown.length} more · ` : ""}As commanders reported them to Canonn.${fresh ? " NEW: not in your Codex yet." : ""}`);
+  const list = byId("sites-card-list");
+  const key = JSON.stringify([shown, bio]);
+  if (list.dataset.renderKey === key) return;
+  list.dataset.renderKey = key;
+  list.innerHTML = shown.map((group) => `<li data-kind="${escapeHtml(group.kind)}">
+      <b class="sites-kind">${SITE_KIND[group.kind] || "REPORTED"}</b>
+      <span><strong>${group.body ? escapeHtml(group.body) : "IN SPACE"}</strong><small>${(group.sites || []).map((site) => `${escapeHtml(site.name)}${site.new ? " <em>NEW</em>" : ""}`).join(" · ")}</small></span></li>`).join("")
+    + (number(bio.species) ? `<li data-kind="biology"><b class="sites-kind">LIFE</b>
+      <span><strong>${numeric(bio.species)} SPECIES</strong><small>${escapeHtml((bio.bodies || []).join(" · "))}</small></span></li>` : "");
 }
 
 // The ports here (EDSM, through Jump Info's ask): nearest first, by kind.
@@ -1658,10 +1747,10 @@ function renderCodexHunt(state) {
 
 // The Dashboard's three lanes: each panel in its lane, in its order. A
 // panel is only moved when its place changes, so the feed keeps its scroll.
-const DECK_DEFAULT_ORDER = ["flight", "system", "status", "ports", "activity", "route", "session", "priorities", "codex", "feed"];
-// Ports sit under Law and standing: the system's own side of things, together.
+const DECK_DEFAULT_ORDER = ["flight", "system", "status", "facts", "ports", "sites", "activity", "route", "session", "priorities", "codex", "feed"];
+// Ports sit under Law and standing: the system's own side of things, together (its facts and sites with them).
 const DECK_DEFAULT_LANES = {flight: "main", system: "main", route: "main", feed: "main", session: "left", priorities: "left",
-  status: "side", ports: "side", activity: "side", codex: "side"};
+  status: "side", facts: "side", ports: "side", sites: "side", activity: "side", codex: "side"};
 const DECK_LANES = ["left", "main", "side"];
 const deckLane = (lanes, id) => (DECK_LANES.includes(lanes[id]) ? lanes[id] : "main");
 const DECK_FIXED = ["system"];
@@ -2854,13 +2943,15 @@ function renderUpdateInstaller(installer) {
   const progress = byId("release-update-progress");
   const state = installer.state || "idle";
   const mb = (bytes) => `${(Number(bytes || 0) / 1048576).toFixed(1)} MB`;
+  // The last try to install this version didn't finish (the old version was kept): say why, and offer GitHub first.
+  const lastFailed = Boolean(installer.last_failure) && state === "idle";
   install.hidden = !installer.can_install;
-  open.classList.toggle("primary", !installer.can_install);
+  open.classList.toggle("primary", !installer.can_install || lastFailed);
   install.disabled = state === "downloading" || state === "verifying";
   install.dataset.action = state === "ready" ? "restart_to_update" : "install_update";
-  install.textContent = {downloading: "DOWNLOADING…", verifying: "CHECKING…", ready: "RESTART TO UPDATE", failed: "TRY AGAIN"}[state] || "INSTALL UPDATE";
-  progress.hidden = !installer.can_install || state === "idle";
-  progress.classList.toggle("failed", state === "failed");
+  install.textContent = {downloading: "DOWNLOADING…", verifying: "CHECKING…", ready: "RESTART TO UPDATE", failed: "TRY AGAIN"}[state] || (lastFailed ? "TRY AGAIN" : "INSTALL UPDATE");
+  progress.hidden = !installer.can_install || (state === "idle" && !lastFailed);
+  progress.classList.toggle("failed", state === "failed" || lastFailed);
   const total = Number(installer.total || 0);
   const share = state === "ready" || state === "verifying" ? 1 : (total ? Math.min(1, Number(installer.received || 0) / total) : 0);
   byId("release-update-bar").style.width = `${Math.round(share * 100)}%`;
@@ -2869,7 +2960,7 @@ function renderUpdateInstaller(installer) {
     verifying: "CHECKING THE DOWNLOAD AGAINST THE RELEASE CHECKSUMS",
     ready: "READY · VOID COMPASS WILL CLOSE, UPDATE ITSELF AND OPEN AGAIN. YOUR SETTINGS AND PROFILES ARE KEPT.",
     failed: `UPDATE FAILED: ${installer.error || "unknown error"}. NOTHING WAS CHANGED; YOU CAN STILL DOWNLOAD IT FROM GITHUB.`,
-  }[state] || "");
+  }[state] || (lastFailed ? `THE LAST TRY DIDN'T INSTALL, SO THIS VERSION WAS KEPT: ${installer.last_failure}. TRY AGAIN, OR DOWNLOAD IT FROM GITHUB.` : ""));
 }
 
 function dismissUpdateNotice() {
@@ -3066,6 +3157,8 @@ const SETTINGS_SECTIONS = [
   {id: "updates", title: "Updates", heading: "Ready for the next leg", category: "RELEASE CHANNEL", detail: "Your installed version, the latest check and a clear path to the next release."},
   // 5.8.7: plugins, turned on and off here, each showing what it asks for first.
   {id: "plugins", title: "Plugins", heading: "Bring your own", category: "EXTENSIONS", detail: "Plugins add their own pages, overlays and crew lines. Each runs sandboxed and does only what you allow it."},
+  // 5.9.1: Pocket Deck, out of Integrations into a section of its own: it's yours, not a service.
+  {id: "pocket", title: "Pocket Deck", heading: "The deck in your hand", category: "YOUR DEVICES", detail: "Void Compass on your phone, a tablet or another computer at home: switch it on here, then pair each device with a code."},
 ].sort((a, b) => a.title.localeCompare(b.title, "en"));
 let settingsSection = "journal";
 let settingsSaveSequence = 0;
@@ -3080,6 +3173,7 @@ function settingsIcon(id) {
     appearance: '<path d="M3 6h18M3 12h18M3 18h18"/><path d="M7 3v6M16 9v6M10 15v6" stroke-width="3"/>',
     flight: '<path d="m12 2 9 18-9-4-9 4zM12 2v14"/>',
     plugins: '<path d="M9 3v4M15 3v4M6 7h12v5a6 6 0 0 1-12 0zM12 18v3"/>',
+    pocket: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 18h2"/>',
     hotkeys: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h2m3 0h2m3 0h2M5 13h2m3 0h2m3 0h4M7 16h10"/>',
     controls: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
     galnet: '<path d="M12 5v15M7 20h10M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="10" r="2"/>',
@@ -3307,7 +3401,9 @@ const SETTINGS_GROUP_NOTES = {
   "RAVEN COLONIAL": "Keep your colonisation team in the loop.", BGS: "Online reference data for the background simulation.",
   TRADING: "Market and route searches when you ask for them.", EDDN: "Contribute the markets you visit to the network.",
   "LOCAL API": "Connect your own tools and devices.", DISCORD: "Carrier and expedition updates for your channel.",
-  DIAGNOSTICS: "Useful evidence when something needs attention.", RECOVERY: "Checkpoints and backups for this commander.",
+  "ON YOUR NETWORK": "Off until you switch it on, and only for the devices you pair.",
+  "YOUR DEVICES": "Each pairs once with a code, and stays paired until you forget it.",
+  DIAGNOSTICS: "Useful evidence when something needs attention.", RECOVERY: "Checkpoints for this commander, and backups of everything as Void Compass closes.",
   "JOURNAL CACHE": "Rebuild the local exploration archive from your journals.",
 };
 
@@ -3350,8 +3446,64 @@ function settingActions(buttons, search = "") {
   return `<div class="setting-row actions" data-search="${settingSearchText(search)}">${buttons}</div>`;
 }
 
+// 5.9.1: the backups made as the app closes, newest first, each one RESTORE from going back at the next start.
+function settingsBackups(backups = {}) {
+  const rows = backups.rows || [];
+  const when = (seconds) => seconds ? new Date(seconds * 1000).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}) : "";
+  const size = (bytes) => Number(bytes) >= 1e6 ? `${(Number(bytes) / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(Number(bytes || 0) / 1e3))} KB`;
+  const why = {close: "as it closed", "before restore": "before a restore"};
+  const status = backups.failed ? `<span class="setting-status bad">THE LAST ONE DIDN'T FINISH: ${escapeHtml(backups.failed)}</span>` : "";
+  const chosen = rows.find((row) => row.name === backups.pending);
+  const pending = backups.pending
+    ? `<p class="settings-backups-pending"><span><b>${escapeHtml(chosen ? `The backup from ${when(chosen.created)}` : backups.pending)}</b> goes back the next time Void Compass starts.</span><button type="button" data-ws-page="settings" data-ws-op="backup_restore_cancel">DON'T PUT IT BACK</button></p>` : "";
+  const list = rows.length
+    ? `<ol class="settings-backups-list">${rows.map((row) => `<li${row.name === backups.pending ? ' class="pending"' : ""}><span><b>${escapeHtml(when(row.created))}</b><small>${escapeHtml([row.version ? `v${row.version}` : "", why[row.reason] || "", size(row.size)].filter(Boolean).join(" · "))}</small></span><button type="button" data-ws-page="settings" data-ws-op="backup_restore" data-name="${escapeHtml(row.name)}"${row.ok === false ? " disabled" : ""}>RESTORE</button></li>`).join("")}</ol>`
+    : `<p class="settings-backups-empty">${backups.supported === false ? "The packaged app makes these, beside VoidCompass.exe." : "None yet. The first is made when Void Compass next closes."}</p>`;
+  return `<div class="setting-row wide settings-backups" data-search="${settingSearchText("Backups restore backup put back", "app_backups")}"><span class="setting-copy"><b>Backups</b><small>The five newest, and the last one of each day before them. RESTORE puts one back the next time Void Compass starts; what's there then is backed up first.</small></span>${status}<div class="setting-control">${pending}${list}</div></div>`;
+}
+
 function settingNote(textValue, id = "") {
   return `<p class="setting-note"${id ? ` id="${escapeHtml(id)}"` : ""}>${escapeHtml(textValue)}</p>`;
+}
+
+// Settings › Pocket Deck (5.9.1): Void Compass on another device on your network. Switch, port, where to open it,
+// then your devices: a pairing code (and its QR code) for five minutes, and the devices paired, each one forgettable.
+function pocketSettings(value, pocket) {
+  const running = Boolean(pocket.running);
+  const urls = Array.isArray(pocket.urls) ? pocket.urls : [];
+  const status = running ? {tone: "good", text: urls.length ? `OPEN ${urls[0]}` : `LISTENING ON PORT ${pocket.port}`}
+    : pocket.error ? {tone: "bad", text: pocket.error} : null;
+  const pairing = pocket.pairing;
+  const minutes = pairing ? Math.max(1, Math.ceil((Number(pairing.until) - Date.now() / 1000) / 60)) : 0;
+  const pair = !running ? "" : pairing
+    ? `<div class="pocket-pairing" data-search="${settingSearchText("pocket deck pair code qr phone tablet")}">
+        <div class="pocket-qr" aria-label="QR code for the pairing link">${String(pairing.qr || "").startsWith("<svg") ? pairing.qr : ""}</div>
+        <div class="pocket-code"><small>PAIRING CODE</small><b>${escapeHtml(pairing.code)}</b>
+          <span>Scan the QR code with the device's camera, or open ${escapeHtml(urls[0] || "the address above")} in its browser and type the code. It works once, for ${minutes} more minute${minutes === 1 ? "" : "s"}.</span>
+          <button type="button" data-ws-page="settings" data-ws-op="pocket_pair_stop">STOP</button></div></div>`
+    : settingActions('<button type="button" data-ws-page="settings" data-ws-op="pocket_pair">PAIR A DEVICE</button>', "pocket deck pair a device phone tablet");
+  const devices = Array.isArray(pocket.devices) ? pocket.devices : [];
+  const seen = (at) => {
+    const minutes = Math.round((Date.now() / 1000 - Number(at || 0)) / 60);
+    return !at ? "never" : minutes < 2 ? "just now" : minutes < 90 ? `${minutes} min ago` : minutes < 2880 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
+  };
+  const list = devices.length ? `<ul class="pocket-devices">${devices.map((row) => `<li><span><b>${escapeHtml(row.name)}</b><small>Last seen ${escapeHtml(seen(row.last_seen))}${row.address ? ` · ${escapeHtml(row.address)}` : ""}</small></span>
+      <button type="button" data-pocket-forget="${escapeHtml(row.id)}">FORGET</button></li>`).join("")}</ul>` : "";
+  const none = devices.length ? "" : settingNote(running ? "No devices paired yet." : "Switch Pocket Deck on above, then pair your phone, tablet or other computer here.");
+  return settingGroup("ON YOUR NETWORK", settingSwitch({key: "pocket_enabled", label: "Pocket Deck", detail: "Void Compass on your phone, tablet or another computer on your home network: open its address in the device's browser and pair it with a code. Only devices you pair see anything. It shows what you're flying, the system, exploration, organics and Rhino mining, and talks to your companion. Windows may ask to let Void Compass through its firewall: allow it on private networks.", checked: value.pocket_enabled === true})
+      + settingText({key: "pocket_port", id: "setting-pocket-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7390 unless another program uses it.", value: String(value.pocket_port ?? 7390), status}))
+    + settingGroup("YOUR DEVICES", pair + list + none);
+}
+
+// The deck's sounds (deck-sounds.js): on or off, how loud, a TRY for each, and your own files in place of ours.
+function soundSettings(value) {
+  const yours = Object.keys(soundsConfig().files || {});
+  const tries = SOUND_CUES.map(([cue, label]) => `<button type="button" data-sound-try="${cue}" title="${yours.includes(cue) ? "Your own file" : "Made by the deck"}">${escapeHtml(label.toUpperCase())}${yours.includes(cue) ? " ★" : ""}</button>`).join("");
+  return settingSwitch({key: "deck_sounds", label: "Deck sounds", detail: "A soft click on the deck's buttons, and a short sound for the drive charging, the jump, the arrival, a first discovery, life, danger, a target lock, and Guardian or Thargoid signals. Off until you turn it on.", checked: value.deck_sounds === true})
+    + settingSelect({key: "deck_sounds_volume", label: "Sound volume", detail: "How loud the deck's sounds are.", value: number(value.deck_sounds_volume, 50), options: [[10, "10%"], [25, "25%"], [50, "50%"], [75, "75%"], [100, "100%"]], type: "number"})
+    + settingActions(tries, "sounds try hear click lock alert jump arrival discovery bio guardian thargoid")
+    + settingNote(`Your own sounds: put a sound file named for its cue (${SOUND_CUES.map(([cue]) => cue).join(", ")}; .mp3, .wav or .ogg) in the sounds folder beside the app, and it plays instead of ours.${yours.length ? ` Yours: ${yours.join(", ")} (★).` : ""}`)
+    + settingActions('<button type="button" data-command="open_sounds">OPEN SOUNDS FOLDER</button>', "sounds folder own files");
 }
 
 function settingGroup(title, body) {
@@ -3365,6 +3517,7 @@ function settingsSummaries(data) {
   const galnet = data.galnet || {};
   const bound = (data.hotkeys || []).filter((row) => row.value).length;
   const buttonsBound = Object.keys(data.controllers?.buttons || {}).length;
+  const pocketDevices = (data.pocket?.devices || []).length;
   return {
     journal: journal.exists ? `JOURNAL LINKED · ${numeric(journal.logs)} LOGS` : "JOURNAL FOLDER NOT FOUND",
     appearance: String(data.theme_editor?.name || "Void Cyan").toUpperCase(),
@@ -3375,6 +3528,8 @@ function settingsSummaries(data) {
     integrations: [value.edsm_upload_enabled ? "EDSM ON" : "EDSM OFF", value.inara_upload_enabled ? "INARA ON" : "INARA OFF", value.eddn_market_upload_enabled ? "EDDN ON" : "EDDN OFF", value.api_enabled ? "API ON" : "API OFF", value.stream_chat_enabled ? "CHAT ON" : ""].filter(Boolean).join(" · "),
     diagnostics: String(data.health?.level || "NOMINAL").toUpperCase(),
     updates: "NEW RELEASES FROM GITHUB",
+    pocket: !value.pocket_enabled ? "OFF" : !data.pocket?.running ? "NOT LISTENING"
+      : `ON · ${numeric(pocketDevices)} DEVICE${pocketDevices === 1 ? "" : "S"} PAIRED`,
   };
 }
 
@@ -3395,7 +3550,8 @@ function settingsSectionBody(id, data) {
   }
   if (id === "appearance") {
     return settingGroup("THEME", `<div data-search="${settingSearchText("theme palette colour color skin font workshop custom", (data.themes || []).map((theme) => theme.name).join(" "))}">${themeSettings(data)}</div>`)
-      + settingGroup("DISPLAY", `${settingSelect({key: "ui_text_scale_percent", label: "Text size", detail: "Makes all the deck's text bigger, keeping the layout as it is.", value: number(value.ui_text_scale_percent, 100), options: [[100, "Standard"], [110, "110%"], [120, "120%"], [135, "135%"], [150, "150%"]], type: "number"})}${settingSelect({key: "ui_text_min_px", label: "Smallest text", detail: "Raises the small labels to at least this size and leaves the headings alone. The easiest fix if the fine print is hard to read.", value: number(value.ui_text_min_px, 0), options: [[0, "As designed"], [10, "10 px"], [11, "11 px"], [12, "12 px"], [13, "13 px"], [14, "14 px"]], type: "number"})}${settingSelect({key: "overlay_text_scale_percent", label: "Overlay text size", detail: "Text on every cockpit overlay. Overlays grow to fit it; one overlay can have its own size in Overlay Studio.", value: number(value.overlay_text_scale_percent, 100), options: [75, 90, 100, 110, 125, 140, 160, 180, 200].map((item) => [item, item === 100 ? "Standard" : `${item}%`]), type: "number"})}${settingSelect({key: "ui_scale_percent", label: "Command deck scale", detail: "Zooms everything in this window, text, panels and maps, as Ctrl+ does in a browser. Less fits on screen.", value: number(value.ui_scale_percent, 100), options: [90, 100, 110, 125, 140, 160].map((item) => [item, `${item}%`]), type: "number"})}${settingSwitch({key: "reduced_motion_enabled", label: "Reduced motion", detail: "Still frames instead of animation on the deck and every overlay.", checked: value.reduced_motion_enabled})}${settingSwitch({key: "console_pulse_music", label: "Music on the ship's pulse", detail: "While your music plays, the line in the header follows it (your companion, the drive and danger still come first).", checked: value.console_pulse_music !== false})}${settingSelect({key: "start_page", label: "Start page", detail: "The page the deck opens on.", value: value.start_page || "last", options: [["last", "The page you last had open"], ["overview", "Dashboard"], ["explore", "Explore & Survey"]]})}`);
+      + settingGroup("DISPLAY", `${settingSelect({key: "ui_text_scale_percent", label: "Text size", detail: "Makes all the deck's text bigger, keeping the layout as it is.", value: number(value.ui_text_scale_percent, 100), options: [[100, "Standard"], [110, "110%"], [120, "120%"], [135, "135%"], [150, "150%"]], type: "number"})}${settingSelect({key: "ui_text_min_px", label: "Smallest text", detail: "Raises the small labels to at least this size and leaves the headings alone. The easiest fix if the fine print is hard to read.", value: number(value.ui_text_min_px, 0), options: [[0, "As designed"], [10, "10 px"], [11, "11 px"], [12, "12 px"], [13, "13 px"], [14, "14 px"]], type: "number"})}${settingSelect({key: "overlay_text_scale_percent", label: "Overlay text size", detail: "Text on every cockpit overlay. Overlays grow to fit it; one overlay can have its own size in Overlay Studio.", value: number(value.overlay_text_scale_percent, 100), options: [75, 90, 100, 110, 125, 140, 160, 180, 200].map((item) => [item, item === 100 ? "Standard" : `${item}%`]), type: "number"})}${settingSelect({key: "ui_scale_percent", label: "Command deck scale", detail: "Zooms everything in this window, text, panels and maps, as Ctrl+ does in a browser. Less fits on screen.", value: number(value.ui_scale_percent, 100), options: [90, 100, 110, 125, 140, 160].map((item) => [item, `${item}%`]), type: "number"})}${settingSwitch({key: "reduced_motion_enabled", label: "Reduced motion", detail: "Still frames instead of animation on the deck and every overlay.", checked: value.reduced_motion_enabled})}${settingSwitch({key: "console_pulse_music", label: "Music on the ship's pulse", detail: "While your music plays, the line in the header follows it (your companion, the drive and danger still come first).", checked: value.console_pulse_music !== false})}${settingSelect({key: "start_page", label: "Start page", detail: "The page the deck opens on.", value: value.start_page || "last", options: [["last", "The page you last had open"], ["overview", "Dashboard"], ["explore", "Explore & Survey"]]})}`)
+      + settingGroup("SOUNDS", soundSettings(value));
   }
   if (id === "flight") {
     return settingGroup("FLIGHT", `${settingSelect({key: "low_fuel_threshold_pct", label: "Low fuel warning", detail: "Warn when the main tank falls below this.", value: String(number(value.low_fuel_threshold_pct, .25)), options: [.1, .15, .2, .25, .3, .4, .5].map((item) => [String(item), `${Math.round(item * 100)}%`]), type: "number"})}${settingSwitch({key: "auto_copy_waypoint", label: "Auto-copy the next waypoint", detail: "As you arrive in a system, your next saved waypoint goes on the clipboard, ready to paste into the galaxy map. Also on the Command Deck, under COPY NEXT DESTINATION.", checked: value.auto_copy_waypoint})}`)
@@ -3415,7 +3571,7 @@ function settingsSectionBody(id, data) {
         + settingSwitch({key: "pad_location", label: "Where your pad is", detail: "\"Pad 34: at the back, up on your right\" as docking is granted, with a small diagram on the Dashboard (from bgol's LandingPad tables). At surface ports, outposts and settlements, where no pad tables exist, each pad you land on is remembered, and the next time you're given it there the pad finder (the Nav HUD and the Bridge's pad card) shows where it is around you, with callouts at 1 km, 300 m and overhead. Every station's pad shows on the pad finder from clearance until you're down.", checked: value.pad_location !== false})
         + settingSwitch({key: "crew_warnings", label: "Crew warnings", detail: "Wanted (and the nearest Interstellar Factors), the wrong suit for biology, oxygen or health low with data aboard, no limpets on undock.", checked: value.crew_warnings !== false})
         + settingSwitch({key: "mining_recap", label: "Mining recap", detail: "After a stint of 20 t or more: what you refined, your rate and the best rock.", checked: value.mining_recap !== false})
-        + settingSwitch({key: "canonn_reports", label: "Phenomena reports", detail: "On arriving in a system, ask Canonn what other commanders found in space there (notable stellar phenomena), and hear the ones not yet in your Codex for the region. Only the system's name is sent.", checked: value.canonn_reports !== false}))
+        + settingSwitch({key: "canonn_reports", label: "Phenomena reports", detail: "On arriving in a system, ask Canonn what other commanders found there: hear the phenomena in space not yet in your Codex for the region, and see every site reported on the Dashboard's Sites here. Only the system's name is sent.", checked: value.canonn_reports !== false}))
       + settingGroup("SURFACE PADS", surfacePadsSettings(data.surface_pads || {}))
       + settingGroup("RHINO COMMODITIES", rhinoCommoditySwitches(value, data))
       + settingGroup("MATERIALS", materialsSettings(value))
@@ -3470,6 +3626,7 @@ function settingsSectionBody(id, data) {
     }).join("");
     return hearing + commands + settingGroup("SEQUENCE RECORDER", `<section id="sequence-recorder" class="sequence-recorder">${sequenceRecorderContent()}</section>`) + toolbar + catalogue;
   }
+  if (id === "pocket") return pocketSettings(value, data.pocket || {});
   if (id === "plugins") {
     // Plugins draw themselves (plugins.js) from /api/data/plugins; Settings' redraws leave them be.
     return `<div id="plugins-workspace" class="plugins-host" data-morph-keep data-search="${settingSearchText("plugins plugin extensions add-ons addons mods scripts sdk examples install permissions")}"></div>`;
@@ -3567,7 +3724,7 @@ function settingsSectionBody(id, data) {
   const rebuildPanel = `<div id="settings-cache-rebuild" class="cache-rebuild-state ready" role="status" aria-live="polite"><header><span><b id="settings-cache-phase">READY</b><small id="settings-cache-detail">No cache rebuild has run for this profile this session.</small></span><strong id="settings-cache-percent">0%</strong></header><div id="settings-cache-meter" class="cache-rebuild-meter" role="progressbar" aria-label="Cache rebuild progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="settings-cache-bar"></i></div><footer><span id="settings-cache-meta">WAITING TO START</span><span id="settings-cache-elapsed"></span></footer></div>`;
   return `<div class="settings-health" id="settings-health"><b id="settings-health-level">${escapeHtml(health.level || "NOMINAL")}</b><span id="settings-health-detail">${escapeHtml(settingsHealthDetail(health))}</span></div>`
     + settingGroup("DIAGNOSTICS", `${settingSwitch({key: "runtime_trace_enabled", label: "Performance trace", detail: "Keep startup and UI timing in the logs folder.", checked: value.runtime_trace_enabled})}${settingSwitch({key: "crash_reporting_enabled", label: "Crash and freeze reports", detail: "Keep the current and previous reports in the logs folder.", checked: value.crash_reporting_enabled})}${settingActions(`<button type="button" data-command="open_logs">OPEN LOGS</button><button type="button" data-ws-page="settings" data-ws-op="support_bundle">CREATE SUPPORT BUNDLE</button>`, "open logs support bundle")}`)
-    + settingGroup("RECOVERY", `${settingSwitch({key: "recovery_safe_mode_enabled", label: "Safe recovery after a crash", detail: "Start from the last clean profile checkpoint after an unclean shutdown.", checked: value.recovery_safe_mode_enabled})}${settingSwitch({key: "automatic_profile_backups_enabled", label: "Automatic profile snapshots", detail: "Keep up to five, taken before upgrades and cache rebuilds.", checked: value.automatic_profile_backups_enabled})}${settingActions(`<button type="button" data-ws-page="settings" data-ws-op="run_setup">RUN FIRST-TIME SETUP</button>`, "run setup onboarding")}`)
+    + settingGroup("RECOVERY", `${settingSwitch({key: "recovery_safe_mode_enabled", label: "Safe recovery after a crash", detail: "Start from the last clean profile checkpoint after an unclean shutdown.", checked: value.recovery_safe_mode_enabled})}${settingSwitch({key: "automatic_profile_backups_enabled", label: "Automatic profile snapshots", detail: "Keep up to five, taken before upgrades and cache rebuilds.", checked: value.automatic_profile_backups_enabled})}${settingSwitch({key: "app_backups_on_close", label: "Back up everything as it closes", detail: "Every commander, their crew and history, your settings and plugins, zipped into the backups folder beside Void Compass. Ten are kept.", checked: value.app_backups_on_close !== false})}${settingsBackups(data.backups || {})}${settingActions(`<button type="button" data-ws-page="settings" data-ws-op="open_backups">OPEN BACKUPS FOLDER</button><button type="button" data-ws-page="settings" data-ws-op="run_setup">RUN FIRST-TIME SETUP</button>`, "run setup onboarding backups folder")}`)
     + settingGroup("JOURNAL CACHE", `${settingNote("Rebuilds this profile's exploration history from every journal. Progress shows here and in the live feed.")}${rebuildPanel}${settingSwitch({key: "edsm_backfill_on_cache_rebuild", id: "setting-cache-edsm", label: "Send history to EDSM while rebuilding", detail: "Backfill EDSM from the journals being read.", checked: value.edsm_backfill_on_cache_rebuild})}${settingActions(`<button type="button" id="settings-cache-rebuild-button" data-ws-page="settings" data-ws-op="rebuild_cache">REBUILD CACHE</button>`, "rebuild journal cache")}`);
 }
 
@@ -3974,7 +4131,10 @@ function settingsCanRerender() {
   if (hotkeyCaptureAction || settingsPendingSaves.size || helmBusy()) return false;
   if (themeWorkshopOpen()) return false;
   const focused = document.activeElement;
-  return !(focused && root.contains(focused) && focused.matches("input, select, textarea, button"));
+  // The rail's sections and the JUMP TO links only move about the page: one just clicked doesn't hold redraws back
+  // (Settings › Pocket Deck wouldn't list a phone pairing while its tab had the focus).
+  return !(focused && root.contains(focused) && focused.matches("input, select, textarea, button")
+    && !focused.matches(".settings-tab, .settings-group-link"));
 }
 
 // What the page shows, without the live numbers updateSettingsLive handles.
@@ -4087,12 +4247,24 @@ function voiceLiveNow() {
 }
 
 function settingsFingerprint(data = {}) {
+  const pocket = data.pocket || {};
   return JSON.stringify({
     values: data.values, hotkeys: data.hotkeys, themes: data.themes,
     profile: data.profile, paths: data.paths, editor: [data.theme_editor?.name, data.theme_editor?.custom],
     galnet: [data.galnet?.status, data.galnet?.detail, (data.galnet?.articles || []).length, data.galnet?.updated_at],
-    eddn: data.eddn, controllers: data.controllers, voice: data.voice,
+    eddn: data.eddn, controllers: data.controllers, voice: data.voice, backups: data.backups,
+    // Pocket Deck: its server coming up, a pairing code, a device paired or forgotten. Not a device's last-seen
+    // time, which moves each time it asks for news.
+    pocket: [pocket.running, pocket.port, pocket.error, pocket.urls, pocket.pairing?.code, pocket.pairing?.until,
+      (pocket.devices || []).map((row) => [row.id, row.name, row.address])],
   });
+}
+
+// A control whose change alters what else Settings shows lets go of the focus that holds a redraw back, and the
+// page is drawn from the newest snapshot (the one its change brought may have come already).
+function letSettingsRedraw(control) {
+  control?.blur?.();
+  if (model.workspace?.page === "settings") renderWorkspace(model);
 }
 
 function cacheRebuildMeta(state = {}) {
@@ -4244,7 +4416,9 @@ function renderOverview(state) {
   renderBridge({...activity, panels: (activity.panels || []).filter((panel) => panel.id !== "crew")}, WORKSHOP_UI);
   renderShipCard(state);
   renderSystemStatus(state);
+  renderSystemFacts(state);
   renderPorts(state);
+  renderSites(state);
   renderDecision(state);
   renderPreflight(state);
   renderSurvey(state);
@@ -5070,6 +5244,10 @@ document.addEventListener("click", async (event) => {
       if (!window.confirm("Confirm this profile-local change?")) return;
       payload.confirmed = true;
     }
+    if (operation === "backup_restore") {
+      if (!window.confirm("Put this backup back the next time Void Compass starts? What it holds replaces what's there then, and what's there is backed up first.")) return;
+      payload.confirmed = true;
+    }
     if (operation === "import_pads_picker") {
       try {
         const files = await window.pywebview?.api?.choose_pad_files?.();
@@ -5188,6 +5366,8 @@ document.addEventListener("click", async (event) => {
     workspaceButton.disabled = true;
     const accepted = await command("workspace", payload);
     if (!cacheRebuildCommand) workspaceButton.disabled = false;
+    // PAIR A DEVICE and STOP: the code shown, or taken away, at once.
+    if (page === "settings" && String(operation).startsWith("pocket_")) letSettingsRedraw(workspaceButton);
     if (cacheRebuildCommand) {
       if (!accepted) updateSettingsLive(model.workspace?.data || {});
       showToast(accepted ? "Cache rebuild started — progress is shown in Diagnostics" : "A cache rebuild is already running");
@@ -5277,6 +5457,8 @@ document.addEventListener("change", async (event) => {
     const accepted = await saveSettings({[target.dataset.setting]: settingValue(target)}, [row], {revert});
     if (accepted && target.tagName === "SELECT") [...target.options].forEach((option) => { option.defaultSelected = option.selected; });
     else if (accepted && target.type !== "checkbox") target.defaultValue = target.value;
+    // Pocket Deck switched on or moved: where to open it and PAIR A DEVICE come with the server.
+    if (accepted && ["pocket_enabled", "pocket_port"].includes(target.dataset.setting)) letSettingsRedraw(target);
   }
 });
 
@@ -5629,6 +5811,26 @@ if (!SOLO_PAGE) {
   startFaces([byId("console-core-face")], apiUrl);
   startPulse(document.querySelector(".console-pulse"));
 }
+startSounds(apiUrl);
+// Settings › Integrations › Pocket Deck: forget one paired device.
+document.addEventListener("click", async (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-pocket-forget]") : null;
+  if (!button) return;
+  if (!window.confirm("Forget this device? It would need a new code to pair again.")) return;
+  button.disabled = true;
+  const forgotten = await command("workspace", {page: "settings", operation: "pocket_forget", id: button.dataset.pocketForget});
+  showToast(forgotten ? "Device forgotten" : "It couldn't be forgotten");
+  if (!forgotten) button.disabled = false;
+  letSettingsRedraw(button);
+});
+// Settings › Appearance › SOUNDS: hear one at the volume chosen (saved or not).
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-sound-try]") : null;
+  if (!button) return;
+  const volume = Number(document.querySelector('[data-setting="deck_sounds_volume"]')?.value);
+  if (Number.isFinite(volume)) setSounds({...soundsConfig(), volume});
+  playSound(button.dataset.soundTry, {force: true});
+});
 byId("console-voice").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   const wanted = button.getAttribute("aria-pressed") !== "true";

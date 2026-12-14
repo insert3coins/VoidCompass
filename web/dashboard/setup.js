@@ -5,7 +5,11 @@
    the commander, ship and last system), the cockpit (overlays, mouse
    passthrough, the adaptive deck and a theme previewed as you pick it), and
    a summary before COMMISSION. Steps are page state only; the backend sees
-   onboarding_probe, onboarding_submit and onboarding_cancel. */
+   onboarding_probe, onboarding_submit and onboarding_cancel.
+
+   5.9.1: in a new folder, when Void Compass has run from another one on this
+   PC, the welcome offers to bring everything over from it
+   (onboarding_bring_over); START FRESH carries on with the steps. */
 
 const STEPS = ["welcome", "journal", "cockpit", "launch"];
 const STATUS = {
@@ -15,7 +19,8 @@ const STATUS = {
   invalid: ["CAN'T READ", "bad"],
 };
 
-const state = {step: "welcome", session: -1, theme: "", themes: {}, probedPath: null, timer: 0, sending: false};
+const state = {step: "welcome", session: -1, theme: "", themes: {}, probedPath: null, timer: 0, sending: false,
+  fresh: false, earlierKey: ""};
 let ui = null;
 let eye = null, eyeKey = "";
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -32,8 +37,44 @@ function linkedProbe(onboarding = state.lastOnboarding || {}) {
 
 function syncIdentity() {
   const result = linkedProbe();
-  $("setup-profile-name").textContent = result?.commander ? `CMDR ${result.commander}` : "Your next chapter.";
-  $("setup-profile-detail").textContent = result ? `${Number(result.journals).toLocaleString()} journals to reconnect with.` : "Four small steps to your own cockpit.";
+  const earlier = offered();
+  $("setup-profile-name").textContent = result?.commander ? `CMDR ${result.commander}` : earlier ? "Welcome back." : "Your next chapter.";
+  $("setup-profile-detail").textContent = result ? `${Number(result.journals).toLocaleString()} journals to reconnect with.`
+    : earlier ? "Bring your crew and history over, or start fresh." : "Four small steps to your own cockpit.";
+}
+
+function offered(onboarding = state.lastOnboarding || {}) {
+  return !state.fresh && onboarding.earlier?.path ? onboarding.earlier : null;
+}
+
+// The folder used before, and bringing everything over from it.
+function renderEarlier(onboarding) {
+  const card = $("setup-earlier");
+  if (!card) return;
+  const earlier = offered(onboarding);
+  const bringing = onboarding.bringing || null;
+  const key = JSON.stringify([earlier, bringing]);
+  if (key === state.earlierKey) return;
+  state.earlierKey = key;
+  card.hidden = !earlier;
+  if (!earlier) { card.innerHTML = ""; return; }
+  const who = (earlier.commanders || []).map((name) => `CMDR ${name}`).join(", ");
+  const used = earlier.used ? new Date(earlier.used * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}) : "";
+  let status = "";
+  let buttons = `<button type="button" class="primary" data-setup-earlier="bring">BRING IT ALL OVER</button><button type="button" data-setup-earlier="fresh">START FRESH</button>`;
+  card.className = "setup-earlier";
+  if (bringing?.running || bringing?.done) {
+    card.classList.add("busy");
+    status = `<p class="setup-earlier-status"><b>BRINGING IT OVER · ${Number(bringing.percent) || 0}%</b>Copying your commanders, crew, settings, plugins and voices across. The old folder stays as it is.</p>`;
+    buttons = "";
+  } else if (bringing?.error) {
+    card.classList.add("bad");
+    status = `<p class="setup-earlier-status"><b>THAT DIDN'T FINISH</b>${esc(bringing.error)}</p>`;
+    buttons = buttons.replace("BRING IT ALL OVER", "TRY AGAIN");
+  }
+  card.innerHTML = `<header><i></i><b>WELCOME BACK</b><em>${esc([earlier.version ? `VOID COMPASS ${earlier.version}` : "", used ? `LAST USED ${used}` : ""].filter(Boolean).join(" · "))}</em></header>
+    <p>Void Compass has run on this PC before, from <code>${esc(earlier.path)}</code>${who ? `, with ${esc(who)}` : ""}. This new folder starts empty. Bring everything over: your commanders and their history, your crew and all they remember, your settings, plugins and voices. The old folder is left as it is.</p>
+    ${status}${buttons ? `<div class="setup-earlier-actions">${buttons}</div>` : ""}`;
 }
 
 function syncEye() {
@@ -197,17 +238,20 @@ export function renderSetup(onboarding, helpers) {
     $("onboarding-adaptive").checked = Boolean(onboarding.adaptive_command_enabled);
     $("onboarding-overlays").checked = Boolean(onboarding.overlay_enabled);
     $("onboarding-passthrough").checked = Boolean(onboarding.overlay_mouse_passthrough);
+    state.fresh = false;
+    state.earlierKey = "";
     renderThemes();
     showStep("welcome");
   }
   previewTheme();
   renderProbe(onboarding);
+  renderEarlier(onboarding);
   syncIdentity();
   if (state.step === "launch") renderSummary();
   $("onboarding-error").textContent = onboarding.error || "";
   if (onboarding.error && state.step !== "journal") showStep("journal");
   if (onboarding.error) state.sending = false;
-  submitting(Boolean(onboarding.submitting || state.sending));
+  submitting(Boolean(onboarding.submitting || state.sending || onboarding.bringing?.running));
 }
 
 export function installSetup(helpers) {
@@ -219,6 +263,18 @@ export function installSetup(helpers) {
   form.addEventListener("click", (event) => {
     const go = event.target.closest("[data-setup-go]");
     if (go) showStep(go.dataset.setupGo);
+    const earlier = event.target.closest("[data-setup-earlier]");
+    if (!earlier || earlier.disabled) return;
+    if (earlier.dataset.setupEarlier === "fresh") {
+      state.fresh = true;
+      renderEarlier(state.lastOnboarding || {});
+      syncIdentity();
+      return;
+    }
+    const folder = offered();
+    if (!folder) return;
+    earlier.disabled = true;
+    ui.command("onboarding_bring_over", {path: folder.path}).then((accepted) => { if (!accepted) earlier.disabled = false; });
   });
   $("onboarding-journal").addEventListener("input", queueProbe);
   $("setup-check").addEventListener("click", () => probe($("onboarding-journal").value.trim()));

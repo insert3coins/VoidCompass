@@ -191,6 +191,7 @@ _EVENTS = {
     "PayBounties": ("career", "orange", "payout", .35),
     "PayLegacyFines": ("career", "orange", "payout", .35),
     "CrimeBountyPayoff": ("career", "orange", "payout", .35),   # 5.8.9: Law & Disorder's bounty pay-off
+    "Surrender": ("career", "orange", "clear", .4),   # Law & Disorder: giving yourself up to the authorities
     "PowerplayMerits": ("career", "yellow", "gather", .3),
     "PowerplayRank": ("career", "yellow", "glint", .7),
 

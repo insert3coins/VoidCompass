@@ -319,6 +319,8 @@ class DashboardApiMixin(ApiRecordsMixin):
                       "inventory": getattr(self, "current_cargo_inventory", None) or []},
             "fsd": {"charging": bool(getattr(self, "current_fsd_charging", False)),
                     "jumping": bool(getattr(self, "current_fsd_jumping", False)),
+                    # 5.9.1: the game's jump countdown is running (StartJump came; the ship leaves when it ends).
+                    "countdown": bool(callable(getattr(self, "_jump_counting", None)) and self._jump_counting()),
                     "cooldown": bool(getattr(self, "current_fsd_cooldown", False)),
                     "mass_locked": bool(getattr(self, "current_fsd_mass_locked", False))},
             "overheating": bool(getattr(self, "current_overheating", False)),

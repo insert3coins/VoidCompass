@@ -19,7 +19,8 @@ from voidcompass.dashboard.html_dashboard_server import HtmlDashboardServer
 from voidcompass.core.diagnostic_logs import (
     LOG_ARCHIVE_LIMIT, application_base_dir, log_clock, prepare_log, resolve_log_path,
 )
-from voidcompass.core import onboarding, themes
+from voidcompass.core import earlier_install, onboarding, themes
+from voidcompass.core.platform_support import application_dir
 from voidcompass.core.paths import resource_path, source_launcher_path
 
 
@@ -227,6 +228,9 @@ class HtmlDashboardRuntime:
             ),
             "error": "",
             "submitting": False,
+            # 5.9.1: the folder used before, when this one is new (earlier_install), and bringing it over.
+            "earlier": None,
+            "bringing": None,
         }
         self._boot.update({
             "active": True,
@@ -237,6 +241,95 @@ class HtmlDashboardRuntime:
         self._publish()
         self._schedule_command_pump()
         self._probe_journals(self._onboarding["journal_path"])
+        self._look_for_earlier()
+        return True
+
+    def _earlier_folder(self):
+        return earlier_install.offer(application_dir())
+
+    def _look_for_earlier(self):
+        """A new folder: find the one used before, off the UI thread (a remembered folder can be on a slow drive)."""
+        session = self._onboarding.get("session")
+
+        def work():
+            try:
+                earlier = self._earlier_folder()
+            except Exception:
+                logging.exception("Looking for an earlier Void Compass folder failed")
+                earlier = None
+
+            def done():
+                if self._disposed or not earlier or self._onboarding.get("session") != session:
+                    return
+                self._onboarding["earlier"] = earlier
+                self._publish()
+
+            try:
+                self.root.call_later(0, done)
+            except Exception:
+                done()
+
+        threading.Thread(target=work, name="setup-earlier-folder", daemon=True).start()
+
+    def _bring_over(self, path):
+        """BRING IT ALL OVER: copy the earlier folder's data in, then start as that folder would have."""
+        earlier = self._onboarding.get("earlier") or {}
+        bringing = self._onboarding.get("bringing") or {}
+        if bringing.get("running") or self._onboarding.get("submitting") or not earlier.get("path") \
+                or os.path.normcase(str(path or "")) != os.path.normcase(str(earlier["path"])):
+            return False
+        source = str(earlier["path"])
+        self._onboarding["bringing"] = {"running": True, "percent": 0, "error": ""}
+        self._publish()
+        shown = {"at": 0.0}
+
+        def progress(done_bytes, total_bytes):
+            percent = int(done_bytes * 100 / total_bytes) if total_bytes else 100
+            now = time.monotonic()
+            if now - shown["at"] < 0.25 and percent < 100:
+                return
+            shown["at"] = now
+
+            def show():
+                current = self._onboarding.get("bringing")
+                if isinstance(current, dict) and current.get("running"):
+                    current["percent"] = percent
+                    self._publish()
+
+            try:
+                self.root.call_later(0, show)
+            except Exception:
+                pass
+
+        def work():
+            error = ""
+            try:
+                earlier_install.bring_over(source, application_dir(), progress)
+            except Exception as exc:
+                logging.exception("Bringing the earlier folder over failed")
+                error = str(exc)[:300] or type(exc).__name__
+
+            def done():
+                if self._disposed:
+                    return
+                if error:
+                    self._onboarding["bringing"] = {"running": False, "percent": 0, "error": error}
+                    self._publish()
+                    return
+                self._onboarding.update(bringing={"running": False, "percent": 100, "error": "", "done": True},
+                                        active=False)
+                callback = self._commissioning_callback
+                self._commissioning_callback = None
+                self._publish()
+                if callable(callback):
+                    callback({"brought_over": source})
+
+            try:
+                self.root.call_later(0, done)
+            except Exception:
+                done()
+
+        threading.Thread(target=work, name="setup-bring-over", daemon=True).start()
         return True
 
     def _probe_journals(self, path):
@@ -434,7 +527,7 @@ class HtmlDashboardRuntime:
             return bool(callable(receive) and receive(payload))
         if action not in {
             "open", "copy_next", "set_auto_copy", "set_theme", "rebuild_cache",
-            "open_screenshots", "open_journal", "open_postcards", "open_logs", "quit",
+            "open_screenshots", "open_journal", "open_postcards", "open_logs", "open_sounds", "quit",
             "page_changed", "overlay_studio", "workspace", "music",
             "set_flight_log_mode",
             "set_exploration_doctrine", "save_dashboard_layout",
@@ -442,7 +535,7 @@ class HtmlDashboardRuntime:
             "check_updates", "install_update", "restart_to_update",
             "save_page_layout", "reset_page_layout",
             "add_codex_objective", "open_codex_atlas",
-            "onboarding_submit", "onboarding_cancel", "onboarding_probe",
+            "onboarding_submit", "onboarding_cancel", "onboarding_probe", "onboarding_bring_over",
         }:
             return False
         self._commands.put(dict(payload))
@@ -576,7 +669,7 @@ class HtmlDashboardRuntime:
                         if app is not None and not self._boot.get("active"):
                             self._write_host_log("Browser dashboard handoff complete")
                             app._complete_startup_overlay_handoff()
-                    elif action in {"onboarding_submit", "onboarding_cancel", "onboarding_probe"}:
+                    elif action in {"onboarding_submit", "onboarding_cancel", "onboarding_probe", "onboarding_bring_over"}:
                         self._handle_commissioning_command(payload)
                     elif app is not None:
                         app.handle_html_dashboard_command(payload)
@@ -600,7 +693,10 @@ class HtmlDashboardRuntime:
         if action == "onboarding_probe":
             self._probe_journals(str(payload.get("journal_path") or "").strip()[:2048])
             return True
-        if action != "onboarding_submit" or self._onboarding.get("submitting"):
+        if action == "onboarding_bring_over":
+            return self._bring_over(str(payload.get("path") or "")[:2048])
+        if action != "onboarding_submit" or self._onboarding.get("submitting") \
+                or (self._onboarding.get("bringing") or {}).get("running"):
             return False
 
         journal_path = str(payload.get("journal_path") or "").strip()[:2048]

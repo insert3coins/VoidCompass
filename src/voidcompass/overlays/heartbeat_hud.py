@@ -19,7 +19,7 @@ import time
 
 from voidcompass.core.application_runtime import OverlayWindowState
 from voidcompass.core.config import get_active_profile
-from voidcompass.core import display_scale, themes, companions
+from voidcompass.core import deck_sounds, display_scale, themes, companions
 from voidcompass.overlays import overlay_chrome
 from voidcompass.core.overlay_registry import OVERLAY_SPECS, TEXT_SIZES, overlay_text_scale, text_size_choice
 from voidcompass.overlays.heartbeat_events import classify
@@ -42,7 +42,7 @@ _BEAT_LABEL = {"Scan": "BodyName", "FSSDiscoveryScan": "SystemName", "FSDJump": 
                "LeaveBody": "Body", "Touchdown": "Body", "Liftoff": "Body", "SAAScanComplete": "BodyName",
                "SAASignalsFound": "BodyName", "FSSBodySignals": "BodyName", "ScanOrganic": "Species_Localised",
                "CodexEntry": "Name_Localised", "MarketSell": "Type_Localised", "MarketBuy": "Type_Localised",
-               "MiningRefined": "Type_Localised", "Interdicted": "Interdictor", "Died": "KillerName",
+               "MiningRefined": "Type_Localised", "Interdicted": "Interdictor", "EscapeInterdiction": "Interdictor", "Died": "KillerName",
                "SupercruiseEntry": "StarSystem", "SupercruiseExit": "Body", "FSDTarget": "Name",
                "ReceiveText": "From_Localised", "Bounty": "Target_Localised", "MissionAccepted": "LocalisedName",
                "MissionCompleted": "LocalisedName", "SellExplorationData": "Systems"}
@@ -449,12 +449,18 @@ class HeartbeatHUD:
     def _beat(event, detail):
         """One beat for the deck header's pulse: when, how strong, its colour, and what it was about."""
         detail = detail if isinstance(detail, dict) else {}
-        about = detail.get(_BEAT_LABEL.get(event.get('event'), ''), '')
+        key = _BEAT_LABEL.get(event.get('event'), '')
+        # The game's words where it gives them: a police interdictor is "$ShipName_Police_Independent;" otherwise.
+        about = (detail.get(f"{key}_Localised") if key and not key.endswith('_Localised') else None) or detail.get(key, '')
         if isinstance(about, list):
             about = f"{len(about)} systems"
+        sound = deck_sounds.cue(event.get('event'), detail)
         return {'seq': event['seq'], 'at': round(time.time(), 2), 'event': event.get('event', 'Journal'),
                 'tone': event.get('tone', 'muted'), 'weight': event.get('weight', 0), 'rare': bool(event.get('rare')),
-                'about': str(about or '')[:60]}
+                'about': str(about or '')[:60],
+                # The deck's sound for it, when its sounds are on (deck-sounds.js), and how long after the beat it
+                # plays (5.9.1: the jump, as the game's countdown ends).
+                'sound': sound, 'sound_in': deck_sounds.later(sound)}
 
     def beats_since(self, seq):
         """The pulse's beats after this one (the deck asks for only what it hasn't had)."""

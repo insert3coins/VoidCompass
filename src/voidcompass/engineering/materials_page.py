@@ -22,6 +22,8 @@ import time
 import uuid
 from functools import lru_cache
 
+from voidcompass.core.engineered_loadout import craft_into
+from voidcompass.core.new_hulls import NEW_BLUEPRINTS, REMOVED_GROUPS
 from voidcompass.engineering import material_sites
 from voidcompass.engineering import materials_reference as R
 from voidcompass.engineering.engineering_data import GRADE_CAP, MATERIALS, convertible, material_info, material_source_hint
@@ -129,11 +131,45 @@ def mods_for(kind, maker=""):
     return sorted(seen.values(), key=lambda row: row["name"])
 
 
+# Modules the game has taken away (the Kill Warrant Scanner, Law & Disorder): their blueprints are no use now.
+_REMOVED_MODULES = frozenset(REMOVED_GROUPS.values())
+
+
+def _usual_engineers(module, grade):
+    """The engineers who work on a kind of module at a grade, as its ordinary blueprints have them."""
+    return sorted({name for row in R.SHIP_BLUEPRINTS if row["module"] == module and row["grade"] == grade and not row.get("coins")
+                   for name in row["engineers"]})
+
+
+@lru_cache(maxsize=1)
+def _newer_recipes():
+    """The Mercenary recipes newer than the tables (core/new_hulls.py), as the tables' rows: each grade's materials
+    and Merc Coins, and the engineers who take that kind of module to that grade. Grade 1 is bought, so it has none."""
+    known = {str(row["fdname"]).lower() for row in R.SHIP_BLUEPRINTS}
+    rows = []
+    for key, recipe in NEW_BLUEPRINTS.items():
+        if key.lower() in known:
+            continue
+        for grade, entry in sorted(recipe["grades"].items()):
+            if not entry.get("materials"):
+                continue
+            rows.append({"name": recipe["name"], "fdname": key.lower(), "module": recipe["module"], "grade": grade,
+                         "ingredients": [{"symbol": symbol, "name": MATERIALS[symbol]["name"], "count": count}
+                                         for symbol, count in entry["materials"].items()],
+                         "engineers": _usual_engineers(recipe["module"], grade),
+                         **({"coins": entry["coins"]} if entry.get("coins") else {})})
+    return tuple(rows)
+
+
+def _live_blueprints():
+    return [row for row in (*R.SHIP_BLUEPRINTS, *_newer_recipes()) if row["module"] not in _REMOVED_MODULES]
+
+
 @lru_cache(maxsize=1)
 def ship_blueprints():
     """{module: {blueprint: {"fdname", "grades": {grade: {"ingredients", "engineers"}}}}}"""
     out = {}
-    for row in R.SHIP_BLUEPRINTS:
+    for row in _live_blueprints():
         entry = out.setdefault(row["module"], {}).setdefault(row["name"], {"fdname": row["fdname"], "fdnames": [], "grades": {}})
         # One blueprint made for several sizes of module (Support Focused, Extended) has a game name per size.
         if row["fdname"] not in entry["fdnames"]:
@@ -200,7 +236,7 @@ def uses():
                 if name in text:
                     add(symbol, "odyssey", f"{engineer['name']} ({what})")
                     text = text.replace(name, "")
-    for row in R.SHIP_BLUEPRINTS:
+    for row in _live_blueprints():
         for item in row["ingredients"]:
             add(item["symbol"], "horizons", f"{row['module']}: {row['name']}")
     for row in R.EXPERIMENTALS:
@@ -999,6 +1035,9 @@ def blueprint_for(fdname, symbol=""):
     """(module, blueprint name) for a game blueprint name, on the module its symbol names when it can."""
     wanted = str(fdname or "").lower()
     kind = module_kind(symbol)
+    # One the game took away has none now (an old build's Kill Warrant Scanner isn't a Wake Scanner's Fast Scanner).
+    if kind in _REMOVED_MODULES:
+        return None
     found = None
     for module, blueprints in ship_blueprints().items():
         for name, entry in blueprints.items():
@@ -1343,6 +1382,29 @@ def _note_fleet(state, ev, raw):
     return _fleet_gone(state, str(sold), at) if sold is not None else False
 
 
+_CRAFT_KEEP = ("BlueprintName", "Level", "Quality", "ExperimentalEffect", "Engineer", "Modifiers")
+
+
+def apply_craft(state, raw):
+    """EngineerCraft on the ship you're flying. The game writes no Loadout after it (only at the next ship change or
+    login), so the Ship Builder would show the ship as it was: the craft goes into that ship's kept Loadout as the next
+    one will have it. True when it changed."""
+    current = state.get("ship_loadout") or {}
+    if current.get("ShipID") is None:
+        return False
+    fleet = state.get("fleet") or {}
+    key = str(current["ShipID"])
+    changed = craft_into(current, raw, _CRAFT_KEEP)
+    if key in fleet and fleet[key] is not current:
+        changed = craft_into(fleet[key], raw, _CRAFT_KEEP) or changed
+    if changed:
+        state["_fleet_rev"] = int(state.get("_fleet_rev") or 0) + 1
+        ship = fleet.get(key) or current
+        if ship.get("Ship"):
+            note_hull(state, ship)
+    return changed
+
+
 def merge_fleet(state, fleet, gone):
     """A history scan's fleet into the commander's own: the newer Loadout of each ship wins."""
     mine = state.setdefault("fleet", {})
@@ -1429,6 +1491,8 @@ def scan_journal_history(paths, fid=""):
                         note_hull(scanned, raw)
                     elif event == "EngineerCraft":
                         note_craft_figures(scanned, raw)
+                        if mine:
+                            apply_craft(scanned, raw)
                     if event in _SHIPYARD_NAMES:
                         note_hull_name(scanned, raw)
                     if event in FLEET_EVENTS and mine:

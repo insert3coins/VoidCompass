@@ -27,9 +27,11 @@ COPY_OPERATION = re.compile(r"(^|_)copy(_|$)", re.I)
 CLOSED_PAGES = {"plugins"}
 # The deck's own actions (beside "workspace") no plugin sends: quitting, the updater, the app's housekeeping.
 CLOSED_ACTIONS = {"quit", "check_updates", "install_update", "restart_to_update", "page_changed", "client_error",
-                  "onboarding_submit", "onboarding_probe", "onboarding_cancel", "watcher_renderer", "rebuild_cache"}
-# Settings no plugin changes: the plugins' own switches, the Local API's doors, the updater.
-PROTECTED_SETTING = re.compile(r"^(plugins_|plugin_overlay_slots$|api_|update|auto_update|release_)", re.I)
+                  "onboarding_submit", "onboarding_probe", "onboarding_cancel", "onboarding_bring_over", "watcher_renderer",
+                  "rebuild_cache"}
+# Settings no plugin changes: the plugins' own switches, the Local API's doors, the updater, the backups.
+# 5.9.1: Pocket Deck's too: its devices list is who may reach the app from the network.
+PROTECTED_SETTING = re.compile(r"^(plugins_|plugin_overlay_slots$|api_|pocket_|update|auto_update|release_|app_backups_)", re.I)
 MAX_DEPTH = 12
 
 
@@ -98,7 +100,7 @@ def check_setting(key):
     if PC_NAME.search(key):
         return "Plugins don't reach the PC: no paths, files, folders or links"
     if PROTECTED_SETTING.match(key):
-        return "Plugins don't change the plugins' switches, the Local API's doors or the updater"
+        return "Plugins don't change the plugins' switches, the Local API's doors, Pocket Deck or the updater"
     return None
 
 

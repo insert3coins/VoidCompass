@@ -175,12 +175,27 @@ class DashboardJumpInfoMixin:
         held = self.__dict__.get("_jump_clock_held")
         return held[1].view(time.time()) if held else None
 
+    def _jump_countdown_left(self):
+        """5.9.1: seconds until the ship leaves while the game's jump countdown runs (StartJump came, or Status'
+        FsdJump bit rose with it), else None. Until then it's still the charge, not witch space."""
+        held = self.__dict__.get("_jump_clock_held")
+        return held[1].countdown_left(time.time()) if held else None
+
+    def _jump_counting(self):
+        """5.9.1: the game's jump countdown is running (StartJump came; Status' FsdJump bit rises with it) and the ship
+        hasn't left yet: the charge still, not witch space or supercruise. The HUD, the Dashboard, the companion's
+        vitals, the deck's sounds and the Local API all go by it."""
+        if str(getattr(self, "_navigation_jump_phase", "") or "") == "hyperspace":
+            return False
+        return self._jump_countdown_left() is not None
+
     def _jump_clock_cooldown_view(self):
         held = self.__dict__.get("_jump_clock_held")
         return held[1].cool_view(time.time()) if held else None
 
     def _jump_clock_status(self, data, was):
-        """Status: the charge, the hyperdrive bit, the tunnel and the cooldown, at the file's write time."""
+        """Status: the charge, the hyperdrive bit, the countdown (the FsdJump bit) and the cooldown, at the file's write
+        time."""
         now = (bool(getattr(self, "current_fsd_charging", False)),
                bool(getattr(self, "current_fsd_hyperdrive_charging", False)),
                bool(getattr(self, "current_fsd_jumping", False)),
@@ -198,7 +213,7 @@ class DashboardJumpInfoMixin:
         elif was_charging and not charging:
             clock.charge_dropped(at)
         if jumping and not was_jumping:
-            clock.tunnel(at)
+            clock.counting(at)
         if cooling and not was_cooling:
             clock.cooling(at)
         elif was_cooling and not cooling and clock.cooled(at):

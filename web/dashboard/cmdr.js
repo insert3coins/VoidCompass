@@ -102,8 +102,8 @@ function goalsMarkup(goals) {
     <small>tier ${esc(g.tier ?? "?")}${g.top_tier ? ` of ${esc(g.top_tier)}` : ""} · your contribution ${credits(g.contribution) || g.contribution || 0} · ${g.band ? `top ${esc(g.band)}` : ""}${g.expires_in ? ` · ${hours(g.expires_in)} left` : ""}</small></div>`).join("");
 }
 
-// Where to cash them (5.7.8, after ED-Outrider): each faction's own nearest
-// station, and the nearest Interstellar Factors (any voucher, less its cut).
+// Where to cash them (5.7.8, after ED-Outrider): a faction's combat bonds at its own nearest station, or the nearest
+// Interstellar Factors less its cut. Since Law & Disorder any station's Contacts pay bounty vouchers in full.
 function placeMarkup(place) {
   if (!place) return `<small class="xn-dim">none known</small>`;
   return `<small>${esc(place.name)} · ${esc(place.system)}${place.distance !== null && place.distance !== undefined ? ` · ${Math.round(place.distance).toLocaleString()} ly` : ""}</small>
@@ -113,9 +113,15 @@ function placeMarkup(place) {
 function vouchersMarkup(v, where) {
   if (!v) return `<p class="workspace-empty">No bounty vouchers or combat bonds held.</p>`;
   const asking = !where || where.status === "working";
-  const rows = v.factions.map((f) => `<div><span>${esc(f.name)}<br>${asking ? `<small class="xn-dim">looking…</small>` : placeMarkup(where.factions?.[f.name])}</span><b>${credits(f.total)} cr</b></div>`).join("");
-  const factors = asking ? "" : `<div><span>Interstellar Factors<br>${placeMarkup(where.factors)}</span><b class="xn-dim">any, less its cut</b></div>`;
-  return `<div class="fact-list spacious">${rows}${factors}</div><p class="xn-note">Lost if you die: cash them in. A faction's own stations take its vouchers at Contacts.</p>`;
+  const bonds = v.factions.some((f) => f.bonds);
+  const place = (f) => {
+    const anywhere = f.bounties ? `<small>bounties: any station's Contacts</small>` : "";
+    if (!f.bonds) return anywhere;
+    return `${anywhere}${anywhere ? "<br>" : ""}${asking ? `<small class="xn-dim">bonds: looking…</small>` : placeMarkup(where.factions?.[f.name])}`;
+  };
+  const rows = v.factions.map((f) => `<div><span>${esc(f.name)}<br>${place(f)}</span><b>${credits(f.total)} cr</b></div>`).join("");
+  const factors = asking || !bonds ? "" : `<div><span>Interstellar Factors<br>${placeMarkup(where.factors)}</span><b class="xn-dim">bonds from elsewhere, less its cut</b></div>`;
+  return `<div class="fact-list spacious">${rows}${factors}</div><p class="xn-note">Lost if you die: cash them in. Since Law &amp; Disorder any station's Contacts pay bounty vouchers in full, whoever they're from; combat bonds still go to the faction's own stations.</p>`;
 }
 
 function earningsMarkup(e) {

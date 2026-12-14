@@ -26,7 +26,11 @@ let compareId = "";
 // After a shared build's code is imported: open the build that wasn't there before.
 let openNewest = null;
 let importedAt = 0;
+// 5.9.1: when this window asked for an import. It alone adds what arrives to the saved builds (a popped-out
+// Ship Builder sees the same import), and says so if nothing readable came back.
+let importAsked = 0;
 const OPENED_AT = Date.now() / 1000 - 2;
+const NOT_A_BUILD = "That isn't a build this page can read: paste SLEF, a journal Loadout, or an EDSY or Coriolis export link";
 let shipFilter = "";
 let mode = "outfit";   // the Ship Builder page (5.8.5): "outfit", "yard" or "hangar"; 5.8.7: "story" (BIOGRAPHY)
 let importOpen = false; // 5.8.7: the import box, opened from the tab row
@@ -89,6 +93,8 @@ function moduleOf(id) {
 
 function standardModule(group, classRating) {
   const text = String(classRating || "");
+  // A stock fit names the module itself (a Supercruise Overcharge drive is a 5E as the plain one is).
+  if (ships.modules[text]?.grp === group) return text;
   const size = Number(text.slice(0, -1));
   const rating = text.slice(-1);
   const hit = Object.entries(ships.modules).find(([, m]) => m.grp === group && m.class === size && m.rating === rating);
@@ -111,7 +117,7 @@ function newBuild(key) {
     const size = typeof entry === "object" ? entry.class : entry;
     const id = ship.defaults?.internal?.[index];
     slots.push({group: "internal", index, size, name: typeof entry === "object" ? entry.name || "" : "", jname: typeof entry === "object" ? entry.jname || "" : "",
-      eligible: typeof entry === "object" && entry.eligible ? Object.keys(entry.eligible) : null, module: id ? `internal:${id}` : null, bp: "", grade: 0, special: ""});
+      alsoTakes: typeof entry === "object" ? entry.alsoTakes || "" : "", eligible: typeof entry === "object" && entry.eligible ? Object.keys(entry.eligible) : null, module: id ? `internal:${id}` : null, bp: "", grade: 0, special: ""});
   });
   return {id: "", name: ship.name, ship: key, bulkhead: 0, roll: defaultRoll(), slots};
 }
@@ -141,19 +147,45 @@ function describedHull(loadout, hull) {
   // 5.8.9: the hull's own figures when it's newer than the tables (data.new_hulls), where nothing better is known:
   // its armour too, and its core slots (a Loadout shows only the size of the module fitted in each).
   const f = h.figures || {};
+  // 5.9.1: and its slots whole where they're given (a Loadout names only the slots with something in them).
+  const given = (rows) => (Array.isArray(rows) && rows.length ? rows.map((slot) => ({...slot, ...(slot.eligible ? {eligible: {...slot.eligible}} : {})})) : null);
   const pretty = h.name || f.name || symbol.replace(/mkii$/, " Mk II").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return {symbol, name: pretty, manufacturer: f.manufacturer || "", class: n(f.class), described: true,
     hullMass: n(h.mass) || n(f.hullMass), speed: n(h.topspd) || n(f.speed), boost: n(h.bstspd) || n(f.boost),
     minthrust: n(h.minthrust) || n(f.minthrust), boostEnergy: n(h.boostcost) || n(f.boostEnergy),
     baseShieldStrength: n(h.shields) || n(f.baseShieldStrength), baseArmour: n(h.armour) || n(f.baseArmour),
-    hardness: n(h.hardness) || n(f.hardness), heatCapacity: n(h.heatcap) || n(f.heatCapacity), masslock: n(h.masslock),
+    hardness: n(h.hardness) || n(f.hardness), heatCapacity: n(h.heatcap) || n(f.heatCapacity), masslock: n(h.masslock) || n(f.masslock),
     reserveFuelCapacity: n(h.fuelreserve) || n(f.reserveFuelCapacity), crew: n(h.crew) || n(f.crew),
     cost: n(f.cost), hullCost: n(f.hullCost), bulkheads: f.bulkheads?.length ? f.bulkheads.map((b) => ({...b})) : standardBulkheads(),
     slots: {standard: Array.isArray(f.standard) && f.standard.length === STANDARD_SLOTS.length ? f.standard.map(n) : standard,
-      hardpoints, internal}, defaults: {}};
+      hardpoints: given(f.slots?.hardpoints) || hardpoints, internal: given(f.slots?.internal) || internal},
+    defaults: stockFit(f.stock, given(f.slots?.hardpoints) || hardpoints, given(f.slots?.internal) || internal),
+    isNew: Boolean(h.figures)};
 }
 
-// 5.8.9: modules newer than the tables (data.new_modules), and which hulls may fit them.
+// 5.9.1: a new hull's stock fit (by the game's slot names) as the tables give every other hull's: each core slot's
+// module, and each hardpoint's and optional internal's module id.
+function stockFit(stock, hardpoints, internal) {
+  if (!stock || typeof stock !== "object") return {};
+  const id = (symbol, kind) => {
+    const wanted = String(symbol || "").toLowerCase();
+    if (!wanted) return null;
+    const known = ships.bySymbol[wanted];
+    const key = String(known || "").startsWith(`${kind}:`) ? known
+      : Object.keys(ships.modules).find((k) => k.startsWith(`${kind}:`) && ships.modules[k].symbol === wanted);
+    return key ? key.slice(kind.length + 1) : null;
+  };
+  const standard = STANDARD_SLOTS.map((name) => {
+    const key = id(stock[name], "standard");
+    return key ? `standard:${key}` : null;
+  });
+  return {standard, hardpoints: hardpoints.map((slot) => id(stock[slot.jname], "hardpoints")),
+    internal: internal.map((slot) => id(stock[slot.jname || slot.name], "internal"))};
+}
+
+// 5.8.9: modules newer than the tables (data.new_modules), and which hulls may fit them; 5.9.1: the kinds the game
+// has taken away (the Kill Warrant Scanner), which nothing offers now, and blueprints newer than the tables (the
+// Mercenary recipes of Law & Disorder) on the modules that take them.
 function addNewModules() {
   const extra = data.new_modules || {};
   Object.assign(ships.groups, extra.groups || {});
@@ -162,8 +194,13 @@ function addNewModules() {
     ships.modules[id] = module;
     ships.bySymbol[module.symbol] = id;
   }
-  for (const [grp, hulls] of Object.entries(extra.any_slot_on || {})) {
-    for (const module of Object.values(ships.modules)) if (module.grp === grp) module.anySlotOn = hulls;
+  for (const module of Object.values(ships.modules)) if ((extra.removed || {})[module.grp]) module.removed = true;
+  for (const [key, blueprint] of Object.entries(extra.blueprints || {})) {
+    if (ships.blueprints[key] !== blueprint && blueprintKey(key)) continue;
+    ships.blueprints[key] = blueprint;
+    for (const [grp, list] of Object.entries(extra.eligible || {})) {
+      if (list[key]) ((ships.eligible[grp] ||= {}).blueprints ||= {})[key] = list[key];
+    }
   }
 }
 
@@ -178,7 +215,7 @@ function learnHulls() {
   const known = new Set(Object.values(ships.ships).filter((ship) => !ship.described).map((ship) => ship.symbol));
   for (const [symbol, seen] of Object.entries(data.seen_hulls || {})) {
     const key = `described:${symbol}`;
-    if (known.has(symbol) || (ships.ships[key] && !ships.ships[key].learned)) continue;
+    if (known.has(symbol) || (ships.ships[key] && !ships.ships[key].learned && !ships.ships[key].fromFigures)) continue;
     const figures = (data.new_hulls || {})[symbol];
     let moduleMass = 0;
     let unknown = false;
@@ -199,6 +236,15 @@ function learnHulls() {
     hull.learned = true;
     // The armour's own mass is in the hull's: whichever grade you pick, the mass stays as you fly it.
     hull.armourInMass = Boolean(mass) && !figures?.bulkheads;
+    ships.ships[key] = hull;
+  }
+  // 5.9.1: a hull newer than the tables, given whole (its slots too), is in the shipyard for everyone, flown or not.
+  for (const [symbol, figures] of Object.entries(data.new_hulls || {})) {
+    const key = `described:${symbol}`;
+    if (known.has(symbol) || ships.ships[key] || !figures?.slots) continue;
+    const hull = describedHull({Ship: symbol, Modules: []}, {name: figures.name, figures});
+    if (!hull) continue;
+    hull.fromFigures = true;
     ships.ships[key] = hull;
   }
 }
@@ -345,7 +391,9 @@ function fromLoadout(loadout, hull) {
   const symbol = String(loadout?.Ship || "").toLowerCase();
   let key = Object.keys(ships.ships).find((k) => ships.ships[k].symbol === symbol);
   if (!key) {
-    const described = describedHull(loadout, hull);
+    // A build of a hull you haven't flown (an EDSY export of a Copperhead, 5.9.1): its name and figures as a new hull's,
+    // where they're known, not a nameless hull with none.
+    const described = describedHull(loadout, hull || {name: (data.ship_names || {})[symbol], figures: (data.new_hulls || {})[symbol]});
     if (!described) return null;
     key = `described:${symbol}`;
     ships.ships[key] = described;
@@ -460,6 +508,9 @@ function armourFigures(row) {
 const RESISTANCES = new Set(["kinres", "thermres", "explres", "causres"]);
 
 function applyChange(out, key, value) {
+  // A weapon's rate of fire is kept as the time between its shots (fireint), and the tables' "rof" changes are to that
+  // time: Rapid Fire's -44% fires a shot in 56% of the time, Multi-Servos' -2.9% three percent faster.
+  if (key === "rof" && !(key in out) && "fireint" in out) key = "fireint";
   const method = ships.modifications[key]?.method || "multiplicative";
   if (method === "overwrite") out[key] = value;
   else if (!(key in out)) return;
@@ -490,7 +541,7 @@ function engineered(slot, b = build) {
   const out = {...base};
   if (slot.jmods) {
     // Imported from your ship: the game's figures, experimental and all.
-    for (const [key, ratio] of Object.entries(slot.jmods)) if (key in out) out[key] = n(out[key]) * ratio;
+    for (const [key, ratio] of Object.entries(slot.jmods)) scaleAsGame(out, key, ratio);
     return wholeCurve(base, out);
   }
   const features = slot.bp && slot.grade ? ships.blueprints[slot.bp]?.grades?.[slot.grade]?.features || {} : {};
@@ -498,7 +549,7 @@ function engineered(slot, b = build) {
   const learned = Object.keys(features).length ? null : learnedFor(slot);
   for (const [label, [low, high]] of Object.entries(learned?.fields || {})) {
     const key = ships.journal_fields?.[label];
-    if (key && key in out) out[key] = n(out[key]) * (n(low) + (n(high) - n(low)) * roll);
+    if (key) scaleAsGame(out, key, n(low) + (n(high) - n(low)) * roll);
   }
   for (const [key, range] of Object.entries(features)) {
     if (!Array.isArray(range)) continue;
@@ -507,6 +558,14 @@ function engineered(slot, b = build) {
   }
   for (const [key, value] of Object.entries(ships.special_actions?.[slot.special] || {})) applyChange(out, key, n(value));
   return wholeCurve(base, out);
+}
+
+// A figure as the game gives it, against the module's own (the journal's Value over OriginalValue). The game's rate
+// of fire is shots a second; the time between shots goes the other way.
+function scaleAsGame(out, key, ratio) {
+  if (key === "rof" && !(key in out) && n(out.fireint)) {
+    if (n(ratio)) out.fireint = n(out.fireint) / n(ratio);
+  } else if (key in out) out[key] = n(out[key]) * ratio;
 }
 
 // Engineering a thruster's or shield generator's optimal multiplier or optimal mass moves its whole
@@ -643,7 +702,9 @@ function slotLabel(slot) {
 // Every module that fits a slot, as [id, module].
 function fits(slot) {
   const hull = ships.ships[build?.ship]?.symbol;
-  return Object.entries(ships.modules).filter(([, m]) => {
+  return Object.entries(ships.modules).filter(([id, m]) => {
+    // One the game has taken away is only listed where a saved build still has it.
+    if (m.removed && id !== slot.module) return false;
     if (slot.group === "standard") return m.grp === ships.standard[slot.index] && m.class <= slot.size;
     // A module only some hulls can fit (the Copperhead's Manifest Scan Neutraliser).
     if (m.ships && !m.ships.includes(hull)) return false;
@@ -651,9 +712,10 @@ function fits(slot) {
     if (slot.group === "utility") return kind === "hardpoints" && m.class === 0;
     if (slot.group === "hardpoints") return kind === "hardpoints" && m.class > 0 && m.class <= slot.size;
     if (kind !== "internal" || m.class > slot.size) return false;
-    // Mk II cargo racks fit only a ship's dedicated cargo slots, or any slot on a hull that has none for them.
-    if (m.restriction && !m.anySlotOn?.includes(hull)
-      && String(slot.name || "").toLowerCase() !== String(m.restriction).toLowerCase()) return false;
+    // Mk II cargo racks fit only a ship's dedicated cargo slots, and the few others that take them (the Copperhead's
+    // Slot02 and Slot03).
+    const restriction = String(m.restriction || "").toLowerCase();
+    if (restriction && ![slot.name, slot.alsoTakes].some((name) => String(name || "").toLowerCase() === restriction)) return false;
     if (slot.eligible) return slot.eligible.includes(m.grp);
     return !["pas"].includes(m.grp);
   });
@@ -690,6 +752,7 @@ function engineeringControls(slot) {
     ${slot.bp ? `<select data-ms-slot="roll" data-slot="${build.slots.indexOf(slot)}" title="How good this module's rolls are">${[["", `Rolls ${n(build.roll)}%`], ...[0, 25, 50, 75, 100].map((r) => [String(r), `${r}%`])].map(([value, label]) =>
       `<option value="${value}"${String(slot.roll ?? "") === value ? " selected" : ""}>${label}</option>`).join("")}</select>` : ""}
     ${slot.bpName ? `<span class="mt-tag" title="A blueprint the builder's tables don't have yet">${esc(slot.bpName)}</span>` : ""}
+    ${slot.bp && ships.blueprints[slot.bp]?.mercenary ? `<span class="mt-tag" title="Grade 1 is the Mercenary article as bought, for ${esc(whole(ships.blueprints[slot.bp].mercenary))} Merc Coins; an engineer takes it further">MERCENARY</span>` : ""}
     ${slot.bp && ships.blueprints[slot.bp]?.nofigures && !slot.jmods ? (learnedFor(slot)
       ? `<span class="mt-tag" title="Figures from ${learnedFor(slot).rolls} reading${learnedFor(slot).rolls === 1 ? "" : "s"} of your own engineering at this grade">LEARNED FIGURES</span>`
       : `<span class="mt-tag" title="A newer blueprint: its materials go on the wishlist; its figures fill in once you engineer one at this grade">MATERIALS ONLY</span>`) : ""}
@@ -736,7 +799,8 @@ function analysis() {
       ${powerShare > 1 ? "<b>Over the plant's output: some modules will shut down</b>" : ""}</div>`;
   const notes = `${ship.described && !ship.hullMass ? `<p class="mt-note">The ${esc(ship.name)} isn't in the builder's tables yet: its slots and modules come from your build, but its own figures (mass, speed, shields, armour) aren't known, so jump range, speed and defences here leave the hull out.</p>` : ""}
     ${ship.massFromJournal ? `<p class="mt-note">The ${esc(ship.name)}'s hull mass is ${fixed(ship.hullMass)} t, from your journal: the game's own figures for the one you fly put it there, not at the ${fixed(ship.tableHullMass)} t the builder's tables give.</p>` : ""}
-    ${ship.described && ship.hullMass && ship.learned ? `<p class="mt-note">The ${esc(ship.name)} isn't in the builder's tables yet, so it was learned from your journal: its slots from your Loadout, and its mass (${fixed(ship.hullMass)} t, with the armour you fly) from the ship's unladen mass less its modules. Jump range and mass are right; speed, shields and armour aren't known yet, so those leave the hull out.</p>` : ""}
+    ${ship.described && ship.hullMass && ship.learned && ship.isNew ? `<p class="mt-note">The ${esc(ship.name)} is newer than the builder's tables: its slots and figures are the hull's own, and its mass (${fixed(ship.hullMass)} t) is your journal's, the ship's unladen mass less its modules and armour.</p>` : ""}
+    ${ship.described && ship.hullMass && ship.learned && !ship.isNew ? `<p class="mt-note">The ${esc(ship.name)} isn't in the builder's tables yet, so it was learned from your journal: its slots from your Loadout, and its mass (${fixed(ship.hullMass)} t, with the armour you fly) from the ship's unladen mass less its modules. Jump range and mass are right; speed, shields and armour aren't known yet, so those leave the hull out.</p>` : ""}
 `;
   const about = `<p class="mt-dim">${esc(ship.manufacturer || "")} · class ${esc(ship.class || "")} landing pad · mass lock ${esc(ship.masslock || "")} · rolls at ${whole(build.roll)}%. Figures are worked out here and can differ a little from the game's; slots marked GAME FIGURES use what your ship reported.</p>`;
   const defence = `<div class="mt-tiles mt-ship-tiles sb-defence-tiles">${[["SHIELDS", `${whole(s.shields)} MJ`], ["ARMOUR", whole(s.armour)],
@@ -838,8 +902,7 @@ async function openShip(id) {
     const loadout = response.ok ? await response.json() : null;
     const loaded = loadout?.Ship ? fromLoadout(loadout) : null;
     if (!loaded) { ui.showToast?.("That ship's loadout isn't one the builder can read yet"); return; }
-    loaded.fleet = id;
-    build = loaded;
+    build = asTheGameHasIt(loaded, loadout, id);
       mode = "outfit";
   } catch {
     ui.showToast?.("Couldn't open that ship");
@@ -877,10 +940,16 @@ function loadArt() {
 
 const artUrl = (ship, file) => ui.apiUrl(`/ship-art/${encodeURIComponent(ship.symbol)}/${file}.webp`);
 const artMask = (ship, file, cls) => `<i class="mt-art ${cls}" style="--art: url('${artUrl(ship, file)}')" aria-hidden="true"></i>`;
+const hullBySymbol = (symbol) => ships && Object.values(ships.ships).find((ship) => String(ship.symbol).toLowerCase() === String(symbol || "").toLowerCase());
 // A hull's illustration by the journal's ship symbol (any case), or nothing.
 const artFor = (symbol, cls = "sb-hero-illustration") => {
-  const hull = ships && Object.values(ships.ships).find((ship) => String(ship.symbol).toLowerCase() === String(symbol || "").toLowerCase());
+  const hull = hullBySymbol(symbol);
   return hull && art?.[hull.symbol] ? artMask(hull, "illustration", cls) : "";
+};
+// What BIOGRAPHY's nameplate takes from the builder: a hull's maker and pad, and whether OUTFITTING can open a ship.
+const storyKit = {
+  hull: (symbol) => { const hull = hullBySymbol(symbol); return hull ? {maker: hull.manufacturer || "", pad: PAD[hull.class] || ""} : null; },
+  outfit: (id) => (data.fleet || []).some((row) => String(row.id) === String(id)),
 };
 
 function hullSlots(ship) {
@@ -926,7 +995,7 @@ function shipCard(key) {
   return `<aside class="mt-card">
     <div class="mt-card-art">${art?.[ship.symbol] ? artMask(ship, "illustration", "mt-art-illustration") : `<span class="mt-dim">No illustration yet</span>`}</div>
     <h3>${esc(ship.name)}</h3>
-    <p class="mt-card-sub">${ship.learned ? "New · learned from your journal" : `${esc(ship.manufacturer || "")}${ship.class ? ` · ${PAD[ship.class]} landing pad` : ""}`}</p>
+    <p class="mt-card-sub">${ship.learned ? "New · learned from your journal" : `${ship.isNew ? "New · " : ""}${esc(ship.manufacturer || "")}${ship.class ? ` · ${PAD[ship.class]} landing pad` : ""}`}</p>
     <div class="mt-card-stats">${stat("SPEED m/s", ship.speed && whole(ship.speed))}${stat("BOOST m/s", ship.boost && whole(ship.boost))}
       ${stat("SHIELD MJ", ship.baseShieldStrength && whole(ship.baseShieldStrength))}${stat("ARMOUR", ship.baseArmour && whole(ship.baseArmour))}
       ${stat("HULL MASS t", ship.hullMass && whole(ship.hullMass))}${stat("HARDNESS", ship.hardness && whole(ship.hardness))}
@@ -951,7 +1020,7 @@ function shipyard() {
         <div class="mt-seg">${["all", "small", "medium", "large"].map((size) => `<button type="button" class="mt-seg-btn${yardSize === size ? " on" : ""}" data-ms-op="yard_size" data-size="${size}">${size.toUpperCase()}</button>`).join("")}</div></div>
       <table class="mt-table mt-yard-table"><thead><tr>${head("name", "SHIP")}${head("maker", "MAKER")}${head("size", "SIZE")}${head("mounts", "HARDPOINTS", true)}${head("price", "PRICE Mcr", true)}</tr></thead>
       <tbody>${rows.map(([key, ship]) => `<tr class="mt-yard-row${key === pick ? " on" : ""}" data-ms-op="yard_pick" data-ship="${esc(key)}">
-        <td><b>${esc(ship.name)}</b>${ship.learned ? ` <span class="mt-tag">NEW</span>` : ""}</td><td>${esc(ship.manufacturer || "")}</td>
+        <td><b>${esc(ship.name)}</b>${ship.learned || ship.isNew ? ` <span class="mt-tag">NEW</span>` : ""}</td><td>${esc(ship.manufacturer || "")}</td>
         <td class="mt-dim">${["", "SML", "MED", "LRG"][ship.class] || ""}</td><td class="num">${mountSummary(ship)}</td>
         <td class="num">${ship.cost ? (n(ship.cost) / 1e6).toFixed(2) : "—"}</td></tr>`).join("")}</tbody></table></div>
       ${shipCard(pick)}</div></div>`;
@@ -1038,7 +1107,8 @@ function anatomy() {
 
 const DETAILS = [["mass", "Mass", " t", 2], ["power", "Power draw", " MW", 2], ["integrity", "Integrity", "", 0], ["pgen", "Power capacity", " MW", 1],
   ["eff", "Heat efficiency", "", 2], ["optmass", "Optimal mass", " t", 1], ["maxfuel", "Max fuel per jump", " t", 2], ["jumpboost", "Jump range", " ly", 2],
-  ["optmul", "Optimal multiplier", "%", 0], ["damage", "Damage", "", 2], ["range", "Range", " m", 0], ["distdraw", "Distributor draw", " MW", 2],
+  ["optmul", "Optimal multiplier", "%", 0], ["damage", "Damage", "", 2], ["rof", "Rate of fire", "/s", 2], ["reload", "Reload time", " s", 1],
+  ["shotspeed", "Shot speed", " m/s", 0], ["range", "Range", " m", 0], ["distdraw", "Distributor draw", " MW", 2],
   ["thermload", "Thermal load", "", 2], ["shieldboost", "Shield boost", "%", 1], ["hullreinforcement", "Hull reinforcement", "", 0],
   ["kinres", "Kinetic resistance", "%", 1], ["thermres", "Thermal resistance", "%", 1], ["explres", "Explosive resistance", "%", 1],
   ["cargo", "Cargo", " t", 0], ["fuel", "Fuel", " t", 0], ["wepcap", "Weapons capacitor", " MJ", 0], ["engcap", "Engines capacitor", " MJ", 0],
@@ -1050,9 +1120,12 @@ function moduleDetails(slot) {
   if (!base || !out) return "";
   const percent = (key) => ["optmul", "shieldboost", "kinres", "thermres", "explres"].includes(key);
   const show = (key, value, digits) => percent(key) ? fixed(n(value) * 100, digits) : fixed(value, digits);
-  const rows = DETAILS.filter(([key]) => base[key] != null && base[key] !== 0).map(([key, label, unit, digits]) => {
-    const changed = Math.abs(n(out[key]) - n(base[key])) > 1e-9;
-    return `<tr><td>${label}</td><td class="num mt-dim">${show(key, base[key], digits)}${unit}</td><td class="num${changed ? " ok" : ""}">${changed ? `${show(key, out[key], digits)}${unit}` : ""}</td></tr>`;
+  // Rate of fire as the game shows it, shots a second, from the time between shots the tables keep.
+  const value = (m, key) => (key === "rof" && !(key in m) ? (n(m.fireint) ? 1 / n(m.fireint) : null) : m[key]);
+  const rows = DETAILS.filter(([key]) => value(base, key) != null && value(base, key) !== 0).map(([key, label, unit, digits]) => {
+    const [was, now] = [value(base, key), value(out, key)];
+    const changed = Math.abs(n(now) - n(was)) > 1e-9;
+    return `<tr><td>${label}</td><td class="num mt-dim">${show(key, was, digits)}${unit}</td><td class="num${changed ? " ok" : ""}">${changed ? `${show(key, now, digits)}${unit}` : ""}</td></tr>`;
   }).join("");
   return rows ? `<h4>MODULE DETAILS</h4><table class="mt-table mt-details"><thead><tr><th></th><th class="num">STOCK</th><th class="num">FITTED</th></tr></thead><tbody>${rows}</tbody></table>` : "";
 }
@@ -1090,7 +1163,7 @@ function fitting() {
         ${single ? "" : `<div class="mt-fit-col"><h5>CATEGORY</h5>${names.map((name) => `<button type="button" class="mt-fit-item${name === family ? " on" : ""}" data-ms-op="category" data-category="${esc(name)}">
           <b>${esc(name.toUpperCase())}</b><small>${families[name].length}</small></button>`).join("")}</div>`}
         <div class="mt-fit-col"><h5>${single ? esc(family.toUpperCase()) || "MODULE" : "MODULE"}</h5>${list.map(([id, m]) => `<button type="button" class="mt-fit-item${id === slot.module ? " on" : ""}" data-ms-op="fit" data-module="${esc(id)}">
-          <b>${esc(moduleTitle(m))}</b><small>${m.class}${esc(m.rating || "")} · ${m.cost ? `${whole(m.cost)} cr` : "—"}</small></button>`).join("") || `<p class="mt-dim">Nothing fits here.</p>`}</div>
+          <b>${esc(moduleTitle(m))}</b><small>${m.class}${esc(m.rating || "")} · ${m.removed ? "no longer in the game" : m.cost ? `${whole(m.cost)} cr` : "—"}</small></button>`).join("") || `<p class="mt-dim">Nothing fits here.</p>`}</div>
       </div></section>`,
     engineering: `<section class="sb-engineering"><h4>ENGINEERING · ${label}</h4>${current ? `<div class="mt-fit-eng">${engineeringControls(slot)}</div>${moduleDetails(slot)}`
       : `<p class="mt-dim">Fit a module to engineer it.</p>`}</section>`,
@@ -1192,17 +1265,49 @@ function draw() {
   loadArt();
   if (!build && mode === "outfit") {
     const current = data.ship_loadout ? fromLoadout(data.ship_loadout) : null;
-    if (current) { build = current; build.fleet = data.ship_loadout.ShipID != null ? String(data.ship_loadout.ShipID) : ""; }
+    if (current) { build = asTheGameHasIt(current, data.ship_loadout); }
     else mode = "yard";
   }
   // 5.8.7: the tabs first; the ship on the bench only while outfitting it; the import box when asked for.
   const top = `${modeBar()}${importOpen ? importBar() : ""}`;
   if (mode === "story") {
-    host.innerHTML = `<div class="sb-page">${top}${biographyView(ui, esc, artFor, draw)}</div>`;
+    // Note: the ships down the side keep their place across a redraw (5.9.1: reset, the one just clicked jumped out
+    // of view), and the story keeps its height while a ship's log opens, so the page doesn't jump either.
+    const before = host.querySelector(".sbio-rail");
+    const place = before?.scrollTop || 0;
+    const height = host.querySelector(".sbio-story")?.offsetHeight || 0;
+    host.innerHTML = `<div class="sb-page">${top}${biographyView(ui, esc, artFor, draw, storyKit)}</div>`;
+    const rail = host.querySelector(".sbio-rail");
+    if (rail && place) rail.scrollTop = place;
+    // Come in from HANGAR's HER STORY: the list shows the ship she is (only then, never on a later redraw).
+    const on = !before && rail?.querySelector(".sbio-pick.on");
+    if (on && on.offsetTop + on.offsetHeight > rail.clientHeight) rail.scrollTop = on.offsetTop + on.offsetHeight - rail.clientHeight + 8;
+    const opening = host.querySelector(".sbio-story.sketch");
+    if (opening && height) opening.style.minHeight = `${height}px`;
     return;
   }
   host.innerHTML = `<div class="sb-page">${top}
     ${mode === "yard" ? shipyard() : mode === "hangar" ? hangar() : `${hero()}${engineeringStrip()}${outfitting()}`}</div>`;
+}
+
+// Your ship opened as the game has it (its Loadout's time in `game`), until you change it here: it then follows the
+// game, a new Loadout or engineering done since (5.9.1: the game writes no Loadout after engineering until the next
+// ship change, so Python puts each EngineerCraft into the ship's kept Loadout).
+function asTheGameHasIt(loaded, loadout, fleet) {
+  loaded.fleet = fleet ?? (loadout?.ShipID != null ? String(loadout.ShipID) : "");
+  loaded.game = String(loadout?.timestamp || "-");
+  return loaded;
+}
+
+function followTheGame() {
+  const now = data.ship_loadout;
+  if (!ships || !build?.game || !now?.timestamp || build.fleet !== String(now.ShipID ?? "") || build.game === String(now.timestamp)) return false;
+  const followed = fromLoadout(now);
+  if (!followed) return false;
+  const kept = selectedFor === build;
+  build = asTheGameHasIt(followed, now, build.fleet);
+  if (kept) selectedFor = build;
+  return true;
 }
 
 export function renderShipBuilder(element, snapshot, reference, deckUi, fresh) {
@@ -1225,7 +1330,15 @@ export function renderShipBuilder(element, snapshot, reference, deckUi, fresh) {
     importedAt = imported.at;
     const loaded = fromLoadout(imported.loadout);
     if (loaded) { build = loaded; mode = "outfit"; fresh = true; }
+    // Imported here: it joins your saved builds, as a shared build does, rather than only sitting on the bench.
+    if (loaded && importAsked && imported.at >= importAsked - 5) {
+      importAsked = 0;
+      loaded.id = Math.random().toString(16).slice(2, 12);
+      op("build_save", {build: plain(loaded)}).then((ok) => ui.showToast?.(ok
+        ? `${loaded.name} imported and added to your saved builds` : "Imported, but your saved builds are full (60 at most)"));
+    }
   }
+  if (followTheGame()) fresh = true;
   const sig = JSON.stringify([(data.ship_builds || []).map((row) => [row.id, row.name, row.updated]), data.ship_loadout?.timestamp || "", data.options?.roll,
     Object.keys(data.seen_hulls || {}), (data.fleet || []).map((row) => [row.id, row.name, row.ident, row.at, row.now])]);
   // BIOGRAPHY and HANGAR fetch the ships' stories themselves (and redraw when they change).
@@ -1246,7 +1359,21 @@ export function handleShipClick(event, deckUi, snapshot, reference) {
   if (action === "pick") { mode = "yard"; yardPick = build ? build.ship : yardPick; }
   else if (action === "hangar") { mode = "hangar"; }
   else if (action === "story") { mode = "story"; biographySelect(control.dataset.id || build?.fleet || ""); }
-  else if (action === "sbio_pick" || action === "sbio_trip") { biographyClick(action, control.dataset, ui, draw).then(draw); }
+  else if (action === "sbio_trip") { biographyClick(action, control.dataset, ui, draw).then(draw); }
+  else if (action === "sbio_pick") {
+    biographyClick(action, control.dataset, ui, draw);
+    draw();
+    // Picked with the page scrolled past her nameplate: back up to it, but only as far as the list's sticky top,
+    // so the list (stuck there) doesn't move under the pointer.
+    const story = host.querySelector(".sbio-story");
+    const rail = host.querySelector(".sbio-rail");
+    const scroller = story?.closest(".pages");
+    if (story && rail && scroller) {
+      const past = story.getBoundingClientRect().top - scroller.getBoundingClientRect().top - (parseFloat(getComputedStyle(rail).top) || 0);
+      if (past < -1) scroller.scrollBy({top: past, behavior: "smooth"});
+    }
+    return true;
+  }
   else if (action === "open_ship") { openShip(control.dataset.id); return true; }
   else if (action === "open_saved") { openSaved(control.dataset.id); }
   else if (action === "yard_pick") { yardPick = control.dataset.ship; }
@@ -1271,16 +1398,18 @@ export function handleShipClick(event, deckUi, snapshot, reference) {
     if (control.closest(".sb-eng-strip")) { draw(); host.querySelector(".sb-analysis")?.scrollIntoView({block: "start", behavior: "smooth"}); return true; }
   }
   else if (action === "import_open") { importOpen = !importOpen; }
-  else if (action === "bulkhead") { build.bulkhead = Number(control.dataset.index); build.armour = null; }
+  else if (action === "bulkhead") { build.bulkhead = Number(control.dataset.index); build.armour = null; build.game = ""; }
   else if (action === "fit") {
+    build.game = "";
     const slot = build.slots[selected];
     if (slot) Object.assign(slot, {module: control.dataset.module || null, bp: "", grade: 0, special: "", roll: null, jmods: null, unknown: "", bpName: "", off: false});
   }
   else if (action === "pick_close") { mode = "outfit"; }
   else if (action === "new") { build = newBuild(control.dataset.ship); mode = "outfit"; }
-  else if (action === "power") { const slot = build.slots[Number(control.dataset.slot)]; if (slot) slot.off = !slot.off; }
-  else if (action === "current") { const current = fromLoadout(data.ship_loadout); if (current) { build = current; build.fleet = String(data.ship_loadout.ShipID ?? ""); } }
+  else if (action === "power") { const slot = build.slots[Number(control.dataset.slot)]; if (slot) slot.off = !slot.off; build.game = ""; }
+  else if (action === "current") { const current = fromLoadout(data.ship_loadout); if (current) build = asTheGameHasIt(current, data.ship_loadout); }
   else if (action === "save" || action === "save_as") {
+    build.game = "";
     if (action === "save_as" || !build.id) build.id = Math.random().toString(16).slice(2, 12);
     op("build_save", {build: plain(build)}).then((ok) => ui.showToast?.(ok ? "Build saved" : "Couldn't save it (60 builds at most)"));
   } else if (action === "delete") {
@@ -1312,11 +1441,11 @@ export function handleShipChange(event, deckUi, snapshot, reference) {
     input?.setSelectionRange?.(input.value.length, input.value.length);
     return true;
   }
-  if ("msName" in d) { build.name = target.value.slice(0, 40); return true; }
+  if ("msName" in d) { build.name = target.value.slice(0, 40); build.game = ""; return true; }
   if ("msCompare" in d) { compareId = target.value; analysisTab = "compare"; draw(); return true; }
   if ("msFleet" in d) { if (target.value) openShip(target.value); return true; }
-  if ("msSaved" in d) openSaved(target.value);
-  else if ("msBulkhead" in d) { build.bulkhead = Number(target.value); build.armour = null; }
+  if ("msSaved" in d) { openSaved(target.value); draw(); return true; }
+  if ("msBulkhead" in d) { build.bulkhead = Number(target.value); build.armour = null; }
   else if (d.msArmour) {
     // Engineering the armour here: the game's figures give way to the blueprint's.
     const eng = build.armourEng || {bp: "", grade: 0, roll: null, special: ""};
@@ -1346,6 +1475,8 @@ export function handleShipChange(event, deckUi, snapshot, reference) {
     } else if (d.msSlot === "grade") slot.grade = Number(target.value);
     else if (d.msSlot === "special") slot.special = target.value;
   } else return false;
+  // Changed here: no longer the ship as the game has it, so it stops following the game.
+  build.game = "";
   draw();
   return true;
 }
@@ -1366,9 +1497,12 @@ export function handleShipSubmit(event, deckUi) {
     });
     return true;
   }
+  const asked = importAsked = Date.now() / 1000;
   op("build_import", {code}).then((ok) => {
-    ui.showToast?.(ok ? "Build imported" : "That isn't a build this page can read: paste SLEF, a journal Loadout, or an EDSY or Coriolis export link");
-    if (ok) importOpen = false;
+    if (!ok) { importAsked = 0; ui.showToast?.(NOT_A_BUILD); return; }
+    importOpen = false;
+    // The deck takes commands in turn, so "accepted" isn't "read": nothing back in a few seconds wasn't a build.
+    setTimeout(() => { if (importAsked === asked) { importAsked = 0; ui.showToast?.(NOT_A_BUILD); } }, 5000);
   });
   return true;
 }

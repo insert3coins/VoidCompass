@@ -1051,3 +1051,17 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .decision-card.warn { border-color: color-mix(in srgb, var(--orange) 60%, var(--border)); }
 .decision-card.warn #decision-title { color: var(--orange); }
 .statusbar i.off { background: var(--dim); box-shadow: none; }
+
+/* Settings › Integrations › Pocket Deck (5.9.1): the pairing code beside its QR code (white, as a scanner needs it). */
+.pocket-pairing { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 18px; align-items: center; padding: 14px; border: 1px solid var(--border); }
+.pocket-qr { width: 172px; height: 172px; background: #fff; }
+.pocket-qr svg { display: block; width: 100%; height: 100%; }
+.pocket-code { display: grid; gap: 8px; justify-items: start; }
+.pocket-code small { color: var(--dim); font: 700 10px Consolas, monospace; letter-spacing: .2em; }
+.pocket-code b { color: var(--accent); font: 700 38px Consolas, monospace; letter-spacing: .3em; }
+.pocket-code span { color: var(--muted); font: 12px/1.45 "Segoe UI", sans-serif; }
+.pocket-devices { margin: 0; padding: 0; list-style: none; display: grid; }
+.pocket-devices li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border-soft); }
+.pocket-devices b { display: block; color: var(--text); font: 600 13px "Segoe UI", sans-serif; }
+.pocket-devices small { color: var(--muted); font: 11px "Segoe UI", sans-serif; }
+@media (max-width: 760px) { .pocket-pairing { grid-template-columns: minmax(0, 1fr); } }

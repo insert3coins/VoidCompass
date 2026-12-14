@@ -70,7 +70,7 @@ Axiom’s chest window contains a small reactive survey crystal. Listening draws
 
 Meridian’s robot has an illuminated speech slot and an articulated jaw driven by the actual speech envelope, with a quick attack and smooth close during pauses. Queued text and microphone input do not move the lips. Warning speech still moves the mouth while the robot shows its alert colours. When audio ends the mouth closes; Reduced motion keeps it still. This is amplitude-driven mouth movement, rather than phoneme-based lip sync.
 
-The floating overlay and deck BRIDGE panel use the existing shared caption presenter and speech queue: queued captions wait for their line and follow its actual audio clock. Switching companions closes the previous speaker and recognition session. Runtime memories are `<identity>_memory.json` in the commander profile.
+The floating overlay and deck BRIDGE panel use the existing shared caption presenter and speech queue: queued captions wait for their line and follow its actual audio clock. Switching companions closes the previous speaker and recognition session. Runtime memories are `<identity>_memory.json` in the commander profile. Each companion keeps its own: its story, your bond and the counts it shows on the YOU tab (jumps, scoops, landings and the rest, counted while it's on watch). They're in the backup Void Compass makes each time it closes, and a memory that can't be read when it starts comes back from the newest backup rather than starting over.
 
 Their **STORY** pages show their own stories, with unlock hints on unopened chapters and the echoes each has found. Name preferences and pronunciation are under **YOU**; each companion introduces the question in its own words.
 

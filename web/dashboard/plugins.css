@@ -46,6 +46,19 @@
 .plg-log time { color: var(--dim); }
 .plg-log span { overflow-wrap: anywhere; white-space: pre-wrap; }
 .plg-empty, .plg-foot { margin: 0; color: var(--dim); font: 12px/1.5 "Segoe UI", sans-serif; }
+/* 5.9.1: the examples that come with Void Compass, a click from your plugins folder. */
+.plg-examples { display: grid; gap: 8px; }
+.plg-examples header { display: grid; gap: 2px; }
+.plg-examples h4 { margin: 0; color: var(--accent); font: 700 10px Consolas, monospace; letter-spacing: .18em; }
+.plg-examples header p { margin: 0; color: var(--muted); font: 11.5px/1.5 "Segoe UI", sans-serif; }
+.plg-example-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.plg-example { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--border-soft); background: var(--panel); }
+.plg-example.installed { opacity: .62; }
+.plg-example h5 { margin: 0 0 3px; color: var(--text); font: 600 13.5px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .03em; }
+.plg-example h5 small { color: var(--dim); font: 10px Consolas, monospace; }
+.plg-example p { margin: 0; color: var(--muted); font: 11.5px/1.45 "Segoe UI", sans-serif; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden; }
 .plugins-host button { min-height: 28px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font: 700 9.5px Consolas, monospace; letter-spacing: .1em; cursor: pointer; }
 .plugins-host button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }

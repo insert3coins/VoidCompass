@@ -25,6 +25,7 @@ from voidcompass.features.ship_history.feature import ShipHistoryFeature
 from voidcompass.features.stream_chat.feature import StreamChatFeature
 from voidcompass.features.prologue.feature import PrologueFeature
 from voidcompass.features.trading.feature import TradingFeature
+from voidcompass.features.year_turn.feature import YearTurnFeature
 
 BUILT_IN = (
     PrologueFeature,
@@ -44,6 +45,7 @@ BUILT_IN = (
     BridgeFeature,
     ShipHistoryFeature,
     DiscoveryCardsFeature,
+    YearTurnFeature,
     PluginsFeature,
     # Last: Crew Orders and banter read the others' records as the journal arrives.
     OrdersFeature,

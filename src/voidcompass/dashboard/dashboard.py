@@ -22,8 +22,9 @@ from voidcompass.core.config import (
     rename_commander_profile, resolve_commander_profile,
     get_profile_dir, get_profile_file, save_config, save_active_profile_config,
 )
-from voidcompass.core import crimes, home_anchor, themes
+from voidcompass.core import crimes, engineered_loadout, home_anchor, themes
 from voidcompass.overlays import life_events, overlay_chrome
+from voidcompass.core.jump_countdown import COUNTDOWN_S
 from voidcompass.core.theme_state import apply_theme_live
 from voidcompass.core.version import APP_VERSION
 from voidcompass.exploration import bio_values
@@ -115,11 +116,12 @@ from voidcompass.dashboard.dashboard_controller_mixin import DashboardController
 from voidcompass.dashboard.dashboard_helm_mixin import DashboardHelmMixin
 from voidcompass.dashboard.dashboard_ship_control_mixin import DashboardShipControlMixin
 from voidcompass.dashboard.dashboard_api_mixin import DashboardApiMixin
+from voidcompass.dashboard.dashboard_pocket_mixin import DashboardPocketMixin
 from voidcompass.features.core import Core as FeatureCore
 from voidcompass.features.registry import EMPTY as NO_FEATURES, Registry as FeatureRegistry
 from voidcompass.dashboard.html_dashboard import HtmlDashboardMixin
 from voidcompass.core.field_state import (
-    get_material_category, load_engineer_materials,
+    engineer_entry, get_material_category, load_engineer_materials,
 )
 from voidcompass.engineering.engineering_data import ready_blueprints
 from voidcompass.core import companion_features
@@ -298,6 +300,7 @@ def _location_surface_focus(event, raw, data):
 
 class MainDashboard(
     HtmlDashboardMixin,
+    DashboardPocketMixin,
     DashboardSurveyMixin,
     DashboardSurveyMoreMixin,
     DashboardCmdrMixin,
@@ -3101,6 +3104,7 @@ class MainDashboard(
         self.watcher.prime_market_file()
         # The local API (5.5.7) hears the journal too, and starts if it's on.
         self._api_attach()
+        self._pocket_sync()
         # 5.8.3: stream chat, if it's switched on.
         self.features.of("stream_chat")._stream_chat_sync()
         # Let the HTML cockpit publish its cached state before journal startup
@@ -3177,6 +3181,7 @@ class MainDashboard(
             )
 
         self._report_last_update()
+        self._report_backups()
         self.check_updates()
 
 
@@ -4318,6 +4323,7 @@ class MainDashboard(
         self._watcher_voice_close()
         clock.mark("Watcher voice")
         self._api_close()
+        self._pocket_close()
         clock.mark("Local API")
         inara = getattr(self, "inara", None)
         if inara is not None:
@@ -6954,6 +6960,7 @@ class MainDashboard(
     def _cancel_navigation_transition_job(self):
         job = getattr(self, "_navigation_transition_job", None)
         self._navigation_transition_job = None
+        self._navigation_tunnel_due = 0.0
         if job is None:
             return
         try:
@@ -6970,6 +6977,15 @@ class MainDashboard(
             # Still charging (the phase now starts at the button press, before
             # the countdown): keep it until the drive stops or StartJump comes.
             self._schedule_navigation_jump_phase_expiry("charging")
+            return
+        if expected_phase == "charging" and getattr(self, "current_fsd_jumping", False):
+            # 5.9.1: the game's countdown (the FsdJump bit rises as it begins): witch space as it ends.
+            countdown_left = getattr(self, "_jump_countdown_left", None)
+            left = countdown_left() if callable(countdown_left) else None
+            if left:
+                self._schedule_navigation_tunnel(left)
+            else:
+                self._set_navigation_jump_phase("hyperspace")
             return
         self._clear_navigation_jump_phase(refresh=True)
 
@@ -6992,6 +7008,35 @@ class MainDashboard(
                 delay_ms,
                 lambda expected=phase: self._expire_navigation_jump_phase(expected),
             )
+        except Exception:
+            self._navigation_transition_job = None
+
+    def _schedule_navigation_tunnel(self, seconds):
+        """5.9.1: the game's jump countdown ends in ``seconds`` and the ship enters witch space (the journal's NoTrack
+        music, as the tunnel opens, may say so a moment first). The phase stays the charge until then."""
+        due = time.monotonic() + max(0.0, float(seconds))
+        if (getattr(self, "_navigation_transition_job", None) is not None
+                and abs(float(getattr(self, "_navigation_tunnel_due", 0.0) or 0.0) - due) < 0.25):
+            return
+        self._cancel_navigation_transition_job()
+        after = getattr(getattr(self, "root", None), "call_later", None)
+        if not callable(after):
+            return
+
+        def opened():
+            self._navigation_transition_job = None
+            self._navigation_tunnel_due = 0.0
+            if str(getattr(self, "_navigation_jump_phase", "") or "") != "charging":
+                return
+            if getattr(self, "current_fsd_jumping", False):
+                self._set_navigation_jump_phase("hyperspace")
+            else:
+                # No FsdJump bit seen yet: NoTrack or FSDJump will say; the charge's own expiry otherwise.
+                self._schedule_navigation_jump_phase_expiry("charging")
+
+        try:
+            self._navigation_transition_job = after(int(max(0.0, float(seconds)) * 1000) + 20, opened)
+            self._navigation_tunnel_due = due
         except Exception:
             self._navigation_transition_job = None
 
@@ -7073,10 +7118,14 @@ class MainDashboard(
             ).strip().casefold()
             if jump_type == "hyperspace":
                 target = raw.get("StarSystem") or data.get("star_system")
-                return self._set_navigation_jump_phase(
+                changed = self._set_navigation_jump_phase(
                     "charging", target=target,
                     refresh=not startup_replay,
                 )
+                if not startup_replay:
+                    # 5.9.1: the game's countdown begins with StartJump; witch space when it ends.
+                    self._schedule_navigation_tunnel(COUNTDOWN_S)
+                return changed
             if jump_type == "supercruise":
                 return self._clear_navigation_jump_phase(refresh=not startup_replay)
         elif event == "FSDJump":
@@ -7435,6 +7484,10 @@ class MainDashboard(
             or getattr(self, "_navigation_jump_charge_seen", False)
             or hyperdrive
         )
+        # 5.9.1: StartJump starts the game's countdown and the FsdJump bit rises with it; the ship leaves 5 s later.
+        # Until then it's the charge still (the HUD counts down with the game), not witch space or supercruise.
+        counting_check = getattr(self, "_jump_counting", None)
+        counting = bool(callable(counting_check) and counting_check())
         cooldown = bool(getattr(self, "current_fsd_cooldown", False))
         mass_locked = bool(getattr(self, "current_fsd_mass_locked", False))
         asteroid_kind = str(
@@ -7457,14 +7510,14 @@ class MainDashboard(
             state, label, tone = "carrier_arrival", "CARRIER ARRIVAL", "green"
         elif phase == "arrival":
             state, label, tone = "arrival", "ARRIVAL", "green"
-        elif phase == "hyperspace" or (jumping and high_wake):
+        elif phase == "hyperspace" or (jumping and high_wake and not counting):
             state, label, tone = "hyperspace", "HYPERSPACE", "orange"
-        elif jumping:
+        elif jumping and not counting:
             # The same Status flag is raised for an in-system low wake. Keep
             # its identity and animation distinct from witch-space.
             state, label, tone = "supercruise_entry", "SUPERCRUISE", "orange"
-        elif charging:
-            state = "hyper_charge" if hyperdrive else "charge"
+        elif charging or counting:
+            state = "hyper_charge" if hyperdrive or (counting and high_wake) else "charge"
             if phase == "charging":
                 state = "hyper_charge"
             label = "HYPER CHARGE" if hyperdrive else "FSD CHARGE"
@@ -7505,6 +7558,7 @@ class MainDashboard(
             "hyperdrive": hyperdrive,
             "cooldown": cooldown,
             "jumping": jumping,
+            "counting": counting,
             "high_wake": high_wake,
             "phase": phase,
             "carrier_schedule": dict(getattr(self, "_navigation_carrier_schedule", {}) or {}) if phase.startswith("carrier_") else {},
@@ -8306,7 +8360,9 @@ class MainDashboard(
             )
         elif ev in ("Interdicted", "EscapeInterdiction"):
             escaped = ev == "EscapeInterdiction"
-            actor = raw.get("Interdictor") or raw.get("Interdictor_Localised") or raw.get("InterdictorName") or "Unknown contact"
+            # The game's words first: a police ship's Interdictor is its symbol ("$ShipName_Police_Independent;"),
+            # Interdictor_Localised "System Authority Vessel" (11 Dec).
+            actor = raw.get("Interdictor_Localised") or raw.get("Interdictor") or raw.get("InterdictorName") or "Unknown contact"
             self._push_live_toast(
                 "INTERDICTION ESCAPED" if escaped else "INTERDICTED", actor,
                 "success" if escaped else "warn", 15,
@@ -8337,8 +8393,8 @@ class MainDashboard(
             self._push_live_toast("CODEX DISCOVERY", f"{category}: {name}", "success", 15)
         elif ev == "CommitCrime":
             # 5.8.9 (Law & Disorder): the crime in words, what it costs and who charges it (its jurisdictions).
-            words = (life_events.moment("CommitCrime", raw) or ("", {}))[1]
-            parts = [words.get("Crime") or str(raw.get("CrimeType") or ""), words.get("penalty") or "", crimes.faction(raw)]
+            words = life_events.crime_words(raw)
+            parts = [words["crime"][:1].upper() + words["crime"][1:], words.get("penalty") or "", crimes.faction(raw)]
             self._push_live_toast("CRIME REPORTED", " · ".join(part for part in parts if part) or "Legal status changed", "warn", 15)
         elif ev == "Bounty":
             detail = raw.get("Target_Localised") or raw.get("Target") or "Legal status changed"
@@ -10250,11 +10306,28 @@ class MainDashboard(
         changed = False
 
         if ev == "Loadout":
-            state["loadout"] = dict(raw)
+            # Rows of its own: engineering done later goes into them (5.9.1), never into the event.
+            kept = dict(raw)
+            if isinstance(raw.get("Modules"), list):
+                kept["Modules"] = [dict(row) if isinstance(row, dict) else row for row in raw["Modules"]]
+            state["loadout"] = kept
             ship_id = raw.get("ShipID")
             if ship_id is not None and isinstance(raw.get("Modules"), list):
-                state.setdefault("fleet_loadouts", {})[str(ship_id)] = dict(raw)
+                state.setdefault("fleet_loadouts", {})[str(ship_id)] = dict(kept)
             changed = True
+
+        elif ev == "EngineerCraft":
+            # The game writes no Loadout after engineering (5.9.1): the craft goes into the ship's kept one (the two share
+            # their module rows, so the fleet's copy is the one changed, and the current one follows it).
+            current = state.get("loadout") or {}
+            fleet = state.get("fleet_loadouts") or {}
+            key = str(current.get("ShipID"))
+            if current.get("ShipID") is not None and key in fleet:
+                if engineered_loadout.craft_into(fleet[key], raw):
+                    state["loadout"] = dict(fleet[key])
+                    changed = True
+            elif engineered_loadout.craft_into(current, raw):
+                changed = True
 
         elif ev in companion_features.SHIP_COMPANION_EVENTS:
             changed = companion_features.update_ship_companion_state(
@@ -10746,21 +10819,16 @@ class MainDashboard(
         """Persist EngineerProgress batch snapshots and live rank/access updates."""
         engineers = self.engineer_materials.setdefault("engineers", {})
 
-        def entry(item):
-            return {
-                "progress": item.get("Progress"),
-                "rank": item.get("Rank"),
-                "rank_progress": item.get("RankProgress"),
-            }
-
         if raw.get("Engineers") is not None:
             engineers.clear()
             engineers.update({
-                item["Engineer"]: entry(item)
+                item["Engineer"]: engineer_entry(item)
                 for item in (raw.get("Engineers") or []) if item.get("Engineer")
             })
         elif raw.get("Engineer"):
-            engineers[raw["Engineer"]] = entry(raw)
+            # 5.9.1: a change mid-session names only what changed. A rank-up carries no Progress (and an invitation no
+            # Rank), so replacing the entry turned engineers you were working with back to "not unlocked".
+            engineers[raw["Engineer"]] = engineer_entry(raw, engineers.get(raw["Engineer"]))
         else:
             return
         self._save_engineer_materials(self.engineer_materials)

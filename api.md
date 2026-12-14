@@ -977,6 +977,7 @@ Who you are, where you are, and the ship you're in, as the game last told Void C
 | GET | `/api/v1/ships/{id}` | One ship's story (`id` from `/api/v1/ships`) |
 | GET | `/api/v1/cards` | Discovery Cards: the binder, set by set (`stars`, `worlds`, `rings`, `life`, `phenomena`, `landmarks`, `ships`, `regions`), each set with its `lore`, how many of each rarity you have (`tiers`) and what its cards have `paid`, each card's number, name, rarity and how many copies you have, your totals (with what they've paid and your farthest find from Sol) and the newest finds |
 | GET | `/api/v1/cards/{set}` | One set in full: each card's face line, codex entry, where to look and facts, its first, best and latest copies, what it has paid, its colours or kinds, and gifts from other commanders |
+| GET | `/api/v1/year` | The Turn of the Year: the year in figures (this year in December, else the last one), what the crew said when they gathered for it, and their resolutions for the next one, each with how far it's got |
 | GET | `/api/v1/commander/earnings` | What you've earned, by kind and month, where you sold most, the species that paid most and each ship's record (`period`: `all`, a year `2026` or a month `2026-11`). Mining counts only ore you mined |
 | GET | `/api/v1/history` | History's books: a row per session, the summary rows, trips from sale to sale, your top 25 finds and records (`period`: `all` or a year) |
 | GET | `/api/v1/statistics` | The game's own statistics for you (the Statistics journal event), and when they last came in |
@@ -1067,6 +1068,33 @@ GET /api/v1/cards/worlds
 A card's `tier` is how rare it is in the galaxy: `common`, `uncommon`, `rare`, `epic` or `legendary` (life by what Vista Genomics pays; a ship's by the light years you've flown in that hull). A copy is one time you found it: `at` (seconds since 1970, UTC), the system (`sys`) and body, `v` what it pays, and its stamps: `h` holo (your own first discovery), `m` MAPPED (your own map), `w` FIRST FOOTFALL (yours). `x` is the colour or kind of a species or phenomenon, or `pristine` on a ring. `crew` is who was on watch, for finds made while Void Compass was running. `d` is how far from Sol it was, in light years, when the journal said where you were. A card you don't have yet has `"owned": false` and no copies.
 
 `text` is the line on the card's face, `lore` its codex entry, `hint` where to look for one, and `facts` the figures on its back as label and value pairs. `paid` is what every copy has paid together, `holos` how many copies are holo, and `far` your farthest copy from Sol. The `regions` set is the galaxy's 42 regions: you collect one each time you cross into it, its rarity is how far its nearest edge is from Sol, and `"here": true` marks the one you're in now.
+
+### The Turn of the Year
+
+```http
+GET /api/v1/year
+```
+
+```json
+{
+  "year": 3312, "next_year": 3313, "now_year": 3312, "turn_at": 1798761600, "enabled": true,
+  "figures": [{"label": "JUMPS", "value": "7,615", "note": "1,159,231 light years"},
+              {"label": "FIRST DISCOVERIES", "value": "14,515", "note": "376 first mapped"}],
+  "told": {"at": 1798761120, "mode": "turn"},
+  "scene": [{"speaker": "meridian", "name": "Meridian", "part": "look_back",
+             "text": "7,615 jumps this year, Commander, and 1.2 million light years in the log. ..."}],
+  "resolutions": [{"id": "meridian:regions", "speaker": "meridian", "name": "Meridian", "metric": "regions", "year": 3313,
+                   "target": 36, "goal": "fly through 36 of the galaxy's regions", "state": "accepted",
+                   "value": 4, "shown": "4", "percent": 11, "kept_at": null}],
+  "gathering": false, "importing": {"running": false, "done": 641, "total": 641}
+}
+```
+
+Game time is UTC, 1286 years on: 3313 begins at midnight UTC on 1 January 2027 (`turn_at`, seconds since 1970). A few
+minutes before it the crew you've flown with gather; `told` says when and how (`turn`: at midnight, `missed`: the first
+time you were aboard after it). `scene` is what was said, each line's `part` being `opening`, `look_back`, `toast`,
+`not_yet`, `offer` or `closing`. A resolution's `state` is `offered`, `accepted` or `declined`; `value` is the new
+year's figure so far, `percent` of its `target`, and `kept_at` when it was met.
 
 ## Journal
 

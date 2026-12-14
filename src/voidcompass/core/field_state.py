@@ -131,6 +131,21 @@ def save_ship_fleet(materials_path: str, fleet, revision=None) -> None:
     _written_fleet[path] = ("rev", revision) if revision is not None else text
 
 
+def engineer_entry(item, had=None) -> dict:
+    """One engineer from EngineerProgress: {progress, rank, rank_progress}. The login's list names everything; a change
+    mid-session names only what changed (a rank-up has no Progress, an invitation no Rank), so the rest is kept from
+    `had`. A rank means unlocked: an entry a rank-up emptied before 5.9.1 reads Unlocked again."""
+    had = had if isinstance(had, dict) else {}
+    rank = item.get("Rank", had.get("rank"))
+    progress = item.get("Progress") or had.get("progress")
+    if not progress and isinstance(rank, (int, float)) and rank >= 1:
+        progress = "Unlocked"
+    # A new rank starts its way to the next one again.
+    ranked_up = "Rank" in item and had.get("rank") is not None and item["Rank"] != had.get("rank")
+    rank_progress = item.get("RankProgress", 0 if ranked_up else had.get("rank_progress"))
+    return {"progress": progress, "rank": rank, "rank_progress": rank_progress}
+
+
 def load_engineer_materials(path: str) -> dict:
     """Load a commander's engineering inventory and preserve corrupt input."""
     empty = {
@@ -149,6 +164,9 @@ def load_engineer_materials(path: str) -> dict:
         for category in ("raw", "manufactured", "encoded"):
             data.setdefault(category, {})
         data.setdefault("engineers", {})
+        # Engineers a rank-up left without their progress (before 5.9.1) are unlocked: they had a rank to gain.
+        data["engineers"] = {name: engineer_entry({}, row) for name, row in (data["engineers"] or {}).items()
+                             if isinstance(row, dict)} if isinstance(data["engineers"], dict) else {}
         data.setdefault("pinned_blueprints", [])
         data.setdefault("odyssey_goals", [])
         data.setdefault("ship_locker", {})

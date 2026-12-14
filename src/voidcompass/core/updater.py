@@ -12,8 +12,9 @@ never in a manifest, so they are never touched.
 
 A running exe cannot be overwritten, so the swap is done by the NEW release's
 exe, started from the staging folder with ``--finish-update``. It waits for
-this app to close, backs up every file it is about to replace, copies the new
-ones in, and starts the updated app. If any copy fails it puts the backups
+this app to close, ends any of its own processes still running from the old
+exe, backs up every file it is about to replace, copies the new ones in, and
+starts the updated app. If any copy fails it puts the backups
 back and starts the old version again. The outcome is left in
 ``updates/last_update.json`` for the next start to report.
 
@@ -261,6 +262,79 @@ def _wait_for_exit(pid, timeout=120.0):
         kernel.CloseHandle(handle)
 
 
+def _win32():
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+    kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    kernel.QueryFullProcessImageNameW.argtypes = (wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
+    psapi.EnumProcesses.argtypes = (ctypes.POINTER(wintypes.DWORD), wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))
+    return ctypes, wintypes, kernel, psapi
+
+
+def processes_running(exe):
+    """Pids of the other processes running this exe (Windows)."""
+    if os.name != "nt":
+        return []
+    ctypes, wintypes, kernel, psapi = _win32()
+    size = 4096
+    while True:
+        pids = (wintypes.DWORD * size)()
+        used = wintypes.DWORD()
+        if not psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(used)):
+            return []
+        if used.value < ctypes.sizeof(pids):
+            break
+        size *= 2
+    want = os.path.normcase(str(Path(exe).resolve()))
+    found = []
+    for pid in pids[:used.value // ctypes.sizeof(wintypes.DWORD)]:
+        if not pid or pid == os.getpid():
+            continue
+        handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            continue
+        try:
+            name = ctypes.create_unicode_buffer(32768)
+            length = wintypes.DWORD(len(name))
+            if kernel.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(length)) and os.path.normcase(name.value) == want:
+                found.append(int(pid))
+        finally:
+            kernel.CloseHandle(handle)
+    return found
+
+
+def stop_leftovers(exe, wait_s=20.0):
+    """The old app's overlay and deck windows run as more copies of its exe, and one that outlives the app keeps the exe
+    locked, so the update can't replace it (and the old version starts again, and offers the same update: a loop). Give
+    them a moment to close with it, then end them. Returns the pids ended."""
+    deadline = time.monotonic() + wait_s
+    pids = processes_running(exe)
+    while pids and time.monotonic() < deadline:
+        time.sleep(0.5)
+        pids = processes_running(exe)
+    if not pids:
+        return []
+    _ctypes, _wintypes, kernel, _psapi = _win32()
+    ended = []
+    for pid in pids:
+        handle = kernel.OpenProcess(0x0001 | 0x00100000, False, pid)  # PROCESS_TERMINATE | SYNCHRONIZE
+        if not handle:
+            continue
+        try:
+            if kernel.TerminateProcess(handle, 1):
+                ended.append(pid)
+            kernel.WaitForSingleObject(handle, 5000)
+        finally:
+            kernel.CloseHandle(handle)
+    return ended
+
+
 def _copy_with_retry(source, target, deadline):
     """The old exe stays locked for a moment after the app closes (its
     overlay and deck processes, and the onefile unpacker, finish after it)."""
@@ -346,6 +420,12 @@ def finish_update(argv) -> int:
     staged_root = Path(sys.executable).resolve().parent
     logging.info("Installing from %s into %s", staged_root, target)
     _wait_for_exit(args.get("--pid"))
+    try:
+        ended = stop_leftovers(target / EXE_NAME)
+        if ended:
+            logging.info("Ended %d Void Compass process(es) still running after it closed: %s", len(ended), ended)
+    except Exception:
+        logging.exception("Could not look for Void Compass processes still running")
     result = install_files(staged_root, target, args.get("--from-version") or "")
     logging.info("Result: %s", result)
     try:

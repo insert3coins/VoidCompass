@@ -410,6 +410,8 @@ PROFILE_BOOL_SETTINGS = (
     "galnet_auto_rotate_enabled",
     # The deck header's pulse follows the music while it plays.
     "console_pulse_music",
+    # The deck's sounds: a click, and cues for the journal's moments.
+    "deck_sounds",
     "overlay_enabled",
     "overlay_mouse_passthrough",
     "overlay_hotkeys_enabled",
@@ -564,6 +566,8 @@ PROFILE_VALUE_SETTINGS = (
     "crew_banter_gap",
     "nav_collapsed_groups",
     "galnet_rotation_seconds",
+    # How loud the deck's sounds are (percent).
+    "deck_sounds_volume",
     "galnet_refresh_minutes",
     "prospector_hud_timeout_s",
     "prospector_hud_x",
@@ -772,6 +776,8 @@ GLOBAL_ONLY_KEYS = (
     "commander_profiles",
     "onboarding_complete",
     "recovery_safe_mode_enabled",
+    # 5.9.1: the backup as the app closes holds every commander, so it's this PC's switch, not one commander's.
+    "app_backups_on_close",
     "last_app_version",
     # The local API (5.5.7) is one server on this PC, whichever commander is
     # flying: tools shouldn't lose it on a profile switch.
@@ -779,6 +785,10 @@ GLOBAL_ONLY_KEYS = (
     "api_port",
     "api_allow_lan",
     "api_allow_control",
+    # 5.9.1: Pocket Deck is one server on this PC, and the devices paired with it are this PC's.
+    "pocket_enabled",
+    "pocket_port",
+    "pocket_devices",
     # 5.8.7: plugins are installed on this PC (beside the exe), so which are on, and what each was
     # allowed, is this PC's too; each plugin's own data and settings are kept per commander.
     "plugins_enabled",
@@ -1263,6 +1273,8 @@ def apply_profile_config(config, profile_key=None):
         "galnet_enabled": True,
         "galnet_auto_rotate_enabled": True,
         "console_pulse_music": True,
+        "deck_sounds": False,
+        "deck_sounds_volume": 50,
         "galnet_ticker_show_date": True,
         "rig_tracker_show_holds": True,
         "rig_tracker_guide": True,
@@ -1356,6 +1368,7 @@ def apply_profile_config(config, profile_key=None):
                 "nav_collapsed_groups": [],
                 "galnet_rotation_seconds": 7,
                 "galnet_refresh_minutes": 30,
+                "deck_sounds_volume": 50,
                 "ui_scale_percent": 100,
                 "ui_text_scale_percent": 100,
                 "ui_text_min_px": 0,
@@ -1534,14 +1547,11 @@ def save_config(config):
 
 
 def load_config():
-    """Loads configuration from file or returns defaults."""
-    # A restore is deliberately deferred until startup so no live SQLite
-    # connection or persistence worker can be writing the profile being replaced.
-    try:
-        from voidcompass.core.profile_backups import apply_pending_restore
-        apply_pending_restore(PROFILE_DIR)
-    except Exception:
-        pass
+    """Loads configuration from file or returns defaults.
+
+    A profile RESTORE is not applied here (5.9.1): this also runs before the
+    single-instance check, so a second copy started while the app was live
+    put the backup back under it. app.main applies it once it holds the lock."""
     config_existed = os.path.exists(CONFIG_FILE)
     detected_journal = detect_elite_journal_path()
     defaults = {
@@ -1552,6 +1562,9 @@ def load_config():
         'api_port': 7380,
         'api_allow_lan': False,
         'api_allow_control': True,
+        'pocket_enabled': False,
+        'pocket_port': 7390,
+        'pocket_devices': [],
         'plugins_enabled': [],
         'plugins_granted': {},
         'plugins_declined': {},
@@ -2036,6 +2049,8 @@ def load_config():
         'galnet_enabled': True,
         'galnet_auto_rotate_enabled': True,
         'console_pulse_music': True,
+        'deck_sounds': False,
+        'deck_sounds_volume': 50,
         'galnet_rotation_seconds': 7,
         'galnet_refresh_minutes': 30,
         'edsm_game_version': '',
@@ -2098,6 +2113,7 @@ def load_config():
         # config receives the guided public-release setup.
         'onboarding_complete': bool(config_existed),
         'recovery_safe_mode_enabled': True,
+        'app_backups_on_close': True,
         'last_app_version': '',
     }
     if os.path.exists(CONFIG_FILE):

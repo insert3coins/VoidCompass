@@ -61,12 +61,23 @@ function resize() {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 
+// The Turn of the Year (5.9.1): with the crew gathered for it, the last minute counts down and midnight bursts.
+const COUNTDOWN_S = 60;
+const FIREWORKS_S = 30;
+let turned = 0;
+function turnMoment(feed) {
+  const turn = feed.turn;
+  if (!turn?.shown || !Number(turn.at)) return "";
+  const left = Number(turn.at) - Date.now() / 1000;
+  return left > 0 && left <= COUNTDOWN_S ? "countdown" : left <= 0 && left > -FIREWORKS_S ? "fireworks" : "";
+}
+
 function pickMode(feed) {
   const live = feed.live || {};
   const vitals = live.vitals || {};
   const hearing = live.hearing && ["listening", "opening", "test", "hearing", "working", "transcribing"].includes(live.hearing.stage);
-  return vitals.danger ? "danger" : vitals.jumping ? "jump" : vitals.fsd_charging ? "charging"
-    : hearing ? "listening" : live.speech ? "speaking" : feed.music && live.playing && (live.wave?.length || live.bands?.length) ? "music" : "resting";
+  return vitals.danger ? "danger" : vitals.jumping ? "jump" : vitals.fsd_charging ? "charging" : turnMoment(feed)
+    || (hearing ? "listening" : live.speech ? "speaking" : feed.music && live.playing && (live.wave?.length || live.bands?.length) ? "music" : "resting");
 }
 
 function line(points, colour, alpha = 1, widthPx = 1.2, glow = 0) {
@@ -206,6 +217,72 @@ function drawMusic(live) {
   line(points, colours.accent, .45 + bass * .5, 1.2 + bass * 1.4, 4 + bass * 10);
 }
 
+// The last minute: the line closes in on the middle, where the seconds count down.
+function drawCountdown(feed, now) {
+  const left = Math.max(0, Number(feed.turn.at) - Date.now() / 1000);
+  const mid = height * .55;
+  const reach = (left / COUNTDOWN_S) * width / 2;
+  line([[0, mid], [width / 2 - reach, mid]], colours.accent, .9, 1.4, 8);
+  line([[width / 2 + reach, mid], [width, mid]], colours.accent, .9, 1.4, 8);
+  const seconds = Math.ceil(left);
+  const label = `${feed.turn.year ? `${feed.turn.year} IN ` : ""}0:${String(seconds).padStart(2, "0")}`;
+  ctx.save();
+  ctx.font = `700 ${Math.max(11, Math.min(22, height * .5))}px ${getComputedStyle(host).fontFamily || "sans-serif"}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = colours.yellow;
+  ctx.shadowColor = colours.yellow;
+  ctx.shadowBlur = reduced() ? 0 : 10 + 6 * Math.sin(now / 160);
+  ctx.fillText(label, width / 2, mid);
+  ctx.restore();
+}
+
+// Midnight: bursts along the line, in the theme's colours.
+const sparks = [];
+let nextBurst = 0;
+function drawFireworks(feed, now, dt) {
+  if (!turned) {
+    turned = now;
+    // The deck's sound for it, when its sounds are on (deck-sounds.js).
+    window.dispatchEvent(new CustomEvent("vc-year-turned"));
+  }
+  const tones = [colours.accent, colours.orange, colours.yellow, colours.green];
+  if (!reduced() && now >= nextBurst) {
+    nextBurst = now + 280 + Math.random() * 420;
+    const x = width * (.08 + Math.random() * .84);
+    const y = height * (.25 + Math.random() * .45);
+    const colour = tones[Math.floor(Math.random() * tones.length)];
+    for (let index = 0; index < 26; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 18 + Math.random() * 60;
+      sparks.push({x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * .55, life: 1, colour});
+    }
+  }
+  ctx.save();
+  for (let index = sparks.length - 1; index >= 0; index -= 1) {
+    const spark = sparks[index];
+    spark.x += spark.vx * dt / 1000;
+    spark.y += spark.vy * dt / 1000;
+    spark.vy += 40 * dt / 1000;
+    spark.life -= dt / 1100;
+    if (spark.life <= 0) { sparks.splice(index, 1); continue; }
+    ctx.globalAlpha = spark.life;
+    ctx.fillStyle = spark.colour;
+    ctx.shadowColor = spark.colour;
+    ctx.shadowBlur = 6;
+    ctx.fillRect(spark.x, spark.y, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = `700 ${Math.max(11, Math.min(22, height * .5))}px ${getComputedStyle(host).fontFamily || "sans-serif"}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = colours.yellow;
+  ctx.shadowColor = colours.yellow;
+  ctx.shadowBlur = 14;
+  ctx.fillText(feed.turn.year ? `HAPPY ${feed.turn.year}` : "HAPPY NEW YEAR", width / 2, height * .55);
+  ctx.restore();
+}
+
 function draw(now) {
   frame = 0;
   // Hidden (the header folded, a popped-out page, the window minimised): look again in a second.
@@ -232,6 +309,9 @@ function draw(now) {
   else if (mode === "listening") drawVoice(feed.live.hearing?.level, colours.orange, now);
   else if (mode === "speaking") drawVoice(feed.live.speech?.level, colours.accent, now);
   else if (mode === "music") drawMusic(feed.live);
+  else if (mode === "countdown") drawCountdown(feed, now);
+  else if (mode === "fireworks") drawFireworks(feed, now, dt);
+  if (mode !== "fireworks") { turned = 0; sparks.length = 0; }
   host.dataset.beats = String(placed.length);
   schedule();
 }

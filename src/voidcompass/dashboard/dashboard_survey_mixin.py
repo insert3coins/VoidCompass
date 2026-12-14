@@ -364,20 +364,31 @@ class DashboardSurveyMixin:
         system = str(getattr(self, "current_sys", "") or "")
         if not system or system == "---":
             return
-        from voidcompass.outrider import canonn_sites
         self._phenomena_asked = system
+        self._canonn_sites_ask(system, speak=True)
+
+    def _canonn_sites_ask(self, system, speak=False):
+        """Canonn's reports for a system: kept for the Dashboard's Sites here, and (speak) the phenomena line."""
+        from voidcompass.outrider import canonn_sites
+        self.__dict__.setdefault("_canonn_sites_asked", {})[system.casefold()] = time.monotonic()
 
         def work():
             reply = spansh.http().get(canonn_sites.POI_URL, params={"system": system, "odyssey": "Y"}, timeout=15)
             poi = reply.json() if reply.status_code < 400 else {}
-            return canonn_sites.space_entries(poi), canonn_sites.space_names(poi)
+            return canonn_sites.space_entries(poi), canonn_sites.space_names(poi), canonn_sites.system_sites(poi)
 
         def done(result, error):
-            if error or not result or getattr(self, "_phenomena_asked", None) != system:
+            if error or not result:
+                return
+            ids, names, sites = result
+            self._canonn_here = {"system": system, "sites": sites}
+            publish = getattr(self, "_schedule_html_dashboard_publish", None)
+            if callable(publish):
+                publish()
+            if not speak or getattr(self, "_phenomena_asked", None) != system:
                 return
             if str(getattr(self, "current_sys", "") or "") != system:
                 return   # you've moved on
-            ids, names = result
             codex = getattr(self, "codex_index", None)
             coords = getattr(self, "current_coords", None)
             region = find_region(*coords) if coords else None

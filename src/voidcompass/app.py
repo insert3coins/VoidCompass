@@ -24,11 +24,13 @@ from voidcompass.core.native_services import messagebox
 import logging
 import atexit
 import tempfile
-from voidcompass.core import crash_reporter
-from voidcompass.core.config import load_config, rename_commander_profile, resolve_commander_profile, save_config
+import time
+from voidcompass.core import app_backups, crash_reporter, earlier_install, profile_backups
+from voidcompass.core.config import PROFILE_DIR, load_config, rename_commander_profile, resolve_commander_profile, save_config
 from voidcompass.dashboard.dashboard import MainDashboard
 from voidcompass.core.journal_watcher import JournalWatcher
 from voidcompass.core.onboarding import should_show as should_show_onboarding
+from voidcompass.core.platform_support import application_dir
 from voidcompass.dashboard.html_dashboard_runtime import HtmlDashboardRuntime
 from voidcompass.core.version import APP_VERSION
 from voidcompass.core import debug_tap
@@ -52,17 +54,23 @@ def _lock_file(lock_file, unlock=False):
     operation = fcntl.LOCK_UN if unlock else (fcntl.LOCK_EX | fcntl.LOCK_NB)
     fcntl.flock(lock_file.fileno(), operation)
 
-def acquire_single_instance_lock():
+def acquire_single_instance_lock(wait_s=0.0):
+    """The one Void Compass on this PC. ``wait_s``: how long to wait for one that's closing (its backup on close
+    keeps the lock for a moment after its windows have gone)."""
     global _INSTANCE_LOCK_FILE
     lock_path = os.path.join(tempfile.gettempdir(), "void_compass.instance.lock")
     lock_file = open(lock_path, "a+")
-    try:
-        _lock_file(lock_file)
-        _INSTANCE_LOCK_FILE = lock_file
-        return True
-    except OSError:
-        lock_file.close()
-        return False
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            _lock_file(lock_file)
+            _INSTANCE_LOCK_FILE = lock_file
+            return True
+        except OSError:
+            if time.monotonic() >= deadline:
+                lock_file.close()
+                return False
+            time.sleep(0.25)
 
 def release_single_instance_lock():
     global _INSTANCE_LOCK_FILE
@@ -83,12 +91,29 @@ def main():
     crash_reporting_enabled = bool(startup_config.get("crash_reporting_enabled", True))
     if crash_reporting_enabled:
         crash_reporter.install()
-    if not acquire_single_instance_lock():
+    if not acquire_single_instance_lock(wait_s=15.0):
         logging.warning("Void Compass is already running. Exiting duplicate instance.")
         sys.exit(0)
     atexit.register(release_single_instance_lock)
     if crash_reporting_enabled:
         atexit.register(crash_reporter.close)
+    # A RESTORE asked for goes back before anything opens the profiles, and only once this is the one Void Compass
+    # running: a commander's profile (the Profile page), then a whole backup (Settings › Diagnostics & recovery).
+    restored = False
+    try:
+        restored = profile_backups.apply_pending_restore(PROFILE_DIR) is not None
+    except Exception:
+        logging.exception("The profile restore failed")
+    if app_backups.supported():
+        restored = app_backups.apply_pending_restore() is not None or restored
+    if restored:
+        startup_config = load_config()
+    if app_backups.supported():
+        # This folder, for a new version unzipped somewhere else to find (earlier_install).
+        try:
+            earlier_install.record(application_dir(), APP_VERSION)
+        except Exception:
+            logging.debug("This folder wasn't noted for later installs", exc_info=True)
 
     dashboard_runtime = None
     try:
@@ -146,6 +171,18 @@ def main():
         startup_splash = dashboard_runtime.splash
 
         def commissioning_complete(values):
+            if values.get("brought_over"):
+                # Everything came over from the folder used before (earlier_install): its settings, commanders and
+                # crew, setup done long ago. The deck starts as after an update, not as a first run.
+                startup_config.clear()
+                startup_config.update(load_config())
+                dashboard_runtime.set_runtime_status(
+                    "WELCOME BACK",
+                    "Your commanders, crew and settings came over; bringing the cockpit online",
+                    0.17,
+                )
+                root.call_later(120, lambda: launch_dashboard(startup_splash))
+                return
             startup_config.update(values)
             detected = JournalWatcher.detect_latest_commander(
                 startup_config.get("journal_path")
@@ -193,6 +230,10 @@ def main():
 
         root.call_later(0, begin_startup)
         root.run()
+        # Closed as asked (not a crash): everything is written by now, so this is the moment for the backup.
+        app = getattr(root, "_voidcompass_app", None)
+        if app is not None and getattr(app, "_closing", False):
+            app_backups.backup_on_close(getattr(app, "config", None))
     except BaseException:
         if crash_reporting_enabled:
             crash_reporter.log_exception(*sys.exc_info(), source="main")

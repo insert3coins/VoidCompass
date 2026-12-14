@@ -17,6 +17,7 @@ Piper voice speaks the same lines.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import random
 import re
@@ -776,6 +777,8 @@ class WatcherMind:
                 backup = str(target)
             except OSError:
                 return None  # no backup: forget nothing
+        # Asked for: it starts over, and saves over the file it couldn't read.
+        self._hold_file = False
         with self.lock:
             self.memory = self._fresh_memory()
         self._fresh_state()
@@ -788,13 +791,50 @@ class WatcherMind:
             return
         try:
             data = json.loads(self.memory_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError) as exc:
+            data = self._unreadable(exc)
+        if isinstance(data, dict):
+            # Note: everything saved comes back, not just the keys a fresh
+            # memory starts with (the postcards it kept, its habits and its
+            # voice were lost on every restart before 5.5.4).
+            self.memory.update(data)
+
+    def _unreadable(self, error):
+        """Its memory is there but can't be read: held by another program for a moment, or damaged. It never starts
+        over on top of it (5.9.1): that wiped a companion, its story and its counts with the next save. Another try
+        first; then the copy in the newest backup that has one. Without one, a damaged file is kept beside it, and a
+        file in use is left alone: nothing is saved over it this run."""
+        if isinstance(error, OSError):
+            for _attempt in range(3):
+                time.sleep(0.2)
+                try:
+                    return json.loads(self.memory_path.read_text(encoding="utf-8"))
+                except OSError:
+                    continue
+                except ValueError as exc:
+                    error = exc
+                    break
+        from voidcompass.core import app_backups
+        try:
+            data = json.loads((app_backups.newest_copy(self.memory_path) or b"").decode("utf-8"))
             if isinstance(data, dict):
-                # Note: everything saved comes back, not just the keys a fresh
-                # memory starts with (the postcards it kept, its habits and its
-                # voice were lost on every restart before 5.5.4).
-                self.memory.update(data)
-        except (OSError, ValueError):
+                logging.warning("%s could not be read (%s); its copy from the newest backup was used", self.memory_path.name, error)
+                return data
+        except ValueError:
             pass
+        if isinstance(error, ValueError):
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(self.clock()))
+            kept = self.memory_path.with_name(f"{self.memory_path.stem}.unreadable-{stamp}{self.memory_path.suffix}")
+            try:
+                kept.write_bytes(self.memory_path.read_bytes())
+            except OSError:
+                self._hold_file = True
+        else:
+            self._hold_file = True
+        logging.warning("%s could not be read (%s) and no backup has it", self.memory_path.name, error)
+        return None
 
     def _account_time(self):
         """Add the time since it last counted to the hours spent together."""
@@ -819,7 +859,7 @@ class WatcherMind:
 
     def save(self):
         self._account_time()
-        if not self.memory_path:
+        if not self.memory_path or getattr(self, "_hold_file", False):
             return
         try:
             self.memory_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1106,10 +1146,12 @@ class WatcherMind:
                              wait=wait, converse=converse, key=f"order:{speaker}:{zlib.crc32(str(text).encode('utf-8')):08x}")
 
     def crew_say(self, speaker, text, heading="", topic="crew_banter", order=None, delay=0.0, wait=None, converse=True, key=None,
-                 extra=None):
+                 extra=None, asked=False):
         """5.7.7: a line from any of the crew, queued: in this companion's own
         voice if it's the speaker, otherwise off watch in theirs. In a
-        conversation (``converse``) it waits for the one before to be said."""
+        conversation (``converse``) it waits for the one before to be said.
+        ``asked``: the commander asked for it (on the deck), so it's said even
+        with its thoughts off."""
         now = self.clock()
         queue = self._crew_queue
         due = now + delay
@@ -1119,7 +1161,7 @@ class WatcherMind:
         queue.append({"speaker": speaker, "text": str(text), "due": due, "until": due + wait, "topic": topic,
                       "heading": heading, "key": key or f"{topic}:{speaker}:{zlib.crc32(str(text).encode('utf-8')):08x}",
                       "order": dict(order) if order else None, "converse": bool(converse),
-                      "extra": dict(extra) if extra else None})
+                      "extra": dict(extra) if extra else None, "asked": bool(asked)})
         return due
 
     def _converse_ready(self, now):
@@ -1140,7 +1182,9 @@ class WatcherMind:
         queue = self._crew_queue
         while queue and now > queue[0]["until"]:
             queue.pop(0)
-        if not queue or now < queue[0]["due"] or self._in_danger or FREQUENCIES.get(frequency(self.config)) is None:
+        if not queue or now < queue[0]["due"] or self._in_danger:
+            return None
+        if FREQUENCIES.get(frequency(self.config)) is None and not queue[0].get("asked"):
             return None
         if queue[0].get("converse") and not self._converse_ready(now):
             return None
@@ -1160,7 +1204,7 @@ class WatcherMind:
         """The crew's next queued line, if it's due: asked every heartbeat while
         lines wait, so a reply follows the line before it rather than the next
         idle thought (half a minute later)."""
-        if self._session_start is None or not self._crew_queue:
+        if not self._crew_queue or (self._session_start is None and not self._crew_queue[0].get("asked")):
             return None
         return self._crew_queue_due(self.clock())
 

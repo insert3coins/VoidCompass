@@ -382,8 +382,9 @@ class TacticalHUD:
         journal_kind = str(journal_event.get("kind") or "")
         transition_label = str(journal_event.get("state_label") or "").strip()
 
-        # StartJump is only the countdown. The exact Status fsdJump flag owns
-        # HYPERSPACE, and FSDJump supplies the bounded ARRIVAL phase.
+        # StartJump starts the game's countdown and Status' FsdJump bit rises
+        # with it; HYPERSPACE begins as the countdown ends (the jump phase, 5.9.1),
+        # and FSDJump supplies the bounded ARRIVAL phase.
         if fsd_state in {"carrier_preparing", "carrier_lockdown"}:
             return "CARRIER PREPARING" if fsd_state == "carrier_preparing" else "CARRIER LOCKDOWN"
         if fsd_state == "carrier_transit":

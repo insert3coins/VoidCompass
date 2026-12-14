@@ -173,7 +173,8 @@ import {ThreeSurface} from './scene-three.js';
 
   // The jump clock (5.6.9): when the charge began and when the jump will
   // happen, in epoch ms, measured from the commander's own jumps. The last
-  // seconds count down; each one lands as a beat in the scene.
+  // seconds count down; each one lands as a beat in the scene. 5.9.1: the
+  // game's count (StartJump begins it) runs to engage; the ship leaves a second later.
   const COUNT_FROM = 4;
   const TARGET_SCENES = new Set(['combat', 'heavy_combat', 'interdiction', 'interdicted']);
   const BODY_SCENES = new Set(['orbital_approach', 'orbital_departure', 'glide', 'surface_approach', 'surface_hold',
@@ -182,7 +183,8 @@ import {ThreeSurface} from './scene-three.js';
     if (!raw || typeof raw !== 'object') return null;
     const time = (value) => (value == null || !Number.isFinite(Number(value)) ? null : Number(value));
     return {kind: raw.kind === 'supercruise' ? 'supercruise' : 'hyperspace', press: time(raw.press),
-      start: time(raw.start), at: time(raw.jump), jumped: Boolean(raw.jumped), arrive: time(raw.arrive)};
+      start: time(raw.start), at: time(raw.jump), engage: time(raw.engage ?? raw.jump), jumped: Boolean(raw.jumped),
+      arrive: time(raw.arrive)};
   }
 
   // How far the drive is through its charge, 0 to 1. Unmeasured, it builds
@@ -220,7 +222,7 @@ import {ThreeSurface} from './scene-three.js';
     const charge = chargeOf(jump, now, state.age);
     state.charge = settled ? charge : state.charge + (charge - state.charge) * (1 - Math.exp(-dt / .35));
     state.travel = travelOf(jump, now);
-    const left = jump && !jump.jumped && jump.at != null ? (jump.at - now) / 1000 : null;
+    const left = jump && !jump.jumped && jump.engage != null ? (jump.engage - now) / 1000 : null;
     const tick = left != null && left > 0 && left <= COUNT_FROM ? Math.ceil(left) : 0;
     if (tick && tick !== state.tick && !settled) state.beat = 1;
     state.tick = tick;

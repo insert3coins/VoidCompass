@@ -76,6 +76,16 @@
 .setting-status { grid-area:status; justify-self:start; max-width:100%; padding:5px 8px; border-left:2px solid var(--dim); background:var(--inset); color:var(--muted); font:10px/1.5 Consolas,monospace; overflow-wrap:anywhere; }
 .setting-status.good { border-color:var(--green); color:var(--green); }.setting-status.bad { border-color:var(--red); color:var(--red); }
 .setting-row.actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:0; padding:15px 0; }.setting-note { margin:15px 0; color:var(--muted); font:12px/1.6 "Segoe UI",sans-serif; }
+/* 5.9.1: the backups made as the app closes. */
+.settings-backups .setting-control { flex-direction:column; align-items:stretch; gap:8px; }
+.settings-backups-list { display:grid; gap:1px; margin:0; padding:0; list-style:none; border:1px solid var(--border-soft); background:var(--border-soft); }
+.settings-backups-list li { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; padding:7px 7px 7px 12px; background:var(--panel); }
+.settings-backups-list li.pending { box-shadow:inset 2px 0 var(--accent); }
+.settings-backups-list li > span { display:grid; gap:2px; min-width:0; }
+.settings-backups-list b { color:var(--text); font:600 13px/1.4 "Segoe UI",sans-serif; }
+.settings-backups-list small,.settings-backups-empty { margin:0; color:var(--dim); font:11px/1.5 Consolas,monospace; }
+.settings-backups-pending { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; margin:0; padding:8px 8px 8px 12px; border-left:2px solid var(--accent); background:var(--inset); color:var(--muted); font:12px/1.5 "Segoe UI",sans-serif; }
+.settings-backups-pending b { color:var(--text); font-weight:600; overflow-wrap:anywhere; }
 .setting-flag { grid-area:flag; justify-self:end; color:var(--dim); font:10px/1.4 Consolas,monospace; font-style:normal; opacity:0; }.setting-flag:empty { display:none; }
 .setting-row.saving .setting-flag { color:var(--accent); opacity:1; }.setting-row.saved .setting-flag { color:var(--green); animation:settings-flag 2.4s ease forwards; }.setting-row.rejected .setting-flag { color:var(--red); opacity:1; }.setting-row.rejected { box-shadow:inset -2px 0 var(--red); }
 /* Themes (5.8.2): grouped, and the workshop that opens under them. */

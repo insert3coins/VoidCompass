@@ -1326,6 +1326,42 @@ class PluginsFeature(Feature):
         self.discover()
         self._sync()
 
+    # -- the examples beside Void Compass (5.9.1): listed in Settings › Plugins, installed on a click ---------------
+    def _examples(self):
+        """Each example, and whether it's in your plugins folder yet (or yours is older). Looked for every 10 s at most:
+        Settings › Plugins asks for its data every second or so while something downloads."""
+        from voidcompass.plugins import installer, starters
+        now = time.monotonic()
+        cached = getattr(self, "_examples_seen", None)
+        if cached is None or now - cached[0] > 10:
+            cached = (now, starters.examples())
+            self._examples_seen = cached
+        rows = []
+        for example in cached[1]:
+            have = self.found.get(example.id)
+            rows.append({"id": example.id, "name": example.name, "version": example.version, "author": example.author,
+                         "description": example.description,
+                         "companion": (example.companion or {}).get("name") if isinstance(example.companion, dict) else None,
+                         "installed": have is not None or os.path.isdir(os.path.join(plugins_dir(), example.id)),
+                         "installed_version": getattr(have, "version", "") if have is not None else "",
+                         "newer": bool(have is not None and installer.newer(example.version, have.version))})
+        return rows
+
+    def _install_example(self, plugin_id):
+        """An example into the plugins folder (off, like any plugin installed), or its newer version over yours."""
+        from voidcompass.plugins import installer, starters
+        data = starters.example_zip(plugin_id)
+        if data is None:
+            return False
+        have = self.found.get(plugin_id)
+        example = next((row for row in starters.examples() if row.id == plugin_id), None)
+        replace = have is not None and example is not None and installer.newer(example.version, have.version)
+        if have is not None and not replace:
+            self.last_install = {"ok": False, "id": plugin_id, "message": f"{have.name or plugin_id} is installed already"}
+            return False
+        self._examples_seen = None
+        return bool(self.install_zip(data, replace=replace).get("ok"))
+
     def _check_updates(self):
         """Each plugin that says where its newer versions are: what's there (in the background)."""
         import requests
@@ -1910,7 +1946,7 @@ class PluginsFeature(Feature):
             saved = self.saved_root(plugin_id)
             row["saved"] = bool(saved is not None and saved.is_dir() and any(saved.iterdir()))
             rows.append(row)
-        return {"folder": plugins_dir(), "plugins": rows, "last_install": self.last_install,
+        return {"folder": plugins_dir(), "plugins": rows, "examples": self._examples(), "last_install": self.last_install,
                 "updates_checked": self.updates_checked, "handled": self.handled,
                 "running": bool(self.server is not None and self.server.running), "sdk": manifests.SDK_VERSION}
 
@@ -1969,6 +2005,8 @@ class PluginsFeature(Feature):
             return self._update(plugin_id)
         if operation == "new_plugin":
             return self._new_plugin(payload.get("name"))
+        if operation == "install_example":
+            return self._install_example(plugin_id)
         if operation == "dev":
             # Reload when its files change: for a plugin you're writing.
             if plugin_id not in self.found:

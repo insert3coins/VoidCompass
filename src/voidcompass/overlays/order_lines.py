@@ -77,6 +77,15 @@ def lines_for(speaker, topic, config=None):
     return tuple(lines)
 
 
+# A line that counts in the plural ("There are {count} bodies...", "{left} first discoveries") reads wrongly of one: of
+# one, a line that doesn't is chosen while there is one.
+_PLURAL_AFTER = re.compile(r"\{(\w+)\}\s+(?:[A-Za-z-]+\s+)?[A-Za-z]+s\b")
+
+
+def _counts_in_plural(line, ones):
+    return any(match.group(1) in ones for match in _PLURAL_AFTER.finditer(line))
+
+
 def _fingerprint(line):
     return f"{zlib.crc32(line.encode('utf-8')):08x}"
 
@@ -97,6 +106,9 @@ def pick(speaker, topic, fields=None, config=None, memory=None, rng=None, avoid=
             usable.append((line, line.format(**fields)))
         except (KeyError, IndexError, ValueError):
             continue
+    ones = {key for key, value in fields.items() if str(value).strip() == "1"}
+    if ones:
+        usable = [row for row in usable if not _counts_in_plural(row[0], ones)] or usable
     if avoid is not None:
         usable = [row for row in usable if not avoid.search(row[0])] or usable
     if not usable:

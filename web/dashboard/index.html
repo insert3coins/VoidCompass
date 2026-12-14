@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="capsules.css">
   <link rel="stylesheet" href="cards.css">
   <link rel="stylesheet" href="orders.css">
+  <link rel="stylesheet" href="year-turn.css">
   <link rel="stylesheet" href="games.css">
   <link rel="stylesheet" href="powerplay.css">
   <link rel="stylesheet" href="colonisation.css">
@@ -127,6 +128,7 @@
             <h2 tabindex="-1">Void <span>Compass</span></h2><p class="setup-tagline">Your journey, remembered.</p>
             <p class="setup-lede">A companion for the long way home. Follow your discoveries, bring useful readings into the cockpit and keep a record of the places that mattered.</p></div>
             <figure class="setup-eye"><div class="setup-eye-frame"><canvas id="setup-orb" aria-hidden="true"></canvas><i></i><i></i><i></i><i></i></div><figcaption><b>THE WATCHER</b><span>A little company in the black.</span></figcaption></figure></div>
+            <div id="setup-earlier" class="setup-earlier" hidden></div>
             <ul class="setup-features">
               <li><i aria-hidden="true">◇</i><b>Find your next discovery.</b><span>Survey worlds, follow biological signals and set out on an expedition.</span></li>
               <li><i aria-hidden="true">◎</i><b>Bring the cockpit to life.</b><span>Useful overlays and a crew with memories to travel with.</span></li>
@@ -351,9 +353,9 @@
                   <h3 id="ship-card-name">YOUR SHIP</h3>
                   <span id="ship-card-type">Awaiting the loadout</span>
                   <div id="ship-card-switches" class="ship-card-switches" aria-label="Switches worth seeing"></div>
-                </div>
-                <div id="ship-card-pips" class="ship-card-pips" role="img" aria-label="Power distribution" hidden>
-                  <div data-pip="sys"><i><em></em></i><small>SYS</small></div><div data-pip="eng"><i><em></em></i><small>ENG</small></div><div data-pip="wep"><i><em></em></i><small>WEP</small></div>
+                  <div id="ship-card-pips" class="ship-card-pips" role="img" aria-label="Power distribution" hidden>
+                    <div data-pip="sys"><small>SYS</small><i><em></em></i></div><div data-pip="eng"><small>ENG</small><i><em></em></i></div><div data-pip="wep"><small>WEP</small><i><em></em></i></div>
+                  </div>
                 </div>
               </div>
               <div class="ship-card-figures">
@@ -383,6 +385,18 @@
               <p id="status-card-thargoid" class="status-card-note warn" hidden></p>
             </article>
 
+            <!-- The system's facts: who lives here, the star you're at, every faction by influence, the ships EDSM counted. -->
+            <article class="card facts-card" data-deck-module="facts" aria-label="System facts" hidden>
+              <header><span>SYSTEM FACTS</span><b id="facts-card-badge">—</b></header>
+              <div class="facts-card-grid">
+                <div><small>POPULATION</small><strong id="facts-card-population">—</strong></div>
+                <div><small>STAR</small><strong id="facts-card-star">—</strong></div>
+                <div><small>SHIPS · 24 H</small><strong id="facts-card-day">—</strong></div>
+                <div><small>SHIPS · 7 DAYS</small><strong id="facts-card-week">—</strong></div>
+              </div>
+              <ol id="facts-card-factions" class="facts-card-factions" aria-label="Factions here, by influence"></ol>
+            </article>
+
             <!-- The ports here, as EDSM lists them: nearest first, the one you're docked at marked. -->
             <article class="card ports-card" data-deck-module="ports" aria-label="Ports in this system">
               <header><span>PORTS HERE</span><b id="ports-card-count">—</b></header>
@@ -394,6 +408,13 @@
               </div>
               <ol id="ports-card-list" class="ports-card-list"></ol>
               <footer class="ports-card-foot"><span id="ports-card-note">Stations as EDSM lists them.</span><button type="button" data-page="trading">MARKETS ›</button></footer>
+            </article>
+
+            <!-- What other commanders reported to Canonn here: Guardian sites, geology, the life found, what's in space. -->
+            <article class="card sites-card" data-deck-module="sites" aria-label="Sites reported here" hidden>
+              <header><span>SITES HERE</span><b id="sites-card-count">—</b></header>
+              <ol id="sites-card-list" class="sites-card-list"></ol>
+              <footer class="sites-card-foot"><span id="sites-card-note">As commanders reported them to Canonn.</span></footer>
             </article>
 
             <article class="card survey-card accent-card core-module" data-deck-module="system">
@@ -424,6 +445,7 @@
               </div>
               <div class="route-track"><i id="route-progress"></i><span id="route-progress-label">INACTIVE</span></div>
               <div class="route-meta"><span id="route-distance">— LY</span><span id="route-remaining">0 JUMPS LEFT</span></div>
+              <p id="route-fuel-warning" class="route-fuel-warning" role="status" hidden></p>
               <div id="route-horizon" class="route-horizon"><p>No plotted jump horizon.</p></div>
               <button id="copy-next" class="wide-button" data-command="copy_next">COPY NEXT DESTINATION</button>
               <button id="auto-copy" class="wide-button route-auto-copy" data-command="set_auto_copy" data-enabled="true" aria-pressed="false" title="As you arrive in a system, your next saved waypoint goes on the clipboard, ready to paste into the galaxy map">AUTO-COPY NEXT WAYPOINT ON ARRIVAL · OFF</button>

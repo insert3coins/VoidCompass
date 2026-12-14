@@ -405,6 +405,26 @@ function card(plugin) {
     ${activityList(plugin)}${log}</article>`;
 }
 
+// 5.9.1: the examples that come with Void Compass, each a click from your plugins folder (they used to be copied in
+// by hand): INSTALL, then it's a card above, off, to turn on.
+function exampleRow(example) {
+  const action = !example.installed ? `<button type="button" data-pl-op="install_example" data-id="${esc(example.id)}">INSTALL</button>`
+    : example.newer ? `<button type="button" class="ghost" data-pl-op="install_example" data-id="${esc(example.id)}" title="Yours is ${esc(example.installed_version)}">UPDATE TO ${esc(example.version)}</button>`
+    : `<i class="plg-state">INSTALLED</i>`;
+  return `<article class="plg-example${example.installed && !example.newer ? " installed" : ""}" data-example="${esc(example.id)}">
+    <div><h5>${esc(example.name)} <small>${esc(example.version)}</small></h5><p title="${esc(example.description)}">${esc(example.description)}</p></div>
+    ${action}</article>`;
+}
+
+function examplesList(examples) {
+  if (!examples.length) return "";
+  return `<section class="plg-examples" aria-label="Examples"><header><h4>EXAMPLES</h4>
+      <p>They come with Void Compass. INSTALL puts one in your plugins folder, switched off: it's a card above then, to turn on.</p></header>
+    <div class="plg-example-list">${examples.map(exampleRow).join("")}</div></section>`;
+}
+
+let showInstalled = "";
+
 function draw() {
   const root = ui?.byId("plugins-workspace");
   if (!root || !settingsData) return;
@@ -423,9 +443,14 @@ function draw() {
       <button type="button" class="ghost" data-pl-op="new_cancel">CANCEL</button></div></form>` : ""}
     ${note ? `<p class="plg-note ${note.ok ? "ok" : ""}" data-install-note>${esc(note.message || "")}${!note.ok && note.installed ? ` <button type="button" class="ghost" data-pl-op="install_replace">REPLACE IT</button>` : ""}</p>` : ""}
     ${installed.length ? `<div class="plg-cards">${installed.map(card).join("")}</div>`
-      : `<p class="plg-empty">No plugins yet. Copy a plugin's folder into the plugins folder and press LOOK AGAIN, or install one from its zip.</p>`}
-    <p class="plg-foot">Examples to try are in the plugin_examples folder beside Void Compass: copy one into the plugins folder.
-      Writing your own? PLUGINS.md, beside it, is the guide, and NEW PLUGIN gives you one to start from.</p>`;
+      : `<p class="plg-empty">No plugins yet. INSTALL one of the examples below, install one from its zip, or copy a plugin's folder into the plugins folder and press LOOK AGAIN.</p>`}
+    ${examplesList(data.examples || [])}
+    <p class="plg-foot">Writing your own? PLUGINS.md, beside Void Compass, is the guide, and NEW PLUGIN gives you one to start from.</p>`;
+  // Just installed: its card, where TURN ON is.
+  if (showInstalled && installed.some((plugin) => plugin.id === showInstalled)) {
+    root.querySelector(`[data-plugin-card="${CSS.escape(showInstalled)}"]`)?.scrollIntoView({block: "center", behavior: "smooth"});
+    showInstalled = "";
+  }
   // A voice downloading: its progress, every second, until it's done. An update or a stuck plugin: a look every 3 s.
   clearTimeout(voiceTimer);
   if (installed.some((plugin) => VOICE_BUSY.includes(plugin.voice?.state?.stage))) voiceTimer = setTimeout(() => refresh(true), 1000);
@@ -486,6 +511,12 @@ function onClick(event) {
     return;
   }
   if (action === "permissions") { op("permissions", {id, grant: grantsOf(button)}); return; }
+  if (action === "install_example") {
+    installNote = null;
+    showInstalled = id;
+    op("install_example", {id});
+    return;
+  }
   op(action, {id});
 }
 

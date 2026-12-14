@@ -74,6 +74,18 @@
 .setup-probe dl > div { min-width:0; display:grid; align-content:start; gap:6px; padding:14px 12px; background:var(--inset); }
 .setup-probe dt { color:var(--dim); font:10px/1.5 Consolas,monospace; }
 .setup-probe dd { margin:0; color:var(--text); font:600 15px/1.45 "Bahnschrift SemiCondensed",sans-serif; overflow-wrap:anywhere; }
+/* 5.9.1: the folder used before, and bringing everything over from it. */
+.setup-earlier { --tone:var(--orange); margin:0 0 24px; padding:18px 20px; border:1px solid color-mix(in srgb,var(--tone) 30%,var(--border-soft)); border-left:2px solid var(--tone); background:color-mix(in srgb,var(--tone) 4%,var(--panel)); }
+.setup-earlier.busy { --tone:var(--accent); }.setup-earlier.bad { --tone:var(--red); }
+.setup-earlier > header { display:flex; align-items:center; flex-wrap:wrap; gap:8px 11px; }
+.setup-earlier > header i { width:5px; height:5px; flex:none; background:var(--tone); transform:rotate(45deg); }
+.setup-earlier > header b { color:var(--tone); font:700 11px/1.5 Consolas,monospace; letter-spacing:.08em; }
+.setup-earlier > header em { color:var(--dim); font:10px/1.5 Consolas,monospace; font-style:normal; }
+.setup-earlier > p { margin:11px 0 0; color:var(--muted); font:13px/1.65 "Segoe UI",sans-serif; }
+.setup-earlier code { color:var(--text); font:12px/1.5 Consolas,monospace; overflow-wrap:anywhere; }
+.setup-earlier-status { display:grid; gap:4px; }.setup-earlier-status b { color:var(--tone); font:700 11px/1.5 Consolas,monospace; letter-spacing:.05em; }
+.setup-earlier-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:15px; }
+.setup .setup-earlier-actions .primary { color:var(--accent); border-color:color-mix(in srgb,var(--accent) 40%,var(--border)); }
 .setup-help { margin-top:22px; padding:15px 18px; border-left:2px solid var(--orange); background:color-mix(in srgb,var(--orange) 3%,var(--panel)); }
 .setup-help > b { color:var(--text); font:600 14px/1.5 "Segoe UI",sans-serif; }
 .setup-help p { margin:7px 0 0; color:var(--muted); font:12px/1.65 "Segoe UI",sans-serif; }

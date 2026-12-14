@@ -9,7 +9,7 @@ from voidcompass.core.application_runtime import OverlayWindowState
 from voidcompass.core.config import COLOR_ACCENT, COLOR_TEXT, COLOR_ORANGE
 from voidcompass.core.version import APP_VERSION
 from voidcompass.core import themes
-from voidcompass.core import updater
+from voidcompass.core import app_backups, updater
 from voidcompass.exploration.stellar_types import star_type_label
 from voidcompass.overlays.html_ground_overlay import attach_html_ground_overlay
 
@@ -398,8 +398,27 @@ class DashboardCoreMixin:
                 self.add_event_feed_entry(
                     "UPDATE", f"The update to v{result.get('to') or '?'} could not be installed, so v{APP_VERSION} was kept: "
                     f"{result.get('error') or 'unknown error'}", severity="WARN")
+                # The update dialog says so when it offers that version again, rather than just offering it (a loop).
+                self._release_last_failure = {"to": str(result.get("to") or ""), "error": str(result.get("error") or "")}
         threading.Thread(target=updater.clean_up, kwargs={"keep_backup": (result or {}).get("from")},
                          name="update-clean-up", daemon=True).start()
+
+    def _report_backups(self):
+        """Say how a restore went (5.9.1), and when the backup as it last closed didn't finish."""
+        if not app_backups.supported():
+            return
+        restored = app_backups.take_restore_result()
+        if restored and restored.get("ok"):
+            self.add_event_feed_entry("BACKUP", f"Put back {app_backups.label(restored.get('name'))}. What was there "
+                                      f"before is {app_backups.label(restored.get('before'))}.", severity="INFO")
+        elif restored:
+            self.add_event_feed_entry("BACKUP", f"{app_backups.label(restored.get('name'), capital=True)} couldn't be put "
+                                      f"back, so nothing was changed: {restored.get('error') or 'unknown error'}",
+                                      severity="WARN")
+        last = app_backups.last_result() or {}
+        if last and not last.get("ok", True):
+            self.add_event_feed_entry("BACKUP", "The backup as Void Compass last closed didn't finish: "
+                                      f"{last.get('error') or 'unknown error'}", severity="WARN")
 
     def _current_route_progress(self):
         """Return compact, truthful progress for the live route or saved waypoints."""

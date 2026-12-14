@@ -131,3 +131,57 @@ def space_names(poi):
             except (TypeError, ValueError):
                 continue
     return names
+
+
+# A body's short name ("A 3", "B 6 a", "1", "AB 2 c"); some reports carry another system's body ("HIP 9576").
+_BODY = re.compile(r"^(?:[A-Z]{1,4}(?: (?=\d)|$))?(?:\d{1,2}(?: [a-z]{1,2})*)?$")
+# The Dashboard's Sites here, in this order; Biology is counted, not listed (the survey board has its own).
+_SITE_KINDS = {"Guardian": "guardian", "Thargoid": "thargoid", "Geology": "geology", "Cloud": "cloud",
+               "Anomaly": "anomaly", "Tourist": "tourist"}
+_SITE_ORDER = ("guardian", "thargoid", "geology", "cloud", "anomaly", "tourist", "other")
+_PREFIX = {"guardian": "Guardian ", "thargoid": "Thargoid "}
+
+
+def system_sites(poi):
+    """What other commanders reported to Canonn in this system, for the Dashboard's Sites here:
+    {"groups": [{"kind", "body" ("" in space), "sites": [{"name", "entry"}]}], "bio": {"species", "bodies"}, "total"}.
+    A body that can't be this system's is left out. Raises ValueError for an answer of another shape."""
+    if not isinstance(poi, dict) or "system" not in poi or not isinstance(poi.get("codex") or [], list):
+        raise ValueError("Canonn answered in an unexpected shape")
+    groups, species, bio_bodies = {}, set(), []
+    on_bodies = set()
+    rows = [row for row in poi.get("codex") or [] if isinstance(row, dict) and isinstance(row.get("english_name"), str)]
+    for row in rows:
+        body = row.get("body")
+        if body not in (None, "") and not _BODY.match(str(body)):
+            continue
+        body = str(body or "")
+        name = row["english_name"].strip()
+        if not name:
+            continue
+        if row.get("hud_category") == "Biology":
+            species.add(name)
+            if body and body not in bio_bodies:
+                bio_bodies.append(body)
+            continue
+        if body:
+            on_bodies.add(name)
+        kind = _SITE_KINDS.get(str(row.get("hud_category") or ""), "other")
+        try:
+            entry = int(row.get("entryid"))
+        except (TypeError, ValueError):
+            entry = None
+        sites = groups.setdefault((kind, body), {})
+        short = name[len(_PREFIX[kind]):] if kind in _PREFIX and name.startswith(_PREFIX[kind]) else name
+        sites.setdefault(short, entry)
+    out = []
+    for (kind, body), sites in groups.items():
+        if not body:
+            # A report with no body of something reported on one is that same thing, its body left off.
+            sites = {short: entry for short, entry in sites.items()
+                     if (_PREFIX.get(kind, "") + short) not in on_bodies and short not in on_bodies}
+        if sites:
+            out.append({"kind": kind, "body": body, "sites": [{"name": short, "entry": entry} for short, entry in sites.items()]})
+    out.sort(key=lambda group: (_SITE_ORDER.index(group["kind"]), group["body"] == "", group["body"]))
+    return {"groups": out, "bio": {"species": len(species), "bodies": bio_bodies[:8]},
+            "total": sum(len(group["sites"]) for group in out)}

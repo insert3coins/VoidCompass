@@ -769,7 +769,16 @@ class DashboardScanMixin:
                 or getattr(self, "current_fsd_hyperdrive_charging", False)
             )
             if high_wake and callable(set_jump_phase) and jump_phase != "hyperspace":
-                set_jump_phase("hyperspace", refresh=False)
+                # 5.9.1: the bit rises with StartJump, as the game's countdown begins; witch space when it ends.
+                countdown_left = getattr(self, "_jump_countdown_left", None)
+                left = countdown_left() if callable(countdown_left) else None
+                schedule_tunnel = getattr(self, "_schedule_navigation_tunnel", None)
+                if left and callable(schedule_tunnel):
+                    if jump_phase != "charging":
+                        set_jump_phase("charging", refresh=False)
+                    schedule_tunnel(left)
+                else:
+                    set_jump_phase("hyperspace", refresh=False)
         elif (not jump_phase and callable(set_jump_phase)
                 and getattr(self, "current_fsd_charging", False)
                 and getattr(self, "current_fsd_hyperdrive_charging", False)):

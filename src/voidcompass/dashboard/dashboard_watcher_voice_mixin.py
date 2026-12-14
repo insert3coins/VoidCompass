@@ -28,6 +28,9 @@ from voidcompass.services import spansh
 from voidcompass.trading import market as trade_market
 from voidcompass.trading.commodities import symbol
 from voidcompass.overlays.heartbeat_hud import HEARTBEAT_TEXT_SIZES, frame_rate_setting, heartbeat_text_size, thought_side_setting
+
+# What of the overlay's model the deck header's face is given (not where the other overlays sit on screen).
+_FACE_MODEL = ("events", "status_seq", "stalled", "state", "orb", "vitals", "personality", "memory", "thought", "moment")
 from voidcompass.features.registry import EMPTY as NO_FEATURES
 from voidcompass.voice import voice_assets
 from voidcompass.voice.watcher_voice import LEVELS, SPEEDS, WatcherSpeaker
@@ -42,7 +45,7 @@ WATCHER_SWITCHES = ("heartbeat_thought_backdrop", "heartbeat_thought_heading")
 TEST_LINE = "This is my voice, Commander. I can hear you. Well. I can hear the ship."
 # The lookups that need what you asked: the world you name, the material you name.
 ASKS_THE_QUESTION = {"life", "planet", "materials", "codex", "world", "record", "cargo", "market", "engineers", "ships",
-                     "cards"}
+                     "cards", "year"}
 # The nearest station with a service: this many results asked of Spansh, the
 # carriers among them dropped unless you asked for one.
 STATION_SEARCH_SIZE = 8
@@ -416,11 +419,20 @@ class DashboardWatcherVoiceMixin:
         model = getattr(getattr(self, "heartbeat_hud", None), "_html_render_model", None)
         thought = model.get("thought") if isinstance(model, dict) else None
         levels["thought"] = dict(thought) if isinstance(thought, dict) else None
+        # 5.9.1: the deck header's face, in step with the overlay's: what the overlay's display is given (its events,
+        # the HUD's state, the thought with its mood and speaker, its story, standing and memory). Only when asked: the
+        # overlay itself polls this quickly while music plays, and has the model already.
+        if (query or {}).get("model") is not None and isinstance(model, dict):
+            levels["model"] = {key: model[key] for key in _FACE_MODEL if key in model}
         # The header's face feels the ship as the overlay's does; the jump's moment for the deck.
         vitals = getattr(getattr(self, "heartbeat_hud", None), "_vitals", None)
         levels["vitals"] = dict(vitals) if isinstance(vitals, dict) else {}
-        levels["vitals"]["jumping"] = bool(getattr(self, "current_fsd_jumping", False)) \
+        # 5.9.1: the game's jump countdown is the charge still; the jump is when it ends.
+        counting_check = getattr(self, "_jump_counting", None)
+        counting = bool(callable(counting_check) and counting_check())
+        levels["vitals"]["jumping"] = (bool(getattr(self, "current_fsd_jumping", False)) and not counting) \
             or str(getattr(self, "_navigation_jump_phase", "") or "") == "hyperspace"
+        levels["vitals"]["fsd_charging"] = bool(levels["vitals"].get("fsd_charging")) or counting
         since = (query or {}).get("beats_since")
         if isinstance(since, list):
             since = since[0] if since else None
@@ -518,6 +530,9 @@ class DashboardWatcherVoiceMixin:
 
     def _watcher_lookup_cards(self, question=""):
         return self.features.of("cards").talk_lines(question) or []
+
+    def _watcher_lookup_year(self, question=""):
+        return self.features.of("year").talk_lines(question) or []
 
     def _watcher_lookup_cargo(self, question=""):
         hold = str(getattr(self, "current_cargo_vessel", "Ship") or "Ship")

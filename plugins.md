@@ -6,8 +6,8 @@ Every plugin runs sandboxed, on a web address of its own. It can't read your fil
 
 ## Start here
 
-1. Get the examples: they're in the `plugin_examples` folder beside Void Compass (and in [Void Compass on GitHub](https://github.com/insert3coins/VoidCompass/tree/master/plugin_examples)). A new install copies six of them into your `plugins` folder on its first run, switched off: Void Wrapped, Your Constellation, Real Sky, Music of the Spheres and the Flight Notebook (they were Void Compass's own before they were plugins), and the Pilot's Handbook. Any other is there once you copy it in, and none is on until you turn it on.
-2. In Void Compass, open **Settings › Plugins** and press **OPEN FOLDER**. Your plugins live there, beside Void Compass, one folder each. Copy the `hello-plugin` folder in (`plugins/hello-plugin/`) and press **LOOK AGAIN**.
+1. Get the examples: they come with Void Compass, in the `plugin_examples` folder beside it (and in [Void Compass on GitHub](https://github.com/insert3coins/VoidCompass/tree/master/plugin_examples)). A new install copies six of them into your `plugins` folder on its first run, switched off: Void Wrapped, Your Constellation, Real Sky, Music of the Spheres and the Flight Notebook (they were Void Compass's own before they were plugins), and the Pilot's Handbook. **Settings › Plugins** lists every example under **EXAMPLES**: **INSTALL** puts one in your `plugins` folder, and none is on until you turn it on.
+2. In Void Compass, open **Settings › Plugins** and press **INSTALL** beside *Hello, Commander* under **EXAMPLES**. Your plugins live in the `plugins` folder beside Void Compass, one folder each (**OPEN FOLDER** opens it): a plugin's folder copied in by hand works too, once you press **LOOK AGAIN**.
 3. Turn *Hello, Commander* on. A **Hello** page appears in the sidebar under **PLUGINS**.
 4. Tick **Reload when its files change** on its card, then change something in its `main.js` or `page.html` and save: it loads again by itself, `plugin.json` too.
 
@@ -641,7 +641,7 @@ Zip its folder (the zip may hold the folder, or just what's in it). Whoever gets
 
 ## Examples
 
-They're in the `plugin_examples` folder beside Void Compass (and [on GitHub](https://github.com/insert3coins/VoidCompass/tree/master/plugin_examples)). To use one, copy its folder into your `plugins` folder, press **LOOK AGAIN** in Settings › Plugins and turn it on. Then read it, and change it. On a new install's first run, Void Wrapped, Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the Pilot's Handbook are copied in for you (off); a folder already there is never written over.
+They come with Void Compass, in the `plugin_examples` folder beside it (and [on GitHub](https://github.com/insert3coins/VoidCompass/tree/master/plugin_examples)). To use one, press **INSTALL** beside it under **EXAMPLES** in Settings › Plugins, then turn it on; a newer version than yours shows **UPDATE TO**, and keeps what it saved for you. Then read it, and change it. On a new install's first run, Void Wrapped, Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the Pilot's Handbook are copied in for you (off); a folder already there is never written over.
 
 | | Shows how to |
 |---|---|

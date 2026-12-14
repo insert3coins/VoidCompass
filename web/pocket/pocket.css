@@ -1,0 +1,412 @@
+/* Pocket Deck (5.9.1): Void Compass on any device on your network, drawn as the Navigation HUD is: its frame, its
+   plate with the notice, deck and lamps, its sectioned panels and chips. Your companion stands in the plate where the
+   HUD has your ship. Colours are the deck's theme, set from the PC (--hud is the theme's orange). On a device without
+   Bahnschrift, the HUD's face, Saira Semi Condensed stands in for it. */
+@font-face { font-family: "Pocket Saira"; font-weight: 400 500; font-display: swap; src: url("fonts/SairaSemiCondensed-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Pocket Saira"; font-weight: 600 900; font-display: swap; src: url("fonts/SairaSemiCondensed-SemiBold.ttf") format("truetype"); }
+:root {
+  color-scheme: dark;
+  --bg: #070b10; --panel: #0d141c; --border: #243746; --inset: #0a1118;
+  --accent: #00d1ff; --orange: #ff7a18; --green: #4ee59b; --yellow: #ffd166; --red: #ff6075;
+  --text: #dce8ef; --muted: #85939d; --dim: #52616c;
+  --hud: var(--orange);
+  --hud-soft: color-mix(in srgb, var(--hud) 62%, transparent);
+  --hud-faint: color-mix(in srgb, var(--hud) 22%, transparent);
+  --hud-ghost: color-mix(in srgb, var(--hud) 8%, transparent);
+  --state: var(--hud);
+  --font-hud: "Bahnschrift SemiCondensed", "Bahnschrift", "Pocket Saira", "Segoe UI", sans-serif;
+  --font-wide: "Bahnschrift", "Pocket Saira", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-hud); -webkit-text-size-adjust: 100%; font-variant-numeric: tabular-nums; }
+body {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--hud) 9%, transparent), transparent 60%), var(--bg);
+}
+button, input { font: inherit; }
+[hidden] { display: none !important; }
+button {
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--hud-faint); border-radius: 0; background: color-mix(in srgb, var(--hud) 6%, transparent);
+  color: var(--text); font: 700 12px var(--font-wide); letter-spacing: .14em; cursor: pointer; touch-action: manipulation;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+button.primary { border-color: var(--hud-soft); color: var(--hud); background: color-mix(in srgb, var(--hud) 14%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--hud) 40%, transparent); }
+button.danger { border-color: color-mix(in srgb, var(--red) 60%, transparent); color: var(--red); background: color-mix(in srgb, var(--red) 8%, transparent); }
+button.ghost { min-height: 26px; padding: 0 8px; clip-path: none; }
+button:disabled { opacity: .5; }
+input {
+  height: 44px; padding: 0 12px; border: 1px solid var(--hud-faint); border-radius: 0; background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text); font: 600 16px var(--font-hud); letter-spacing: .05em;
+}
+input:focus { outline: none; border-color: var(--hud); box-shadow: 0 0 0 1px var(--hud-soft); }
+
+/* -------------------------------------------------------------- the frame -- */
+/* The HUD's own: a glow from its state, a fine scan texture, a clipped inner border, corner brackets, scanlines and a
+   vignette (the scanlines and vignette follow the HUD's CRT setting). */
+.hud {
+  position: relative; isolation: isolate; max-width: 1180px; margin: 0 auto; padding: 12px 14px 14px;
+  background:
+    radial-gradient(ellipse at 18% -30%, color-mix(in srgb, var(--state) 16%, transparent), transparent 58%),
+    linear-gradient(0deg, var(--hud-ghost) 1px, transparent 1px) 0 0 / 100% 4px,
+    linear-gradient(160deg, color-mix(in srgb, var(--inset) 94%, var(--hud)), var(--panel) 48%, var(--bg));
+}
+.hud::before {
+  content: ""; position: absolute; inset: 2px; z-index: -1; border: 1px solid var(--hud-faint);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, .8);
+}
+.hud-corners { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.hud-corners i { position: absolute; width: 20px; height: 13px; border: 0 solid var(--hud-soft); }
+.hud-corners i:nth-child(1) { left: 4px; top: 4px; border-left-width: 2px; border-top-width: 2px; }
+.hud-corners i:nth-child(2) { right: 4px; top: 4px; border-right-width: 2px; border-top-width: 2px; }
+.hud-corners i:nth-child(3) { right: 4px; bottom: 4px; border-right-width: 2px; border-bottom-width: 2px; }
+.hud-corners i:nth-child(4) { left: 4px; bottom: 4px; border-left-width: 2px; border-bottom-width: 2px; }
+.scanlines { position: absolute; inset: 0; z-index: 30; pointer-events: none; opacity: .16; background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, .32) 3px); }
+.vignette { position: absolute; inset: 0; z-index: 29; pointer-events: none; box-shadow: inset 0 0 28px rgba(0, 0, 0, .78); }
+.hud.no-crt .scanlines, .hud.no-crt .vignette { display: none; }
+/* The companion's mood sets the state's colour, as the ship's state does the HUD's. */
+.app[data-state="speaking"] { --state: var(--accent); }
+.app[data-state="listening"], .app[data-state="working"] { --state: var(--yellow); }
+.app[data-state="alert"] { --state: var(--red); }
+
+/* Labels as the HUD sets them. */
+.section-label, .track-end { color: var(--hud-soft); font: 700 10px var(--font-wide); letter-spacing: .16em; white-space: nowrap; }
+.dim { margin: 0; color: var(--muted); font: 600 12px/1.4 var(--font-wide); letter-spacing: .04em; }
+
+/* --------------------------------------------------------------- pairing -- */
+.pair { display: grid; place-items: center; min-height: calc(100vh - 20px); }
+.pair-card { width: min(460px, 100%); display: grid; gap: 14px; padding: 20px 20px 22px; }
+.pair-card p { margin: 0; color: var(--muted); font: 600 14px/1.5 var(--font-hud); letter-spacing: .02em; }
+.pair-card b { color: var(--text); }
+.pair-card form { display: grid; gap: 12px; }
+.pair-card label { display: grid; gap: 6px; }
+#pair-code { font-size: 28px; letter-spacing: .5em; text-align: center; }
+.pair-status { min-height: 1.4em; color: var(--yellow) !important; }
+
+/* ---------------------------------------------------------- status plate -- */
+/* The HUD's plate: the holo bay (here your companion's face), the notice with its tag, the deck with its readout and
+   rail, and the row of lamps and the fuel gauge. */
+.status-plate { position: relative; min-width: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; }
+.status-plate.talking { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .status-plate { grid-template-columns: 150px minmax(0, 1fr); } }
+@media (min-width: 1000px) { .status-plate { grid-template-columns: 184px minmax(0, 1fr); } }
+.holo { position: relative; margin: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; row-gap: 3px; cursor: pointer; }
+.holo-bay {
+  position: relative; min-height: 98px; overflow: hidden;
+  background: radial-gradient(circle at 50% 56%, color-mix(in srgb, var(--state) 14%, transparent), transparent 66%);
+}
+.holo-bay::before, .holo-bay::after { content: ""; position: absolute; z-index: 3; width: 10px; height: 10px; border: 0 solid var(--hud-soft); pointer-events: none; }
+.holo-bay::before { left: 0; top: 0; border-left-width: 1px; border-top-width: 1px; }
+.holo-bay::after { right: 0; top: 0; border-right-width: 1px; border-top-width: 1px; }
+.holo-bay > .face { position: absolute; inset: 2px 2px 4px; }
+/* Projection lines keep the face inside the HUD's holographic layer. */
+.holo-emitter { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0, 0, 0, .2) 2px 3px); }
+.holo figcaption { min-width: 0; display: grid; line-height: 1.2; }
+.holo figcaption b, .holo figcaption small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holo figcaption b { color: var(--muted); font: 700 9.5px var(--font-hud); letter-spacing: .06em; text-transform: uppercase; }
+.holo figcaption small { color: var(--hud); font: 700 12px var(--font-wide); letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 0 8px color-mix(in srgb, var(--hud) 35%, transparent); }
+
+.status-main { min-width: 0; display: grid; grid-template-rows: auto minmax(70px, 1fr) auto; row-gap: 5px; }
+.notice {
+  position: relative; min-width: 0; min-height: 30px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
+  padding: 0 0 0 8px; border-left: 3px solid var(--state);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--state) 18%, transparent), color-mix(in srgb, var(--state) 5%, transparent) 60%, transparent);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+.notice::after { content: ""; position: absolute; left: 0; right: 10px; top: 0; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--state) 70%, transparent), transparent); }
+.notice-tag { padding: 2px 6px 1px; border: 1px solid color-mix(in srgb, var(--state) 55%, transparent); color: var(--state); font: 700 9px var(--font-wide); letter-spacing: .16em; white-space: nowrap; }
+/* A phone's plate is narrow: the state's word keeps the room, the tag gives it up. */
+@media (max-width: 430px) { .status-plate:not(.talking) .notice-tag { display: none; } .notice { grid-template-columns: minmax(0, 1fr) auto; } .status-plate.talking .notice { grid-template-columns: auto minmax(0, 1fr) auto; } }
+.notice strong {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--state);
+  font: 700 20px/1 var(--font-hud); letter-spacing: .07em; text-shadow: 0 0 10px color-mix(in srgb, var(--state) 38%, transparent);
+}
+.app[data-state="alert"] .notice { animation: warning-flash 1.2s steps(1, end) infinite; }
+.notice.changing { animation: notice-flicker .42s linear 1; }
+.top-side { display: flex; align-items: center; gap: 6px; padding-right: 2px; }
+.link { padding: 2px 6px 1px; border: 1px solid color-mix(in srgb, var(--green) 55%, transparent); color: var(--green); font: 700 9px var(--font-wide); letter-spacing: .16em; }
+.link[data-state="lost"] { border-color: color-mix(in srgb, var(--red) 55%, transparent); color: var(--red); animation: warning-flash 1.2s steps(1, end) infinite; }
+
+/* The deck: your companion's latest word, with the ship's state in the readout's corner and the jump's rail along its foot. */
+.deck {
+  position: relative; min-width: 0; display: grid; align-items: center; padding: 24px 12px 12px; overflow: hidden; border: 1px solid var(--hud-faint);
+  background:
+    radial-gradient(ellipse 55% 130% at 68% 50%, color-mix(in srgb, var(--state) 13%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--inset) 74%, transparent), color-mix(in srgb, var(--bg) 84%, transparent));
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, .7);
+}
+.deck.quiet { padding-top: 12px; }
+.who-line {
+  margin: 0; color: var(--text); font: 600 15px/1.35 var(--font-hud); letter-spacing: .02em;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.readout {
+  position: absolute; z-index: 3; left: 6px; top: 5px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 6px 1px 5px; border-left: 2px solid var(--hud); background: color-mix(in srgb, var(--bg) 74%, transparent);
+  color: var(--text); font: 700 10px var(--font-wide); letter-spacing: .08em;
+}
+.readout:empty { display: none; }
+.readout.counting { color: var(--hud); border-left-color: var(--text); }
+.readout.count-pop { transform-origin: left center; animation: jump-count .9s cubic-bezier(.2, .7, .2, 1); }
+.deck-rail { position: absolute; z-index: 2; left: 1px; right: 1px; bottom: 1px; height: 4px; opacity: 0; transition: opacity .3s; }
+.deck.timed .deck-rail { opacity: 1; }
+.deck-rail > * { position: absolute; inset: 0; display: block; }
+.rail-ticks { background: linear-gradient(90deg, var(--hud-faint) 1px, transparent 1px) 0 100% / 10% 3px repeat-x; }
+.rail-fill {
+  right: auto; width: 100%; transform-origin: left center; transform: scaleX(0);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hud) 25%, transparent), color-mix(in srgb, var(--hud) 72%, transparent));
+}
+
+/* Lamps and fuel. */
+.systems-row { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 20px; }
+.lamps { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lamp {
+  --lamp: var(--hud); flex: 0 0 auto; padding: 2px 5px 1px; border: 1px solid color-mix(in srgb, var(--lamp) 58%, transparent);
+  background: color-mix(in srgb, var(--lamp) 13%, transparent); color: var(--lamp); font: 700 9px/1.2 var(--font-wide); letter-spacing: .1em;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--lamp) 45%, transparent); white-space: nowrap;
+}
+.lamp.tone-info { --lamp: var(--accent); }
+.lamp.tone-caution { --lamp: var(--yellow); }
+.lamp.tone-good { --lamp: var(--green); }
+.lamp.tone-danger { --lamp: var(--red); animation: warning-flash 1.2s steps(1, end) infinite; }
+.fuel-gauge { --fuel-tone: var(--green); display: flex; align-items: center; gap: 5px; }
+.fuel-gauge > span:first-child { color: var(--hud-soft); font: 700 9px var(--font-wide); letter-spacing: .16em; }
+.fuel-cells { display: flex; gap: 2px; }
+.fuel-cells i { width: 5px; height: 10px; transform: skewX(-14deg); background: color-mix(in srgb, var(--fuel-tone) 12%, var(--inset)); border: 1px solid color-mix(in srgb, var(--fuel-tone) 22%, transparent); }
+.fuel-cells i.lit { background: var(--fuel-tone); border-color: var(--fuel-tone); box-shadow: 0 0 4px color-mix(in srgb, var(--fuel-tone) 55%, transparent); }
+.fuel-gauge strong { min-width: 34px; text-align: right; color: var(--fuel-tone); font: 700 12px var(--font-wide); }
+.fuel-gauge[data-tone="caution"] { --fuel-tone: var(--yellow); }
+.fuel-gauge[data-tone="danger"] { --fuel-tone: var(--red); }
+.fuel-gauge[data-tone="unknown"] strong { color: var(--dim); }
+.fuel-gauge.scooping .fuel-cells i.lit { animation: fuel-scoop 1.1s ease-in-out infinite; }
+.fuel-gauge.scooping .fuel-cells i.lit:nth-child(2n) { animation-delay: -.35s; }
+
+/* Your companion's face: the deck header's own displays, filling the bay (and TALK's large display). */
+.face { overflow: hidden; }
+/* The adapters make the box relative (inline): it fills the face either way. */
+.face > .console-face-box { position: relative; width: 100%; height: 100%; }
+.face .console-face-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.face .aster-renderer-error, .face .crew-renderer-error { display: none !important; }
+.face[data-plain="true"] > .console-face-box { visibility: hidden; }
+.orb {
+  --tint: var(--orb, var(--state)); position: absolute; inset: 24%; display: none; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--text), var(--tint) 35%, color-mix(in srgb, var(--tint) 25%, transparent) 70%);
+  box-shadow: 0 0 calc(8px + var(--level, 0) * 22px) var(--tint); transform: scale(calc(1 + var(--level, 0) * .18)); transition: transform .12s, box-shadow .12s;
+}
+.face[data-plain="true"] > .orb { display: block; }
+.orb[data-state="danger"] { --tint: var(--red); }
+
+/* ------------------------------------------------------------------ pages -- */
+/* The HUD's page selector: each a clipped plate, the one shown lit. */
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 10px 0 2px; }
+.tabs button {
+  position: relative; min-height: 34px; padding: 0 2px; border-color: var(--hud-faint); background: color-mix(in srgb, var(--hud) 4%, transparent);
+  color: var(--muted); font-size: 11px; letter-spacing: .14em; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.tabs button[aria-selected="true"] {
+  color: var(--hud); border-color: var(--hud-soft); text-shadow: 0 0 8px color-mix(in srgb, var(--hud) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hud) 20%, transparent), color-mix(in srgb, var(--hud) 4%, transparent));
+}
+.tabs button i { position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); display: none; }
+.tabs button[data-live="true"] i { display: block; }
+.menu {
+  display: grid; gap: 12px; margin-top: 6px; padding: 12px; border: 1px solid var(--hud-faint);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hud) 8%, transparent), transparent), color-mix(in srgb, var(--panel) 90%, transparent);
+}
+.menu .row { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.menu .row input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--hud); }
+.menu .row b { display: block; color: var(--text); font: 700 14px var(--font-hud); letter-spacing: .04em; }
+.menu .row small { display: block; color: var(--muted); font: 600 12px/1.4 var(--font-wide); }
+
+/* --------------------------------------------------------------- sections -- */
+/* Each page is the HUD's sections: a fading rule above, an orange label, the figures in the HUD's face. */
+.panes { margin-top: 2px; }
+.pane { display: grid; gap: 2px 20px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+@media (min-width: 820px) { .pane { grid-template-columns: repeat(2, minmax(0, 1fr)); } .section.wide { grid-column: 1 / -1; } }
+.section { position: relative; min-width: 0; display: grid; gap: 8px; align-content: start; padding: 12px 2px 10px; }
+.section::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, var(--hud-soft), var(--hud-faint) 40%, transparent); }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
+.state-chip {
+  min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border: 1px solid var(--hud-faint);
+  color: var(--muted); font: 700 10px var(--font-wide); letter-spacing: .12em; text-transform: uppercase;
+}
+.state-chip:empty { display: none; }
+.big-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-transform: uppercase;
+  font: 700 22px/1.05 var(--font-hud); letter-spacing: .05em; text-shadow: 0 0 12px color-mix(in srgb, var(--hud) 16%, transparent);
+}
+.mid-name { min-width: 0; color: var(--text); font: 700 18px/1.15 var(--font-hud); letter-spacing: .04em; overflow-wrap: anywhere; }
+.name-line { display: grid; gap: 1px; }
+.name-line small { color: var(--hud-soft); font: 700 10px var(--font-wide); letter-spacing: .12em; text-transform: uppercase; }
+
+/* Where you are. */
+.location-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.star-chip { flex: 0 0 auto; padding: 1px 6px; border: 1px solid var(--hud-faint); color: var(--muted); font: 700 10px var(--font-wide); letter-spacing: .12em; }
+.location-meta {
+  min-width: 0; display: flex; justify-content: space-between; gap: 12px; padding-left: 28px; color: var(--hud-soft);
+  font: 700 10px/1.2 var(--font-wide); letter-spacing: .12em; text-transform: uppercase;
+}
+.location-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.location-meta span + span { color: var(--muted); text-align: right; }
+
+/* The route: the next jump, the line from here to the destination with the next stars on it, what's left. */
+.route { --route-tone: var(--hud); }
+.route[data-route-state="empty"] { --route-tone: var(--dim); }
+.route[data-route-state="complete"] { --route-tone: var(--green); }
+.route-target { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#route-next {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--route-tone); text-transform: uppercase;
+  font: 700 18px/1 var(--font-hud); letter-spacing: .05em; text-shadow: 0 0 10px color-mix(in srgb, var(--route-tone) 30%, transparent);
+}
+.route[data-route-state="empty"] #route-next { font-size: 14px; letter-spacing: .12em; text-shadow: none; }
+.route-leg { flex: 0 0 auto; color: var(--text); font: 700 13px var(--font-wide); letter-spacing: .04em; }
+.route-track-line { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+.track-end { font-size: 9px; color: var(--dim); }
+.route-track { position: relative; height: 22px; min-width: 0; }
+.route-line { position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: color-mix(in srgb, var(--border) 65%, var(--inset)); box-shadow: 0 0 4px rgba(0, 0, 0, .8); }
+.route-progress {
+  position: absolute; left: 0; top: 10px; height: 2px; width: 0; transition: width .6s;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 35%, transparent), var(--accent)); box-shadow: 0 0 6px var(--accent);
+}
+.route-hops { position: absolute; inset: 0; }
+.route-hops .star-orb { position: absolute; top: 4px; transform: translateX(-50%) scale(.78); }
+.route-hops .star-orb.no-fuel::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 4px; height: 4px; transform: translateX(-50%) rotate(45deg); background: var(--red); }
+.route-meta { min-width: 0; display: flex; justify-content: space-between; gap: 10px; color: var(--text); font: 700 11px var(--font-wide); letter-spacing: .08em; text-transform: uppercase; }
+.route-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-meta span + span { color: var(--muted); text-align: right; }
+.hud-warning {
+  margin: 0; padding: 6px 10px; border-left: 3px solid var(--yellow); color: var(--yellow); font: 700 11px/1.35 var(--font-wide); letter-spacing: .08em;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--yellow) 16%, transparent), transparent);
+}
+
+/* Chips, as the HUD's survey has them: a label, a rule, a figure. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { --chip: var(--hud); display: inline-flex; align-items: stretch; border: 1px solid color-mix(in srgb, var(--chip) 60%, transparent); background: color-mix(in srgb, var(--chip) 9%, transparent); }
+.chip b { padding: 5px 7px 4px; color: var(--chip); font: 700 10px/1.2 var(--font-wide); letter-spacing: .14em; }
+.chip em { padding: 4px 8px 3px; border-left: 1px solid color-mix(in srgb, var(--chip) 45%, transparent); color: var(--text); font: 700 13px/1.2 var(--font-wide); font-style: normal; letter-spacing: .04em; }
+.chip.tone-good { --chip: var(--green); }
+.chip.tone-caution { --chip: var(--yellow); }
+.chip.tone-danger { --chip: var(--red); }
+.chip.tone-info { --chip: var(--accent); }
+
+/* Facts and lists. */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { color: var(--dim); font: 700 9px var(--font-wide); letter-spacing: .16em; }
+.facts dd { margin: 2px 0 0; color: var(--text); font: 600 13px var(--font-hud); letter-spacing: .03em; overflow-wrap: anywhere; }
+.hud-list { margin: 0; padding: 0; list-style: none; display: grid; }
+.hud-list:empty { display: none; }
+.hud-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 0 7px; border-bottom: 1px solid color-mix(in srgb, var(--hud) 12%, transparent); }
+.hud-list li:last-child { border-bottom: 0; }
+.hud-list li b { color: var(--text); font: 700 14px var(--font-hud); letter-spacing: .03em; overflow-wrap: anywhere; }
+.hud-list li small { grid-column: 1; color: var(--muted); font: 600 11px/1.35 var(--font-wide); letter-spacing: .05em; }
+.hud-list li em { grid-column: 2; grid-row: 1 / span 2; color: var(--text); font: 700 13px var(--font-wide); font-style: normal; text-align: right; letter-spacing: .04em; }
+.hud-list li[data-tone="good"] b, .hud-list li[data-tone="good"] em { color: var(--green); }
+.hud-list li[data-tone="warn"] b, .hud-list li[data-tone="warn"] em { color: var(--hud); }
+.hud-list li[data-tone="dim"] { opacity: .5; }
+.hud-list li.empty { grid-template-columns: 1fr; color: var(--muted); font: 600 12px/1.45 var(--font-wide); letter-spacing: .04em; }
+.arrow { display: inline-block; width: 18px; text-align: center; color: var(--accent); transform-origin: 50% 55%; }
+.tag {
+  display: inline-block; margin-right: 6px; padding: 1px 5px; border: 1px solid color-mix(in srgb, var(--tag, var(--hud)) 55%, transparent);
+  background: color-mix(in srgb, var(--tag, var(--hud)) 10%, transparent); color: var(--tag, var(--hud)); font: 700 9.5px var(--font-wide); font-style: normal; letter-spacing: .1em;
+}
+.tag.bio { --tag: var(--green); }
+.tag.geo { --tag: var(--yellow); }
+.tag.map { --tag: var(--accent); }
+
+/* The survey: bodies scanned, on a segmented bar. */
+.survey-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.survey-system { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 700 12px var(--font-wide); letter-spacing: .1em; text-transform: uppercase; }
+.survey-count { color: var(--hud); font: 700 18px/1 var(--font-hud); letter-spacing: .04em; text-shadow: 0 0 10px color-mix(in srgb, var(--hud) 30%, transparent); }
+.survey-percent { color: var(--text); font: 700 12px var(--font-wide); }
+.survey-bar {
+  position: relative; height: 12px; border: 1px solid var(--hud-faint);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--hud-faint) calc(10% - 1px) 10%), color-mix(in srgb, var(--inset) 80%, transparent);
+}
+.survey-bar i {
+  position: absolute; left: 1px; top: 1px; bottom: 1px; width: 0; transition: width .4s;
+  background: repeating-linear-gradient(90deg, var(--hud) 0 3px, color-mix(in srgb, var(--hud) 55%, transparent) 3px 5px); box-shadow: 0 0 6px var(--hud-soft);
+}
+
+/* Bio: three samples as the fuel cells are drawn, and how far you are against the distance the genus needs. */
+.bio-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 0 3px; }
+.bio-steps i { height: 11px; transform: skewX(-14deg); border: 1px solid color-mix(in srgb, var(--green) 30%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--inset)); }
+.bio-steps i.done { background: var(--green); border-color: var(--green); box-shadow: 0 0 6px color-mix(in srgb, var(--green) 55%, transparent); }
+.gauge {
+  --gauge: var(--hud); position: relative; display: grid; justify-items: center; gap: 5px; padding: 18px 10px 15px; border: 1px solid var(--hud-faint);
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--gauge) 14%, transparent), transparent 70%), color-mix(in srgb, var(--inset) 80%, transparent);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+.gauge strong { color: var(--text); font: 700 46px/1 var(--font-hud); letter-spacing: .04em; text-shadow: 0 0 14px color-mix(in srgb, var(--gauge) 35%, transparent); }
+.gauge small { color: var(--muted); font: 700 11px/1.35 var(--font-wide); letter-spacing: .12em; text-align: center; }
+.gauge[data-state="clear"] { --gauge: var(--green); border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+.gauge[data-state="clear"] strong { color: var(--green); }
+.gauge[data-state="close"] { --gauge: var(--hud); border-color: var(--hud-soft); }
+.gauge[data-state="close"] strong { color: var(--hud); }
+
+/* Talk: the face large beside the conversation, as comms. */
+.talk-body { display: grid; gap: 10px; min-width: 0; }
+@media (min-width: 760px) { .talk-body { grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr); } }
+.talk-face {
+  position: relative; height: clamp(190px, 36vh, 360px); border: 1px solid var(--hud-faint);
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--state) 14%, transparent), transparent 64%), color-mix(in srgb, var(--bg) 60%, transparent);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+@media (min-width: 760px) { .talk-face { height: auto; min-height: 320px; } }
+.talk-face > .face { position: absolute; inset: 0; }
+.talk-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; align-content: start; max-height: 60vh; overflow: auto; }
+.talk-log li { display: grid; gap: 5px; }
+.talk-log .you { justify-self: end; max-width: 85%; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); font: 600 14px/1.4 var(--font-hud); }
+.talk-log .it { max-width: 94%; padding: 7px 11px; border-left: 3px solid var(--hud); background: linear-gradient(90deg, color-mix(in srgb, var(--hud) 12%, transparent), transparent); font: 600 14px/1.45 var(--font-hud); }
+.talk-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+
+/* ------------------------------------------------------------ star orbs -- */
+/* The HUD's stars: each class its own tone, with a corona that breathes. */
+.star-o { --stellar-tone: #a9cfff; }
+.star-b { --stellar-tone: #c5d9ff; }
+.star-a { --stellar-tone: #e6ecff; }
+.star-f { --stellar-tone: #fff3d1; }
+.star-g { --stellar-tone: #ffe38c; }
+.star-k { --stellar-tone: #ffb65c; }
+.star-m { --stellar-tone: #ff795a; }
+.star-l { --stellar-tone: #d86a3c; }
+.star-t { --stellar-tone: #c05040; }
+.star-y { --stellar-tone: #9b4545; }
+.star-dwarf { --stellar-tone: #e8f2ff; }
+.star-neutron { --stellar-tone: #9fdcff; }
+.star-wolf { --stellar-tone: #c8d9ff; }
+.star-tauri { --stellar-tone: #ffd59d; }
+.star-carbon { --stellar-tone: #ef8b70; }
+.star-exotic { --stellar-tone: #c98dff; }
+.star-blackhole { --stellar-tone: #c98dff; }
+.star-unknown { --stellar-tone: var(--dim); }
+.star-orb { position: relative; display: inline-block; flex: 0 0 18px; width: 18px; height: 18px; border-radius: 50%; isolation: isolate; }
+.star-orb::before {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--stellar-tone) 43%, transparent) 0 22%, transparent 73%);
+  animation: stellar-corona 4.8s ease-in-out infinite;
+}
+.star-orb > i {
+  position: absolute; inset: 3px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 27%, #fff 0 7%, color-mix(in srgb, #fff 34%, var(--stellar-tone)) 28%, var(--stellar-tone) 59%, color-mix(in srgb, var(--stellar-tone) 45%, #241017) 100%);
+  box-shadow: 0 0 5px var(--stellar-tone), 0 0 10px color-mix(in srgb, var(--stellar-tone) 45%, transparent);
+  animation: stellar-breathe 5.2s ease-in-out infinite;
+}
+.star-dwarf > i { inset: 5px; box-shadow: 0 0 7px var(--stellar-tone), 0 0 14px color-mix(in srgb, var(--stellar-tone) 60%, transparent); }
+.star-neutron > i { inset: 6px; box-shadow: 0 0 8px var(--stellar-tone), 0 0 15px var(--stellar-tone); }
+.star-blackhole::before { inset: 1px; background: conic-gradient(from 20deg, transparent, var(--stellar-tone), #ffe0a3, transparent 55%, var(--stellar-tone), transparent); filter: blur(2px); animation: blackhole-disc 12s linear infinite; }
+.star-blackhole > i { inset: 5px; background: #020409; border: 1px solid color-mix(in srgb, var(--stellar-tone) 56%, transparent); box-shadow: 0 0 5px var(--stellar-tone); animation: none; }
+.star-unknown::before { inset: 2px; border: 1px dashed var(--dim); background: none; opacity: .7; animation: none; }
+.star-unknown > i { inset: 6px; border: 1px solid var(--dim); border-radius: 0; background: none; box-shadow: none; transform: rotate(45deg); animation: none; }
+
+@keyframes warning-flash { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .38; } }
+@keyframes notice-flicker { 0% { opacity: .15; } 18% { opacity: .9; } 30% { opacity: .35; } 48% { opacity: 1; } 62% { opacity: .7; } 100% { opacity: 1; } }
+@keyframes fuel-scoop { 50% { filter: brightness(1.6); } }
+@keyframes jump-count { 0% { transform: scale(1.45); opacity: 0; filter: blur(3px); } 30% { opacity: 1; filter: blur(0); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes stellar-corona { 50% { transform: scale(1.15); opacity: .62; } }
+@keyframes stellar-breathe { 50% { filter: brightness(1.16); } }
+@keyframes blackhole-disc { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0s !important; }
+}

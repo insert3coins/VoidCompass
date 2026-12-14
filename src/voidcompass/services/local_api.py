@@ -67,7 +67,7 @@ PROVIDER_CALLS = (
     "api_return_later_action", "api_neutron_route", "api_import_neutron_route",
     "api_recorder_sessions", "api_recorder_tape",
     "api_surface_pads", "api_rhino_site_report", "api_stream", "api_stream_credits", "api_stream_mute", "api_rigs", "api_rig_mark", "api_rigs_clear", "api_rhino", "api_rhino_action", "api_mining_record",
-    "api_orders", "api_orders_ask", "api_orders_answer", "api_orders_abandon", "api_ships", "api_plugins", "api_cards",
+    "api_orders", "api_orders_ask", "api_orders_answer", "api_orders_abandon", "api_ships", "api_plugins", "api_cards", "api_year",
     # 5.8.7: reads over a time window, a page at a time (Void Wrapped, a plugin, tells a year from them).
     "api_exploration_scans", "api_music_diary", "api_trading_trades", "api_bgs_work", "api_codex_log", "api_crew_diary",
     "api_orders_history", "api_expedition_one",
@@ -448,6 +448,7 @@ class LocalApi:
             ("GET", r"/ships", lambda req: self._call("api_ships"), False),
             ("GET", r"/ships/([0-9A-Za-z-]{1,40})", lambda req, ship: self._call("api_ships", ship), False),
             ("GET", r"/cards", lambda req: self._call("api_cards"), False),
+            ("GET", r"/year", lambda req: self._call("api_year"), False),
             ("GET", r"/cards/([a-z]{1,16})", lambda req, kind: self._call("api_cards", kind), False),
             ("GET", r"/achievements", lambda req: self._call("api_achievements"), False),
             ("GET", r"/trading", lambda req: self._call("api_trading", _int(req.query.get("days"), 30, 1, 3650)), False),

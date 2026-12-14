@@ -1,6 +1,6 @@
 # Void Compass
 
-**Current version: 5.8.9**
+**Current version: 5.9.1**
 
 Void Compass is a companion app for *Elite Dangerous*. It reads the journal and status files the game already writes, and turns them into a command deck on your desktop and a set of overlays in your cockpit. Everything runs and stays on your own PC: there's no account and no cloud service.
 
@@ -77,7 +77,7 @@ The shared host pushes changed models to visible and hidden overlay pages. Each 
 Plugins add to Void Compass: their own pages, overlays, settings and lines for your crew, made by other commanders or by you, in JavaScript. Each runs sandboxed and does only what it asks for; **Settings › Plugins** shows what that is before you turn one on, and what it did afterwards.
 
 - **Six come with a new install**, in the `plugins` folder beside Void Compass, switched off: Void Wrapped, Your Constellation, Real Sky, Music of the Spheres, the Flight Notebook and the **Pilot's Handbook** (the Elite Dangerous Field Manual's 372 guides, opening at what you're doing in the game).
-- **More examples** are in the `plugin_examples` folder beside Void Compass: copy one's folder into `plugins` to try it.
+- **More examples** come with Void Compass: **Settings › Plugins** lists them under **EXAMPLES**, and **INSTALL** puts one in your `plugins` folder to turn on.
 - **Making one**: [PLUGINS.md](plugins.md) is the guide, from a first page to a companion of your own.
 - **Finding and sharing them**: plugins are shared on GitHub with the topic [`voidcompass-plugin`](https://github.com/topics/voidcompass-plugin). **INSTALL FROM ZIP** in Settings › Plugins installs one from its zip. Read what a plugin asks for before you turn it on.
 
@@ -86,6 +86,8 @@ Plugins add to Void Compass: their own pages, overlays, settings and lines for y
 Each commander gets their own profile: history, settings, theme, layouts and the rest. The app picks up who you're flying from the journal. It knows you by your Frontier ID, so renaming your commander in game doesn't lose anything.
 
 Your data lives in the app's folder on your PC. On first run, Void Compass reads all your old journals, so your history starts as far back as they go.
+
+Each time it closes, Void Compass backs up everything it keeps for you (every commander, your crew and all they remember, your settings and plugins) into the `backups` folder beside it, and keeps the last ten. **Settings › Diagnostics & recovery** lists them, and RESTORE puts one back the next time it starts.
 
 Some features talk to community services, and you can switch any of them off in **Settings › Integrations**:
 
@@ -110,6 +112,8 @@ C:\Users\<You>\Saved Games\Frontier Developments\Elite Dangerous
 ```
 
 You can change it later in **Settings**.
+
+To update, use the update the app offers (or **Settings › Updates**): it keeps everything. You can also unzip a new version over your old folder. Unzip it into a new folder instead, and the first-time setup finds the folder you used before and offers to bring everything over.
 
 ## Running from source
 

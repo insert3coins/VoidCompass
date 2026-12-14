@@ -1255,7 +1255,7 @@ const MODULE_GROUPS = [
   ["WEAPONS", ["Beam Laser", "Burst Laser", "Pulse Laser", "Multi Cannon", "Cannon", "Fragment Cannon", "Plasma Accelerator", "Rail Gun", "Missile Rack", "Seeker Missile Rack", "Torpedo Pylon",
     "Mine Launcher", "AX Missile Rack", "Enzyme Missile Rack", "Mining Laser", "Abrasion Blaster"]],
   ["UTILITY", ["Shield Booster", "Chaff Launcher", "Electronic Countermeasure", "Heat Sink Launcher", "Caustic Sink Launcher", "Point Defence",
-    "Kill Warrant Scanner", "Cargo Scanner", "Wake Scanner"]],
+    "Cargo Scanner", "Wake Scanner"]],
 ];
 
 // How many times a recipe can be made from what you hold (0 when short of anything).

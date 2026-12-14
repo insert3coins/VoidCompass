@@ -36,6 +36,9 @@ TOPICS = {
                         r"ships? (i'?ve|i have|we'?ve|we have) (owned|had|flown|sold|lost)|(sold|lost) ships?|"
                         r"how (far|long|old)\b.*\b(this|my|our|the) ship|(this|my|our|the) ship\b.*\b(flown|travell?ed|covered)|"
                         r"(in|aboard) (her|this ship) (so far|all told)|since (i|we) (bought|got) (her|it|this ship))\b", re.I),
+    # 5.9.1: the year in figures and the crew's resolutions for the new one (The Turn of the Year).
+    "year": re.compile(r"\b(resolutions?|(this|my|our|the|last) year|year so far|year in (review|figures)|turn of the year|"
+                       r"new year|(what|how) (was|did) (my|our|the) year|33[0-9][0-9])\b", re.I),
     # 5.8.8: Discovery Cards: how many, what's missing, the rarest, the newest.
     "cards": re.compile(r"\b(discovery cards?|cards?|binder|holo(graphic)?s?|(my|our) collection|"
                         r"(rarest|newest|latest) (card|find)s?)\b", re.I),

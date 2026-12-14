@@ -12,12 +12,12 @@ import os
 import threading
 import time
 
-from voidcompass.core.new_hulls import ANY_SLOT_ON, NEW_GROUPS, NEW_HULLS, NEW_MODULES
+from voidcompass.core.new_hulls import NEW_GROUPS, NEW_HULLS, NEW_MODULES, REMOVED_GROUPS, builder_blueprints
 from voidcompass.engineering import material_sites
 from voidcompass.engineering import materials_page as mp
 from voidcompass.features.base import Feature
 
-_NEW_MODULES = {"modules": NEW_MODULES, "groups": NEW_GROUPS, "any_slot_on": ANY_SLOT_ON}
+_NEW_MODULES = {"modules": NEW_MODULES, "groups": NEW_GROUPS, "removed": REMOVED_GROUPS, **builder_blueprints()}
 
 LOCKER_EVENTS = {"ShipLocker", "Backpack", "BackpackChange", "ShipLockerMaterials"}
 SUIT_EVENTS = {"SuitLoadout", "CreateSuitLoadout", "SwitchSuitLoadout", "RenameSuitLoadout", "DeleteSuitLoadout",
@@ -228,6 +228,8 @@ class MaterialsFeature(Feature):
             said = mp.note_craft(state, raw) if ev == "EngineerCraft" else mp.note_upgrade(state, raw)
             if ev == "EngineerCraft":
                 changed = mp.note_craft_figures(state, raw) or changed
+                # The Ship Builder's ship as engineered now: the game writes no Loadout until the next ship change.
+                changed = mp.apply_craft(state, raw) or changed
             changed = bool(said) or changed
             if said and not startup_replay:
                 for line in said:

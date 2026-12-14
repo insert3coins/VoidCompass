@@ -1348,6 +1348,12 @@
     ],
     "closed": "Plugins don't turn plugins on or off, or change what they're allowed"
    },
+   "install_example": {
+    "payload": [
+     "id"
+    ],
+    "closed": "Plugins don't turn plugins on or off, or change what they're allowed"
+   },
    "new_plugin": {
     "payload": [
      "name"
@@ -1676,6 +1682,17 @@
     "payload": [],
     "closed": "Plugins don't reach the PC: api_open_docs opens, saves or fetches files, folders or links"
    },
+   "backup_restore": {
+    "payload": [
+     "confirmed",
+     "name"
+    ],
+    "closed": "Plugins don't reach the PC: backup_restore opens, saves or fetches files, folders or links"
+   },
+   "backup_restore_cancel": {
+    "payload": [],
+    "closed": "Plugins don't reach the PC: backup_restore_cancel opens, saves or fetches files, folders or links"
+   },
    "capture_begin": {
     "payload": [],
     "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
@@ -1736,6 +1753,28 @@
    "listen_toggle": {
     "payload": [
      "value"
+    ],
+    "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
+   },
+   "open_backups": {
+    "payload": [],
+    "closed": "Plugins don't reach the PC: open_backups opens, saves or fetches files, folders or links"
+   },
+   "pocket_forget": {
+    "payload": [
+     "id"
+    ],
+    "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
+   },
+   "pocket_pair": {
+    "payload": [
+     "id"
+    ],
+    "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
+   },
+   "pocket_pair_stop": {
+    "payload": [
+     "id"
     ],
     "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
    },
@@ -2182,6 +2221,28 @@
      "value"
     ]
    }
+  },
+  "year": {
+   "accept": {
+    "payload": [
+     "id",
+     "year"
+    ]
+   },
+   "decline": {
+    "payload": [
+     "id",
+     "year"
+    ]
+   },
+   "gather": {
+    "payload": []
+   },
+   "switch": {
+    "payload": [
+     "on"
+    ]
+   }
   }
  },
  "actions": {
@@ -2213,6 +2274,9 @@
   },
   "open_screenshots": {
    "closed": "Plugins don't reach the PC: open_screenshots opens, saves or fetches files, folders or links"
+  },
+  "open_sounds": {
+   "closed": "Plugins don't reach the PC: open_sounds opens, saves or fetches files, folders or links"
   },
   "overlay_studio": {
    "operations": {

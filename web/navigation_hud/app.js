@@ -219,6 +219,8 @@ function finite(value) {
 // Timed rails (5.6.9): the jump, measured from the commander's own jumps (from
 // the charge to the arrival); the FSD cooldown, learned the same way; and a
 // carrier's departure, from the journal. Times are epoch ms.
+// 5.9.1: the count is the game's own: StartJump begins it, the numbers run to
+// the clock's engage, and the ship leaves at its jump a second later.
 const JUMP_MOTIONS = new Set(['fsd_charge', 'jump', 'supercruise']);
 const COOLDOWN_MOTIONS = new Set(['fsd_cooldown']);
 const CARRIER_MOTIONS = new Set(['carrier_preparing', 'carrier_lockdown', 'carrier_transit']);
@@ -320,16 +322,18 @@ const timedRail = {key: '', timer: 0, span: null, read: null};
 
 function jumpSpan(clock) {
   if (clock.jumped) return clock.jump != null && clock.arrive > clock.jump ? [clock.jump, clock.arrive] : null;
-  const from = clock.press ?? clock.start;
+  const from = clock.press ?? clock.start ?? clock.count;
   return from != null && clock.exact && clock.jump > from ? [from, clock.jump] : null;
 }
 
 function jumpReading(clock, now) {
-  const left = clock.jump != null ? (clock.jump - now) / 1000 : null;
-  if (clock.jumped) return {text: clock.kind === 'supercruise' ? 'SUPERCRUISE' : 'WITCH SPACE'};
-  if (!clock.exact || left == null) return {text: 'FSD CHARGING'};
+  const leaving = clock.kind === 'supercruise' ? 'SUPERCRUISE' : 'WITCH SPACE';
+  if (clock.jumped) return {text: leaving};
+  if (!clock.exact || clock.jump == null) return {text: 'FSD CHARGING'};
+  if (now >= clock.jump) return {text: leaving};
+  const left = ((clock.engage ?? clock.jump) - now) / 1000;
   if (left > COUNT_FROM) return {text: 'FSD CHARGING', wait: (left - COUNT_FROM) * 1000};
-  if (left <= 0) return {text: 'ENGAGE'};
+  if (left <= 0) return {text: 'ENGAGE', wait: clock.jump - now};
   const count = Math.ceil(left);
   return {text: `${clock.kind === 'supercruise' ? 'SUPERCRUISE' : 'JUMP'} IN ${count}`, count, wait: (left - (count - 1)) * 1000};
 }
@@ -356,7 +360,7 @@ function carrierReading(clock, now) {
 function timedRailFor(state, kind) {
   if (kind === 'jump') {
     const clock = jumpClockOf(state);
-    return {key: ['jump', clock.kind, clock.press, clock.start, clock.jump, clock.jumped, clock.arrive, clock.exact].join('|'),
+    return {key: ['jump', clock.kind, clock.press, clock.start, clock.count, clock.engage, clock.jump, clock.jumped, clock.arrive, clock.exact].join('|'),
       span: jumpSpan(clock), read: (now) => jumpReading(clock, now)};
   }
   if (kind === 'cooldown') {

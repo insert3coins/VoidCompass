@@ -297,13 +297,14 @@ class DashboardSmallsMixin:
 
     # -- crew warnings --------------------------------------------------------------------------------
     def _smalls_on_crime(self, raw):
-        bounty = crimes.bounty(raw)
+        """A confirmed bounty: from a CommitCrime, or a CrimeConfirm when an unconfirmed one is confirmed. 5.9.1: an
+        unconfirmed bounty gets no warning. A pirate runs up dozens, and leaving the area clears them."""
+        bounty = sum(row["bounty"] for row in crimes.jurisdictions(raw) if row["confirmed"])
         if not bounty or not self.config.get("crew_warnings", True):
             return
         # 5.8.9: a spree is one warning, with its total, once it's been quiet for a moment (five crimes were five lines).
-        confirmed = any(row["confirmed"] and row["bounty"] for row in crimes.jurisdictions(raw))
         spree = self.__dict__.setdefault("_crime_spree", {})
-        key = (crimes.faction(raw), confirmed)
+        key = crimes.faction(raw)
         spree[key] = spree.get(key, 0) + bounty
         self.__dict__["_crime_spree_n"] = stamp = self.__dict__.get("_crime_spree_n", 0) + 1
         root = getattr(self, "root", None)
@@ -315,15 +316,8 @@ class DashboardSmallsMixin:
 
     def _smalls_crime_spree_said(self):
         spree, self.__dict__["_crime_spree"] = self.__dict__.get("_crime_spree") or {}, {}
-        for (faction, confirmed), bounty in spree.items():
-            if not confirmed:
-                # Unconfirmed: the game still says Clean, so not "wanted"; other commanders may attack you for it until
-                # it's confirmed or cleared.
-                self._small_say(f"{faction} has put an unconfirmed {bounty:,} cr bounty on you." if faction
-                                else f"There's an unconfirmed {bounty:,} cr bounty on you.", heading="UNCONFIRMED BOUNTY",
-                                topic="wanted")
-            else:
-                self._smalls_wanted(faction, bounty)
+        for faction, bounty in spree.items():
+            self._smalls_wanted(faction, bounty)
 
     def _smalls_wanted(self, faction, bounty):
         system = str(getattr(self, "current_sys", "") or "")
@@ -574,6 +568,23 @@ class DashboardSmallsMixin:
             "power_state": clean(raw.get("PowerplayState")),
             "thargoid": clean(war.get("CurrentState")) if war.get("CurrentState") not in (None, "", "None") else "",
         }
+        # The Dashboard's System facts: every faction here, by influence, with its states and your standing.
+        states = lambda rows: [clean(row.get("State")) for row in rows or () if isinstance(row, dict) and row.get("State")]
+        factions = []
+        for row in raw.get("Factions") or ():
+            if not isinstance(row, dict) or not row.get("Name"):
+                continue
+            state = clean(row.get("FactionState"))
+            active = states(row.get("ActiveStates")) or ([state] if state and state != "None" else [])
+            factions.append({"name": clean(row.get("Name")), "influence": round((_num(row.get("Influence")) or 0) * 100, 1),
+                             "states": active[:3], "pending": states(row.get("PendingStates"))[:2],
+                             "happiness": clean(row.get("Happiness_Localised")),
+                             "reputation": _num(row.get("MyReputation")), "controls": row.get("Name") == name,
+                             "squadron": bool(row.get("SquadronFaction"))})
+        factions.sort(key=lambda row: -row["influence"])
+        self._system_factions = {"system": str(raw.get("StarSystem") or ""), "rows": factions[:12],
+                                 "economy2": clean(raw.get("SystemSecondEconomy_Localised"))
+                                 if raw.get("SystemSecondEconomy") not in (None, "", "$economy_None;") else ""}
 
     def _hud_system_lines(self):
         """The distance from Sol (or your home system), and in a populated system
@@ -645,9 +656,9 @@ class DashboardSmallsMixin:
                 self._smalls_on_jump(raw)
             elif event == "FuelScoop":
                 self._smalls_on_scoop(raw)
-            elif event == "CommitCrime":
+            elif event in ("CommitCrime", "CrimeConfirm"):
                 self._smalls_on_crime(raw)
-            elif event in ("CrimeBountyPayoff", "Died"):
+            elif event in ("CrimeBountyPayoff", "Surrender", "Died"):
                 self.__dict__["_crime_spree"] = {}   # paid off or settled: a warning still waiting has nothing to say
             elif event == "Disembark":
                 self._smalls_on_disembark(raw)

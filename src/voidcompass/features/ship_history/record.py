@@ -106,6 +106,11 @@ class ShipLedger:
         self.state = state if isinstance(state, dict) and "ships" in state else fresh_state()
         for key, value in fresh_state().items():
             self.state.setdefault(key, value)
+        # A hull the name table didn't know when she was first seen (the Copperhead was "mediumsmuggler01")
+        # goes by her name once it does.
+        for ship in self.state["ships"].values():
+            if ship.get("ship"):
+                ship["type"] = ship_name(ship["ship"])
         # How a Scan or a step outside counts as yours: live play asks EDSM and your walked bodies too;
         # the history import can't (it reads the journal's own tags).
         self.firsts = firsts

@@ -2,6 +2,7 @@ import "../assets/companion-caption.js";
 import {renderCompanionChrome, COMPANIONS, renderCompanionDisplay, crewChanges, pluginFace} from "./companion-ui.js";
 import {companionColours} from "../assets/companion-colours.js";
 import {renderOrders} from "./orders.js";
+import {mountYearTurn, showYearTurn} from "./year-turn.js";
 // The Watcher's page (5.5.3.2): its eye, live; everything it has said; what
 // it remembers of the commander (records, places, the bond grown over
 // sessions together); and a poke.
@@ -170,6 +171,7 @@ function shell(root, ui) {
     <button type="button" role="tab" data-watcher-tab="now">BRIDGE<b id="watcher-now-badge"></b></button>
     <button type="button" role="tab" data-watcher-tab="orders">ORDERS<b id="watcher-orders-badge"></b></button>
     <button type="button" role="tab" data-watcher-tab="story">STORY</button>
+    <button type="button" role="tab" data-watcher-tab="year">YEAR<b id="watcher-year-badge"></b></button>
     <button type="button" role="tab" data-watcher-tab="you">YOU</button>
     <button type="button" role="tab" data-watcher-tab="said">LOG</button>
     <button type="button" role="tab" data-watcher-tab="settings">SETUP<b id="watcher-voice-badge"></b></button>
@@ -217,6 +219,9 @@ function shell(root, ui) {
   </div>
   <div class="watcher-page watcher-orders-page" data-watcher-panel="orders" hidden>
     <div id="orders-workspace" class="workspace-shell loading-panel">Opening the order book…</div>
+  </div>
+  <div class="watcher-page watcher-year-page" data-watcher-panel="year" hidden>
+    <div id="year-turn" class="year-turn loading-panel">Reading your year…</div>
   </div>
   <div class="watcher-page watcher-story-page" data-watcher-panel="story" hidden>
     <section class="watcher-card watcher-lore-panel" aria-label="Its long story">
@@ -726,6 +731,7 @@ export function renderWatcher(data = {}, ui) {
   }
   if (identity !== activeCompanion || (data.companion_generation || 0) !== activeGeneration) { companionLive = {}; panelCaption?.clear(); lastLoreKey = ""; lastLogKey = ""; lastThought = ""; chosenChapter = null; }
   activeCompanion = identity;
+  mountYearTurn(ui, ui.byId("year-turn"));
   // 5.7.7: the crew's orders, in their own tab; its badge counts the ones waiting for an answer.
   renderOrders(data.orders || {enabled: false}, ui);
   const waiting = (data.orders?.offered || []).filter((row) => !row.later).length;
@@ -1003,13 +1009,15 @@ try { watcherTab = window.localStorage.getItem("voidcompass.watcherTab") || "now
 
 function showTab(root, tab) {
   tab = OLD_TABS[tab] || tab;
-  watcherTab = ["now", "orders", "story", "you", "said", "settings"].includes(tab) ? tab : "now";
+  watcherTab = ["now", "orders", "story", "year", "you", "said", "settings"].includes(tab) ? tab : "now";
   root.querySelectorAll("[data-watcher-panel]").forEach((panel) => { panel.hidden = panel.dataset.watcherPanel !== watcherTab; });
   root.querySelectorAll("[data-watcher-tab]").forEach((button) => {
     button.setAttribute("aria-selected", button.dataset.watcherTab === watcherTab ? "true" : "false");
   });
   try { window.localStorage.setItem("voidcompass.watcherTab", watcherTab); } catch (_error) { /* private */ }
   if (watcherTab === "now") talkToNewest();
+  // 5.9.1: The Turn of the Year asks for its data only while its tab is open.
+  showYearTurn(watcherTab === "year");
 }
 
 // 5.7.7: other pages can open a tab here (Settings' CREW ORDERS button, an old Orders link).
