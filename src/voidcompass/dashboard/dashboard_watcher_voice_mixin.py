@@ -15,7 +15,7 @@ import time
 
 from voidcompass.core import companion_features, crew_rota, home_anchor, ranks, companions
 from voidcompass.core.overlay_registry import OVERLAY_SPECS
-from voidcompass.exploration import bio_values, codex_index
+from voidcompass.exploration import bio_values, codex_index, stations
 from voidcompass.exploration.galactic_regions import region_names
 from voidcompass.core.ship_names import ship_name
 from voidcompass.core.watcher_retirement import retired_speech
@@ -203,9 +203,9 @@ class DashboardWatcherVoiceMixin:
         return None
 
     def _plugin_places_changed(self):
-        """5.8.7: a plugin's notes on places changed: Jump Info, the Survey overlay and the deck show them again."""
+        """5.8.7: a plugin's notes on places changed: Jump Info, the survey and the deck show them again."""
         atlas = getattr(self, "atlas", None)
-        for redraw in (getattr(self, "_update_jump_info", None), getattr(self, "_refresh_survey_status_progress", None),
+        for redraw in (getattr(self, "_update_jump_info", None), getattr(self, "_survey_changed", None),
                        getattr(self, "_update_galaxy_minimap_safely", None), getattr(atlas, "refresh", None)):
             if callable(redraw):
                 try:
@@ -649,9 +649,9 @@ class DashboardWatcherVoiceMixin:
             return watcher_copilot.station_lines("")
         faction = getattr(self, "current_station_faction", None) or {}
         return watcher_copilot.station_lines(
-            str(getattr(self, "current_station_name", "") or ""), getattr(self, "current_station_type", "") or "",
+            stations.station_name(getattr(self, "current_station_name", "")), stations.type_now(self),
             str(getattr(self, "current_sys", "") or ""), faction.get("name") or "", faction.get("state") or "",
-            getattr(self, "current_station_government", "") or "", getattr(self, "current_station_allegiance", "") or "",
+            getattr(self, "current_station_government", "") or "", stations.allegiance(getattr(self, "current_station_allegiance", "")),
             getattr(self, "current_station_economy", "") or "", getattr(self, "current_station_services", None) or (),
             getattr(self, "current_station_landing_pads", None), getattr(self, "current_station_dist_ls", None))
 
@@ -951,7 +951,9 @@ class DashboardWatcherVoiceMixin:
         if getattr(self, "_overlay_hotkey_global_hidden", False):
             return reply("overlay_curtain") if op == "show" else reply("overlay_already_hidden")
         hidden = spec.attr in (getattr(self, "_overlay_hotkey_hidden", None) or set())
-        window = self._overlay_window(getattr(self, spec.attr, None))
+        overlay = getattr(self, spec.attr, None)
+        window = self._overlay_window(overlay)
+        waiting = bool((getattr(overlay, "moment", None) or {}).get("hidden"))      # up, with nothing to show just now
         shown = bool(window is not None and self._overlay_window_is_shown(window))
         if op == "hide":
             if hidden or not shown:
@@ -959,7 +961,7 @@ class DashboardWatcherVoiceMixin:
             self._ui_post(self._handle_overlay_hotkey, spec.hotkey_action, key=f"watcher-overlay-{spec.attr}")
             return reply("overlay_self") if spec.overlay_id == "heartbeat" else reply("overlay_hidden")
         if shown and not hidden:
-            return reply("overlay_already_shown")
+            return reply("overlay_waiting" if waiting else "overlay_already_shown")
         if not hidden:
             # On, but nothing to show just now (the Rhino Map out of the Rhino, say).
             return reply("overlay_waiting")

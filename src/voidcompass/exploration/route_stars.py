@@ -2,8 +2,9 @@
 
 
 SCOOPABLE_PRIMARY = set("OBAFGKM")
-SCOOPABLE_EXACT = {"TTS", "AEBE"}
-NON_SCOOPABLE_EXACT = {"MS"}
+# Whatever letter they start with: young stars (T Tauri, Herbig Ae/Be) and the
+# MS carbon stars give no fuel.
+NON_SCOOPABLE_EXACT = {"MS", "TTS", "AEBE"}
 
 
 def is_scoopable(star_class):
@@ -11,8 +12,6 @@ def is_scoopable(star_class):
     star_class = str(star_class or "").strip().upper()
     if not star_class:
         return None
-    if star_class in SCOOPABLE_EXACT:
-        return True
     if star_class in NON_SCOOPABLE_EXACT:
         return False
     return star_class[0] in SCOOPABLE_PRIMARY

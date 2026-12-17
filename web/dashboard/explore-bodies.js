@@ -82,8 +82,8 @@ function firstsCell(row) {
 }
 
 export const BODY_COLUMNS = (meta) => [
-  // The suggested order to fly them in, by where they are now (5.7.8).
-  ...(meta.ordered ? [{id: "order", label: "→", title: "Suggested order: the bodies with work left, nearest first by where they are now", cell: (row) => (row.order ? `<span class="xb-order" title="${row.leg_ls ? `${row.leg_ls.toLocaleString()} ls from the last` : ""}">${row.order}</span>` : ""), sort: (row) => row.order ?? null, cls: "xt-num"}] : []),
+  // The order to see them in, the survey's (5.9.2).
+  ...(meta.ordered ? [{id: "order", label: "→", title: "The order to see them in, as on the Survey overlay: the best paid first, anything over 100,000 ls out last", cell: (row) => (row.order ? `<span class="xb-order" title="${row.leg_ls ? `${row.leg_ls.toLocaleString()} ls from the last` : ""}">${row.order}</span>` : ""), sort: (row) => row.order ?? null, cls: "xt-num"}] : []),
   {id: "name", label: "BODY", cell: nameCell, sort: (row) => row.name},
   {id: "cls", label: "CLASS", cell: classCell, sort: (row) => row.cls, fit: 0},
   {id: "dist", label: "DIST LS", short: "LS", cell: distanceCell, sort: (row) => row.dist_ls, cls: "xt-num"},

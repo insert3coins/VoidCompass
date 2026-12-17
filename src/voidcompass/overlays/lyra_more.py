@@ -147,7 +147,7 @@ VOICED = {
                    "Motherlode: {material}. I would like this rock to be our rock."),
     "cracked": ("Core cracked. Mind the pieces. Some of them are worth a great deal.",
                 "Asteroid open. Fragments everywhere. Limpets, please."),
-    "rhino_full": ("The Rhino is full. Even patient vehicles have limits.", "Rhino hold full. Back to the ship, then."),
+    "rhino_full": ("The Rhino is full. Even patient vehicles have limits.", "Rhino hold full. Call the ship down, then."),
     "hold_full_mining": ("The mining hold is full. The rocks will have to wait for us.", "Hold full. Good haul. Time to sell."),
     "hold_full": ("Cargo hold full. I have counted every container. Twice.", "Hold at capacity. Not one more crate. I checked."),
     "srv_full": ("The {srv} is full. Head back to the ship.", "{srv} hold full. Good work."),

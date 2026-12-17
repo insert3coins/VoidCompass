@@ -159,7 +159,14 @@ class Core:
                 "vehicle": str(getattr(deck, "current_vehicle_name", "") or ""),
                 "fuel_reservoir": getattr(deck, "current_surface_fuel_reservoir", None),
                 "vehicle_fuel": bool(ask("_surface_vehicle_fuel_active")), "fuel_percent": ask("_surface_fuel_percent"),
-                "landed": bool(getattr(deck, "current_landed", False)), "altitude_m": getattr(deck, "current_altitude_m", None)}
+                "landed": bool(getattr(deck, "current_landed", False)), "altitude_m": getattr(deck, "current_altitude_m", None),
+                # Where your ship stands, while you're out of it and that's known.
+                "ship": getattr(deck, "surface_ship_position", None)}
+
+    def ship_stands(self, at=None):
+        """Your ship is on the ground at (lat, lon), or None: it's up, or down somewhere nobody's said."""
+        self._deck.surface_ship_position = {"lat": float(at[0]), "lon": float(at[1]), "kind": "ship"} if at else None
+        self._deck._ground_ui_needs_update = True
 
     def target(self):
         """The planet compass's target: a lat/lon (and the body, label and saved site it's for)."""
@@ -441,17 +448,18 @@ class Core:
             except Exception:
                 logging.debug("API publish skipped", exc_info=True)
 
-    def toast(self, title, text, severity="info", duration=12):
-        """A notification on screen. False when the notifications overlay is off."""
+    def toast(self, title, text, severity="info", duration=12, about=None):
+        """A notification on screen. False when the notifications overlay is off. ``about``: the thing it's about, for its
+        hologram, when its title doesn't say (overlays/toast_subjects.py)."""
         toast = getattr(self._deck, "_toast_on_main", None)
         if callable(toast):
             if getattr(self._deck, "toast_hud", None) is None:
                 return False
-            toast(title, text, severity=severity, duration=duration)
+            toast(title, text, severity=severity, duration=duration, about=about)
             return True
         hud = getattr(self._deck, "toast_hud", None)
         if hud is not None and hasattr(hud, "push"):
-            hud.push(title, text, severity=severity, duration_s=duration)
+            hud.push(title, text, severity=severity, duration_s=duration, about=about)
             return True
         return False
 

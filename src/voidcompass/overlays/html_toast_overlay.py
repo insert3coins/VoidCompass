@@ -6,6 +6,8 @@ import logging
 import os
 
 from voidcompass.core.overlay_registry import OVERLAY_ATTR_BY_ENABLED, overlay_text_percent, overlay_text_scale
+from voidcompass.overlays import hud_moments
+from voidcompass.overlays.hud import hud_scene_mode, hud_typography
 from voidcompass.overlays.html_overlay_runtime import (
     HtmlOverlayBridgeLifecycle,
     HtmlOverlaySurface,
@@ -65,6 +67,8 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
                 # 5.8.8: how many times it came while it was up (one card, counted)
                 "repeat": max(1, _safe_int(item.get("repeat"), 1)),
                 "meta": dict(item.get("meta") or {}),
+                # 5.9.2: the thing itself, for its hologram (toast_subjects.py); None for a symbol
+                "about": item.get("about"),
             })
         return result
 
@@ -116,6 +120,11 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
             "click_through": bool(self.config.get("overlay_mouse_passthrough", True)),
         }
 
+    def _look(self):
+        """The typeface, the background and the hologram are the Navigation HUD's."""
+        return {"face": hud_typography(self.config)["face"], "scene": hud_scene_mode(self.config),
+                "glass": 1.0 if self.config.get("overlay_classic_windows") else hud_moments.hud_glass(self.config) / 100.0}
+
     def _snapshot(self):
         notifications = self._notifications()
         try:
@@ -130,6 +139,7 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
             # The width the page is laid out for (notifications 400, achievements 420).
             "design_width": _safe_int(getattr(self.overlay, "WIDTH", 400), 400),
             "theme": dict(getattr(self.overlay, "_palette", {}) or {}),
+            "look": self._look(),
             "effects": {
                 "crt": bool(self.config.get("hud_crt_enabled", True)),
                 "reduced_motion": bool(self.config.get("reduced_motion_enabled", False)),
@@ -156,6 +166,7 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
             self.config.get("overlay_opacity_percent", 100),
             bool(self.config.get("hud_crt_enabled", True)),
             bool(self.config.get("reduced_motion_enabled", False)),
+            tuple(self._look().values()),
         )
 
     def set_enabled(self, enabled):

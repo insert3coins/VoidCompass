@@ -7,6 +7,7 @@ import math
 import threading
 import time
 from pathlib import Path
+from string import capwords
 
 from voidcompass.overlays import rhino_survey, rig_planner
 from voidcompass.overlays.rig_tracker import (
@@ -37,6 +38,14 @@ def _compass(bearing):
     return _POINTS[int(((float(bearing or 0) + 22.5) % 360) // 45)]
 
 
+def rigs_named(slots):
+    """"rig 2", "rigs 2 and 4", "rigs 1, 2 and 4"."""
+    names = [str(slot) for slot in slots]
+    return f"rig{'s' if len(names) > 1 else ''} {' and '.join(filter(None, (', '.join(names[:-1]), names[-1])))}" if names else ""
+
+
+SHIP_LEAVES_M = 2000.0      # a ship you drive this far from takes off
+SHIP_NEWS_S = 180.0         # how long "your ship's here" is news
 # A traced plan this close to a marked deposit is that deposit's (and gives its rig count).
 PLAN_DEPOSIT_M = 150.0
 
@@ -116,7 +125,7 @@ class RigsPart:
 
     def _rig_say(self, title, message, severity="info"):
         self.core.toast(title, message, severity=severity, duration=4.0)
-        self.core.feed("MINING", f"{title.title()}: {message}", severity="INFO")
+        self.core.feed("MINING", f"{capwords(title)}: {message}", severity="INFO")
 
     def _rig_tell(self, kind, **fields):
         """5.7.5: a rig moment for the companion on watch. Rigs aren't in the
@@ -211,7 +220,7 @@ class RigsPart:
         rigs = self.rig_store().rigs(system, body)
         heading = self.core.surface()["heading"]
         key = str(self.core.config.get("overlay_hotkey_rig_1") or "").upper()
-        hint = f"{key} AS YOU DEPLOY RIG 1 · AGAIN AS YOU COLLECT IT" if key else "SET THE RIG KEYS IN SETTINGS › HOTKEYS"
+        hint = f"{key} AS YOU DEPLOY RIG 1 · AGAIN AS YOU COLLECT IT" if key else "SET THE RIG KEYS IN SETTINGS › SHORTCUTS"
         config = self.core.config
         show_holds = bool(config.get("rig_tracker_show_holds", True))
         holds = self._rig_holds() if show_holds else ()
@@ -237,9 +246,60 @@ class RigsPart:
         except (TypeError, ValueError):
             return time.time()
 
+    # -- your ship, while you're out in the Rhino (5.9.2) --------------------------------
+    # Going aboard loses the rigs still out, so a full hold is moved over from beside the ship. She stays where she let you down
+    # till you're 2 km off, then goes up, and comes when called. Elite writes nothing of it but the world's signals, read again
+    # as she arrives (in 209 of 210 a transfer or the dock came next), and not where she lands. Cargo going over says where.
+    def _rhino_ship_came(self, raw, quiet=False):
+        """SAASignalsFound: if it's this world's and you're out in the Rhino, your ship has come. ``quiet`` at startup."""
+        world = str((raw or {}).get("BodyName") or "").casefold()
+        if not world or world != self.core.here()["body_name"].casefold() or not self._rig_in_rhino():
+            return False
+        place = None if quiet else self._rig_place()
+        self._rhino_ship = {"came": self._journal_seconds(raw.get("timestamp")), "at": place[2:4] if place else None}
+        if quiet:
+            return True
+        self.core.ship_stands(None)
+        out = sorted(self.rig_store().rigs(place[0], place[1])) if place else []
+        if out:
+            self._rig_say("YOUR SHIP'S HERE", f"Don't go aboard yet: you'd lose {rigs_named(out)}", severity="warn")
+        self._rhino_ship_redraw()
+        return True
+
+    def _rhino_ship_beside(self, raw):
+        """Cargo has gone over (CargoTransfer), so you're beside your ship."""
+        place = self._rig_place()
+        if place is None or not self._rig_in_rhino() or not any(
+                str(row.get("Direction") or "").casefold() in ("toship", "tosrv") for row in (raw or {}).get("Transfers") or () if isinstance(row, dict)):
+            return False
+        self._rhino_ship = None
+        self.core.ship_stands(place[2:4])
+        self._rhino_ship_redraw()
+        return True
+
+    def _rhino_ship_watch(self):
+        """Too far from your ship, and it takes off: where it stood isn't where it is."""
+        place, ship, held = self._rig_place(), self.core.surface()["ship"], getattr(self, "_rhino_ship", None) or {}
+        at = (ship["lat"], ship["lon"]) if ship else held.get("at")
+        if place is None or at is None or not self._rig_in_rhino() or surface_distance_m(place[2], place[3], *at, place[4]) <= SHIP_LEAVES_M:
+            return False
+        self._rhino_ship = None
+        self.core.ship_stands(None)
+        return True
+
+    def _rhino_ship_now(self):
+        """``there``: your ship's down near you, so cargo can go over; if not, it comes when called. ``came``: when, while that's news."""
+        held = getattr(self, "_rhino_ship", None) or {}
+        came = held.get("came") if time.time() - float(held.get("came") or 0) < SHIP_NEWS_S else None
+        return {"there": bool(self.core.surface()["ship"] or held.get("at") or came), "came": came}
+
+    def _rhino_ship_redraw(self):
+        self._update_rhino_map()
+        self._rhino_page_refresh(now=True)
+
     def _rhino_launched(self, vehicle_name, when=None):
         """The Rhino's out: a new run starts, and any back-aboard card goes."""
-        self._rhino_aboard = None
+        self._rhino_aboard = self._rhino_ship = None
         if "RHINO" in str(vehicle_name or "").upper():
             self._rhino_run_started = self._journal_seconds(when)
 
@@ -254,16 +314,34 @@ class RigsPart:
         system = place[0] if place else self.core.here()["system"]
         if not body:
             return None
-        self._rhino_aboard = {"system": system, "body": body, "docked": self._journal_seconds(when),
+        self._rhino_ship, docked = None, self._journal_seconds(when)
+        self._rhino_aboard = {"system": system, "body": body, "docked": docked,
                               "launched": getattr(self, "_rhino_run_started", None),
                               "at": [place[2], place[3]] if place else None, "radius": place[4] if place else None}
+        lost = self._rhino_aboard["lost"] = self._rigs_lost_aboard(system, body, place, docked)
         if quiet:
             return self._rhino_aboard
+        if lost:
+            slots = [rig["slot"] for rig in lost]
+            self._rig_say(f"RIG {slots[0]} LOST" if len(slots) == 1 else "RIGS LOST",
+                          "It was still out when you went aboard" if len(slots) == 1 else f"{rigs_named(slots).capitalize()} were still out when you went aboard", severity="warn")
+            self._rig_tell("rigs_left_behind", body=body)
         self._rhino_site_keep(place=place)
         self._rhino_run_kept()
         self._rig_update_overlay()
         self._rhino_page_refresh(now=True)
         return self._rhino_aboard
+
+    def _rigs_lost_aboard(self, system, body, place, docked):
+        """The rigs still out as you went aboard: the game takes them (5.9.2). [{slot, commodity, distance_m}]."""
+        store, lost = self.rig_store(), []
+        for slot, rig in sorted(store.rigs(system, body).items()):
+            if float(rig.get("at") or 0) > docked + 1:
+                continue        # put down since: this is an old docking, read from the journal at startup
+            lost.append({"slot": slot, "commodity": rig_commodity(rig),
+                         "distance_m": round(surface_distance_m(place[2], place[3], rig["lat"], rig["lon"], place[4])) if place else None})
+            store.forget(system, body, slot, now=docked)
+        return lost
 
     def _rhino_run_kept(self):
         """The run just docked, kept with the saved site it was worked at:
@@ -273,9 +351,7 @@ class RigsPart:
         if not aboard or not aboard.get("launched"):
             return None
         system, body = aboard["system"], aboard["body"]
-        taken = self.rig_store().tonnes_on(system, body, since=aboard["launched"])
-        run = self._rhino_run() if callable(getattr(self, "_rhino_run", None)) else None
-        refined = int(round(float((run or {}).get("refined_t") or 0))) or sum(taken.values())
+        refined, taken = self._rhino_gave(system, body, aboard["launched"])
         where = aboard.get("at")
         site = self._rhino_site_here(place=(system, body, where[0], where[1], aboard.get("radius"))
                                      if where and aboard.get("radius") else None)
@@ -283,13 +359,13 @@ class RigsPart:
             return None
         minutes = max(1, round((aboard["docked"] - aboard["launched"]) / 60))
         record = {"launched": round(aboard["launched"], 1), "docked": round(aboard["docked"], 1), "minutes": minutes,
-                  "refined_t": refined, "taken": {name: tonnes for name, tonnes in taken.items() if tonnes}}
+                  "refined_t": refined, "taken": taken}
         self.survey_store().add_run(system, body, site["id"], record)
         return record
 
     def _rhino_aboard_summary(self, model=None):
-        """What the run gave, what's still out, and what's next; for the Rig
-        Tracker and the Rhino page while you're back in the ship."""
+        """What the run gave, the rigs lost by coming aboard, and what's next;
+        for the Rig Tracker and the Rhino page while you're back in the ship."""
         aboard = getattr(self, "_rhino_aboard", None)
         if not aboard or self.core.surface()["in_srv"]:
             return None
@@ -298,21 +374,13 @@ class RigsPart:
             return None
         system, body = aboard["system"], aboard["body"]
         since = aboard.get("launched")
-        taken = self.rig_store().tonnes_on(system, body, since=since)
-        run = self._rhino_run() if callable(getattr(self, "_rhino_run", None)) else None
-        refined = int(round(float((run or {}).get("refined_t") or 0))) or sum(taken.values())
-        out = [{"slot": row["slot"], "distance_m": row.get("distance_m"), "commodity": row.get("commodity") or ""}
-               for row in (model or {}).get("slots") or () if row.get("tracked")]
+        refined, taken = self._rhino_gave(system, body, since)
         site = None
         try:
             site = self._rhino_site_here() if place else None
         except Exception:
             site = None
         minutes = round((aboard["docked"] - since) / 60) if since else None
-        if out:
-            following = f"Rig {out[0]['slot']} is still out: take the Rhino back for it, or it's lost when you leave"
-        else:
-            following = "Take the Rhino out for the next deposit, or lift off"
         history = None
         if site:
             earlier = [kept for kept in site.get("runs") or () if not since or float(kept.get("launched") or 0) < since - 1]
@@ -320,9 +388,10 @@ class RigsPart:
             history = {"run": len(earlier) + 1, "best_tph": best}
         return {"minutes": minutes, "refined_t": refined, "taken": [{"commodity": name, "t": tonnes} for name, tonnes in
                                                                     sorted(taken.items(), key=lambda pair: -pair[1]) if tonnes],
-                "out": out, "site": {"name": site.get("name"), "swept": ((site.get("survey") or {}).get("percent"))} if site else None,
+                "lost": [dict(rig) for rig in aboard.get("lost") or ()],
+                "site": {"name": site.get("name"), "swept": ((site.get("survey") or {}).get("percent"))} if site else None,
                 "tph": round(refined / (minutes / 60)) if minutes and refined else None, "history": history,
-                "next": following}
+                "next": "Take the Rhino out for the next deposit, or lift off"}
 
     # -- the Local API (5.5.10) ------------------------------------------------
     def api_rigs(self):
@@ -402,9 +471,11 @@ class RigsPart:
         here_m = rig_here_m(self.core.config)
         refined_at = self._journal_seconds((raw or {}).get("timestamp"))
         slot = booking_rig(rigs, lat, lon, _radius, here_m=here_m, now=refined_at)
+        self._rig_booked = None
         if slot is not None:
             at_rig = surface_distance_m(lat, lon, rigs[slot]["lat"], rigs[slot]["lon"], _radius) <= here_m
             self.rig_store().book(system, body, slot, material, now=refined_at, at_rig=at_rig)
+            self._rig_booked = (system, body, slot)
             self._deposit_named_by_rig(system, body, slot, _radius)
             self._deposit_regrown_by_rig(system, body, slot, _radius, material)
         # 5.7.6: kept per planet too, for the best patch after a restart.
@@ -414,6 +485,13 @@ class RigsPart:
         except Exception:
             logging.debug("Pulse not kept for the survey", exc_info=True)
         return True
+
+    def _rig_gave(self, rows):
+        """The tonnes the hold just counted, for the rig they were refined from."""
+        booked = getattr(self, "_rig_booked", None)
+        if not booked:
+            return False
+        return any([self.rig_store().gave(*booked, row["name"], row["t"]) for row in rows if row["srv"]])
 
     def _deposit_regrown_by_rig(self, system, body, slot, radius, material):
         """Its own commodity refined by a rig on a worked-out deposit: it's back.
@@ -1391,7 +1469,7 @@ class RigsPart:
         except (TypeError, ValueError):
             threshold = 3.0
         return sections_model(surface, keys=keys, holds=self._rig_holds(), gravity=self._rhino_gravity(),
-                              threshold=threshold, options=options, prices=self._rhino_prices())
+                              threshold=threshold, options=options, prices=self._rhino_prices(), facts={"ship_there": self._rhino_ship_now()["there"]})
 
     def _update_rhino_map(self):
         hud = self.core.overlay("rhino_map_hud")

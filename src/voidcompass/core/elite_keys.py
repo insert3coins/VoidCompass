@@ -91,14 +91,6 @@ _add("LeftWin", 0x5B, True)
 _add("RightWin", 0x5C, True)
 _add("Apps", 0x5D, True)
 
-# How a key is shown on the page.
-_LABELS = {"leftcontrol": "Left Ctrl", "rightcontrol": "Right Ctrl", "leftshift": "Left Shift",
-           "rightshift": "Right Shift", "leftalt": "Left Alt", "rightalt": "Right Alt", "uparrow": "Up",
-           "downarrow": "Down", "leftarrow": "Left", "rightarrow": "Right", "pageup": "Page Up",
-           "pagedown": "Page Down", "semicolon": ";", "apostrophe": "'", "grave": "`", "backslash": "\\",
-           "slash": "/", "comma": ",", "period": ".", "minus": "-", "equals": "=", "leftbracket": "[",
-           "rightbracket": "]", "capslock": "Caps Lock", "numlock": "Num Lock", "scrolllock": "Scroll Lock"}
-
 
 def key_name(key):
     """"Key_LeftShift" -> "leftshift"; "Key_Numpad_0" -> "numpad_0"."""
@@ -112,15 +104,9 @@ def scancode(key):
 
 
 def label(key, modifiers=()):
-    """"Key_Home" with Key_LeftShift held -> "Left Shift+Home"."""
-    def one(name):
-        bare = key_name(name)
-        if bare in _LABELS:
-            return _LABELS[bare]
-        if bare.startswith("numpad_"):
-            return "Numpad " + bare[7:].replace("_", " ").title()
-        return bare.upper() if len(bare) <= 3 else bare.title()
-    return "+".join([one(name) for name in modifiers] + [one(key)])
+    """"Key_Home" with Key_LeftShift held -> "Left Shift + Home": Helm's names for them, so a key reads the same everywhere."""
+    from voidcompass.helm import rules
+    return " + ".join(rules.key_name(name) for name in (*modifiers, key))
 
 
 def keyboard_slot(slots):

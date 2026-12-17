@@ -24,6 +24,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import time
 
+from voidcompass.exploration.stations import SIGNAL_STATIONS
+
 # SignalType -> (kind, label, priority). Lower priority sorts first.
 _KINDS = {
     "USS": ("uss", "Unidentified signal", 0),
@@ -36,7 +38,7 @@ _KINDS = {
     "ResourceExtraction": ("res", "Resource extraction", 6),
     "StationCoriolis": ("station", "Coriolis starport", 7),
     "StationONeilOrbis": ("station", "Orbis starport", 7),
-    "StationONeilCylinder": ("station", "Cylinder starport", 7),
+    "StationONeilCylinder": ("station", "Orbis starport", 7),   # docking there says Orbis
     "StationBernalSphere": ("station", "Ocellus starport", 7),
     "StationAsteroid": ("station", "Asteroid base", 7),
     "StationDodec": ("station", "Dodec starport", 7),
@@ -235,6 +237,12 @@ class ContactLedger:
             "threat": max((row["threat"] for row in live), default=0),
             "timed": sum(1 for row in live if row["expires_at"]),
         }
+
+    def station_type(self, name):
+        """The StationType of a station heard here, by its name; "" when it wasn't."""
+        name = str(name or "").casefold()
+        return next((SIGNAL_STATIONS[row["signal_type"]] for row in self.contacts.values()
+                     if row["signal_type"] in SIGNAL_STATIONS and row["name"].casefold() == name), "")
 
     def names(self):
         """Every contact name heard here (other features look carriers up)."""

@@ -13,6 +13,7 @@ from voidcompass.core.discovery import unclaimed
 from voidcompass.core.journal_files import journal_sort_key
 from voidcompass.core.persistence_queue import persistence_queue
 from voidcompass.exploration.notable_bodies import is_green_giant_codex, rarity
+from voidcompass.outrider import codex_bodies
 
 
 MAX_SESSIONS = 250
@@ -220,7 +221,7 @@ class CaptainsLog:
                 self._highlight(session, raw, "JUMP", f"Arrived in {system}", detail)
                 self._last_star_pos = destination_pos or self._last_star_pos
             elif ev == "CodexEntry":
-                name = raw.get("Name_Localised") or raw.get("Name") or "Codex discovery"
+                name = codex_bodies.entry_name(raw) or "Codex discovery"
                 session["codex"] += 1
                 if is_green_giant_codex(raw):
                     # The game names a green gas giant only here (5.5.3.1).

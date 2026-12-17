@@ -147,6 +147,23 @@
 .bf-crew-row.odd em { color: var(--red); }
 .bf-says { grid-area: says; padding: 0 12px; color: var(--dim); font: italic 11px "Segoe UI", sans-serif; }
 
+/* POCKET DECK: a button, the controls it presses with their keys, and taking it off. */
+.bf-pocket-row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--border-soft); }
+.bf-presses { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.bf-press { min-height: 32px; padding: 4px 10px; border: 1px solid var(--border-soft); }
+.bf-press b { padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 3px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.bf-press i { border-color: color-mix(in srgb, var(--yellow) 55%, var(--border)); color: var(--yellow); }
+.bf-press.device b { border-color: var(--border-soft); background: none; color: var(--muted); font-weight: 400; }
+.bf-press.odd i { border-color: var(--red); color: var(--red); }
+.bf-add-list { display: grid; align-content: start; max-height: 320px; overflow: auto; border: 1px solid var(--border-soft); background: var(--inset); }
+.bf-add-list .bf-slot { justify-content: space-between; min-height: 32px; border-bottom: 1px solid var(--border-soft); }
+.bf-add-list .bf-group { position: sticky; top: 0; z-index: 1; padding: 8px 12px; background: var(--panel); }
+@container (max-width: 760px) {
+  .bf-pocket-row { grid-template-columns: minmax(0, 1fr); padding-left: 12px; justify-items: start; }
+  .bf-pocket-row .bf-name { padding-left: 0; }
+}
+
 .bf-backups { display: grid; border: 1px solid var(--border-soft); background: var(--panel); }
 .bf-backup { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 8px 12px; border-bottom: 1px solid var(--border-soft); }
 .bf-backup > span:first-child { display: grid; gap: 2px; }

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import logging
+import os
 import threading
 import time
 import webbrowser
@@ -215,7 +216,8 @@ class MiningPart:
             self._mining_record_read(state)
         return {"status": state["status"], "summary": state["summary"], "at": state["at"]}
 
-    def _mining_record_read(self, state):
+    def _mining_reader(self):
+        """(the reader, what to ask it for): every journal's mining, for the commander flying."""
         config = self.core.config
         journal_path = str(self.core.journal_folder() or "")
         commander = str(config.get("active_commander_name") or self.core.commander()["name"] or "") or None
@@ -223,11 +225,42 @@ class MiningPart:
         record = getattr(self, "_mining_record", None)
         if record is None:
             record = self._mining_record = MiningRecord()
+        return record, (journal_path, commander, fid)
+
+    def _count_again(self):
+        """Rigs, sites and runs kept before 5.9.2 counted Elite's refining events as tonnes: put right once, in the background."""
+        record, asked = self._mining_reader()
+        rigs, survey, engine = self.rig_store(), self.survey_store(), self.core.specialists()
+        if not any(asked[1:]) or not os.path.isdir(asked[0]) \
+                or (rigs.by_hold and survey.by_hold and not (engine is not None and engine.to_count_again())):
+            return False
+
+        def work():
+            from voidcompass.mining.recount import Counted
+            try:
+                counted = Counted(*record.every(*asked))
+            except Exception as exc:
+                logging.warning("Older mining tonnes not counted again: %s", exc)
+                return
+
+            def finish():
+                rigs.count_again(counted)
+                survey.count_again(counted)
+                if engine is not None:
+                    engine.count_again(counted)
+                self.core.publish()
+            self.core.post(finish, key="mining-count-again")
+
+        threading.Thread(target=work, name="MiningCountAgain", daemon=True).start()
+        return True
+
+    def _mining_record_read(self, state):
+        record, asked = self._mining_reader()
         state["status"] = "reading" if state["summary"] is None else "refreshing"
 
         def work():
             try:
-                summary = record.summary(journal_path, commander, fid)
+                summary = record.summary(*asked)
             except Exception as exc:
                 logging.warning("Mining record not read: %s", exc)
                 summary = None

@@ -20,6 +20,7 @@ import math
 
 from voidcompass.core.discovery import beacon_read, footfall_open, new_ground, our_first, unclaimed
 from voidcompass.core.ship_names import ship_name
+from voidcompass.mining.tonnes import refined
 
 # Light years and jumps worth a word (each once per ship).
 LY_MILESTONES = (1_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000)
@@ -82,7 +83,7 @@ def fresh_ship(ship_id, symbol=""):
 
 def fresh_state():
     return {"ships": {}, "current": None, "mark": ["", 0], "seat_since": None, "last_at": None, "aboard": True,
-            "pos": None, "system": "", "station": "", "pending_buy": None, "died": None}
+            "pos": None, "system": "", "station": "", "pending_buy": None, "died": None, "by_hold": True}
 
 
 def display_name(ship):
@@ -104,6 +105,7 @@ class ShipLedger:
 
     def __init__(self, state=None, firsts=our_first, ground=new_ground):
         self.state = state if isinstance(state, dict) and "ships" in state else fresh_state()
+        self.state.setdefault("by_hold", not self.state["ships"])       # before 5.9.2 mined tonnes were Elite's refining events
         for key, value in fresh_state().items():
             self.state.setdefault(key, value)
         # A hull the name table didn't know when she was first seen (the Copperhead was "mediumsmuggler01")
@@ -233,6 +235,9 @@ class ShipLedger:
         self._before = self.state.get("last_at")
         if at is not None:
             self.state["last_at"] = at
+        for row in refined(raw):
+            if not row["srv"] and self.current() is not None:
+                self.current()["mined_t"] = max(0, self.current()["mined_t"] + row["t"])
         handler = getattr(self, f"_on_{event}", None)
         moments = handler(raw, at) if callable(handler) else None
         ship = self.current()
@@ -240,8 +245,13 @@ class ShipLedger:
             ship["last_seen"] = max(ship["last_seen"] or at, at)
         return moments or []
 
+    def _on_Commander(self, raw, at):
+        # The last session's seat ends where its journal did (a crash writes no Shutdown, and nor does closing Void
+        # Compass first). This comes before LoadGame, so it's this one that still knows when that was.
+        self._leave(self._before)
+        return None
+
     def _on_LoadGame(self, raw, at):
-        # The last session's seat ends where its journal did (a crash writes no Shutdown).
         self._leave(self._before)
         self.state["died"] = None
         self.state["aboard"] = is_ship(raw.get("Ship"))       # or on foot, or in the SRV
@@ -521,12 +531,6 @@ class ShipLedger:
 
     def _on_MissionCompleted(self, raw, at):
         self._earn("missions", _int(raw.get("Reward")))
-        return None
-
-    def _on_MiningRefined(self, raw, at):
-        ship = self._flying()
-        if ship is not None:
-            ship["mined_t"] += 1
         return None
 
     # combat

@@ -93,7 +93,7 @@ PLAIN = {
     "prospected_rich": ("Prospector: {material} at {percent}.", "{material}, {percent}. Worth working."),
     "motherlode": ("Core material: {material}.", "Motherlode: {material}."),
     "cracked": ("Core cracked. Mind the fragments.", "Asteroid split. Fragments available."),
-    "rhino_full": ("Rhino hold full.", "The Rhino is full. Unload first."),
+    "rhino_full": ("Rhino hold full.", "The Rhino is full. Call the ship for it."),
     "hold_full_mining": ("Mining hold full.", "No room for more ore."),
     "hold_full": ("Cargo hold full.", "The hold is full."),
     "srv_full": ("{srv} hold full.", "The {srv} is full."),

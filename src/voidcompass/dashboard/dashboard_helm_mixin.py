@@ -18,8 +18,9 @@ from voidcompass.helm import catalog, rules
 from voidcompass.helm import devices as dv
 from voidcompass.helm import settings as hs
 from voidcompass.helm.store import CLOSE_CONTROLS, DAILY_DAYS, MAPPINGS_KEY, Install, Store, is_binds_name, map_key
-from voidcompass.core import controller_input, elite_binds, elite_keys
+from voidcompass.core import controller_input, elite_binds, elite_keys, pocket_buttons
 from voidcompass.core.platform_support import application_dir, open_path
+from voidcompass.overlays import watcher_ship
 
 INSTALLS_TTL_S = 60.0
 CAPTURE_S = 8.0
@@ -331,13 +332,17 @@ class DashboardHelmMixin:
     # -- the crew ----------------------------------------------------------------------
     def _helm_crew(self, files=None):
         """The actions the crew presses, where each is and the key it has (in the set with your edits)."""
-        store = self._helm()
-        files = store.current() if files is None else files
         try:
             wanted = self._ship_wanted_actions()
         except Exception:
             logging.debug("The crew's actions couldn't be listed", exc_info=True)
             wanted = {}
+        return self._helm_keys(wanted, files)
+
+    def _helm_keys(self, wanted, files=None):
+        """Some of Elite's controls ({its tag: [what you say for it]}): where each is and the keyboard key it has."""
+        store = self._helm()
+        files = store.current() if files is None else files
         sections = {row["section"]: row for row in store.sections(files)}
         parsed = {}
         rows = []
@@ -374,14 +379,101 @@ class DashboardHelmMixin:
             rows.append(row)
         return rows
 
+    # -- Pocket Deck's buttons (5.9.2) ----------------------------------------------------
+    def _helm_waiting(self, action):
+        """Helm has a key for it that isn't in the game's files yet."""
+        return any(row["waiting"] for row in self._helm_pocket_rows({action}).values())
+
+    def _helm_pocket_rows(self, tags, files=None):
+        """{tag: Helm's row for it}, each with ``waiting``: the key here only reaches the game, and Pocket Deck, at APPLY."""
+        edits = bool(self._helm().pending())
+        rows = {row["action"]: row for row in self._helm_keys({tag: [] for tag in tags}, files)}
+        for tag, row in rows.items():
+            binding = self._ship_binding(tag)[0] if edits and row["state"] == "ready" else None
+            row["waiting"] = edits and row["state"] == "ready" and (binding is None or elite_keys.label(*binding) != row["key"])
+        return rows
+
+    def _helm_pocket(self, files=None):
+        """POCKET DECK: the buttons under each of its screens, each with the controls it presses and the keys those have here."""
+        config = self.config
+        there = {}
+        for screen in pocket_buttons.SCREENS:
+            where = pocket_buttons.place(screen)
+            there[screen] = [(name, [(key, self._pocket_presses(key[0], where)) for key in keys])
+                             for name, keys in pocket_buttons.groups(config, screen)]
+            pips = watcher_ship.POWER_ACTIONS.get(where)
+            if pips:
+                there[screen].append(("Power", [(("power", "Pips", False), tuple(pips.values()))]))
+        rows = self._helm_pocket_rows({tag for groups in there.values() for _name, keys in groups for _key, tags in keys for tag in tags}, files)
+        screens = []
+        for screen, groups in there.items():
+            off, more = pocket_buttons.choice(config, screen)
+            screens.append({
+                "id": screen, "name": pocket_buttons.SCREENS[screen], "changed": bool(off or more),
+                "groups": [{"name": name, "keys": [
+                    {"id": ident, "label": label, "hold": hold, "own": ident.startswith("vc_"), "fixed": ident == "power",
+                     "presses": [{name: rows[tag].get(name, "") for name in ("action", "name", "section", "kind", "file", "preset", "key", "device", "state", "waiting")}
+                                 for tag in tags if tag in rows]}
+                    for (ident, label, hold), tags in keys]} for name, keys in groups],
+                "off": [{"id": ident, "label": pocket_buttons.described(ident, pocket_buttons.place(screen))[1]} for ident in off]})
+        return {"who": config.get("pocket_buttons") if config.get("pocket_buttons") in ("all", "off") else "pc", "screens": screens}
+
+    def _helm_pocket_controls(self, screen):
+        """Every control that could be a button under a screen, in the game's order, with the key it has."""
+        if screen not in pocket_buttons.SCREENS:
+            return {"controls": []}
+        where = pocket_buttons.place(screen)
+        there = {pocket_buttons.control(key[0], where) for _name, keys in pocket_buttons.groups(self.config, screen) for key in keys}
+        wanted = {tag: [] for tag, control in catalog.known().items()
+                  if control.section in (pocket_buttons.SECTIONS[where], "general") and tag not in there and tag not in rules.LEFT_TO_THE_COMMANDER}
+        # One the file only has as an axis (or not at all) is nothing to press.
+        return {"controls": [{"tag": row["action"], "name": row["name"], "group": catalog.lookup(row["action"]).group or "", "key": row["key"], "state": row["state"]}
+                             for row in self._helm_keys(wanted) if row["state"] != "absent"]}
+
+    def _helm_pocket_change(self, operation, payload):
+        screen, ident = _text(payload.get("screen"), 20), _text(payload.get("id"), 120)
+        if operation == "pocket_who":
+            who = _text(payload.get("who"), 8)
+            if who not in ("pc", "all", "off"):
+                return False
+            self.config["pocket_buttons"] = who
+        elif screen not in pocket_buttons.SCREENS:
+            return False
+        elif operation == "pocket_reset":
+            self.config["pocket_button_rows"] = pocket_buttons.changed(self.config, screen, off=[], more=[])
+        else:
+            off, more = pocket_buttons.choice(self.config, screen)
+            if operation == "pocket_off":
+                # One of yours goes; one that came with the row is kept, to put back.
+                off, more = (off, [one for one in more if one != ident]) if ident in more else ([*off, ident], more)
+            else:
+                where = pocket_buttons.place(screen)
+                if payload.get("tag"):
+                    ident = pocket_buttons.button_for(_text(payload.get("tag"), 120), where)
+                if ident in off:
+                    off = [one for one in off if one != ident]
+                elif not pocket_buttons.control(ident, where):
+                    self._helm_notice("That one can't be a button there.", "warn")
+                    return False
+                elif len(more) >= pocket_buttons.MOST_ADDED:
+                    self._helm_notice(f"{pocket_buttons.MOST_ADDED} of your own is all a row has room for. Take one off first.", "warn")
+                    return False
+                else:
+                    more = [*more, ident]
+            self.config["pocket_button_rows"] = pocket_buttons.changed(self.config, screen, off=off, more=more)
+        self._persist_config()
+        self.__dict__.pop("_pocket_keys", None)
+        self._schedule_html_dashboard_publish(immediate=True)
+        return True
+
     def _helm_crew_assign(self, actions=None):
-        """ASSIGN MISSING KEYS: safe free keys for the crew's actions, as edits (APPLY writes them)."""
+        """ASSIGN MISSING KEYS: safe free keys for the crew's actions (or these), as edits (APPLY writes them)."""
         store = self._helm()
         files = store.current()
-        crew = [row for row in self._helm_crew(files) if row["state"] in ("missing", "device")
-                and (actions is None or row["action"] in actions)]
+        rows = self._helm_crew(files) if actions is None else self._helm_keys({tag: [] for tag in actions if tag in catalog.known()}, files)
+        crew = [row for row in rows if row["state"] in ("missing", "device")]
         if not crew:
-            return {"ok": True, "assigned": [], "skipped": [], "text": "Every key the crew needs is there."}
+            return {"ok": True, "assigned": [], "skipped": [], "text": "Every key that's needed is there."}
         by_file, skipped = {}, []
         for row in crew:
             if row["kind"] == "user":
@@ -421,7 +513,7 @@ class DashboardHelmMixin:
         for row in skipped:
             row["label"] = catalog.label(row["action"])
             row["why"] = SKIPPED.get(row["reason"]) or bf_assign.SKIP_REASONS.get(row["reason"]) or row["reason"]
-        text = (f"{len(assigned)} key{'s' if len(assigned) != 1 else ''} assigned: check them on CREW KEYS, then APPLY."
+        text = (f"{len(assigned)} key{'s' if len(assigned) != 1 else ''} assigned: look them over, then APPLY."
                 if assigned else "No key could be assigned.")
         return {"ok": bool(assigned), "assigned": assigned, "skipped": skipped, "text": text}
 
@@ -478,6 +570,7 @@ class DashboardHelmMixin:
             "backups_folder": str(store.backups_dir),
             "retention": {"daily_days": days, "before_keep": keep, "choices": list(DAILY_DAYS)},
             "crew": self._helm_crew(files),
+            "pocket": self._helm_pocket(files),
             "notice": note,
             "capture": capture,
             "close_controls": CLOSE_CONTROLS,
@@ -566,6 +659,8 @@ class DashboardHelmMixin:
             return self._html_helm_workspace()
         if name == "helm-file":
             return self._helm_file_rows(_text(query.get("name"), 200))
+        if name == "helm-pocket":
+            return self._helm_pocket_controls(_text(query.get("screen"), 20))
         if name == "helm-holder":
             return self._helm_holder(query)
         if name == "helm-capture":
@@ -709,6 +804,8 @@ class DashboardHelmMixin:
             report = self._helm_crew_assign(set(actions) if isinstance(actions, list) else None)
             self._helm_notice(report["text"], "success" if report["ok"] else "warn", report)
             return True
+        if operation in ("pocket_who", "pocket_on", "pocket_off", "pocket_reset"):
+            return self._helm_pocket_change(operation, payload)
         if operation == "discard":
             store.discard()
             self._helm_notice("Your edits were discarded.", "info")

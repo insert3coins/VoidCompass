@@ -990,12 +990,8 @@ def activity_apply(acts, ev, srv=False, mined=None, place=None, ship=None):
         p = m.setdefault("places", {}).setdefault(key, {"id64": place["id64"], "system": place.get("system"),
                                                         "body": place.get("body"), "tons": 0, "n": 0})
         p["n"] += 1
-        p["tons"] += name == "MiningRefined"
         p["system"] = p["system"] or place.get("system")
     if name == "MiningRefined":
-        what = _text(ev, "Type") or "?"
-        into = m["srv"] if srv else m["refined"]
-        into[what] = into.get(what, 0) + 1
         _seen(m, ts, *(("srv_first", "srv_last") if srv else ("first", "last")))
         return True
     _seen(m, ts)
@@ -1007,6 +1003,19 @@ def activity_apply(acts, ev, srv=False, mined=None, place=None, ship=None):
         m["content"][level] = m["content"].get(level, 0) + 1
         m["motherlodes"] += bool(ev.get("MotherlodeMaterial"))
     return True
+
+
+def tonnes_apply(acts, rows, place=None):
+    """Tonnes that came aboard (mining/tonnes.py: the hold's own count, as Elite writes more MiningRefined than it gives
+    tonnes) into a login's mining counts, by material and by place."""
+    m = acts["mining"] = acts.get("mining") or _mining_counts()
+    for row in rows:
+        into = m["srv"] if row["srv"] else m["refined"]
+        into[row["name"]] = max(0, into.get(row["name"], 0) + row["t"])
+        if place and place.get("id64"):
+            p = m.setdefault("places", {}).setdefault(f"{place['id64']}|{place.get('body') or ''}", {
+                "id64": place["id64"], "system": place.get("system"), "body": place.get("body"), "tons": 0, "n": 0})
+            p["tons"] = max(0, p["tons"] + row["t"])
 
 
 def session(row):

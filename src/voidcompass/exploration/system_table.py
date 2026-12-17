@@ -40,11 +40,11 @@ def _species_colour(display):
 
 
 def _own_bio(item):
-    """Your own biology on a body: the survey overlay's detail rows, as cells."""
-    from voidcompass.overlays.survey_status_hud import _body_detail_rows
+    """Your own biology on a body: the survey's rows, as cells."""
+    from voidcompass.exploration.survey_model import body_detail_rows
     cells = []
     try:
-        details = _body_detail_rows(item)
+        details = body_detail_rows(item)
     except Exception:
         details = []
     for detail in details:
@@ -61,6 +61,15 @@ def _own_bio(item):
         cells.append({"name": name, "colour": colour or str(detail.get("variant") or ""), "state": state,
                       "progress": progress, "value": int(value or 0), "low": int(detail.get("min_value") or value or 0)})
     return cells
+
+
+def _bio_top(item):
+    """The most your own records say a body's biology could pay."""
+    from voidcompass.exploration.survey_model import body_value_range
+    try:
+        return int(body_value_range(item)[1])
+    except Exception:
+        return 0
 
 
 def _guess_bio(record, region_id=None, coords=None, stars=()):
@@ -156,7 +165,7 @@ def _value_max(item):
 
 
 def body_rows(system, own_items=(), dump=None, *, search_values=None, codex=None, region_id=None, coords=None,
-              records=None, footfalls=(), barycentres=None):
+              records=None, footfalls=(), barycentres=None, min_value=50_000):
     """The table: ([rows], meta). ``codex``: a CodexIndex (new-to-Codex marks);
     ``records``: {(system casefold, body casefold): label} of your records;
     ``footfalls``: body names you walked first."""
@@ -233,7 +242,8 @@ def body_rows(system, own_items=(), dump=None, *, search_values=None, codex=None
             "mapped": mapped,
             "value_now": int(item.get("dss_reward") or 0) if mapped else int(item.get("reward") or 0),
             "value_max": _value_max(item),
-            "codex_type": codex_state(type_entry),
+            # Elite logs a kind of star or world the moment you scan one, so yours has nothing left to log (5.9.2).
+            "codex_type": "",
             "codex_type_name": codex_bodies.NAMES.get(type_entry, "") if type_entry else "",
             "ggg": ggg_guess and {"chance": ggg_guess["chance"], "border": ggg_guess["border"]},
             "green": bool(item.get("green_giant")),
@@ -242,7 +252,8 @@ def body_rows(system, own_items=(), dump=None, *, search_values=None, codex=None
         })
         bio_value = sum(cell["value"] for cell in rows[-1]["bio"] if cell["state"] in ("done", "sampling", "logged"))
         rows[-1]["value_now"] += sum(cell["value"] for cell in rows[-1]["bio"] if cell["state"] == "done")
-        rows[-1]["value_max"] += max(bio_value, sum(cell["value"] for cell in rows[-1]["bio"]))
+        # The same sum as the Nav HUD's: no more kinds than it has signals (5.9.2).
+        rows[-1]["value_max"] += max(bio_value, _bio_top(item))
     for record in spansh:
         if id(record) in used or str(record.get("type") or "").casefold() not in ("star", "planet"):
             continue
@@ -278,7 +289,7 @@ def body_rows(system, own_items=(), dump=None, *, search_values=None, codex=None
             "pre_odyssey": nearby.pre_odyssey(record.get("updated")),
         })
     rows.sort(key=lambda row: (row["dist_ls"] is None, row["dist_ls"] or 0, row["name"]))
-    ordered = scan_order(own, rows, barycentres)
+    ordered = scan_order(system, own, rows, barycentres, min_value=min_value)
     meta = {
         "known": len(rows), "own": sum(1 for row in rows if row["own"]),
         "body_count": int((dump or {}).get("bodyCount") or 0) or None,
@@ -299,38 +310,33 @@ def _scan_of(item):
     return {journal: item.get(ours) for ours, journal in keys.items() if item.get(ours) is not None}
 
 
-def scan_order(own_items, rows, barycentres=None, at=None, worth=500_000):
-    """The suggested order to fly to the bodies with work left (biology, or a
-    map worth having), nearest first from the arrival star, by where the bodies
-    are now (ED-Outrider's orbits.py). Sets row["order"]; returns how many."""
+def scan_order(system, own_items, rows, barycentres=None, at=None, min_value=50_000):
+    """The order to see the worlds with something left on them, as the Survey overlay has it (survey_model.next_key: the best
+    paid first, those a long way out last). Sets row["order"], and row["leg_ls"]: how far it is from the one before, by where
+    the bodies are now (ED-Outrider's orbits.py). Returns how many."""
     import time as _time
+    from voidcompass.exploration.survey_model import build_survey_model, survey_order, worth_the_trip
     from voidcompass.outrider import orbits
-    scans = [_scan_of(item) for item in own_items or () if item.get("body_id") is not None]
-    if not scans:
+    own = [item for item in own_items or () if item.get("body_id") is not None]
+    model = build_survey_model(system, own, min_notable_value=min_value) or {}
+    far = {item["body_id"]: item.get("distance_to_arrival") for item in own}
+    going = [row["body_id"] for row in survey_order(model.get("rows"), far) if worth_the_trip(row)]
+    if not going:
         return 0
     try:
         bary = {row["body_id"]: _scan_of(row) for row in barycentres or () if isinstance(row, dict) and row.get("body_id") is not None}
-        pos, _approx = orbits.positions(scans, bary, at or _time.time())
+        pos, _approx = orbits.positions([_scan_of(item) for item in own], bary, at or _time.time())
     except Exception:
-        return 0
-    todo = []
-    for row in rows:
-        if not row.get("own") or row.get("body_id") not in pos:
-            continue
-        bio_left = row["bio_count"] and any(cell["state"] != "done" for cell in row["bio"]) or (row["bio_count"] and not row["bio"])
-        map_left = row["kind"] == "planet" and not row["mapped"] and (row["value_max"] - row["value_now"] >= worth)
-        if bio_left or map_left:
-            todo.append(row)
-    here = pos.get(min(pos, key=lambda body: (pos[body][0] ** 2 + pos[body][1] ** 2 + pos[body][2] ** 2))) if pos else (0, 0, 0)
-    order = 0
-    while todo:
-        nearest = min(todo, key=lambda row: orbits.distance(here, pos[row["body_id"]]))
-        order += 1
-        nearest["order"] = order
-        nearest["leg_ls"] = round(orbits.distance(here, pos[nearest["body_id"]]))
-        here = pos[nearest["body_id"]]
-        todo.remove(nearest)
-    return order
+        pos = {}
+    mine = {row["body_id"]: row for row in rows if row.get("own")}
+    here = min(pos.values(), key=lambda spot: sum(part ** 2 for part in spot)) if pos else None
+    for order, body_id in enumerate((body for body in going if body in mine), 1):
+        there = pos.get(body_id)
+        mine[body_id]["order"] = order
+        if here and there:
+            mine[body_id]["leg_ls"] = round(orbits.distance(here, there))
+        here = there or here
+    return sum(1 for body in going if body in mine)
 
 
 def legend(rows):

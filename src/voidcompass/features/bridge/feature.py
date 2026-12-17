@@ -98,8 +98,10 @@ class BridgeFeature(Feature):
         small = []
         pad = (self.core.service("pad_panel") or (lambda: None))()
         if pad:
+            # Where it is, then what left and right go by: "In through the slot, green lights on your right".
+            words = pad.get("words") or ""
             small.append({"kind": "pad", "label": f"PAD {pad['pad']}" + (f" · {pad['station']}" if pad.get("station") else ""),
-                          "text": pad.get("words") or "", "map": pad.get("map")})
+                          "text": words[:1].upper() + words[1:], "note": pad.get("about") or "", "map": pad.get("map")})
         try:
             galnet = (self.core.feature("galnet").snapshot() if self.core.feature("galnet") is not None else {}) or {}
             headline = (galnet.get("articles") or [{}])[0] if isinstance(galnet, dict) else {}

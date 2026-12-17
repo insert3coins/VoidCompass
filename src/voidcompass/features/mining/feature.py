@@ -19,7 +19,7 @@ from voidcompass.features.mining.rigs import RigsPart
 
 class MiningFeature(MiningPart, RhinoPart, RigsPart, Feature):
     id = "mining"
-    overlays = {'rig_tracker': '/rig_tracker/index.html', 'rhino_map': '/rhino_map/index.html'}
+    overlays = {'rhino_map': '/rhino_map/index.html'}
     assets = ('/assets/rhino-draw.js',)
     title = "Mining"
     pages = {"mining": ("_html_mining_workspace", "_mining_command"),
@@ -55,6 +55,10 @@ class MiningFeature(MiningPart, RhinoPart, RigsPart, Feature):
     def ready(self):
         # The rigs' "ready" clock (it keeps itself going).
         self._tick_rig_ready()
+        self._count_again()
+
+    def profile_changed(self, profile):
+        self.core.later(5000, self._count_again)        # once the new commander's runs are loaded too
 
     def overlay_opened(self, name):
         if name == "rig_tracker_hud":

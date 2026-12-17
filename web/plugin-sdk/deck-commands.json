@@ -776,6 +776,24 @@
     ],
     "closed": "Plugins don't reach the PC: open_folder opens, saves or fetches files, folders or links"
    },
+   "pocket_off": {
+    "payload": [],
+    "closed": "Plugins don't change Pocket Deck: its buttons, or who may press them"
+   },
+   "pocket_on": {
+    "payload": [],
+    "closed": "Plugins don't change Pocket Deck: its buttons, or who may press them"
+   },
+   "pocket_reset": {
+    "payload": [],
+    "closed": "Plugins don't change Pocket Deck: its buttons, or who may press them"
+   },
+   "pocket_who": {
+    "payload": [
+     "who"
+    ],
+    "closed": "Plugins don't change Pocket Deck: its buttons, or who may press them"
+   },
    "presets": {
     "payload": [
      "lines"
@@ -2386,6 +2404,12 @@
     },
     "snap": {
      "payload": [
+      "overlay_id"
+     ]
+    },
+    "tall_keep": {
+     "payload": [
+      "keep",
       "overlay_id"
      ]
     },

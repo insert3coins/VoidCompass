@@ -20,6 +20,7 @@ import time
 from voidcompass.core import companion_features
 from voidcompass.core.discovery import own_mapping
 from voidcompass.exploration import bio_reference, galactic_regions
+from voidcompass.overlays.hud_survey import body_title
 from voidcompass.services.local_api import ApiError
 
 # A body search reads at most this many saved bodies, newest first, so a
@@ -85,21 +86,19 @@ class ApiRecordsMixin:
         })
 
     def api_exploration_survey(self):
-        """This system's bodies in the survey order the Survey overlay, the
-        Nav HUD and Explore & Survey's board share (5.6.1)."""
-        from voidcompass.overlays.hud_pages import survey_rank
-        model = self._hud_survey_model() or {}
-        self._hud_rhino_hints(model)
-        rows = sorted((row for row in model.get("rows") or () if isinstance(row, dict)), key=survey_rank)
+        """This system's worlds in the order the Survey overlay has them: the best paid first, those a long way out last,
+        then the rest (5.9.2)."""
+        survey = self._hud_system()["survey"]
         return _plain({
-            "system": model.get("system") or getattr(self, "current_sys", "") or "",
-            "scanned": int(model.get("scanned") or 0), "total": int(model.get("total") or 0),
-            "total_known": bool(model.get("total_known")),
-            "bodies": [{"body": row.get("display_name") or row.get("name") or "", "body_id": row.get("body_id"),
-                        "bio_signals": int(row.get("bio_count") or 0), "bio_done": bool(row.get("bio_complete")),
-                        "geo_signals": int(row.get("geo_count") or 0), "mining_sites": int(row.get("mining_count") or 0),
-                        "rhino": row.get("rhino") or None, "needs_mapping": bool(row.get("needs_dss")),
-                        "value_cr": int(row.get("max_value") or row.get("min_value") or 0)} for row in rows],
+            **{key: survey[key] for key in ("system", "scanned", "total", "total_known", "next")},
+            "bodies": [{"body": body_title(body), **{key: body[key] for key in ("designation", "body_id", "bio_signals", "bio_done", "geo_signals", "mining_sites", "sites",
+                                                      "needs_mapping", "worth_mapping", "map_value_cr")},
+                        "rhino": body["rhino"] or None, "distance_ls": body["ls"], "first_footfall": body["footfall"],
+                        "value_cr": body["value_cr"] + sum(one["value"] for one in body["life"] if one["done"]), "left_cr": body["value_cr"], "least_cr": body["low_cr"],
+                        "life": [{"name": one["name"], "genus": one["genus"], "colour": one["colour"], "certain": bool(one["sure"]), "samples": one["progress"],
+                                  "done": one["done"], "value_cr": one["value"], "codex": one["flag"],
+                                  "could_be": [{"species": kind["name"], "value_cr": kind["value"], "codex": kind["flag"], "colours": [{"colour": colour["name"], "codex": colour["flag"]} for colour in kind["colours"]]}
+                                               for kind in one["could"]]} for one in body["life"]]} for body in survey["bodies"] if body["seen"]],
         })
 
     @staticmethod

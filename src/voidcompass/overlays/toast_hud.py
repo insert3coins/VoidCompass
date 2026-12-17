@@ -4,8 +4,12 @@ Not exploration-specific: any part of the app can call push(title, message,
 severity, icon) to show a short-lived popup. The dedicated HTML renderer gives
 ordinary alerts and commander achievements distinct visual treatments while
 this class retains the hidden native state proxy and authoritative expiry queue.
+
+Each card shows a small hologram of the thing itself (5.9.2): ``subject_of``,
+the deck's, says what a notice is about (toast_subjects.py).
 """
 from voidcompass.core.application_runtime import OverlayWindowState
+import logging
 import time
 from voidcompass.core.config import save_config
 from voidcompass.overlays import overlay_chrome
@@ -29,6 +33,8 @@ class ToastHUD:
     GAP = _GAP
     X_KEY, Y_KEY = 'toast_hud_x', 'toast_hud_y'
     DEFAULT_Y = 60
+    # (the notice, what its sender knew) -> what it's about, or None for a card with a symbol
+    subject_of = None
 
     def __init__(self, root, config):
         self.root = root
@@ -102,10 +108,19 @@ class ToastHUD:
             return False
         return self._show()
 
-    def push(self, title, message='', severity='info', duration_s=6.0, icon=None, kind='notice', meta=None):
+    def _subject(self, toast, about):
+        if not callable(self.subject_of):
+            return None
+        try:
+            return self.subject_of(toast, about)
+        except Exception:
+            logging.debug("Notification: what it's about wasn't worked out", exc_info=True)
+            return None
+
+    def push(self, title, message='', severity='info', duration_s=6.0, icon=None, kind='notice', meta=None, about=None):
         """Queue a new toast. Oldest is dropped if the stack is already full. The same notice again while it's still
         up (the game repeats some: UnderAttack on every hit) keeps that one up and counts it, rather than stacking
-        another copy."""
+        another copy. ``about`` is what its sender knows of the thing it's about (toast_subjects.of_notice)."""
         now = time.time()
         title, message = str(title or ''), str(message or '')
         severity = severity if severity in _SEVERITIES else 'info'
@@ -116,12 +131,16 @@ class ToastHUD:
                          and (toast['title'], toast['message'], toast['severity']) == (title, message, severity)), None)
             if same is not None:
                 same['repeat'] = int(same.get('repeat') or 1) + 1
+                same['about'] = self._subject(same, about)
                 same['expire_at'] = max(same['expire_at'], now + life)
                 self._html_revision += 1
                 self._ensure_tick()
                 self._show()
                 return same
         toast = {'id': self._next_id, 'title': title, 'message': message, 'icon': str(icon or ''), 'severity': severity, 'kind': kind, 'meta': dict(meta or {}), 'created_at': now, 'expire_at': now + life, 'repeat': 1}
+        toast['about'] = self._subject(toast, about)
+        if (toast['about'] or {}).get('waiting'):
+            toast['asks'] = about          # a world whose scan hasn't come in yet: asked again till it has
         self._next_id += 1
         self._toasts.append(toast)
         if len(self._toasts) > _MAX_STACK:
@@ -171,6 +190,12 @@ class ToastHUD:
         if len(self._toasts) != before:
             self._html_revision += 1
             self._redraw()
+        for toast in self._toasts:
+            known = self._subject(toast, toast['asks']) if 'asks' in toast else None
+            if known and not known.get('waiting'):
+                toast['about'] = known
+                del toast['asks']
+                self._html_revision += 1
         if self._toasts:
             self._tick_job = self.win.call_later(300, self._tick)
         else:
@@ -200,4 +225,4 @@ class AchievementHUD(ToastHUD):
     STUDIO_ID = "achievement_hud"
     WIDTH = 420
     X_KEY, Y_KEY = 'achievement_hud_x', 'achievement_hud_y'
-    DEFAULT_Y = 230
+    DEFAULT_Y = 404          # under as many notifications as there can be

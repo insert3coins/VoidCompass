@@ -7,6 +7,7 @@ import os
 import time
 
 from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.mining.tonnes import refined
 
 
 MODES = (
@@ -134,8 +135,8 @@ class AdaptiveCommandDeck:
             session["jumps"] = int(session.get("jumps") or 0) + 1
         if event in ("Scan", "FSSDiscoveryScan", "SAAScanComplete", "ScanOrganic"):
             session["scans"] = int(session.get("scans") or 0) + 1
-        if event == "MiningRefined":
-            session["refined_t"] = int(session.get("refined_t") or 0) + max(1, int(raw.get("Count") or 1))
+        for row in refined(raw):
+            session["refined_t"] = max(0, int(session.get("refined_t") or 0) + row["t"])
 
     @staticmethod
     def _session_summary(session):

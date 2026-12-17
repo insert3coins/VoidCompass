@@ -1487,7 +1487,7 @@ class DashboardSurveyMoreMixin:
         codex = getattr(self, "codex_index", None)
         rows_by_entry = {}
         if codex is not None:
-            for row in codex.entries():
+            for row in (*codex.entries(), *codex.sampled()):
                 rows_by_entry.setdefault(str(row[1]), []).append(row)
         variants = _bio_variants()
         rows = []

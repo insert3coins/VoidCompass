@@ -66,6 +66,7 @@
 .br-small + .br-small { padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .br-small small { display: block; margin-bottom: 4px; color: var(--orange); font: 700 9px/1.35 Consolas, monospace; letter-spacing: .09em; }
 .br-small span { color: var(--text); font: 12px/1.45 "Segoe UI", sans-serif; }
+.br-small em { display: block; color: var(--muted); font: normal 12px/1.45 "Segoe UI", sans-serif; }
 .overview-page #overview-modules .survey-command { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; padding: 13px; }
 .overview-page #overview-modules .survey-orbital { width: 58px; height: 58px; }
 .overview-page #overview-modules .survey-title h3 { font-size: 21px; white-space: normal; overflow-wrap: anywhere; }
@@ -113,13 +114,18 @@
 .br-padmap .pm-depth { fill: none; stroke: var(--border); stroke-width: .6; }
 .br-padmap .pm-depth-on { stroke: var(--accent); opacity: .6; stroke-width: .8; }
 .br-padmap .pm-hand { stroke: var(--accent); stroke-width: .8; stroke-linecap: round; opacity: .5; }
-.br-padmap .pm-slot { fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.br-padmap .pm-slot { fill: none; stroke-width: 6; }
 .br-padmap .pm-slot-green { stroke: var(--green); }
 .br-padmap .pm-slot-red { stroke: var(--red); }
 .br-padmap .pm-pad { fill: var(--dim); }
 .br-padmap .pm-pad-on { fill: var(--accent); stroke: var(--text); stroke-width: .6; }
-.br-padmap .pm-line { stroke: var(--accent); stroke-width: .8; stroke-dasharray: 2 2; }
+.br-padmap .pm-line { fill: none; stroke: var(--accent); stroke-width: .8; stroke-dasharray: 2 2; }
 .br-padmap .pm-ship { fill: var(--text); }
+.br-padmap.pm-carrier { width: 140px; height: 168px; margin-top: 8px; }
+.br-padmap .pm-tower { fill: var(--text); }
+.br-padmap .pm-engine { fill: var(--orange); }
+.br-padmap .pm-end { fill: var(--bg); font: 700 10px "Segoe UI", sans-serif; text-anchor: middle; }
+.br-padmap .pm-end-plain { fill: var(--text); }
 .br-padmap .pm-label { fill: var(--text); font-size: 8px; text-anchor: middle; }
 .br-padmap.pm-outpost { height: auto; }
 .br-padmap .pm-chip { fill: var(--text); font: 700 7px Consolas, monospace; text-anchor: middle; }

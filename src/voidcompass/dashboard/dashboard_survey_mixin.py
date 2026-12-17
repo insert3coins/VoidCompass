@@ -551,9 +551,9 @@ class DashboardSurveyMixin:
                 if isinstance(result, dict) and result.get("id64"):
                     state["dumps"][str(result["id64"])] = result
                 self._survey_bump()
-                # The Survey overlay shows the system you're in from this table too.
+                # The survey shows the system you're in from this table too.
                 if name.casefold() == str(getattr(self, "current_sys", "") or "").casefold():
-                    getattr(self, "_refresh_survey_status_progress", lambda: None)()
+                    getattr(self, "_survey_changed", lambda: None)()
 
             self._ui_post(lambda: self._survey_task("system", work, done), key=f"survey-system-{name}")
         elif dump is None and entry.get("asked") and entry.get("dump") is None and not entry.get("error"):
@@ -569,7 +569,7 @@ class DashboardSurveyMixin:
         region = find_region(*coords) if coords and None not in coords else None
         rows, meta = system_table.body_rows(
             name, own, dump, search_values=search_values, codex=getattr(self, "codex_index", None),
-            region_id=region[0] if region else None, coords=coords, records=self._survey_record_keys(),
+            region_id=region[0] if region else None, coords=coords, records=self._survey_record_keys(), min_value=self._survey_min_value(),
             barycentres=(getattr(self, "system_barycentres", None) if name.casefold() == str(getattr(self, "current_sys", "") or "").casefold()
                          else (self.load_barycentres_from_db(name) if hasattr(self, "load_barycentres_from_db") else [])))
         # A system nobody has reported is simply yours, not an error (5.7.9).
@@ -584,17 +584,23 @@ class DashboardSurveyMixin:
                                                                          for row in self._survey_bookmarks()),
                 "summary": system_table.summary_markdown(name, rows, meta)}
 
-    def _survey_overlay_explore(self, system):
-        """Explore & Survey's body table for the system you're in, for the
-        Survey overlay (5.7.8): one set of facts for both. Spansh is asked on
-        arrival unless the overlay's "Spansh bodies" option is off."""
+    def _survey_min_value(self):
+        """What a world has to pay to be pointed out (Settings)."""
+        try:
+            return int(float((getattr(self, "config", None) or {}).get("survey_min_body_value") or 50000))
+        except (TypeError, ValueError):
+            return 50000
+
+    def _survey_explore(self, system):
+        """Explore & Survey's body table for the system you're in, for the overlays' survey: one set of facts for
+        both. Spansh is asked on arrival unless "Worlds others have reported" is off."""
         if not system or str(system).casefold() != str(getattr(self, "current_sys", "") or "").casefold():
             return None
         fetch = bool(self.config.get("survey_spansh_bodies", True))
         try:
             payload = self._survey_system_payload(system, fetch=fetch)
         except Exception:
-            logger.debug("Survey overlay: no Explore table", exc_info=True)
+            logger.debug("Survey: no Explore table", exc_info=True)
             return None
         rows = payload.get("rows") or []
         if not fetch:

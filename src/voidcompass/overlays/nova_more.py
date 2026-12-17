@@ -165,7 +165,7 @@ VOICED = {
     "cracked": ("Core cracked. Mind the pieces. Some of them are worth a great deal.",
                 "The asteroid's open. That was rather satisfying to watch."),
     "rhino_full": ("The Rhino's full. Even patient vehicles have limits.",
-                   "No more room in the Rhino. Time to go back to the ship, I think."),
+                   "No more room in the Rhino. Time to call the ship down, I think."),
     "hold_full_mining": ("The mining hold's full. The rocks will have to wait.",
                          "Hold full of ore. Very productive. I'd like to know what it'll become."),
     "hold_full": ("Cargo hold full. I've counted every container. Twice, to be sure.",

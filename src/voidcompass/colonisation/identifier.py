@@ -17,7 +17,7 @@ from voidcompass.colonisation import planner
 # FSS signal types that are stations, and the build type they start as.
 SIGNAL_BUILD_TYPES = {
     "Installation": "installation?", "Outpost": "outpost?", "StationCoriolis": "no_truss?",
-    "StationBernalSphere": "ocellus", "StationONeilOrbis": "orbis?", "StationAsteroid": "asteroid",
+    "StationBernalSphere": "ocellus", "StationONeilOrbis": "orbis?", "StationONeilCylinder": "orbis?", "StationAsteroid": "asteroid",
     "StationDodec": "dodec?",
 }
 PHASES = ("scanning", "bodies", "installations", "orbitals", "surface", "done")

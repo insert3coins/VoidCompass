@@ -1,7 +1,7 @@
 """The Planetary page (5.5.12): Materials & Sites and Ground & Exobio as one,
 in three tabs (on the ground, exobiology, sites). This adds what the page
 shows beyond the sites builder: the ground workspace (compass, field map,
-trail) and the biology of the planet you're on, as Survey Operations reads it.
+trail) and the biology of the planet you're on, as the survey reads it.
 
 Added only for the page itself: the Planet Materials overlay refreshes from
 the sites builder alone, often, and doesn't need any of this."""
@@ -14,7 +14,7 @@ import math
 
 from voidcompass.core import companion_features
 from voidcompass.overlays.rig_tracker import local_offset
-from voidcompass.overlays.survey_status_hud import annotate_codex, body_codex_flag, build_survey_model
+from voidcompass.exploration.survey_model import annotate_codex, body_codex_flag, build_survey_model
 
 
 def _int(value, default=0):
@@ -174,7 +174,10 @@ class HtmlPlanetaryMixin:
         lookup, variants = self._planetary_codex()
         here = None
         if body_name:
-            model = build_survey_model(system, items, focused_body_name=body_name, sampling=sampling, body_signals=signals)
+            # 5.9.2: by its number where you are, since the scans keep its short name ("7", not "Far 7").
+            at = str(getattr(self, "current_body_name", "") or "").casefold() == body_name.casefold()
+            model = build_survey_model(system, items, focused_body_id=getattr(self, "current_body_id", None) if at else None,
+                                       focused_body_name=body_name, sampling=sampling, body_signals=signals)
             if model.get("mode") == "body":
                 if callable(lookup):
                     annotate_codex(model, lookup, variants)

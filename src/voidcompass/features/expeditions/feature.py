@@ -40,6 +40,7 @@ NEARBY_SHOWN = 40
 EXPEDITIONS_FOLDER = "Expeditions"
 # A picture within this of a place's screenshot is that screenshot.
 PICTURE_MATCH_S = 120
+CHART_POINTS = 240          # of the way flown, and of the plotted route, on the overlay's small map
 
 
 def _text(value, limit=200):
@@ -96,12 +97,11 @@ def _day(stamp):
     return datetime.fromtimestamp(when).strftime("%Y-%m-%d") if when else ""
 from voidcompass.features.base import Feature
 
-_STATE = {'_expedition_body_catalogue_cache': None, '_expedition_body_catalogue_pending': None, '_expedition_job': None, '_expedition_overlay_at': 0.0, '_expedition_overlay_key': None, '_expedition_overlay_model': None, '_expedition_pictures_cache': None, '_expedition_position_at': 0.0, '_expedition_route_intel_cache': None, '_expedition_route_intel_pending': None, '_expedition_sell': None, '_expedition_surface_at': 0.0, '_gec': None, '_gec_near_cache': None}
+_STATE = {'_chart_kept': None, '_expedition_body_catalogue_cache': None, '_expedition_body_catalogue_pending': None, '_expedition_job': None, '_expedition_overlay_at': 0.0, '_expedition_overlay_key': None, '_expedition_overlay_model': None, '_expedition_pictures_cache': None, '_expedition_position_at': 0.0, '_expedition_route_intel_cache': None, '_expedition_route_intel_pending': None, '_expedition_sell': None, '_expedition_surface_at': 0.0, '_gec': None, '_gec_near_cache': None}
 
 
 class ExpeditionsFeature(Feature):
     id = "expeditions"
-    overlays = {'expedition': '/expedition/index.html'}
     title = "Expeditions"
     pages = {"mission": ("_html_expedition_workspace", "_mission_command")}
     hooks = {"overlay.opened": "overlay_opened"}
@@ -1447,7 +1447,53 @@ class ExpeditionsFeature(Feature):
                 self.core.toast("DATA AT RISK", f"{text} of unsold data aboard. Expeditions › SELL NOW finds the nearest cartographer.",
                                severity="warning", duration=10.0)
 
-    # -- the Nav HUD's page --------------------------------------------------------------------------
+    # -- the Nav HUD --------------------------------------------------------------------------------------
+    def hud_facts(self):
+        """The Navigation HUD's Expedition moment (5.9.2): the overlay's own model, the whole trip as places for the map, and
+        which day of it this is. None with no expedition under way."""
+        from voidcompass.overlays.expedition_hud import build_expedition_model, leg_name
+        manager = self.core.expeditions()
+        active = manager.active() if manager is not None else None
+        if not active or active.get("status") != "active":
+            return None
+        model = build_expedition_model(active, self._expedition_live(active))
+        if not model:
+            return None
+        here, previous, legs = expedition_plan.position(self.core.position()), None, []
+        for leg in active.get("legs") or ():
+            at = expedition_plan.position(leg.get("coords"))
+            reached = bool(leg.get("reached"))
+            # How far each stop still ahead is from the one before it, the next from where you are.
+            start = previous if previous is not None else here
+            legs.append({"name": leg_name(leg), "at": list(at) if at else None, "reached": reached,
+                         "ly": round(expedition_plan.distance(start, at)) if not reached and at and start else None})
+            previous = None if reached else at
+        stats = active.get("stats") or {}
+        start = expedition_plan.position(stats.get("start_pos")) or expedition_plan.position(self._expedition_coords_of(active.get("start_system")))
+        began = epoch(active.get("started"))
+        return {**{key: model[key] for key in ("name", "ironman", "share", "done_ly", "to_go_ly", "next", "risk", "risk_over", "hull", "streak",
+                                               "eta_hours", "low", "surface", "fuel_runs", "detour")},
+                "guide": {**{key: guide.get(key) for key in ("stage", "system", "short", "kind", "jumps", "lat", "lon")}, "ls": (guide.get("info") or {}).get("ls"),
+                          "info": {key: guide["info"].get(key) for key in ("class", "gravity", "temp", "atmosphere", "landable", "footfall", "source")}
+                          if guide.get("info") else None} if (guide := model["guide"]) else None,
+                "start": {"name": str(active.get("start_system") or ""), "at": list(start) if start else None}, "legs": legs, "here": list(here) if here else None,
+                "day": int((time.time() - began) // 86400) + 1 if began else None, **self._expedition_chart(began, here)}
+
+    def _expedition_chart(self, began, here):
+        """What its map draws (5.9.2, as the Galaxy Minimap does): the way you've really flown since it began, and the route
+        plotted in game."""
+        from voidcompass.overlays.galaxy_minimap_hud import plotted_route, session_trail, thinned
+        history = self.core.travel_history()
+        trail = []
+        if history is not None and began:
+            stamp = datetime.fromtimestamp(began, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            key = (history.revision, stamp)
+            if self._chart_kept is None or self._chart_kept[0] != key:
+                self._chart_kept = (key, session_trail(history.rows_since(stamp), CHART_POINTS))
+            trail = self._chart_kept[1]
+        route = plotted_route(self.core.nav_route(), here, self.core.here()["system"])
+        return {"trail": trail, "route": {key: thinned(route[key], CHART_POINTS) for key in ("points", "stars")} if route else None}
+
     def _hud_page_expedition(self):
         manager = self.core.expeditions()
         active = manager.active() if manager is not None else None

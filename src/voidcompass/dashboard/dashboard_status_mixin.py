@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timezone
 
 from voidcompass.core import companion_features, ranks
+from voidcompass.core.ship_names import ship_name
 from voidcompass.exploration import nearby
 from voidcompass.exploration.galactic_regions import find_region
 from voidcompass.outrider import fsd
@@ -121,7 +122,7 @@ class DashboardStatusMixin:
         return {"name": str(getattr(self, "cmdr_name", "") or self.config.get("active_commander_name") or ""),
                 "credits": getattr(self, "cmdr_balance", None),
                 "ship": str(ship.get("ship_name") or ship.get("user_ship_name") or ""),
-                "ship_type": str(ship.get("ship_localised") or ship.get("ship") or ""),
+                "ship_type": ship_name(ship.get("ship"), ship.get("ship_localised")),
                 "max_range": r1(max_range), "now_range": r1(now), "unladen": r1(unladen), "laden": r1(laden),
                 "explorer": _rank(cmdr_ranks, progress, "Explore"),
                 "exobiologist": _rank(cmdr_ranks, progress, "Exobiologist")}

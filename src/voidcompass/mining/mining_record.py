@@ -2,11 +2,9 @@
 ship and hauled in the Rhino, the rocks you prospected and the best of them,
 motherlodes, limpets, and where you mined, month by month.
 
-Ship refining is a tonne per MiningRefined. The Rhino's MiningRefined are
-processing pulses (two or three a tonne), so its tonnes come from the SRV
-hold's count climbing; a deployment's tonnes are shared out between the
-materials by their pulses. Each journal is read once and kept until it
-changes, like the Wrapped record.
+The tonnes are the hold's own count, ship and Rhino alike (mining/tonnes.py):
+Elite writes more MiningRefined than it gives tonnes. Each journal is read
+once and kept until it changes, like the Wrapped record.
 """
 from __future__ import annotations
 
@@ -18,13 +16,11 @@ import re
 import threading
 
 from voidcompass.exploration.travel_history import commander_matches
+from voidcompass.mining.tonnes import EVENTS as TONNES_EVENTS, MinedTonnes
 
-EVENTS = ("MiningRefined", "ProspectedAsteroid", "AsteroidCracked", "LaunchDrone", "LaunchSRV", "DockSRV",
-          "SRVDestroyed", "Cargo", "CargoTransfer", "Location", "FSDJump", "CarrierJump", "SupercruiseExit",
-          "ApproachBody", "Touchdown", "SAASignalsFound", "Commander", "LoadGame")
-MARKERS = tuple(marker for event in EVENTS for marker in (f'"event":"{event}"', f'"event": "{event}"'))
-# A drop this big in the Rhino's hold is cargo moved to the ship, not a wobble.
-UNLOAD_T = 5
+EVENTS = TONNES_EVENTS | {"ProspectedAsteroid", "AsteroidCracked", "Location", "CarrierJump", "SupercruiseExit", "ApproachBody",
+                          "Touchdown", "SAASignalsFound", "Commander"}
+_EVENT = re.compile(r'"event"\s*:\s*"([A-Za-z]+)"')
 
 
 def _epoch(stamp):
@@ -63,7 +59,7 @@ def material_name(raw_name, localised=None):
 def _new():
     return {"first": None, "last": None, "days": set(), "ship": Counter(), "rhino": Counter(), "pulses": 0,
             "deployments": 0, "prospected": 0, "content": Counter(), "best": {}, "motherlodes": Counter(),
-            "cracked": 0, "limpets": Counter(), "rings_scanned": 0, "months": {}, "places": {}}
+            "cracked": 0, "limpets": Counter(), "rings_scanned": 0, "months": {}, "places": {}, "events": [], "aboard": []}
 
 
 class _Reader:
@@ -73,12 +69,9 @@ class _Reader:
         self.out = _new()
         self.system = ""
         self.body = ""
-        self.rhino = False
-        self.peak = None
-        self.pulses = Counter()
-        self.tonnes = 0
-        self.deploy_place = None
-        self.deploy_month = None
+        self.mined = MinedTonnes()
+        self.dug = None             # where you last mined: the refinery can still be emptying itself once you've docked
+        self.hauled = False
 
     def _when(self, at):
         out = self.out
@@ -95,58 +88,36 @@ class _Reader:
         row["tonnes"] += tonnes
         row["last"] = max(row["last"], at)
 
-    def _close_deployment(self, at):
-        if not self.rhino:
-            return
-        self.rhino = False
-        tonnes, pulses = self.tonnes, self.pulses
-        if tonnes > 0:
-            self.out["deployments"] += 1
-            total = sum(pulses.values())
-            for name, share in (pulses.items() if total else (("Unknown", 1),)):
-                self.out["rhino"][name] += tonnes * share / (total or 1)
-            self._add(self.deploy_month or self._when(at), "rhino", self.deploy_place or (self.system, self.body), tonnes, at)
-        self.peak, self.pulses, self.tonnes = None, Counter(), 0
+    def _aboard(self, rows, at):
+        for row in rows:
+            name = material_name(row["type"], "" if _key(row["name"]) == _key(row["type"].replace("_name", "")) else row["name"])
+            mode = "rhino" if row["srv"] else "ship"
+            self.out[mode][name] += row["t"]
+            self._add(self._when(at), mode, self.dug or (self.system, self.body), row["t"], at)
+            self.out["aboard"].append((at, row["srv"], row["type"], row["name"], row["t"]))
+            if row["srv"] and not self.hauled:
+                self.hauled = True
+                self.out["deployments"] += 1
 
     def feed(self, raw):
         event = raw.get("event")
         at = _epoch(raw.get("timestamp"))
         if at is None:
             return
+        self._aboard(self.mined.feed(raw), at)
         if event in ("Location", "FSDJump", "CarrierJump"):
             self.system = str(raw.get("StarSystem") or self.system)
             self.body = str(raw.get("Body") or "") if event == "Location" else ""
         elif event in ("SupercruiseExit", "ApproachBody", "Touchdown"):
             self.body = str(raw.get("Body") or self.body)
         elif event == "LaunchSRV":
-            self._close_deployment(at)
-            if "rhino" in str(raw.get("SRVType") or raw.get("SRVType_Localised") or "").casefold():
-                self.rhino = True
-                self.deploy_place = (self.system, self.body)
-                self.deploy_month = self._when(at)
-        elif event in ("DockSRV", "SRVDestroyed"):
-            self._close_deployment(at)
-        elif event == "Cargo" and self.rhino and str(raw.get("Vessel") or "").casefold() == "srv":
-            try:
-                count = int(raw.get("Count") or 0)
-            except (TypeError, ValueError):
-                return
-            if self.peak is None or self.peak - count >= UNLOAD_T:
-                self.peak = count
-            elif count > self.peak:
-                self.tonnes += count - self.peak
-                self.peak = count
-        elif event == "CargoTransfer" and self.rhino:
-            self.peak = None
+            self.hauled = False
         elif event == "MiningRefined":
-            name = material_name(raw.get("Type"), raw.get("Type_Localised"))
-            month = self._when(at)
-            if self.rhino:
-                self.pulses[name] += 1
-                self.out["pulses"] += 1
-            else:
-                self.out["ship"][name] += 1
-                self._add(month, "ship", (self.system, self.body), 1.0, at)
+            self._when(at)
+            if not self.mined.hold.docked:
+                self.dug = (self.system, self.body)
+            self.out["pulses"] += self.mined.in_srv
+            self.out["events"].append((at, self.mined.in_srv, str(raw.get("Type") or ""), str(raw.get("Type_Localised") or raw.get("Type") or "")))
         elif event == "ProspectedAsteroid":
             self._when(at)
             out = self.out
@@ -177,7 +148,7 @@ class _Reader:
             self.out["rings_scanned"] += 1
 
     def finish(self):
-        self._close_deployment(self.out["last"] or 0)
+        self._aboard(self.mined.ship.close() + self.mined.rhino.close(), self.out["last"] or 0)
         return self.out
 
 
@@ -187,7 +158,8 @@ def read_journal(path, commander=None, fid=None):
     try:
         with open(path, "r", encoding="utf-8", errors="ignore") as handle:
             for line in handle:
-                if not any(marker in line for marker in MARKERS):
+                found = _EVENT.search(line)
+                if not found or found.group(1) not in EVENTS:
                     continue
                 try:
                     raw = json.loads(line)
@@ -196,9 +168,6 @@ def read_journal(path, commander=None, fid=None):
                 event = raw.get("event")
                 if event in ("Commander", "LoadGame"):
                     active = commander_matches(raw, commander, fid)
-                    if event == "LoadGame":
-                        reader._close_deployment(_epoch(raw.get("timestamp")) or 0)
-                    continue
                 if active:
                     reader.feed(raw)
     except OSError:
@@ -256,8 +225,18 @@ class MiningRecord:
         self._files = {}
 
     def summary(self, journal_path, commander=None, fid=None):
+        return merge(self._parts(journal_path, commander, fid))
+
+    def every(self, journal_path, commander=None, fid=None):
+        """Each refining event and each change in tonnes aboard, oldest first, to put older records right (recount.py):
+        ([(seconds, srv, type, name)], [(seconds, srv, type, name, tonnes)])."""
+        parts = self._parts(journal_path, commander, fid)
+        return (sorted(row for part in parts for row in part["events"]),
+                sorted((row for part in parts for row in part["aboard"]), key=lambda row: row[0]))
+
+    def _parts(self, journal_path, commander=None, fid=None):
         if not journal_path or not os.path.isdir(journal_path):
-            return merge([])
+            return []
         parts = []
         for name in os.listdir(journal_path):
             if not (name.startswith("Journal.") and name.endswith(".log")):
@@ -274,4 +253,4 @@ class MiningRecord:
                 with self.lock:
                     self._files[name] = held
             parts.append(held[1])
-        return merge(parts)
+        return parts

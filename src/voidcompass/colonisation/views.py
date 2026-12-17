@@ -159,6 +159,8 @@ def overlay_model(state, cmdr, docked=None, current_address=None, ship_cargo=(),
                     "inline": bool(show_fc and options["colony_inline_carriers"])},
         "groups": groups, "remaining": remaining, "trips": trips, "carriers": fc_line,
         "pending": bool(state.pending), "pinned": bool(needs["assigned_me"] or needs["assigned_others"]),
+        # At a market that has been read, away from the site: which rows it sells is known (5.9.2).
+        "shopping": bool(docked and market_items and not at_site),
     }
 
 

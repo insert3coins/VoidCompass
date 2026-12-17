@@ -80,7 +80,6 @@ def _flag(value):
 
 class TradingFeature(Feature):
     id = "trading"
-    overlays = {'trade_route': '/trade_route/index.html'}
     title = "Trading"
     page = "trading"
     events = frozenset({"*"})

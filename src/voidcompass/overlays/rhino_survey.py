@@ -32,6 +32,7 @@ import threading
 import time
 
 from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.mining.recount import less
 from voidcompass.overlays.rig_planner import PLAN_SAME_M
 from voidcompass.overlays.rig_tracker import local_offset, surface_distance_m
 
@@ -313,6 +314,7 @@ class SurveyStore:
         self.bodies = {}
         self._covered = {}
         self._last = {}
+        self.by_hold = True         # its tonnes are the hold's (older files counted Elite's refining events)
         self.load()
 
     def load(self):
@@ -323,6 +325,7 @@ class SurveyStore:
                 data = json.load(handle)
         except (OSError, ValueError):
             return
+        self.by_hold = bool(data.get("by_hold")) if isinstance(data, dict) else True
         bodies = data.get("bodies") if isinstance(data, dict) else None
         if isinstance(bodies, dict):
             now = time.time()
@@ -340,7 +343,29 @@ class SurveyStore:
                 if key in self.bodies:
                     self.bodies[key]["bits"] = bits_text(covered)
                     self.bodies[key].pop("covered", None)
-            return {"schema": 2, "bodies": json.loads(json.dumps(self.bodies))}
+            return {"schema": 2, "bodies": json.loads(json.dumps(self.bodies)), "by_hold": self.by_hold}
+
+    def count_again(self, counted):
+        """The runs and sites kept before 5.9.2, brought to what the hold took (mining/recount.py)."""
+        if self.by_hold:
+            return False
+        with self.lock:
+            for site in (site for entry in self.bodies.values() for site in entry.get("sites") or () if isinstance(site, dict)):
+                site["tonnes"] = {name: less(t, counted.share(name)) for name, t in (site.get("tonnes") or {}).items()}
+                kept = []
+                for run in site.get("runs") or ():
+                    begin, end = float(run.get("launched") or 0) - 1, float(run.get("docked") or 0) + 1
+                    events, taken = counted.run(begin, end)
+                    if not events and counted.covers(begin):
+                        continue        # nothing was refined: it had been kept with the tonnes of the run before it
+                    run["refined_t"] = sum(taken.values()) or run.get("refined_t")
+                    run["taken"] = {name: less(t, counted.share(name, begin, end)) for name, t in (run.get("taken") or {}).items()}
+                    kept.append(run)
+                if site.get("runs"):
+                    site["runs"] = kept
+            self.by_hold = True
+        self.save()
+        return True
 
     def save(self, delay_s=0.5):
         if self.path:

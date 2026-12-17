@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import math
 
+from voidcompass.exploration import bio_values
 from voidcompass.exploration.route_stars import is_scoopable, route_ahead
 
 
@@ -103,8 +104,6 @@ def _organic_complete(item):
 
 
 def _bio_value_range(item, genera):
-    from voidcompass.exploration import bio_values
-
     completed = [
         _integer(row.get("species_value"))
         for row in ((item or {}).get("organic_scans") or {}).values()
@@ -125,8 +124,6 @@ def _bio_value_range(item, genera):
 
 def bio_field_assistant(bodies, sampling=None, focused_body=""):
     """Choose one useful, evidence-backed surface biology action."""
-    from voidcompass.exploration import bio_values
-
     sampling = sampling if isinstance(sampling, dict) else {}
     if sampling.get("species") or sampling.get("genus"):
         species = str(sampling.get("species") or sampling.get("genus") or "Biological sample")

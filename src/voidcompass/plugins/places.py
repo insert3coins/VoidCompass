@@ -1,6 +1,6 @@
 """Notes on places from plugins (5.8.7): a line of text about a system or a body, shown where Void Compass
 already shows that place, in its own look: the Jump Info overlay for the system you're jumping to, Explore for
-the system you're in, the Survey overlay and the System Map for a body, and the Local API (/plugins/places).
+the system you're in, the Navigation HUD's survey and the System Map for a body, and the Local API (/plugins/places).
 A note with the system's coordinates is also a marker on the Galactic Atlas and the galaxy minimap.
 
 A plugin sets its notes while it runs (vc.places.note); they go with it when it's turned off. Text only: Void
@@ -16,7 +16,7 @@ MAX_LABEL = 32
 _LOCK = threading.Lock()
 _NOTES = {}               # plugin id -> {note id: note}
 _REVISION = [0]
-# By system and by body, rebuilt when the notes change: the Survey overlay and the System Map ask for every body.
+# By system and by body, rebuilt when the notes change: the survey and the System Map ask for every body.
 _INDEX = {"revision": -1, "systems": {}, "bodies": {}}
 
 
@@ -127,7 +127,7 @@ def for_body(body, system=""):
 
 
 def labels_for_body(body):
-    """A body's notes as the Survey overlay and the System Map show notes: short."""
+    """A body's notes as the Navigation HUD and the System Map show notes: short."""
     return [f"✎ {row['label']}" for row in for_body(body)]
 
 

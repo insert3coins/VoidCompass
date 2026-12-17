@@ -895,13 +895,8 @@ class DashboardScanMixin:
         )
         self._observe_surface_motion(surface_now)
         if was_docked != bool(getattr(self, "current_docked", False)):
-            survey = getattr(self, "survey_status_hud", None)
-            if survey:
-                if self.current_docked:
-                    survey.suppress()
-                else:
-                    survey.resume()
-                    self._refresh_survey_status_progress()
+            if not self.current_docked:
+                self._survey_changed()
         try:
             operational_state.observe_status(self.operational_state, data)
         except Exception:
@@ -974,6 +969,7 @@ class DashboardScanMixin:
         if vehicle_state_changed and getattr(self, "rig_tracker_hud", None) is not None:
             self.features.of("mining")._rig_update_overlay()  # into the Rhino, or out of it
         if moved and self.on_planet and getattr(self, "current_in_srv", False):
+            self.features.of("mining")._rhino_ship_watch()
             # 5.7.6: the survey covers what the scanner reaches as you drive.
             survey = self.features.of("mining")._survey_tick()
             if survey and survey[0] and getattr(self, "rig_tracker_hud", None) is not None:
@@ -1686,13 +1682,15 @@ class DashboardScanMixin:
         bio prediction that was judged against the wrong figure."""
         gravity_g = self._gravity_to_g(item.get("surface_gravity"))
         # 5.7.8: predictions saved before the pressure fix (judged in pascals) or
-        # before Starling's rules joined in are worked out again, once.
-        stale = "predicted_genuses" in item and item.get("bio_rules") != 3
+        # before Starling's rules joined in are worked out again, once. 5.9.2: and
+        # for a world with life scanned before there were any.
+        wanted = "predicted_genuses" in item or bool(item.get("bio_count"))
+        stale = wanted and item.get("bio_rules") != 3
         if gravity_g is None or (item.get("gravity_g") == gravity_g and not stale):
             return False
         item["gravity_g"] = gravity_g
         item["bio_rules"] = 3
-        if item.get("planet_class") and "predicted_genuses" in item:
+        if item.get("planet_class") and wanted:
             region_id, system_coords = self._bio_location_context()
             item["predicted_genuses"] = bio_values.predict_genera(
                 item.get("planet_class"), item.get("atmosphere_type"), item.get("surface_temp"), gravity_g,
@@ -1730,7 +1728,7 @@ class DashboardScanMixin:
                     self._green_giant_codex = None
                     self.save_scan_item_to_db(self.current_sys, item)
                     if not getattr(self, "batch_mode", False):
-                        self._refresh_survey_status_progress()
+                        self._survey_changed()
                 return
 
     def _claim_green_giant(self, data, planet_class):

@@ -3,7 +3,7 @@
 import logging
 
 from voidcompass.core.config import get_active_profile
-from voidcompass.exploration import bio_reference
+from voidcompass.exploration import bio_reference, stations
 from voidcompass.exploration.stellar_cartography import build_orrery
 from voidcompass.exploration.system_map import SystemMapCatalogue, finite, merge_system
 
@@ -51,7 +51,7 @@ class HtmlSystemMapMixin:
         station = None
         if getattr(self, "current_docked", False):
             station = {"name": str(getattr(self, "current_station_name", "") or ""),
-                       "type": str(getattr(self, "current_station_type", "") or ""),
+                       "type": stations.type_now(self),
                        "dist_ls": finite(getattr(self, "current_station_dist_ls", None))}
         lat, lon = finite(getattr(self, "current_latitude", None)), finite(getattr(self, "current_longitude", None))
         body_id = finite(getattr(self, "current_body_id", None))

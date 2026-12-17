@@ -31,6 +31,7 @@ _ASSET_TYPES = {
     ".woff2": "font/woff2",
     ".ttf": "font/ttf",
     ".txt": "text/plain; charset=utf-8",
+    ".bin": "application/octet-stream",
 }
 
 # The packaged build serves files it has just extracted to a temp folder,

@@ -191,7 +191,7 @@ class CapsulesPart:
         return self.core.say(kind, fields)
 
     def _notice(self, title, message):
-        return self.core.toast(title, message, severity="info", duration=float(self._keepsake_setting("capsule_notice_s")))
+        return self.core.toast(title, message, severity="info", duration=float(self._keepsake_setting("capsule_notice_s")), about={"form": "glass"})
 
     def _hand_back_capsule(self, capsule, watcher=True):
         """As "Hand capsules back" says: by the Watcher (with a notice when it

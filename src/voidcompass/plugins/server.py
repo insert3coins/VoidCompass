@@ -367,8 +367,8 @@ class PluginServer:
         return self._file(handler, self.ships_root, found, manifest)
 
     def ship_file(self, wanted):
-        """The portrait's file name for a ship's journal symbol or name, or None (the maps find theirs the same way)."""
-        from voidcompass.exploration.map_styles import ship_picture
+        """The portrait's file name for a ship's journal symbol or name, or None."""
+        from voidcompass.core.ship_pictures import ship_picture
         return ship_picture(wanted, self.ships_root) or None
 
     def _music(self, handler, manifest, identifier):

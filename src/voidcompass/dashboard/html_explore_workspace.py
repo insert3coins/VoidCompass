@@ -35,6 +35,7 @@ from voidcompass.exploration.stellar_cartography import (
     build_planetary_resources,
     build_survey_queue,
 )
+from voidcompass.overlays.hud_survey import trip_order
 from voidcompass.services.spansh import (
     SpanshError,
     exploration_body_search,
@@ -201,7 +202,8 @@ class HtmlExploreWorkspaceMixin:
             and str(row.get("body_id")) not in local_ids
         ]
         orrery_items = [*scan_items, *external_items]
-        survey_queue = build_survey_queue(scan_items, survey_state, body_target)
+        trip = trip_order(self._hud_system()["survey"]) if hasattr(self, "_hud_system") else None
+        survey_queue = build_survey_queue(scan_items, survey_state, body_target, trip)
         orrery = build_orrery(
             orrery_items, body_target,
             getattr(self, "system_barycentres", None) or [],

@@ -1008,7 +1008,7 @@ GET /api/v1/commander/location
 }
 ```
 
-`station` is `null` when you're not at one. On a planet, `surface` carries your latitude, longitude, altitude and heading.
+`station` is `null` when you're not at one. Its `type` is the journal's StationType; where Elite only says `SurfaceStation` (a starport still being built, a Stronghold Carrier, a colonisation ship), it's the one its signal gives: `Dodec`, `MegaShip`, `ColonisationShip`. On a planet, `surface` carries your latitude, longitude, altitude and heading.
 
 To put where you are on your stream, see [OBS Studio](#obs-studio).
 
@@ -1184,7 +1184,7 @@ Everything you've found, kept by Void Compass across every session: the value yo
 |---|---|---|
 | GET | `/api/v1/exploration` | Unsold data you're carrying (cartographic and organic, in credits), your last sales, your records, and organic sampling in progress |
 | GET | `/api/v1/exploration/bodies` | Bodies you've scanned, newest first, filtered as you like (below) |
-| GET | `/api/v1/exploration/survey` | The system you're in, body by body, in the survey order the board, the Survey overlay and the Nav HUD share: biology still to do first, then geology and mining, then value. Each has `bio_signals`, `bio_done`, `geo_signals`, `mining_sites`, the `rhino` ground hint, `needs_mapping` and `value_cr` |
+| GET | `/api/v1/exploration/survey` | The system you're in, body by body, in the order the Survey overlay and Explore have them: the best paid first, those over 100,000 ls out after the rest, then the ones with nothing left for you. `next` is the `body_id` to go to next. Each has `bio_signals`, `bio_done`, `geo_signals`, `mining_sites`, `sites` (what else a scan found there: `human`, `guardian`, `thargoid`, `other`, each a count, only the ones there are), the `rhino` ground hint, `distance_ls`, `first_footfall` (nobody has walked there yet, so its biology pays five times over; that's in the figures), `value_cr` (what its biology could pay, what you've finished included), `left_cr` and `least_cr` (the most and the least that what's left could pay), `needs_mapping` (you haven't mapped it), `worth_mapping` (and it pays to: a water world, a terraformable one, anything from 250,000 cr), `map_value_cr` (what it pays mapped) and `life` (below) |
 | GET | `/api/v1/exploration/systems` | Systems you've been to, most recent first: visits, first and last arrival, position, star class, bodies found (`query`, `limit` up to 1000, `offset` for the next page; `total` says how many) |
 | GET | `/api/v1/exploration/route` | Your arrivals, newest first: jumps, carrier jumps and logins (`limit`, default 100, up to 5000; `offset` for the next page; `total` says how many) |
 | GET | `/api/v1/exploration/regions` | The galaxy's regions you've been to, with your first and last arrival in each |
@@ -1220,6 +1220,24 @@ GET /api/v1/exploration/bodies?first=true&bio=true&limit=1
 ```
 
 For the moment something is found, listen for the `exploration` events in [Live events](#live-events): a first discovery with its value, an organic with its price, a first footfall.
+
+In `/api/v1/exploration/survey`, a body's `life` is every kind of life on it, or that's likely to be, the dearest first and finished ones last. Each has `name` (a species, "Stratum Excutitus/Paleas" when it's one of two, or only its genus), `genus`, `colour` (empty until there's only one it can be), `certain` (your probes or your sampler found it; otherwise it's the app's guess from the scan), `samples` (0 to 3), `done`, `value_cr` (the most it could pay), `codex` (`new`: never in your Codex; `region`: not from this region; `logged`: you have it; empty: not known, or Codex flags are off in Overlay Studio) and `could_be`: every species it could be, with the same for each and for each of its `colours`.
+
+```json
+{"name": "Stratum Excutitus/Paleas", "genus": "Stratum", "colour": "Lime", "certain": false, "samples": 0, "done": false,
+ "value_cr": 12244500, "codex": "new",
+ "could_be": [{"species": "Excutitus", "value_cr": 12244500, "codex": "new", "colours": [{"colour": "Lime", "codex": "new"}]},
+              {"species": "Paleas", "value_cr": 6810000, "codex": "logged", "colours": [{"colour": "Lime", "codex": "logged"}]}]}
+```
+
+**Example: where next?** (Python)
+
+```python
+survey = requests.get(f"{API}/exploration/survey").json()
+body = next((row for row in survey["bodies"] if row["body_id"] == survey["next"]), None)
+if body:
+    print(f'{body["body"]}, {body["distance_ls"]:,} ls out: {", ".join(one["name"] for one in body["life"] if not one["done"]) or "worth mapping"}')
+```
 
 **Example: your best unsold finds** (Python, `pip install requests`)
 
@@ -1454,7 +1472,7 @@ The mining rigs you've set down for Rhino mining, as the Rig Tracker overlay sho
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/v1/rigs` | The rigs on the planet you're on (`slot`, `distance_m`, `bearing`, `relative` to where you face, `here`, `at`, `commodity` it's working, `tonnes` refined from it, `fill_from` the placement time or the journal time of the last tonne collected at the rig, `fill_s` seconds filling from that point, `collecting` while you're still collecting from it, `haul` the tonnes of this collection (or the last one), `ready_s` the estimated time learnt from collection intervals (the game does not report when a rig becomes full), and `ready`), the order to collect them in, any rigs left on other planets, and `holds`: how full the Rhino's hold and the ship's are (`used`, `capacity`, `free`), and `aboard`: back in the ship after a Rhino run, its summary (`minutes`, `refined_t`, `taken` by commodity, rigs still `out`, the `site`, what's `next`), else null |
+| GET | `/api/v1/rigs` | The rigs on the planet you're on (`slot`, `distance_m`, `bearing`, `relative` to where you face, `here`, `at`, `commodity` it's working, `tonnes` refined from it, `fill_from` the placement time or the journal time of the last tonne collected at the rig, `fill_s` seconds filling from that point, `collecting` while you're still collecting from it, `haul` the tonnes of this collection (or the last one), `ready_s` the estimated time learnt from collection intervals (the game does not report when a rig becomes full), and `ready`), `collect_order`: their numbers in the order they'll be ready, with one you're collecting from last (5.9.2), any rigs left on other planets, and `holds`: how full the Rhino's hold and the ship's are (`used`, `capacity`, `free`), and `aboard`: back in the ship after a Rhino run, its summary (`minutes`, `refined_t`, `taken` by commodity, `lost`: the rigs still out when you went aboard, which Elite takes (`slot`, `commodity`, `distance_m`; `out` before 5.9.2), the `site`, what's `next`), else null |
 | GET | `/api/v1/pads` | Landing pads learnt at surface stations (planetary ports, surface outposts, settlements), as Settings › EXPORT PAD LAYOUTS writes them: `stations` (by `market_id`, each pad landed on with `lat`, `lon` and the `heading` a ship faces on it, and the `planet_radius_m`) and `designs` (each station design's pads in metres, `x_m` east and `y_m` north, with their `heading`, how many stations of it you've seen and whether it's `trusted`). `format` is `voidcompass-surface-pads`, `version` 1 |
 | POST | `/api/v1/rigs/{n}` | Rig `n` (1 to 6) where you stand: deployed, or collected if it was already down (`"done": "placed"` or `"collected"`) |
 | POST | `/api/v1/rigs/clear` | Forget the rigs on this planet: `{"confirmed": true}` |
@@ -1640,7 +1658,7 @@ for carrier in requests.get("http://127.0.0.1:7380/api/v1/carrier").json()["carr
 |---|---|---|
 | GET | `/api/v1/mining` | The mining run in progress (or none), your plan, the hopper, ring and surface scans, and past runs |
 | POST | `/api/v1/mining/run` | Start or end a mining run: `{"action": "start"}` or `{"action": "end"}` |
-| GET | `/api/v1/mining/record` | All your mining from the journals: tonnes refined in the ship and hauled in the Rhino, by material, month and place; rocks prospected, your best of each, motherlodes, limpets; and what your mined cargo has sold for. `status` is `reading` the first time, while the journals are read |
+| GET | `/api/v1/mining/record` | All your mining from the journals: tonnes refined in the ship and hauled in the Rhino (what your hold took; Elite writes more `MiningRefined` events than that), by material, month and place; rocks prospected, your best of each, motherlodes, limpets; and what your mined cargo has sold for. `status` is `reading` the first time, while the journals are read |
 | GET | `/api/v1/combat` | The combat session in progress, its target, and past sessions |
 | GET | `/api/v1/engineering` | Your materials (raw, manufactured, encoded), engineers, pinned blueprints, on-foot goals and ship locker |
 | GET | `/api/v1/materials` | The Materials page: what you hold on foot (`odyssey.have`, by symbol) and for ships (`horizons.have`), engineer progress, and each game's selected wishlist worked out (items with `ready`, materials with `need`/`have`/`missing`, credits, `progress` %, material trader swaps for ships) with the engineers to visit nearest first (`route`), and the high grade emissions you have worked (`horizons.high_grade_emissions`: by system, by faction state, and what the ship wishlist still wants from them). Also the raw material sites commanders have reported, nearest first (`horizons.raw_sites`: `system`, `body`, `kind`, `materials`, `how`, `points` as `[lat, lon]`, `ly` from you), and which faction states and allegiances give each High Grade Emission material (`horizons.hge_guide`: `name`, `grade`, `states`, `allegiances`) |
@@ -1896,7 +1914,7 @@ Every cockpit overlay can be listed, read, switched on or off, moved and faded, 
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/v1/overlays` | Every overlay: on or off, shown, position, size, opacity |
+| GET | `/api/v1/overlays` | Every overlay: on or off, shown, position, size, opacity, and `on_hud`: whether the Navigation HUD is showing it instead |
 | GET | `/api/v1/overlays/{id}` | One overlay, with `data`: exactly what its window is showing right now |
 | POST | `/api/v1/overlays/{id}` | Change it: `{"enabled": true, "x": 40, "y": 600, "opacity": 80}` (any of them) |
 | POST | `/api/v1/overlays/{id}/toggle` | Switch it on if it's off, off if it's on |
@@ -1913,7 +1931,7 @@ The overlay ids are:
 | id | Overlay |
 |---|---|
 | `navigation` | Navigation HUD |
-| `survey` | Survey Operations |
+| `survey` | Survey |
 | `heartbeat` | Journal Heartbeat (the Watcher) |
 | `toast` | Cockpit Notifications |
 | `achievements` | Achievements |
@@ -1943,7 +1961,13 @@ The overlay ids are:
 | `plugin-4` | Plugin overlay 4: a plugin's overlay, while one is in this slot (Settings › Plugins) |
 | `ground-target` | Planet Waypoint Navigation |
 
-`GET /api/v1/overlays` has the full list for your version, including any overlays added later. Studio's own ids (`survey_status_hud` and so on) work too.
+`GET /api/v1/overlays` has the full list for your version, including any overlays added later. Studio's own ids (`station_info_hud` and so on) work too.
+
+**The survey.** The Survey overlay was made new in 5.9.2, so its `data` isn't what it was in 5.9.1. For the survey itself read `/api/v1/exploration/survey`: the same facts in a form that stays put, whether the overlay is on or not. While the overlay is on, the Navigation HUD leaves surveys to it.
+
+**The overlays drawn as the Navigation HUD is (5.9.2).** `expedition`, `trade-route`, `colony-needs`, `carrier`, `powerplay`, `prospector`, `station`, `jump-info`, `planet-materials`, `ground-target`, `rig-tracker`, `contact-scope`, `gravity` and `cargo` look different, but what your script reads is where it was: each one's `data` still has its model under the same name (`expedition`, `route`, `needs`, `carrier`, `powerplay`, `prospector`, `station`, `jump`, `planet_materials`, `navigation`, `rigs`, `contacts`, `gravity`, `cargo`). What's new in there is `moment`: the facts the new window is drawn from, which can change with any version. `size` is the size you chose for it: `slim`, `compact`, `standard` or `tall`.
+
+`on_hud` is `true` while the Navigation HUD shows that overlay's part for you: it's off and the HUD has a page for it, or a Tall HUD is standing in for it.
 
 `x` and `y` are screen pixels from the top-left of your main display (other displays can be negative). `opacity` is 40 to 100, or 0 to follow the opacity set for all overlays.
 
@@ -1966,11 +1990,11 @@ POST /api/v1/overlays/notify
 
 `severity` is `info`, `warn`, `fail` or `success`; `seconds` is 2 to 60. The Cockpit Notifications overlay must be on (otherwise `409`).
 
-**Example: read what the Survey overlay shows** (Python)
+**Example: read what an overlay shows** (Python)
 
 ```python
-survey = requests.get(f"{API}/overlays/survey").json()
-print(survey["enabled"], survey["data"])
+jump = requests.get(f"{API}/overlays/jump-info").json()
+print(jump["enabled"], jump["data"])
 ```
 
 `data` is the overlay's own model, the same JSON its window draws from: handy for building your own overlay or stream widget from Void Compass's numbers.

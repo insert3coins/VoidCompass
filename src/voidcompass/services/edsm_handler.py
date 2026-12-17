@@ -226,7 +226,7 @@ class EDSMHandler:
             system_coords = raw_event.get("StarPos") or system_coords
             system_address = raw_event.get("SystemAddress") or system_address
 
-        enriched = dict(raw_event)
+        enriched = {key: value for key, value in raw_event.items() if not str(key).startswith("_")}     # our own notes stay here
         if system_name:
             enriched["_systemName"] = system_name
         if system_address is not None:

@@ -119,7 +119,7 @@ def genus_info(name):
 @lru_cache(maxsize=1)
 def genus_entry_ids():
     """Every biological Codex entry identifier by genus (``casefold``):
-    ``{"bark mounds": ["$Codex_Ent_Cone_Name;"], ...}``. Survey Operations'
+    ``{"bark mounds": ["$Codex_Ent_Cone_Name;"], ...}``. The survey's
     Codex flags use it for genera the species catalogue doesn't cover."""
     try:
         with open(_resource_path("codexRef.json"), "r", encoding="utf-8") as handle:

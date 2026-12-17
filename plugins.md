@@ -103,7 +103,7 @@ A plugin needs at least one of `main`, `page`, `overlays` or `panels`. If anythi
 
 If a new version of a plugin asks for more than you allowed, it stays off until you look at it again in Settings › Plugins.
 
-**What no plugin can do, whatever it asks for.** Your keys, tokens, webhooks and passwords (EDSM, Inara, Raven Colonial, Discord, Twitch) read as `<hidden>` and can't be changed. Nothing outside Void Compass: no file or folder a plugin names (only its own files, below), no opening folders, links or programs, no downloads or installs, no backups, exports or imports of files. And no plugin turns plugins on or off, changes what they're allowed, opens the Local API to your network or runs the updater.
+**What no plugin can do, whatever it asks for.** Your keys, tokens, webhooks and passwords (EDSM, Inara, Raven Colonial, Discord, Twitch) read as `<hidden>` and can't be changed. Nothing outside Void Compass: no file or folder a plugin names (only its own files, below), no opening folders, links or programs, no downloads or installs, no backups, exports or imports of files. And no plugin turns plugins on or off, changes what they're allowed, opens the Local API to your network, changes Pocket Deck (who can open it, its buttons or who may press them) or runs the updater.
 
 ## The SDK: `vc`
 

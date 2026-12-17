@@ -4,7 +4,9 @@ import threading
 from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 from voidcompass.core.display_scale import monitor_bounds, monitor_handle_scale, monitor_scale
-from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR, TEXT_SIZE_KEYS, TEXT_SIZES, text_size_choice
+from voidcompass.core.overlay_registry import (
+    OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, text_size_choice,
+)
 from voidcompass.overlays.html_overlay_server import HtmlOverlayServer
 from voidcompass.overlays.html_overlay_runtime import overlay_opacity_ratio
 
@@ -32,7 +34,7 @@ from voidcompass.overlays.hud import HUD_FONT_FACES, HUD_LABEL_SIZES, HUD_SCENE_
 # How lively the Navigation HUD's holographic scenes are.
 HUD_ANIMATION_LEVELS = ("Calm", "Standard", "Energetic")
 from voidcompass.overlays.html_heartbeat_overlay import thought_zone
-from voidcompass.overlays import galaxy_minimap_hud, hud_pages, postcards, rig_sections, surface_map
+from voidcompass.overlays import galaxy_minimap_hud, hud_moments, hud_pages, postcards, rig_sections, surface_map
 from voidcompass.overlays.jump_info_hud import LINGER_CHOICES as JUMP_INFO_LINGER_CHOICES, linger_seconds
 from voidcompass.overlays.galnet_ticker_hud import (
     TICKER_CONTENT, TICKER_CRT, TICKER_GLITCH, TICKER_GLITCH_STRENGTH, TICKER_SPEEDS,
@@ -47,7 +49,6 @@ from voidcompass.overlays.rig_tracker import (
     DROP_M, DROP_RANGE_M, SPACING_M, SPACING_RANGE_M, WARN_M, WARN_RANGE_M,
     rig_drop_m, rig_spacing_m, rig_warn_m,
 )
-from voidcompass.overlays.survey_options import SPOTLIGHT_ROTATION_MODES, survey_overlay_options
 from voidcompass.colonisation.views import overlay_options as colony_overlay_options
 
 
@@ -210,7 +211,7 @@ class HtmlOverlayStudioMixin:
             return False
 
     def _html_overlay_records(self, *, live=True):
-        records = []
+        records, on_hud, kept = [], hud_pages.on_the_hud(self.config), hud_pages.kept_beside_tall(self.config)
         for attr, x_key, y_key in self._OVERLAY_POSITION_SPECS:
             if not OVERLAY_SPEC_BY_ATTR[attr].available:
                 continue
@@ -225,7 +226,9 @@ class HtmlOverlayStudioMixin:
             width, height = default_width, default_height
             overlay = getattr(self, attr, None)
             window = getattr(overlay, "win", overlay)
-            shown = self._html_overlay_window_shown(window) if live else False
+            shown = self._html_overlay_window_shown(window) and not (getattr(overlay, "moment", None) or {}).get("hidden") if live else False
+            # One drawn as the HUD is stays away while there's nothing to show in it.
+            shown = shown and getattr(getattr(overlay, "_hud_page", None), "up", True)
             html_size = getattr(overlay, "_html_window_size", None)
             if html_ready := bool(getattr(overlay, "_html_ready", False)):
                 if isinstance(html_size, (tuple, list)) and len(html_size) == 2:
@@ -259,7 +262,6 @@ class HtmlOverlayStudioMixin:
                 except Exception:
                     thought = None
             enabled = bool(self.config.get(OVERLAY_ENABLE_KEYS.get(attr, ""), False))
-            covered = self._hud_pages_covered() if hasattr(self, "_hud_pages_covered") else set()
             # This flag is ordinary Python state, so it is safe to expose even
             # while avoiding higher-frequency compatibility geometry calls off-page.
             html_ready = bool(getattr(overlay, "_html_ready", False))
@@ -276,8 +278,10 @@ class HtmlOverlayStudioMixin:
                 "own_text": text_size_choice(self.config.get(TEXT_SIZE_KEYS.get(attr, ""))),
                 "shown": shown,
                 "html_ready": html_ready,
-                # Shown in the Navigation HUD's pages instead (5.5.17).
-                "in_hud": attr in covered,
+                # The Navigation HUD shows it now instead, or would with this one off; and whether it keeps its window beside a
+                # Tall one (None: the HUD never hides it).
+                "in_hud": attr in on_hud, "hud_can": attr in hud_pages.STOOD_IN_FOR or attr in hud_pages.OWN_WINDOW.values(),
+                "tall_keep": attr in kept if attr in hud_pages.STOOD_IN_FOR else None,
                 "state": (
                     "OFF" if not enabled else
                     "HTML" if html_ready else
@@ -341,7 +345,6 @@ class HtmlOverlayStudioMixin:
             },
             "options": {
                 "overlay_mouse_passthrough": bool(self.config.get("overlay_mouse_passthrough", True)),
-                "hud_compact_mode": bool(self.config.get("hud_compact_mode", True)),
                 "hud_animation_intensity": (
                     str(self.config.get("hud_animation_intensity") or "Standard").title()
                     if str(self.config.get("hud_animation_intensity") or "Standard").title() in HUD_ANIMATION_LEVELS
@@ -353,8 +356,12 @@ class HtmlOverlayStudioMixin:
                 "hud_bright_labels": hud_typography(self.config)["bright"],
                 "hud_scene_mode": hud_scene_mode(self.config),
                 "hud_distance_from": "home" if self.config.get("hud_distance_from") == "home" else "sol",
-                # The pages (5.5.17): the one overlay for everything.
+                # 5.9.2: its size, whether it folds itself away, how solid its background is and what it shows.
+                "hud_size": hud_moments.hud_size(self.config), "hud_fold": bool(self.config.get("hud_fold", False)),
+                "hud_glass": hud_moments.hud_glass(self.config), "hud_page_held": hud_pages.held_page(self.config),
                 "hud_pages": hud_pages.pages_options(self.config)["mode"],
+                # Each overlay's own size, and the HUD's pages whose overlay is on: those aren't the HUD's then.
+                **{key: overlay_size(self.config, attr) for attr, key in SIZE_KEYS.items()}, "hud_pages_apart": sorted(hud_pages.pages_apart(self.config)),
                 "hud_pages_takeover": hud_pages.pages_options(self.config)["takeover"],
                 "hud_pages_text_percent": hud_pages.page_text_percent(self.config),
                 "hud_hold_lists": bool(self.config.get("hud_hold_lists", True)),
@@ -382,14 +389,8 @@ class HtmlOverlayStudioMixin:
                 "prospector_hud_timeout_s": _integer(self.config.get("prospector_hud_timeout_s"), 45),
                 "gravity_warning_hud_timeout_s": _integer(self.config.get("gravity_warning_hud_timeout_s"), 20),
                 "station_info_auto_hide_enabled": bool(self.config.get("station_info_auto_hide_enabled", False)),
-                "survey_status_show_all_bodies": bool(self.config.get("survey_status_show_all_bodies", False)),
                 "survey_codex_flags": bool(self.config.get("survey_codex_flags", True)),
                 "survey_spansh_bodies": bool(self.config.get("survey_spansh_bodies", True)),
-                **{
-                    f"survey_{key}": value
-                    for key, value in survey_overlay_options(self.config).items()
-                },
-                "survey_text_scale_percent": _integer(self.config.get("survey_text_scale_percent"), 0),
                 "station_info_timeout_s": _integer(self.config.get("station_info_timeout_s"), 30),
                 "contact_scope_timeout_s": _integer(self.config.get("contact_scope_timeout_s"), 45),
                 "jump_info_linger_s": linger_seconds(self.config),
@@ -773,6 +774,17 @@ class HtmlOverlayStudioMixin:
         self._schedule_html_dashboard_publish(immediate=True)
         return True
 
+    def _set_overlay_tall_keep(self, overlay_id, keep):
+        """Overlay Studio inspector: whether one overlay keeps its window beside a Tall Navigation HUD."""
+        if overlay_id not in hud_pages.STOOD_IN_FOR:
+            return False
+        kept = set(hud_pages.kept_beside_tall(self.config)) - {overlay_id}
+        self.config["hud_tall_keep"] = sorted(kept | {overlay_id} if keep else kept)
+        self._persist_config()
+        self._hud_pages_apply_settings()
+        self._schedule_html_dashboard_publish(immediate=True)
+        return True
+
     def _set_overlay_menu_hiding(self, overlay_id, hide):
         """Overlay Studio inspector: whether one overlay hides in the menus."""
         if overlay_id not in OVERLAY_SPEC_BY_ATTR:
@@ -814,18 +826,18 @@ class HtmlOverlayStudioMixin:
         if key == "companion_motion":
             key = companions.display_key(self.config, key)
         allowed = {
-            "overlay_mouse_passthrough", "hud_compact_mode",
+            "overlay_mouse_passthrough",
             "rebuy_warnings_enabled",
             "toast_fss_signals_enabled", "toast_dss_signals_enabled",
             "data_risk_warnings_enabled", "station_info_auto_hide_enabled",
-            "survey_status_show_all_bodies", "survey_codex_flags", "survey_spansh_bodies", "survey_species_lists",
+            "survey_codex_flags", "survey_spansh_bodies",
             "hud_crt_enabled", "hud_crt_motion_enabled", "hud_bright_labels",
             "heartbeat_idle_motion", "heartbeat_thought_backdrop", "heartbeat_thought_heading", "aster_hud_motion", "axiom_hud_motion", "meridian_hud_motion", "lyra_hud_motion", "nova_hud_motion",
             "parallax_hud_motion", "rivet_hud_motion",
             "galaxy_minimap_route", "galaxy_minimap_labels", "galaxy_minimap_spansh", "galaxy_minimap_capsules", "galaxy_minimap_orders", "postcard_photo",
             "galnet_ticker_show_date", "galnet_ticker_crt_motion", "galnet_ticker_glitch_on_news",
             "rig_tracker_show_holds", "rig_tracker_guide", "rig_tracker_deposit", "stream_chat_hint", "stream_chat_show_chat",
-            "hud_pages_takeover", "hud_hold_lists", "hud_page_expedition", "hud_page_jump", "hud_page_survey", "hud_page_planet", "hud_page_rhino", "hud_page_mining", "hud_page_combat", "hud_page_station", "hud_page_colony", "hud_page_carrier", "hud_page_trade", "hud_page_powerplay",
+            "hud_pages_takeover", "hud_fold", "hud_hold_lists", "hud_page_expedition", "hud_page_jump", "hud_page_survey", "hud_page_planet", "hud_page_rhino", "hud_page_mining", "hud_page_combat", "hud_page_station", "hud_page_colony", "hud_page_carrier", "hud_page_trade", "hud_page_powerplay",
             "music_player_show_art", "music_player_show_details", "music_player_show_next",
             "overlay_hide_when_game_closed", "overlay_transparency_fix", "overlay_classic_windows",
             "colony_show_carriers", "colony_carrier_delta", "colony_collapse_covered",
@@ -851,9 +863,10 @@ class HtmlOverlayStudioMixin:
         elif key == "overlay_classic_windows":
             # Takes effect when the overlay host next starts (a restart).
             HtmlOverlayServer.set_classic_windows(bool(self.config[key]))
-        elif key in {"hud_compact_mode", "hud_crt_enabled", "hud_crt_motion_enabled", "hud_bright_labels"}:
+        elif key in {"hud_crt_enabled", "hud_crt_motion_enabled", "hud_bright_labels"}:
             self.update_hud()
-        elif key in {"hud_pages_takeover", "hud_hold_lists"} or key.startswith("hud_page_"):
+        elif key in {"hud_pages_takeover", "hud_fold", "hud_hold_lists", "survey_codex_flags", "survey_spansh_bodies"} \
+                or key.startswith("hud_page_"):
             self._hud_pages_apply_settings()
         elif key in {"heartbeat_idle_motion", "heartbeat_thought_backdrop", "heartbeat_thought_heading", "aster_hud_motion", "axiom_hud_motion", "meridian_hud_motion", "lyra_hud_motion", "nova_hud_motion",
                      "parallax_hud_motion", "rivet_hud_motion"}:
@@ -897,12 +910,6 @@ class HtmlOverlayStudioMixin:
                 colony.update_overlay()
             if key == "colony_hide_other_overlays":
                 self._apply_map_overlay_hiding()
-        elif key in {"survey_status_show_all_bodies", "survey_codex_flags", "survey_spansh_bodies", "survey_species_lists"}:
-            survey = getattr(self, "survey_status_hud", None)
-            if survey is not None:
-                survey._last_render_key = None
-                if survey._last_update is not None:
-                    survey.update(*survey._last_update)
         self._schedule_html_dashboard_publish(immediate=True)
         return True
 
@@ -968,21 +975,6 @@ class HtmlOverlayStudioMixin:
             self.config["hud_crt_intensity"] = (
                 intensity if intensity in {"Subtle", "Standard", "Strong"} else "Subtle"
             )
-        # Survey Operations presentation.
-        if "survey_spotlight_rotation" in payload:
-            mode = _text(payload.get("survey_spotlight_rotation"), 20).casefold()
-            self.config["survey_spotlight_rotation"] = (
-                mode if mode in SPOTLIGHT_ROTATION_MODES else "auto"
-            )
-        if "survey_spotlight_threshold" in payload:
-            threshold = _number(payload.get("survey_spotlight_threshold"), 8)
-            self.config["survey_spotlight_threshold"] = int(round(max(2, min(40, threshold if threshold is not None else 8))))
-        if "survey_grow_to" in payload:
-            grow_to = _number(payload.get("survey_grow_to"), 900)
-            self.config["survey_grow_to"] = int(round(max(500, min(1200, grow_to if grow_to is not None else 900))))
-        if "survey_text_scale_percent" in payload:
-            # 0 follows the overlay-wide text scale; otherwise 75-200 %.
-            self.config["survey_text_scale_percent"] = text_size_choice(payload.get("survey_text_scale_percent"))
         # Navigation HUD type: its own text size (0 follows all overlays; the
         # window grows with it), typeface and small-text size.
         if "hud_text_scale_percent" in payload:
@@ -1117,7 +1109,9 @@ class HtmlOverlayStudioMixin:
                 self.config[key] = value if value in choices else default
         for key, choices, default in (
             ("galaxy_minimap_view", galaxy_minimap_hud.VIEWS, "route"),
-            ("hud_pages", hud_pages.MODES, "off"),
+            ("hud_pages", hud_pages.MODES, "auto"),
+            ("hud_size", hud_moments.SIZES, "standard"), *((key, PAGE_SIZES, default) for key, default in SIZE_DEFAULTS.items()),
+            ("hud_page_held", hud_pages.PAGES, "nav"),
             # The Rhino Map (5.5.18): when it shows, which way is up, and its range.
             ("rhino_map_show", surface_map.MODES, surface_map.DEFAULT_MODE),
             ("rhino_map_up", surface_map.ORIENTATIONS, "heading"),
@@ -1127,6 +1121,9 @@ class HtmlOverlayStudioMixin:
             if key in payload:
                 value = _text(payload.get(key), 20).casefold()
                 self.config[key] = value if value in choices else default
+        if "hud_glass" in payload:
+            self.config["hud_glass"] = _integer(payload.get("hud_glass"), hud_moments.GLASS_DEFAULT)
+            self.config["hud_glass"] = hud_moments.hud_glass(self.config)
         if "galaxy_minimap_text_scale_percent" in payload:
             self.config["galaxy_minimap_text_scale_percent"] = heartbeat_text_size(payload.get("galaxy_minimap_text_scale_percent"))
         if "galaxy_minimap_region_text_percent" in payload:
@@ -1152,7 +1149,7 @@ class HtmlOverlayStudioMixin:
             overlay = getattr(self, attr, None)
             if overlay is not None and hasattr(overlay, "apply_settings"):
                 overlay.apply_settings()
-        if {"hud_pages", "hud_pages_text_percent"} & set(payload):
+        if {"hud_pages", "hud_pages_text_percent", "hud_size", "hud_glass", "hud_page_held"} & set(payload):
             self._hud_pages_apply_settings()
         if {"rhino_map_show", "rhino_map_up", "rhino_map_range", "rhino_map_size"} & set(payload):
             surface = getattr(self.features.get("mining"), "_update_rhino_map", None)
@@ -1208,6 +1205,8 @@ class HtmlOverlayStudioMixin:
             # curtain. Every overlay keeps its own on/off setting underneath.
             self._handle_overlay_hotkey("toggle_all")
             return True
+        if operation == "tall_keep":
+            return self._set_overlay_tall_keep(overlay_id, bool(payload.get("keep")))
         if operation == "map_hiding":
             return self._set_overlay_map_hiding(overlay_id, bool(payload.get("hide")))
         if operation == "menu_hiding":

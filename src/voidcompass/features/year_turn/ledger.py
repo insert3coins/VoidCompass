@@ -11,6 +11,7 @@ import math
 
 from voidcompass.core.discovery import beacon_read, footfall_open, new_ground, our_first, unclaimed
 from voidcompass.core.ship_names import ship_name
+from voidcompass.mining.tonnes import refined
 
 YEAR_OFFSET = 1286
 G = 9.80665
@@ -26,7 +27,8 @@ WANTED = frozenset((
     "Touchdown", "Liftoff", "Disembark", "Embark", "Scan", "SAAScanComplete", "FSSDiscoveryScan", "CodexEntry",
     "ScanOrganic", "SellOrganicData", "SellExplorationData", "MultiSellExplorationData", "MarketSell", "MarketBuy",
     "MissionCompleted", "MissionAccepted", "RedeemVoucher", "Bounty", "FactionKillBond", "PVPKill", "Died", "Resurrect",
-    "ShipyardBuy", "ShipyardNew", "EngineerCraft", "MiningRefined", "PowerplayMerits", "Screenshot", "CommitCrime",
+    "ShipyardBuy", "ShipyardNew", "EngineerCraft", "MiningRefined", "Cargo", "PowerplayMerits", "Screenshot",
+    "CommitCrime",
     "CrimeBountyPayoff", "FuelScoop", "SupercruiseEntry", "SupercruiseExit", "ApproachBody", "LeaveBody",
     "ReceiveText", "FSSSignalDiscovered", "NavRoute", "StartJump"))
 
@@ -93,7 +95,7 @@ def fresh_year():
 
 
 def fresh_state():
-    return {"years": {}, "mark": ["", 0], "last_at": None, "station": "", "system": "", "pos": None}
+    return {"years": {}, "mark": ["", 0], "last_at": None, "station": "", "system": "", "pos": None, "by_hold": True}
 
 
 class YearLedger:
@@ -101,6 +103,7 @@ class YearLedger:
 
     def __init__(self, state=None, firsts=our_first, ground=new_ground):
         self.state = state if isinstance(state, dict) and "years" in state else fresh_state()
+        self.state.setdefault("by_hold", not self.state["years"])       # before 5.9.2 mined tonnes were Elite's refining events
         for key, value in fresh_state().items():
             self.state.setdefault(key, value)
         # Live play may ask more of a first (EDSM, your walked bodies); the history goes by the journal's tags.
@@ -154,6 +157,8 @@ class YearLedger:
         year = self.year(number)
         at = epoch(stamp)
         self._time(year, raw, stamp, at)
+        for row in refined(raw):
+            year["mined"] = max(0, year["mined"] + row["t"])
         handler = getattr(self, f"_on_{raw.get('event')}", None)
         if handler is not None:
             handler(year, raw)
@@ -322,9 +327,6 @@ class YearLedger:
         kind = {"bounty": "bounties", "CombatBond": "bonds"}.get(str(raw.get("Type") or ""))
         if kind:
             self._earn(year, kind, raw.get("Amount"), "bounty vouchers" if kind == "bounties" else "combat bonds")
-
-    def _on_MiningRefined(self, year, raw):
-        year["mined"] += 1
 
     # fights and the law
     def _on_Bounty(self, year, raw):

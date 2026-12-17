@@ -11,17 +11,21 @@ import os
 
 from voidcompass.core.journal_files import list_journals
 from voidcompass.exploration.travel_history import commander_matches
-from voidcompass.features.year_turn.ledger import WANTED, epoch
+from voidcompass.features.year_turn.ledger import WANTED, YearLedger, epoch
+from voidcompass.mining.tonnes import EVENTS as TONNES_EVENTS, MinedTonnes
+
+
+_READ = WANTED | TONNES_EVENTS
 
 
 def _wanted(line):
-    """The line's event is one the ledger reads (found without parsing the line)."""
+    """The line's event is one the ledger reads, or one the mined tonnes need (found without parsing the line)."""
     start = line.find('"event":')
     if start < 0:
         return False
     first = line.find('"', start + 8)
     end = line.find('"', first + 1) if first >= 0 else -1
-    return end > first >= 0 and line[first + 1:end] in WANTED
+    return end > first >= 0 and line[first + 1:end] in _READ
 
 
 def _structural_ground(raw):
@@ -39,6 +43,7 @@ def import_journals(ledger, journal_path, commander=None, fid=None, should_stop=
     ledger.firsts = lambda raw: True
     ledger.ground = _structural_ground
     ledger.rewind()
+    mined = MinedTonnes()
     read = 0
     try:
         for index, path in enumerate(files):
@@ -64,7 +69,9 @@ def import_journals(ledger, journal_path, commander=None, fid=None, should_stop=
                         if raw.get("event") in ("Commander", "LoadGame"):
                             active = commander_matches(raw, commander, fid)
                         if active:
-                            ledger.observe(raw)
+                            mined.note(raw)
+                            if raw.get("event") in WANTED:
+                                ledger.observe(raw)
             except OSError as exc:
                 logging.info("Year record: %s skipped (%s)", os.path.basename(path), exc)
                 continue
@@ -72,3 +79,34 @@ def import_journals(ledger, journal_path, commander=None, fid=None, should_stop=
     finally:
         ledger.firsts, ledger.ground = keep_firsts, keep_ground
     return read
+
+
+class _Over(YearLedger):
+    """Reads the history again for how far each year's old count (an event a tonne) ran over what came aboard."""
+
+    def __init__(self, until):
+        super().__init__()
+        self.until = until
+
+    def observe(self, raw):
+        if str(raw.get("timestamp") or "") > self.until:
+            return None
+        number = super().observe(raw)
+        if number is not None and raw.get("event") == "MiningRefined":
+            self.year(number)["events"] = self.year(number).get("events", 0) + 1
+        return number
+
+
+def count_again(ledger, journal_path, commander=None, fid=None, should_stop=None):
+    """Once (5.9.2): the mined tonnes kept before, less what the journals show they ran over by."""
+    over = _Over(ledger.state["mark"][0])
+    import_journals(over, journal_path, commander, fid, should_stop=should_stop)
+    if should_stop and should_stop():
+        return False
+    for number, read in over.state["years"].items():
+        year = ledger.state["years"].get(number)
+        if year is not None and read.get("events"):
+            year["mined"] = max(0, int(year.get("mined") or 0) - max(0, read["events"] - read["mined"]))
+    ledger.state["by_hold"] = True
+    ledger.state["mark"][1] = 1_000_000         # the Cargo events weren't read before: nothing of that last second again
+    return True

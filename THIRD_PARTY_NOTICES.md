@@ -49,8 +49,7 @@ The 42 Codex region boundaries used to name a position's region, and drawn by
 the Galactic Atlas, come from `RegionMapData.json` in Ben Peddell's
 [EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap)
 at commit 6c1191a58e1e593966f44f16235ab39d1ad24d84, stored compressed but
-otherwise unchanged. The Galactic Atlas's Paper style prints the same map onto
-its paper chart. The Void Wrapped example plugin draws its galaxy from the
+otherwise unchanged. The Void Wrapped example plugin draws its galaxy from the
 same map (`plugin_examples/void-wrapped/data`: each region's glow, softened, and
 where each region lies).
 
@@ -166,9 +165,8 @@ licence (with its copyright holders) is beside it as `OFL-<Name>.txt`.
 
 The game data behind the Materials page and the ship builder (materials, blueprints, engineers, ships and modules)
 is the intellectual property of Frontier Developments plc and is used under Frontier's terms, as by the other Elite
-Dangerous community tools. The ship illustrations and schematics (and the ships' portraits the deck shows, which the
-Galactic Atlas's Paper style also cuts out as card) represent ships of Elite Dangerous and are the
-property of Frontier Developments plc, used under Frontier's
+Dangerous community tools. The ship illustrations and schematics (and the ships' portraits the deck shows)
+represent ships of Elite Dangerous and are the property of Frontier Developments plc, used under Frontier's
 [media-usage rules](https://forums.frontier.co.uk/threads/elite-dangerous-media-usage-rules.510879/):
 
     VoidCompass was created using assets and imagery from Elite Dangerous, with the permission of Frontier

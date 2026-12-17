@@ -15,8 +15,8 @@ GPLv3), each a line from the companion on watch:
 - a sample run you'd lose, and the one you just lost;
 - modules the AFMU left switched off after a repair (tried in game by Outrider, 2026-11-09).
 
-Nothing here has been tried in a live game by Outrider either for pads, the
-wrong suit, wanted, ring timing; treat them as untested.
+Nothing here has been tried in a live game by Outrider either for the wrong
+suit, wanted, ring timing; treat them as untested.
 """
 
 from __future__ import annotations
@@ -28,6 +28,8 @@ import time
 
 from voidcompass.core import companions, crimes
 from voidcompass.core.config import get_active_profile
+from voidcompass.exploration import stations
+from voidcompass.mining.tonnes import refined
 from voidcompass.outrider import fsd, ggg, pads
 
 logger = logging.getLogger(__name__)
@@ -177,7 +179,7 @@ class DashboardSmallsMixin:
             return
         map_left = bio_left = 0
         worlds = species = 0
-        from voidcompass.overlays.survey_status_hud import _body_value_range
+        from voidcompass.exploration.survey_model import body_value_range
         for item in getattr(self, "scan_items", None) or ():
             if not isinstance(item, dict) or item.get("is_star"):
                 continue
@@ -190,7 +192,7 @@ class DashboardSmallsMixin:
             bio, done = int(item.get("bio_count") or 0), int(item.get("organic_complete_count") or 0)
             if bio > done:
                 try:
-                    low, _high = _body_value_range(item)
+                    low, _high = body_value_range(item, left=True)
                 except Exception:
                     low = 0
                 bio_left += max(0, low)
@@ -224,13 +226,14 @@ class DashboardSmallsMixin:
             pad = int(pad)
         except (TypeError, ValueError):
             return
-        kind = pads.layout(raw.get("StationType"), raw.get("StationName") or "", raw.get("MarketID"))
-        info = pads.where(kind, pad) if kind else None
-        if not kind and pads.in_space(raw.get("StationType")):
+        station_type = stations.true_type(raw.get("StationType"), raw.get("StationName"), raw.get("MarketID"), getattr(self, "contact_ledger", None))
+        kind = pads.layout(station_type, raw.get("StationName") or "", raw.get("MarketID"))
+        info = self._pad_place(kind, pad) if kind else None
+        if not kind and pads.in_space(station_type):
             # 5.8.8: an outpost, a megaship or a depot: its pads by size, as the request gave them.
             market, counts = getattr(self, "_pad_counts", None) or (None, None)
-            info = pads.plain(raw.get("StationType"), counts if market == raw.get("MarketID") else None, pad)
-            kind = str(raw.get("StationType")).lower() if info else None
+            info = pads.plain(station_type, counts if market == raw.get("MarketID") else None, pad)
+            kind = station_type.lower() if info else None
         elif not kind and hasattr(self, "_surface_pad_granted"):
             # 5.8.3: a station on a planet's surface: pads learnt from your landings.
             info = self._surface_pad_granted(raw)
@@ -503,8 +506,12 @@ class DashboardSmallsMixin:
     # -- mining ---------------------------------------------------------------------------------------
     def _smalls_mining(self, event, raw):
         stint = self.__dict__.get("_mining_stint")
+        if event == "ProspectedAsteroid" or refined(raw):
+            stint = self._mining_stint = stint or {"tons": 0, "refined": {}, "best": None, "prospected": 0, "start": time.time()}
+        for row in refined(raw):
+            stint["tons"] += row["t"]
+            stint["refined"][row["name"]] = stint["refined"].get(row["name"], 0) + row["t"]
         if event == "ProspectedAsteroid":
-            stint = stint or {"tons": 0, "refined": {}, "best": None, "prospected": 0, "start": time.time()}
             stint["prospected"] += 1
             for row in raw.get("Materials") or ():
                 share = _num(row.get("Proportion")) or 0
@@ -512,13 +519,6 @@ class DashboardSmallsMixin:
                     stint["best"] = (str(row.get("Name_Localised") or row.get("Name") or ""), share)
             if raw.get("MotherlodeMaterial"):
                 stint["motherlode"] = str(raw.get("MotherlodeMaterial_Localised") or raw.get("MotherlodeMaterial"))
-            self._mining_stint = stint
-        elif event == "MiningRefined":
-            stint = stint or {"tons": 0, "refined": {}, "best": None, "prospected": 0, "start": time.time()}
-            what = str(raw.get("Type_Localised") or raw.get("Type") or "")
-            stint["tons"] += 1
-            stint["refined"][what] = stint["refined"].get(what, 0) + 1
-            self._mining_stint = stint
         elif event in ("FSDJump", "Docked", "SupercruiseEntry") and stint:
             self._mining_stint = None
             if stint["tons"] < 20 or not self.config.get("mining_recap", True):
@@ -586,10 +586,10 @@ class DashboardSmallsMixin:
                                  "economy2": clean(raw.get("SystemSecondEconomy_Localised"))
                                  if raw.get("SystemSecondEconomy") not in (None, "", "$economy_None;") else ""}
 
-    def _hud_system_lines(self):
+    def _hud_system_facts(self):
         """The distance from Sol (or your home system), and in a populated system
         your standing with whoever controls it."""
-        lines = []
+        facts = {"from": None, "standing": None}
         coords = getattr(self, "current_coords", None)
         try:
             here = [float(v) for v in coords[:3]] if coords else None
@@ -597,26 +597,34 @@ class DashboardSmallsMixin:
             here = None
         if here and any(here):
             import math
-            reference, origin = "SOL", [0.0, 0.0, 0.0]
+            reference, origin = "Sol", [0.0, 0.0, 0.0]
             home = self.config.get("home_system_pos")
             if self.config.get("hud_distance_from") == "home" and home and self.config.get("home_system"):
-                reference, origin = str(self.config["home_system"]).upper()[:24], [float(v) for v in home[:3]]
-            lines.append(f"{reference} {math.dist(here, origin):,.0f} LY")
+                reference, origin = str(self.config["home_system"])[:24], [float(v) for v in home[:3]]
+            facts["from"] = {"place": reference, "ly": round(math.dist(here, origin))}
         standing = getattr(self, "_system_standing", None) or {}
         current = str(getattr(self, "current_sys", "") or "")
         rep = standing.get("reputation")
         if standing.get("faction") and rep is not None and standing.get("system", "").casefold() == current.casefold():
-            level = ("HOSTILE" if rep <= -90 else "UNFRIENDLY" if rep <= -35 else "NEUTRAL" if rep < 4
-                     else "CORDIAL" if rep < 35 else "FRIENDLY" if rep < 90 else "ALLIED")
-            lines.append(f"{level} WITH {standing['faction'].upper()}")
-        return lines
+            level = ("hostile" if rep <= -90 else "unfriendly" if rep <= -35 else "neutral" if rep < 4
+                     else "cordial" if rep < 35 else "friendly" if rep < 90 else "allied")
+            facts["standing"] = {"level": level, "faction": standing["faction"]}
+        return facts
 
     # -- the pad finder: the Bridge's pad card and the Nav HUD (5.8.6) ------------------------------
+    def _pad_place(self, kind, pad):
+        """Where a starport's or a carrier's pad is, the way round Settings says you come in (5.9.2)."""
+        return pads.where(kind, pad, self.config.get("pad_lights"), self.config.get("pad_carrier_end"))
+
     def _pad_panel(self):
         info = getattr(self, "_pad_info", None)
         if not info or time.time() - float(info.get("at") or 0) > 900 or getattr(self, "current_docked", False):
             return None
         panel = {k: info.get(k) for k in ("pad", "station", "kind", "words", "map")}
+        # A starport's or carrier's is worked out as it's asked for, so a change in Settings turns it there and then.
+        place = self._pad_place(info["kind"], info["pad"]) if info.get("kind") in pads.KINDS else None
+        if place:
+            panel.update({k: place.get(k) for k in ("words", "way", "note", "less", "about", "other", "map")})
         # A learnt pad on a planet: where it is from where you are now.
         live = self._surface_pad_live(info["surface"]) if info.get("surface") and hasattr(self, "_surface_pad_live") else None
         if live:
@@ -678,7 +686,7 @@ class DashboardSmallsMixin:
                 self._smalls_on_loadout(raw)
             elif event in ("LoadGame", "Died", "Shutdown"):
                 self._modules_off, self._loadout_off_said = {}, set()
-            if event in ("ProspectedAsteroid", "MiningRefined", "FSDJump", "Docked", "SupercruiseEntry"):
+            if event in ("ProspectedAsteroid", "FSDJump", "Docked", "SupercruiseEntry") or refined(raw):
                 self._smalls_mining(event, raw)
         except Exception:
             logger.debug("Small moment skipped [%s]", event, exc_info=True)

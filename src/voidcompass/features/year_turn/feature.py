@@ -182,7 +182,7 @@ class YearTurnFeature(Feature):
     def _import_if_needed(self):
         name, fid = self._who()
         key = str(fid or name or "")
-        if self.importing or not key or self.imported_for == key:
+        if self.importing or not key or (self.imported_for == key and self.ledger.state.get("by_hold")):
             return False
         folder = self.core.journal_folder()
         if not folder or not os.path.isdir(folder):
@@ -197,10 +197,15 @@ class YearTurnFeature(Feature):
             self.progress = {"running": True, "done": done, "total": total}
 
         def work():
-            from voidcompass.features.year_turn.importer import import_journals
+            from voidcompass.features.year_turn.importer import count_again, import_journals
+
+            def stop():
+                return generation != self._generation or self.core.closing
             try:
-                import_journals(working, folder, name, fid, should_stop=lambda: generation != self._generation or self.core.closing,
-                                progress=progress)
+                if not working.state.get("by_hold"):
+                    count_again(working, folder, name, fid, should_stop=stop)
+                if self.imported_for != key:
+                    import_journals(working, folder, name, fid, should_stop=stop, progress=progress)
                 failed = None
             except Exception as exc:
                 logging.exception("The year's record: import failed")
@@ -241,7 +246,7 @@ class YearTurnFeature(Feature):
             self._live_at = time.time()
             if event == "LoadGame":
                 self._loaded_at = self._live_at
-        if event in ("Commander", "LoadGame") and not self.imported_for:
+        if event in ("Commander", "LoadGame") and not (self.imported_for and self.ledger.state.get("by_hold")):
             self._import_if_needed()
 
     def _read(self, raw, live):

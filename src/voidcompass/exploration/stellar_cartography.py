@@ -619,8 +619,10 @@ def build_planetary_resources(items):
     }
 
 
-def build_survey_queue(items, state=None, target=None):
-    """Combine the conservative survey plan with commander queue choices."""
+def build_survey_queue(items, state=None, target=None, trip=None):
+    """Combine the conservative survey plan with commander queue choices. ``trip``: {body number: its place} in the order the
+    Survey overlay has them (5.9.2); the rest follow by score."""
+    trip = trip or {}
     state = state if isinstance(state, dict) else {}
     pinned = {str(value) for value in state.get("pinned") or ()}
     skipped = {str(value) for value in state.get("skipped") or ()}
@@ -671,11 +673,13 @@ def build_survey_queue(items, state=None, target=None):
             "pinned": key in pinned,
             "manual_complete": key in completed,
             "targeted": _body_matches_target(item, target),
+            "place": trip.get(item.get("body_id")),
         })
     order = {"pinned": 0, "pending": 1, "skipped": 2, "complete": 3}
     rows.sort(key=lambda row: (
         0 if row["targeted"] else 1,
         order.get(row["status"], 9),
+        row["place"] is None, row["place"] or 0,
         -_integer(row.get("score")),
         row.get("distance_ls") or 0,
     ))

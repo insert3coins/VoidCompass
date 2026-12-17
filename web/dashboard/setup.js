@@ -206,7 +206,7 @@ function renderSummary() {
   const rows = [
     ["JOURNAL FOLDER", path || "Not set: Void Compass will look in the usual place", linked ? "ok" : "warn"],
     ["COMMANDER", linked && result.commander ? `CMDR ${result.commander} · ${Number(result.journals).toLocaleString()} journals to read` : "Detected from the journal when you fly", linked ? "ok" : ""],
-    ["COCKPIT OVERLAYS", on("onboarding-overlays") ? "On: Navigation, Survey Operations and the field HUDs" : "Off: switch them on any time in Overlay Studio", ""],
+    ["COCKPIT OVERLAYS", on("onboarding-overlays") ? "On: the Navigation HUD, Survey and the field HUDs" : "Off: switch them on any time in Overlay Studio", ""],
     ["MOUSE PASSTHROUGH", on("onboarding-passthrough") ? "On: clicks go through the overlays to the game" : "Off: overlays catch the mouse", ""],
     ["ADAPTIVE DECK", on("onboarding-adaptive") ? "On: the deck follows what you are doing" : "Off: the deck stays as you arrange it", ""],
     ["THEME", state.theme || "Void Cyan", ""],

@@ -11,7 +11,7 @@ from voidcompass.core.version import APP_VERSION
 from voidcompass.core import themes
 from voidcompass.core import app_backups, updater
 from voidcompass.exploration.stellar_types import star_type_label
-from voidcompass.overlays.html_ground_overlay import attach_html_ground_overlay
+from voidcompass.overlays.hud_page_overlay import attach_hud_page
 
 
 def _release_version_tuple(value):
@@ -45,7 +45,6 @@ class DashboardCoreMixin:
         """Initialise dashboard records; all layout lives in web/dashboard."""
         self.log_entries = []
         self.journal_history_entries = []
-        self.event_feed_filter = 'ALL'
         self._active_page = 'OVERVIEW'
         self.dashboard_host = None
         self.ground_popup = None
@@ -163,10 +162,6 @@ class DashboardCoreMixin:
     def _widget_alive(widget):
         return widget is not None and not getattr(widget, 'closed', True)
 
-    def set_event_feed_filter(self, value):
-        self.event_feed_filter = str(value or 'ALL').upper()
-        self._schedule_html_dashboard_publish()
-
     def add_event_feed_entry(self, tag, message, severity='INFO', copy_text=None, url=None):
         if not self.root.is_owner_thread:
             self._ui_post(self.add_event_feed_entry, tag, message, severity, copy_text, url)
@@ -217,8 +212,7 @@ class DashboardCoreMixin:
         if self.ground_popup is None or self.ground_popup.closed:
             self.ground_popup = OverlayWindowState(self.root, 420, 208,
                 int(self.config.get('ground_popup_x',1320)), int(self.config.get('ground_popup_y',160)))
-            attach_html_ground_overlay(self, self.ground_popup, 'ground', 'Planet Waypoint Navigation',
-                                       'ground_popup_enabled', 'ground_popup_x', 'ground_popup_y')
+            attach_hud_page(self, "ground_popup", self.ground_popup)
         return self.ground_popup
 
     def _destroy_ground_popup(self):

@@ -178,7 +178,7 @@ VOICED = {
     "cracked": ("Cracked! Bits everywhere. Go fetch.", "Core open. Collect it all.",
                 "Rock cracked. Loud! I felt it in my feet.", "Open. Shiny bits everywhere.",
                 "Cracked. Good clean break."),
-    "rhino_full": ("The Rhino's full. Back to the ship.", "Rhino hold full. Good digging. Come home.",
+    "rhino_full": ("The Rhino's full. Whistle for the ship.", "Rhino hold full. Good digging. Send it over.",
                    "No more room in the Rhino. Unload time.", "Rhino full. Proper haul.", "Rhino: full. Grand."),
     "hold_full_mining": ("Hold full! Time to sell.", "Mining hold full. Brilliant day.", "No room left. Good haul.",
                          "Hold full. Like my bowl at teatime.", "Full. Let's sell it."),

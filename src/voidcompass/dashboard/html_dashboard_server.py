@@ -143,6 +143,8 @@ class HtmlDashboardServer:
         # Answers the deck asks for by name (5.5.10): /api/data/<name>, given
         # to data_provider(name, query) -> (content type, bytes) or None.
         self.data_provider = None
+        # Pocket Deck (services/pocket_deck.PocketDeck, 5.9.2): its page under /pocket/, for a window on this PC.
+        self.pocket = None
         # The atlas receives a random loopback port after the journal backend
         # is constructed. The parent still supplies the exact private URL and
         # the atlas independently restricts its frame ancestor to this deck.
@@ -394,9 +396,23 @@ class HtmlDashboardServer:
             return None
         return candidate
 
+    def _pocket_request(self, handler, parsed, method):
+        """Pocket Deck's window on this PC (5.9.2): its files, and its answers for the deck's token."""
+        pocket = self.pocket
+        if pocket is None:
+            self._send_json(handler, {"error": "not found"}, 404)
+            return
+        supplied = handler.headers.get("X-Pocket-Token") or (parse_qs(parsed.query).get("t") or [""])[0]
+        origin = str(handler.headers.get("Origin") or "")
+        pocket.local(handler, method, secrets.compare_digest(str(supplied), self.token)
+                     and (not origin or origin == self.origin))
+
     def _handle_get(self, handler):
         parsed = urlparse(handler.path)
         path = parsed.path
+        if path.startswith("/pocket/"):
+            self._pocket_request(handler, parsed, "GET")
+            return
         if path in {"/api/snapshot", "/api/events", "/api/health", "/api/host"}:
             if not self._authorised(handler, parsed):
                 self._send_json(handler, {"error": "unauthorised"}, 403)
@@ -707,6 +723,9 @@ class HtmlDashboardServer:
 
     def _handle_post(self, handler):
         parsed = urlparse(handler.path)
+        if parsed.path.startswith("/pocket/api/"):
+            self._pocket_request(handler, parsed, "POST")
+            return
         if parsed.path == "/api/postcard-save" and self._authorised(handler, parsed):
             self._save_postcard(handler)
             return

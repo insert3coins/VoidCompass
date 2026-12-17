@@ -61,7 +61,6 @@ def _integer(value, default=0):
 
 class ColonisationFeature(SystemPlanner, Feature):
     id = "colonisation"
-    overlays = {'colony_needs': '/colony_needs/index.html'}
     title = "Colonisation"
     page = "colonisation"
     events = frozenset({"*"})
@@ -593,6 +592,23 @@ class ColonisationFeature(SystemPlanner, Feature):
             capacity=self.core.ship()["active_capacity"], market_items=self.market_items(),
             options=self.overlay_options(),
         )
+
+    def hud_project(self):
+        """The site the Navigation HUD's Building moment is about: what's being built, and how far along it is (0 to 1; None
+        when neither the site nor its project says). The overlay's own choice: the one you're at, else your primary."""
+        colony, docked = self.colony, self.docked or {}
+        at_site = bool(docked) and catalogue.is_construction_site(docked.get("station_name"), docked.get("services"))
+        project = colony.project_at(docked.get("system_address"), docked.get("market_id")) if at_site else colony.project(colony.primary_build_id)
+        visible = colony.visible_projects()
+        project = project or (visible[0] if not at_site and len(visible) == 1 else None) or {}
+        depot = colony.last_depot if at_site else None
+        progress = (depot or {}).get("ConstructionProgress")
+        if progress is None and project.get("maxNeed"):
+            left = project.get("sumNeed")
+            left = left if left is not None else sum(int(value or 0) for value in (project.get("commodities") or {}).values())
+            progress = 1 - left / project["maxNeed"]
+        return {"type": catalogue.build_type_label(project.get("buildType")) if project.get("buildType") else "",
+                "progress": max(0.0, min(1.0, float(progress))) if progress is not None else None}
 
     def overlay_wanted(self, model):
         """SrvSurvey's rules for showing the panel on its own."""

@@ -17,6 +17,7 @@ from voidcompass.exploration.explorer_fieldcraft import (
     route_safety_forecast, sector_grid, system_significance,
 )
 from voidcompass.exploration.galactic_regions import find_region, region_names
+from voidcompass.exploration.route_stars import is_scoopable
 from voidcompass.exploration.stellar_types import star_type_label
 
 
@@ -446,7 +447,7 @@ def arrival_brief(app, completion=None, route=None, snapshot=None):
         "system": current_system,
         "region": {"id": region[0], "name": region[1]} if region else None,
         "star": star_type_label(getattr(app, "star_class", ""), "Unknown"),
-        "scoopable": str(getattr(app, "star_class", "") or "").upper()[:1] in set("OBAFGKM"),
+        "scoopable": bool(is_scoopable(getattr(app, "star_class", ""))),
         "traffic": {
             "day": _integer(traffic.get("day")), "week": _integer(traffic.get("week")),
             "total": traffic_total,

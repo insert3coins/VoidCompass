@@ -22,6 +22,7 @@ import threading
 import time
 
 from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.mining.recount import less
 from voidcompass.overlays.colony_needs_hud import ColonyNeedsHUD, _integer
 
 SLOTS = 6
@@ -134,6 +135,7 @@ class RigStore:
         self.bodies = {}
         self.yields = []
         self.timings = []
+        self.by_hold = True         # its tonnes are the hold's (older files counted Elite's refining events)
         self.load()
 
     def load(self):
@@ -144,6 +146,7 @@ class RigStore:
                 data = json.load(handle)
         except (OSError, ValueError):
             return
+        self.by_hold = bool(data.get("by_hold")) if isinstance(data, dict) else True
         bodies = data.get("bodies") if isinstance(data, dict) else None
         if isinstance(bodies, dict):
             with self.lock:
@@ -171,7 +174,24 @@ class RigStore:
     def _payload(self):
         with self.lock:
             return {"schema": 1, "bodies": json.loads(json.dumps(self.bodies)), "yields": list(self.yields),
-                    "timings": list(self.timings)}
+                    "timings": list(self.timings), "by_hold": self.by_hold}
+
+    def count_again(self, counted):
+        """What rigs gave before 5.9.2, brought to what the hold took (mining/recount.py)."""
+        if self.by_hold:
+            return False
+        with self.lock:
+            for row in self.yields:
+                at = float(row.get("at") or 0)
+                row["t"] = less(row.get("t"), counted.share(row.get("commodity"), at - float(row.get("down_s") or 0), at))
+            for entry in self.bodies.values():
+                for rig in (entry.get("rigs") or {}).values():
+                    if isinstance(rig, dict):
+                        rig["tonnes"] = {name: less(t, counted.share(name)) for name, t in (rig.get("tonnes") or {}).items()}
+                        rig["haul"] = less(rig.get("haul"), counted.overall)
+            self.by_hold = True
+        self.save()
+        return True
 
     def save(self):
         if self.path:
@@ -197,14 +217,7 @@ class RigStore:
             entry = self.bodies.setdefault(key, {"system": str(system or ""), "body": str(body or ""), "rigs": {}})
             rigs = entry.setdefault("rigs", {})
             if str(slot) in rigs:
-                collected = rigs.pop(str(slot))
-                tonnes = sum(int(value or 0) for value in (collected.get("tonnes") or {}).values())
-                if tonnes > 0:
-                    # What a worked rig gave, for the value of the deposits still to work.
-                    self.yields = (self.yields + [{"t": tonnes, "commodity": rig_commodity(collected),
-                                                   "at": round(now, 1), "body": key,
-                                                   "down_s": round(now - float(collected.get("at") or now)),
-                                                   "density": str(collected.get("density") or "")}])[-MAX_YIELDS:]
+                self._book_yield(rigs.pop(str(slot)), key, now)
                 outcome = "collected"
             else:
                 # One rig per number: a rig of that number elsewhere was left behind.
@@ -222,9 +235,18 @@ class RigStore:
         self.save()
         return outcome
 
+    def _book_yield(self, rig, key, now, **more):
+        """What a worked rig gave in all, for the value of the deposits still to work."""
+        tonnes = sum(int(value or 0) for value in (rig.get("tonnes") or {}).values())
+        if tonnes > 0:
+            self.yields = (self.yields + [{"t": tonnes, "commodity": rig_commodity(rig), "at": round(now, 1), "body": key,
+                                           "down_s": round(now - float(rig.get("at") or now)),
+                                           "density": str(rig.get("density") or ""), **more}])[-MAX_YIELDS:]
+
     def book(self, system, body, slot, commodity, now=None, at_rig=True):
-        """A refined tonne the rig threw up; ``at_rig`` when you're at it (else
-        the refinery's still finishing what you collected there)."""
+        """Something refined from what the rig threw up; ``at_rig`` when you're
+        at it (else the refinery's still finishing what you collected there).
+        Its tonnes come with the hold's next count (``gave``)."""
         name = str(commodity or "").strip()[:40]
         if not name:
             return False
@@ -232,12 +254,11 @@ class RigStore:
             rig = ((self.bodies.get(_key(system, body)) or {}).get("rigs") or {}).get(str(int(slot)))
             if not isinstance(rig, dict):
                 return False
-            tonnes = rig.setdefault("tonnes", {})
-            tonnes[name] = int(tonnes.get(name) or 0) + 1
+            rig.setdefault("tonnes", {}).setdefault(name, 0)
             now = time.time() if now is None else now
             last = rig.get("last_tonne_at")
             if now < float(rig["at"]) or (last is not None and now < float(last)):
-                # A late journal delivery still counts towards yield, not timing.
+                # A late journal delivery isn't timed.
                 self.save()
                 return True
             same = last is not None and now - float(last) <= SAME_COLLECTION_S
@@ -258,10 +279,23 @@ class RigStore:
                 rig["collecting"] = True
             if at_rig:
                 rig["last_collected_at"] = round(now, 1)
-            # This collection's tonnes (the refinery's last ones included).
-            rig["haul"] = int(rig.get("haul") or 0) + 1
             rig.pop("left_at", None)
             rig["last_tonne_at"] = round(now, 1)
+        self.save()
+        return True
+
+    def gave(self, system, body, slot, commodity, tonnes):
+        """Tonnes from the rig, as the hold counts them: what it's given in
+        all, and this collection's (the refinery's last ones included). The
+        count can go back a tonne or two."""
+        name = str(commodity or "").strip()[:40]
+        with self.lock:
+            rig = ((self.bodies.get(_key(system, body)) or {}).get("rigs") or {}).get(str(int(slot)))
+            if not name or not tonnes or not isinstance(rig, dict):
+                return False
+            held = rig.setdefault("tonnes", {})
+            held[name] = max(0, int(held.get(name) or 0) + int(tonnes))
+            rig["haul"] = max(0, int(rig.get("haul") or 0) + int(tonnes))
         self.save()
         return True
 
@@ -302,7 +336,7 @@ class RigStore:
     def tonnes_per_rig(self, minimum=MIN_YIELDS):
         """(median tonnes a worked rig gave, rigs measured), or (None, n) before ``minimum``."""
         with self.lock:
-            values = sorted(int(row.get("t") or 0) for row in self.yields[-30:] if int(row.get("t") or 0) > 0)
+            values = sorted(int(row.get("t") or 0) for row in [row for row in self.yields if not row.get("lost")][-30:] if int(row.get("t") or 0) > 0)
         if len(values) < minimum:
             return None, len(values)
         middle = len(values) // 2
@@ -339,11 +373,14 @@ class RigStore:
                 out.append({"system": system, "body": body, "rigs": rigs})
         return out
 
-    def forget(self, system, body, slot):
-        """A rig the game has destroyed (left 5 km behind)."""
+    def forget(self, system, body, slot, now=None):
+        """A rig the game has taken: left 5 km behind, or still out when you went aboard. What it gave stays counted, but it isn't
+        what a rig worked to its end gives."""
+        key = _key(system, body)
         with self.lock:
-            entry = self.bodies.get(_key(system, body)) or {}
-            gone = (entry.get("rigs") or {}).pop(str(int(slot)), None)
+            gone = ((self.bodies.get(key) or {}).get("rigs") or {}).pop(str(int(slot)), None)
+            if gone:
+                self._book_yield(gone, key, time.time() if now is None else now, lost=True)
             self.bodies = {name: value for name, value in self.bodies.items() if value.get("rigs")}
         if gone:
             self.save()
@@ -356,15 +393,11 @@ class RigStore:
         return bool(removed and removed.get("rigs"))
 
 
-def collect_order(here, rigs, radius_m):
-    """Nearest first, then nearest to that one: the order to collect them."""
-    order, at, left = [], here, dict(rigs)
-    while left:
-        slot = min(left, key=lambda key: surface_distance_m(at[0], at[1], left[key]["lat"], left[key]["lon"], radius_m))
-        order.append(slot)
-        at = (left[slot]["lat"], left[slot]["lon"])
-        del left[slot]
-    return order
+def collect_order(rows):
+    """The order to collect them, from the model's rows: as each is ready, the one that's waited longest first. It's the order
+    they went down until you collect from one and it fills again (5.9.2); one you're still collecting from comes last."""
+    return [row["slot"] for row in sorted((row for row in rows or () if row.get("tracked")), key=lambda row: (
+        bool(row.get("collecting")), float(row.get("fill_from") or 0) + float(row.get("ready_s") or 0), row["slot"]))]
 
 
 def _setting(config, key, default, low, high):
@@ -429,7 +462,8 @@ def rig_advice(rows, spacing_m=SPACING_M, warn_m=WARN_M):
     tracked = [row for row in rows or () if row.get("tracked") and row.get("distance_m") is not None]
     close = sorted((row for row in tracked if row["distance_m"] < spacing_m), key=lambda row: row["distance_m"])
     far = sorted((row for row in tracked if warn_m and row["distance_m"] >= warn_m), key=lambda row: -row["distance_m"])
-    ready = [row["slot"] for row in tracked if row.get("ready")]
+    full = {row["slot"] for row in tracked if row.get("ready")}
+    ready = [slot for slot in collect_order(tracked) if slot in full]
     return {
         "too_close": close[0]["slot"] if close else None,
         "too_far": [{"slot": row["slot"], "distance": round(row["distance_m"]),
@@ -439,7 +473,7 @@ def rig_advice(rows, spacing_m=SPACING_M, warn_m=WARN_M):
 
 
 def placed_order(rigs):
-    """The order to collect them: the order they went down (5.5.17)."""
+    """The order they went down: the others are spaced from the first."""
     return [slot for slot, _rig in sorted(rigs.items(), key=lambda item: (float(item[1].get("at") or 0), item[0]))]
 
 
@@ -485,7 +519,7 @@ def build_rig_model(rigs, lat, lon, heading, radius_m, body="", now=None, in_rhi
             nearest = row
     if nearest:
         nearest["nearest"] = True
-    order = placed_order(rigs)
+    order = collect_order(slots)
     for row in slots:
         if order and row.get("slot") == order[0] and row.get("tracked"):
             row["next"] = True

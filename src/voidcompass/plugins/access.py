@@ -69,6 +69,9 @@ def check_command(page, operation, payload, permissions=()):
         return f"{operation} copies to the clipboard: that needs the clipboard permission"
     if page == "settings" and operation != "save":
         return "In Settings, plugins change settings (vc.config.set), nothing else"
+    if operation.startswith("pocket_"):
+        # 5.9.2: Pocket Deck's buttons are chosen in Helm, and who may press them is who may press keys from the network.
+        return "Plugins don't change Pocket Deck: its buttons, or who may press them"
     return check_payload(payload)
 
 

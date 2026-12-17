@@ -98,11 +98,8 @@ class _MonitorInfo(ctypes.Structure):
     _fields_ = [("cbSize", ctypes.c_uint32), ("rcMonitor", _Rect), ("rcWork", _Rect), ("dwFlags", ctypes.c_uint32)]
 
 
-def room_below(x, y) -> int | None:
-    """Design pixels from screen point (x, y) down to the bottom of its
-    monitor's work area (above the taskbar), or None when unknown. An overlay
-    that grows with its content keeps within this rather than running off
-    the bottom of a smaller or scaled display."""
+def _monitor_at(x, y):
+    """(handle, _MonitorInfo) of the monitor nearest to screen point (x, y), or None when unknown."""
     if os.name != "nt":
         return None
     try:
@@ -113,11 +110,42 @@ def room_below(x, y) -> int | None:
         info = _MonitorInfo()
         info.cbSize = ctypes.sizeof(_MonitorInfo)
         user32.GetMonitorInfoW.argtypes = (ctypes.c_void_p, ctypes.POINTER(_MonitorInfo))
-        if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
-            return None
-        return max(0, int((info.rcWork.bottom - int(y)) / monitor_handle_scale(monitor)))
+        return (monitor, info) if user32.GetMonitorInfoW(monitor, ctypes.byref(info)) else None
     except (AttributeError, OSError):
         return None
+
+
+def room_below(x, y) -> int | None:
+    """Design pixels from screen point (x, y) down to the bottom of its
+    monitor's work area (above the taskbar), or None when unknown. An overlay
+    that grows with its content keeps within this rather than running off
+    the bottom of a smaller or scaled display."""
+    found = _monitor_at(x, y)
+    return None if found is None else max(0, int((found[1].rcWork.bottom - int(y)) / monitor_handle_scale(found[0])))
+
+
+def screen_height(x, y) -> int | None:
+    """How tall the monitor nearest to screen point (x, y) is, in design
+    pixels, or None when unknown."""
+    found = _monitor_at(x, y)
+    return None if found is None else int((found[1].rcMonitor.bottom - found[1].rcMonitor.top) / monitor_handle_scale(found[0]))
+
+
+def keep_on_screen(x, y, width, height):
+    """Where a window of ``width`` by ``height`` design pixels, put at screen
+    point (x, y), belongs: there, or as far left and up of it as it takes not
+    to run off its monitor (the one its top is on; all of it, since a game
+    covers the taskbar). One put off every screen stays where it is."""
+    middle, below = x + width // 2, y + min(height, 100) // 2
+    found = _monitor_at(middle, below)
+    if found is None:
+        return x, y
+    screen, scale = found[1].rcMonitor, monitor_handle_scale(found[0])
+    if not (screen.left <= middle < screen.right and screen.top <= below < screen.bottom):
+        return x, y
+    wide, tall = round(width * scale), round(height * scale)
+    return (x if x + wide <= screen.right else max(screen.left, screen.right - wide),
+            y if y + tall <= screen.bottom else max(screen.top, screen.bottom - tall))
 
 
 def monitor_bounds(x, y):
@@ -125,19 +153,8 @@ def monitor_bounds(x, y):
     monitor nearest to screen point (x, y), or None when unknown. With two
     or more displays the primary screen's width says nothing about where an
     overlay on another monitor sits within its own screen."""
-    if os.name != "nt":
+    found = _monitor_at(x, y)
+    if found is None:
         return None
-    try:
-        user32 = _library("user32")
-        user32.MonitorFromPoint.argtypes = (_Point, ctypes.c_uint32)
-        user32.MonitorFromPoint.restype = ctypes.c_void_p
-        monitor = user32.MonitorFromPoint(_Point(int(x), int(y)), _MONITOR_DEFAULTTONEAREST)
-        info = _MonitorInfo()
-        info.cbSize = ctypes.sizeof(_MonitorInfo)
-        user32.GetMonitorInfoW.argtypes = (ctypes.c_void_p, ctypes.POINTER(_MonitorInfo))
-        if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
-            return None
-        work = info.rcWork
-        return int(work.left), int(work.top), int(work.right), int(work.bottom)
-    except (AttributeError, OSError):
-        return None
+    work = found[1].rcWork
+    return int(work.left), int(work.top), int(work.right), int(work.bottom)

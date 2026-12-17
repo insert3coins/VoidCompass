@@ -8,6 +8,8 @@ running low, and a summary of the haul as you go.
 """
 from collections import Counter
 
+from voidcompass.mining.tonnes import refined
+
 IMPORTANCE = {"ring_arrival": 1, "ring_hotspots": 2, "prospected_poor": 0, "prospected_depleted": 0, "mining_tally": 1,
               "hold_half_mining": 1, "limpets_low": 2, "mining_summary": 2}
 # Said later if they can't be said at once (they often land in a burst).
@@ -79,22 +81,23 @@ class MiningTrip:
             self.ring = str(raw.get("Body") or "the ring")
             spots = self.hotspots.get(self.ring)
             return "ring_arrival", {"ring": self.ring, **({"hotspots": spots} if spots else {})}
+        aboard = [row for row in refined(raw) if not row["srv"]] if self.active else ()
+        for row in aboard:
+            self.refined[row["name"]] += row["t"]
+            self.refined = +self.refined        # nothing left at nought or less
         if event in {"SupercruiseEntry", "FSDJump", "Docked", "Shutdown"} and self.active:
             haul, ring = self.summary(), self.ring
             self.reset()
             return ("mining_summary", {"summary": haul, "ring": ring}) if haul else None
         if not self.active:
             return None
-        if event == "MiningRefined" and not srv:
-            material = _name(raw, "Type_Localised", "Type")
-            self.refined[material] += 1
+        if aboard:
             total = sum(self.refined.values())
             mark = next((value for value in TALLY_MARKS if total >= value and value not in self.marks), None)
             if mark:
                 self.marks.update(value for value in TALLY_MARKS if value <= total)
                 top = self.refined.most_common(1)[0][0]
                 return "mining_tally", {"tonnes": str(total), "material": top}
-            return None
         if event == "ProspectedAsteroid":
             if raw.get("MotherlodeMaterial"):
                 return None  # the motherlode has its own words

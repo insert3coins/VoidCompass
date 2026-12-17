@@ -66,7 +66,7 @@ def observe(state, raw, names):
 def _advance(state):
     state["hop"] += 1
     state["phase"] = "buy"
-    state["bought"], state["sold"], state["warnings"] = {}, {}, []
+    state["bought"], state["sold"], state["warnings"], state["changes"] = {}, {}, [], []
     if _hop(state) is None:
         state["done"] = True
 
@@ -98,7 +98,7 @@ def next_step(state):
             "station": station, "system": system, "here": here, "distance": hop["distance"],
             "expected": hop["profit"], "profit": state["profit"],
             "market_id": hop["from"]["market_id"] if state["phase"] == "buy" else hop["to"]["market_id"],
-            "warnings": list(state.get("warnings") or ())}
+            "warnings": list(state.get("warnings") or ()), "changes": list(state.get("changes") or ())}
 
 
 def check_prices(state, station):
@@ -108,7 +108,7 @@ def check_prices(state, station):
     if not hop or not station:
         return []
     market = {fold(row["name"]): row for row in station.get("market") or ()}
-    warnings = []
+    warnings, changes = [], []
     for item in hop.get("goods") or ():
         row = market.get(fold(item["name"]))
         planned, field = (item["buy"], "buy") if state["phase"] == "buy" else (item["sell"], "sell")
@@ -117,14 +117,17 @@ def check_prices(state, station):
         now = row[field]
         if field == "buy" and (row["supply"] <= 0 or now <= 0):
             warnings.append(f"{item['name']} is no longer sold here.")
+            changes.append({"name": item["name"], "gone": True, "now": None, "planned": planned})
             continue
         if field == "sell" and (row["demand"] <= 0 or now <= 0):
             warnings.append(f"{item['name']} is no longer wanted here.")
+            changes.append({"name": item["name"], "gone": True, "now": None, "planned": planned})
             continue
         change = (now - planned) / planned
         worse = change > 0.05 if field == "buy" else change < -0.05
         if worse:
             warnings.append(f"{item['name']} now {'costs' if field == 'buy' else 'sells for'} {now:,} CR "
                             f"(planned {planned:,}, {change:+.0%}).")
-    state["warnings"] = warnings
+            changes.append({"name": item["name"], "gone": False, "now": now, "planned": planned})
+    state["warnings"], state["changes"] = warnings, changes
     return warnings

@@ -272,7 +272,8 @@ def build_surface_map(plane_map, plane, *, rig_model=None, rig_points=None, here
     if pins:
         plan = pins
     else:
-        first = next((rig["at"] for slot in order for rig in rigs if rig["slot"] == slot), None) or (centres[0] if centres else None)
+        # Spaced from the first one down, whichever is ready next.
+        first = min(rigs, key=lambda rig: (float((rows.get(rig["slot"]) or {}).get("at") or 0), rig["slot"]), default={}).get("at")
         anchor = first or (patch or {}).get("at")
         plan = rhino_survey.rig_plan(anchor, centres, spacing_m, you, warn_m=warn_m) if anchor else []
     verdict = radar(you, centres, spacing_m, polygon) if you and (rigs or polygon) else None

@@ -32,6 +32,7 @@ from voidcompass.core import ranks
 from voidcompass.exploration import bio_values
 from voidcompass.exploration.notable_bodies import is_green_giant_codex, rarity
 from voidcompass.mining.mining_record import material_name
+from voidcompass.outrider import codex_bodies
 from voidcompass.overlays import boarding_talk, crew_debrief, crew_lore, crew_story, crew_voices, mining_talk, rhino_lines, route_lines, ship_life, squadron_talk, survey_report
 from voidcompass.overlays import guest_crew, life_engineering
 from voidcompass.overlays import (
@@ -2078,7 +2079,7 @@ class WatcherMind:
             return self.consider("green_giant", {"system": raw.get("System") or "this system"})
         if event == "CodexEntry" and raw.get("IsNewEntry"):
             self._last_interesting = now
-            return self.consider("codex_logged", {"name": raw.get("Name_Localised") or "That one"})
+            return self.consider("codex_logged", {"name": codex_bodies.entry_name(raw) or "That one"})
         if event in {"SellExplorationData", "MultiSellExplorationData", "SellOrganicData"}:
             total = raw.get("TotalEarnings") or raw.get("TotalSale") or 0
             try:

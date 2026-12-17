@@ -311,7 +311,7 @@ VOICED = {
     "revisit": ("{system}. We were here {when}. I've been comparing. Something's different. I'm working out what.",
                 "Back in {system}, after {when}. Familiar. I like familiar now.",
                 "{system} again. Last time was {when}. It's good to come back."),
-    "rhino_full": ("The Rhino's hold is full. Back to the ship, please. I'll make room.",
+    "rhino_full": ("The Rhino's hold is full. Call the ship down, please. I'll make room.",
                    "Rhino full. Time to unload.", "No room in the Rhino. Good haul."),
     "route_done": ("Destination reached. Route closed. Shall we look around?",),
     "route_halfway": ("Halfway, Commander. {left} jumps left. I'm enjoying the trip.",),

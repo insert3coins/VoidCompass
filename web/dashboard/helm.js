@@ -3,13 +3,14 @@
 //   BINDS      every control of a binds file, by section; click a slot to change it
 //   PRESETS    which binds file each section reads (StartPreset), and editable copies
 //   CREW KEYS  the keys the crew's ship commands press, and ASSIGN MISSING KEYS
+//   POCKET DECK  the buttons under each of its screens (5.9.2): the controls they press, with the keys those have here
 //   BACKUPS    every backup, BACK UP NOW, RESTORE, and the game installs found
 // Edits wait on screen until APPLY, which checks, backs up and writes. Its status
 // comes from /api/data/helm-status while it's on screen (Settings redraws
 // round it: its host is data-morph-keep); a file's big table comes from
 // /api/data/helm-file when its revision changes.
 
-const TABS = [["binds", "BINDS"], ["devices", "DEVICES"], ["presets", "PRESETS"], ["crew", "CREW KEYS"], ["backups", "BACKUPS"]];
+const TABS = [["binds", "BINDS"], ["devices", "DEVICES"], ["presets", "PRESETS"], ["crew", "CREW KEYS"], ["pocket", "POCKET DECK"], ["backups", "BACKUPS"]];
 const SECTIONS = [["general", "General"], ["ship", "Ship"], ["srv", "SRV"], ["onfoot", "On foot"]];
 const SECTION_LABEL = Object.fromEntries([...SECTIONS, ["other", "Other"]]);
 const MODIFIER_CODES = {ControlLeft: "Key_LeftControl", ControlRight: "Key_RightControl", ShiftLeft: "Key_LeftShift",
@@ -51,6 +52,10 @@ let live = null;          // its last readout
 let liveTimer = 0;
 const PAD_KEYS = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Back", "Start", "LS", "RS", "Up", "Down", "Left", "Right"];
 let holder = null;        // {key, holder_label, reserved} for the dialog's candidate
+let pocketScreen = "fly"; // POCKET DECK's screen
+let pocketFind = null;    // what's typed in its ADD A BUTTON, while that's open
+let pocketList = {key: "", controls: []};  // what could be added to that screen
+let wanted = "";          // a control whose key was clicked there: its slot opens once its file is read
 
 const esc = (value) => (ui ? ui.escapeHtml(value) : String(value ?? ""));
 const n = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -127,15 +132,18 @@ function render(data) {
   last = data || {};
   chooseFile();
   ensureFile();
+  ensureControls();
   offerNaming();
   draw();
   drawDialog();
 }
 
-// Settings › Voice's "ASSIGN IN HELM" opens CREW KEYS.
+// Settings › Voice's "ASSIGN IN HELM" opens CREW KEYS, Settings › Pocket Deck's button its own tab.
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.("[data-helm-tab]");
-  if (link) tab = link.dataset.helmTab;
+  if (!link) return;
+  tab = link.dataset.helmTab;
+  draw(true);
 }, true);
 
 function chooseFile() {
@@ -153,7 +161,7 @@ function ensureFile() {
   fileLoading = key;
   fetch(ui.apiUrl(`/api/data/helm-file?name=${encodeURIComponent(fileName)}`), {cache: "no-store"})
     .then((response) => response.json())
-    .then((data) => { if (fileLoading === key) { file = data; fileKey = key; fileLoading = ""; draw(true); drawDialog(); } })
+    .then((data) => { if (fileLoading === key) { file = data; fileKey = key; fileLoading = ""; draw(true); drawDialog(); openWanted(); } })
     .catch(() => { fileLoading = ""; });
 }
 
@@ -209,9 +217,11 @@ function draw(force = false) {
   if (!force && main.contains(focused) && focused.matches("input:not([type=checkbox]), select, textarea")) return;
   const markup = `${bar()}<nav class="bf-tabs" role="tablist">${TABS.map(([key, label]) => `<button type="button" class="bf-tab${tab === key ? " on" : ""}" data-bf="tab" data-tab="${key}" role="tab" aria-selected="${tab === key}">${label}${tabCount(key)}</button>`).join("")}</nav><div class="bf-body bf-body-${tab}">${body()}</div>`;
   if (main.dataset.markup === markup) return;
-  const caret = focused?.dataset?.bfSearch ? focused.selectionStart : null;
+  const caret = main.contains(focused) && focused.matches("[data-bf-search]") ? focused.selectionStart : null;
+  const scrolled = main.querySelector(".bf-add-list")?.scrollTop || 0;
   main.dataset.markup = markup;
   main.innerHTML = markup;
+  if (scrolled) { const list = main.querySelector(".bf-add-list"); if (list) list.scrollTop = scrolled; }
   if (caret !== null) {
     const input = main.querySelector("[data-bf-search]");
     if (input) { input.focus(); try { input.setSelectionRange(caret, caret); } catch { /* search */ } }
@@ -225,6 +235,10 @@ function draw(force = false) {
 function tabCount(key) {
   if (key === "crew") {
     const missing = (last.crew || []).filter((row) => row.state !== "ready").length;
+    return missing ? ` <b class="warn">${whole(missing)}</b>` : "";
+  }
+  if (key === "pocket") {
+    const missing = last.pocket?.who === "off" ? 0 : pocketPresses().filter((row) => row.state !== "ready").length;
     return missing ? ` <b class="warn">${whole(missing)}</b>` : "";
   }
   if (key === "binds" && file && !file.error) {
@@ -287,6 +301,7 @@ function body() {
   if (tab === "devices") return devicesBody();
   if (tab === "presets") return presetsBody();
   if (tab === "crew") return crewBody();
+  if (tab === "pocket") return pocketBody();
   if (tab === "backups") return backupsBody();
   return bindsBody();
 }
@@ -460,20 +475,116 @@ function copyCard(defaults = {}) {
 }
 
 // -- CREW KEYS ----------------------------------------------------------------------
-function crewBody() {
-  const rows = last.crew || [];
+// Controls without a key to press, and what the two pages of them share: how many are ready, the preset that can't be
+// changed, and what the last ASSIGN did.
+const noKey = (row) => row.state === "missing" || row.state === "device";
+
+function keyTiles(rows) {
   const counts = rows.reduce((acc, row) => { acc[row.state] = (acc[row.state] || 0) + 1; return acc; }, {});
-  const missing = rows.filter((row) => row.state === "missing" || row.state === "device");
-  const factory = [...new Set(missing.filter((row) => row.kind === "factory").map((row) => row.preset))];
+  return `<div class="bf-tiles">${[["ready", "READY"], ["device", "PAD/STICK ONLY"], ["missing", "NO KEY"], ["odd", "CAN'T PRESS"]]
+    .map(([key, label]) => `<div class="bf-tile ${key}"><span>${label}</span><b>${whole(counts[key] || 0)}</b></div>`).join("")}</div>`;
+}
+
+function builtIn(rows) {
+  const factory = [...new Set(rows.filter((row) => noKey(row) && row.kind === "factory").map((row) => row.preset))];
+  if (!factory.length) return {note: "", copy: ""};
+  return {note: `<p class="bf-info warn">${factory.map(esc).join(", ")} ${factory.length === 1 ? "is" : "are"} the game's own preset, which can't be changed: make an editable copy (below) and its controls get keys too. <button type="button" data-bf="copy-open" data-factory="${esc(factory[0])}" data-crew="1">MAKE A COPY OF ${esc(factory[0].toUpperCase())}</button></p>`,
+    copy: copyCard({factory: factory[0], sections: (last.sections || []).filter((row) => row.preset === factory[0]).map((row) => row.section)})};
+}
+
+function assignReport() {
   const report = last.notice?.report || {};
   const assigned = Array.isArray(report.assigned) ? report.assigned : [];
   const skipped = Array.isArray(report.skipped) ? report.skipped : [];
-  const tiles = [["ready", "READY"], ["device", "PAD/STICK ONLY"], ["missing", "NO KEY"], ["odd", "CAN'T PRESS"]]
-    .map(([key, label]) => `<div class="bf-tile ${key}"><span>${label}</span><b>${whole(counts[key] || 0)}</b></div>`).join("");
-  const factoryNote = factory.length ? `<p class="bf-info warn">${factory.map(esc).join(", ")} ${factory.length === 1 ? "is" : "are"} the game's own preset, which can't be changed: make an editable copy (below) and its controls get keys too. <button type="button" data-bf="copy-open" data-factory="${esc(factory[0])}" data-crew="1">MAKE A COPY OF ${esc(factory[0].toUpperCase())}</button></p>` : "";
-  const reportHtml = assigned.length || skipped.length ? `<section class="bf-card"><h4>LAST ASSIGN</h4>${assigned.length ? `<ul class="bf-list">${assigned.map((row) => `<li><span>${esc(row.label)}</span><b>${esc(row.chord)}</b><small>${esc(row.file)}</small></li>`).join("")}</ul>` : ""}${skipped.length ? `<p class="bf-dim">Left alone:</p><ul class="bf-list">${skipped.map((row) => `<li><span>${esc(row.label)}</span><small>${esc(row.why)}</small></li>`).join("")}</ul>` : ""}</section>` : "";
+  return assigned.length || skipped.length ? `<section class="bf-card"><h4>LAST ASSIGN</h4>${assigned.length ? `<ul class="bf-list">${assigned.map((row) => `<li><span>${esc(row.label)}</span><b>${esc(row.chord)}</b><small>${esc(row.file)}</small></li>`).join("")}</ul>` : ""}${skipped.length ? `<p class="bf-dim">Left alone:</p><ul class="bf-list">${skipped.map((row) => `<li><span>${esc(row.label)}</span><small>${esc(row.why)}</small></li>`).join("")}</ul>` : ""}</section>` : "";
+}
+
+function crewBody() {
+  const rows = last.crew || [];
+  const built = builtIn(rows);
   const table = rows.length ? `<div class="bf-crew">${rows.map((row) => `<div class="bf-crew-row ${row.state}"><span class="bf-name"><b>${esc(row.name)}</b><small>${esc(SECTION_LABEL[row.section] || "")} · ${esc(row.preset || "no preset")}${row.kind === "factory" ? " (built in)" : ""}</small></span><span class="bf-crew-key">${row.key ? `<b>${esc(row.key)}</b>` : row.device ? `<small>${esc(row.device)}</small>` : "—"}</span><em>${CREW_STATES[row.state] || row.state}</em><small class="bf-says">“${(row.says || []).map(esc).join("”, “")}”</small></div>`).join("")}</div>` : `<p class="bf-empty">The crew's ship commands are switched off, so no keys are needed.</p>`;
-  return `<section class="bf-card"><h4>THE KEYS YOUR CREW PRESSES</h4><p class="bf-dim">Your crew works the ship with Elite's own keyboard keys (it can't press pad or stick buttons). ASSIGN MISSING KEYS gives each control with none a free, safe key: only empty slots are filled, nothing you bound is touched, and you check them before APPLY.</p><div class="bf-tiles">${tiles}</div><div class="bf-actions"><button type="button" class="primary" data-bf="crew_assign"${missing.length ? "" : " disabled"}>ASSIGN MISSING KEYS</button><button type="button" class="ghost" data-page="settings" data-settings-section="voice">VOICE COMMANDS</button></div>${factoryNote}</section>${reportHtml}${table}${factory.length ? copyCard({factory: factory[0], sections: (last.sections || []).filter((row) => row.preset === factory[0]).map((row) => row.section)}) : ""}`;
+  return `<section class="bf-card"><h4>THE KEYS YOUR CREW PRESSES</h4><p class="bf-dim">Your crew works the ship with Elite's own keyboard keys (it can't press pad or stick buttons). ASSIGN MISSING KEYS gives each control with none a free, safe key: only empty slots are filled, nothing you bound is touched, and you check them before APPLY.</p>${keyTiles(rows)}<div class="bf-actions"><button type="button" class="primary" data-bf="crew_assign"${rows.some(noKey) ? "" : " disabled"}>ASSIGN MISSING KEYS</button><button type="button" class="ghost" data-page="settings" data-settings-section="voice">VOICE COMMANDS</button></div>${built.note}</section>${assignReport()}${table}${built.copy}`;
+}
+
+// -- POCKET DECK -----------------------------------------------------------------------
+const WHERE_PRESSED = [["pc", "On this PC only"], ["all", "On this PC and other devices"], ["off", "Nowhere: no buttons"]];
+
+// Every control its buttons press, once each.
+function pocketPresses() {
+  const keys = (last.pocket?.screens || []).flatMap((screen) => screen.groups.flatMap((group) => group.keys));
+  return [...new Map(keys.flatMap((key) => key.presses).map((press) => [press.action, press])).values()];
+}
+
+// One control a button presses, with its key: click it to change the key, as in BINDS.
+function pressed(press) {
+  const word = press.state !== "ready" ? CREW_STATES[press.state] || press.state : press.waiting ? "PRESS APPLY" : "";
+  return `<button type="button" class="bf-slot bf-press ${esc(press.state)}" data-bf="press" data-tag="${esc(press.action)}" title="Change its key"><small>${esc(press.name)}</small>${press.key || press.device ? `<b>${esc(press.key || press.device)}</b>` : ""}${word ? `<i>${word}</i>` : ""}</button>`;
+}
+
+function pocketBody() {
+  const pocket = last.pocket;
+  const screen = (pocket?.screens || []).find((row) => row.id === pocketScreen) || pocket?.screens?.[0];
+  if (!screen) return `<p class="bf-empty">Reading its buttons…</p>`;
+  const presses = pocketPresses();
+  const built = builtIn(presses);
+  const about = pocket.who === "all" ? `<p class="bf-dim warn">Anyone on your home network can press them.</p>` : pocket.who === "off" ? `<p class="bf-dim">They're off: Pocket Deck shows no buttons.</p>` : "";
+  const head = `<section class="bf-card"><h4>POCKET DECK'S BUTTONS</h4><p class="bf-dim">Each button presses Elite's own controls, with the keys they have here. Change a key and the button follows, so there's nothing to set twice. Take off the buttons you don't use, and add any other control to a screen.</p>${keyTiles(presses)}<div class="bf-actions"><label class="bf-field">THEY CAN BE PRESSED<select data-bf="pocket-who">${WHERE_PRESSED.map(([key, label]) => `<option value="${key}"${key === pocket.who ? " selected" : ""}>${label}</option>`).join("")}</select></label><button type="button" class="primary" data-bf="pocket-assign"${presses.some(noKey) ? "" : " disabled"}>ASSIGN MISSING KEYS</button><button type="button" class="ghost" data-page="settings" data-settings-section="pocket">POCKET DECK SETTINGS</button></div>${about}${built.note}</section>${assignReport()}`;
+  const tabs = `<div class="bf-toolbar"><div class="bf-chips" role="group">${pocket.screens.map((row) => `<button type="button" class="bf-chip${row.id === screen.id ? " on" : ""}" data-bf="pocket-screen" data-screen="${esc(row.id)}">${esc(row.name.toUpperCase())}</button>`).join("")}</div>${screen.changed ? `<button type="button" class="ghost" data-bf="pocket-reset" data-confirm="Put this screen's buttons back as they came? The ones you added go.">PUT THEM BACK AS THEY CAME</button>` : ""}</div>`;
+  const row = (key) => `<div class="bf-pocket-row"><span class="bf-name"><b>${esc(key.label)}</b>${key.hold ? "<small>Hold it to fire</small>" : ""}</span><span class="bf-presses">${key.presses.map(pressed).join("") || `<span class="bf-dim">Void Compass's own: no key to press.</span>`}</span>${key.fixed ? "<span></span>" : `<button type="button" class="ghost" data-bf="pocket-off" data-id="${esc(key.id)}" title="Take ${esc(key.label)} off this screen">TAKE OFF</button>`}</div>`;
+  const table = `<div class="bf-crew bf-pocket">${screen.groups.map((group) => `<div class="bf-group">${esc(group.name.toUpperCase())}</div>${group.keys.map(row).join("")}`).join("")}</div>`;
+  const off = screen.off.length ? `<div class="bf-actions"><span class="bf-field">TAKEN OFF</span>${screen.off.map((key) => `<button type="button" data-bf="pocket-back" data-id="${esc(key.id)}" title="Put ${esc(key.label)} back">+ ${esc(key.label.toUpperCase())}</button>`).join("")}</div>` : "";
+  return `${head}${tabs}${table}<section class="bf-card">${addButton()}${off}</section>${built.copy}`;
+}
+
+function addButton() {
+  if (pocketFind === null) return `<div class="bf-actions"><button type="button" data-bf="pocket-add-open">+ ADD A BUTTON</button></div>`;
+  const words = fold(pocketFind).split(/\s+/).filter(Boolean);
+  const rows = pocketList.controls.filter((one) => { const text = fold(`${one.group} ${one.name} ${one.key}`); return words.every((word) => text.includes(word)); });
+  let heading = "";
+  const list = rows.map((one) => {
+    const title = one.group === heading ? "" : `<div class="bf-group">${esc((one.group || "Other").toUpperCase())}</div>`;
+    heading = one.group;
+    return `${title}<button type="button" class="bf-slot" data-bf="pocket-add" data-tag="${esc(one.tag)}"><b>${esc(one.name)}</b><small>${esc(one.key || "no key yet")}</small></button>`;
+  }).join("");
+  return `<h4>ADD A BUTTON</h4><div class="bf-toolbar"><label class="bf-search"><input type="search" data-bf-search placeholder="Find one of Elite's controls…" value="${esc(pocketFind)}"></label><button type="button" class="ghost" data-bf="pocket-add-close">DONE</button></div><div class="bf-add-list">${list || `<p class="bf-empty">${pocketList.controls.length ? "No control matches." : "Reading Elite's controls…"}</p>`}</div>`;
+}
+
+// What could be added to the screen that's open: asked for while its box is.
+function ensureControls() {
+  const screen = (last.pocket?.screens || []).find((row) => row.id === pocketScreen);
+  if (pocketFind === null || tab !== "pocket" || !screen || !ui) return;
+  const key = `${screen.id}|${last.revision}|${screen.groups.flatMap((group) => group.keys.map((one) => one.id)).join(" ")}`;
+  if (pocketList.key === key) return;
+  pocketList = {key, controls: pocketList.key.startsWith(`${screen.id}|`) ? pocketList.controls : []};
+  fetch(ui.apiUrl(`/api/data/helm-pocket?screen=${encodeURIComponent(screen.id)}`), {cache: "no-store"})
+    .then((response) => response.json())
+    .then((data) => { if (pocketList.key === key) { pocketList.controls = data.controls || []; draw(true); } })
+    .catch(() => { if (pocketList.key === key) pocketList.key = ""; });
+}
+
+// A key clicked there: its keyboard slot (or an empty one), as BINDS opens it. In one of the game's own presets there's
+// nothing to change, so BINDS shows it, and how to make a copy.
+function openPress(tag) {
+  const row = pocketPresses().find((one) => one.action === tag);
+  if (!row) return;
+  if (row.kind !== "user") {
+    tab = "binds"; section = "all"; query = row.name; crewOnly = false;
+    fileName = row.preset || fileName; ensureFile(); draw(true);
+    return;
+  }
+  wanted = tag;
+  if (fileName !== row.file) { fileName = row.file; file = null; fileKey = ""; }
+  ensureFile();
+  openWanted();
+}
+
+function openWanted() {
+  if (!wanted || !file || fileKey !== `${fileName}|${last.revision}`) return;
+  const slots = rowOf(wanted)?.slots || [];
+  const at = [slots.findIndex((slot) => slot?.assigned && slot.device === "Keyboard"), slots.findIndex((slot) => slot && !slot.assigned), 0].find((index) => index >= 0);
+  const tag = wanted;
+  wanted = "";
+  openSlot(tag, at === 1 ? "Secondary" : "Primary");
 }
 
 // -- BACKUPS ------------------------------------------------------------------------
@@ -766,10 +877,19 @@ async function onClick(event) {
   if (!control || control.disabled || control.tagName === "SELECT" || control.tagName === "INPUT") return;
   const d = control.dataset;
   switch (d.bf) {
-    case "tab": tab = d.tab; if (tab !== "devices") stopTest(); draw(true); return;
+    case "tab": tab = d.tab; if (tab !== "devices") stopTest(); ensureControls(); draw(true); return;
     case "section": section = d.section; draw(true); return;
     case "slot": openSlot(d.tag, d.position); return;
     case "axis": openAxis(d.tag); return;
+    case "press": openPress(d.tag); return;
+    case "pocket-screen": pocketScreen = d.screen; ensureControls(); draw(true); return;
+    case "pocket-assign": await op("crew_assign", {actions: pocketPresses().filter(noKey).map((row) => row.action)}); return;
+    case "pocket-off": await op("pocket_off", {screen: pocketScreen, id: d.id}); return;
+    case "pocket-back": await op("pocket_on", {screen: pocketScreen, id: d.id}); return;
+    case "pocket-add": await op("pocket_on", {screen: pocketScreen, tag: d.tag}); return;
+    case "pocket-reset": if (confirmed(control)) await op("pocket_reset", {screen: pocketScreen}); return;
+    case "pocket-add-open": pocketFind = ""; ensureControls(); draw(true); ui.byId("helm-workspace")?.querySelector("[data-bf-search]")?.focus(); return;
+    case "pocket-add-close": pocketFind = null; draw(true); return;
     case "dialog-close": closeDialog(); return;
     case "source": Object.assign(dialog, {source: d.source, capturing: false, held: [], focus: true}); drawDialog(); return;
     case "pick-mouse": Object.assign(dialog, {device: "Mouse", key: d.key, modifiers: []}); drawDialog(); checkHolder(); return;
@@ -861,6 +981,7 @@ async function onChange(event) {
   const d = target.dataset || {};
   if (d.bf === "file") { fileName = target.value; file = null; fileKey = ""; ensureFile(); draw(true); return; }
   if (d.bf === "crew-only") { crewOnly = target.checked; draw(true); return; }
+  if (d.bf === "pocket-who") { target.blur(); await op("pocket_who", {who: target.value}); return; }
   if (d.bf === "number" || d.bf === "number-slide") { await op("setting", {file: fileName, tag: d.tag, value: target.value}); return; }
   if (d.bf === "zone") {
     const row = (file?.deadzones || []).find((item) => item.tag === d.tag);
@@ -908,7 +1029,7 @@ function onInput(event) {
     const label = target.parentElement?.querySelector(".bf-zone");
     if (label) label.textContent = Number(target.value).toFixed(2);
   }
-  if (target.matches("[data-bf-search]")) { query = target.value; draw(true); return; }
+  if (target.matches("[data-bf-search]")) { if (tab === "pocket") pocketFind = target.value; else query = target.value; draw(true); return; }
   if (target.dataset?.bf === "axis-deadzone" && dialog) {
     dialog.deadzone = Number(target.value);
     const label = target.closest(".bf-range")?.querySelector("b");

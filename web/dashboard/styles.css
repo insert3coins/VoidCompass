@@ -1059,6 +1059,7 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .pocket-code { display: grid; gap: 8px; justify-items: start; }
 .pocket-code small { color: var(--dim); font: 700 10px Consolas, monospace; letter-spacing: .2em; }
 .pocket-code b { color: var(--accent); font: 700 38px Consolas, monospace; letter-spacing: .3em; }
+.pocket-code .pocket-address { font-size: 25px; letter-spacing: .02em; overflow-wrap: anywhere; user-select: text; }
 .pocket-code span { color: var(--muted); font: 12px/1.45 "Segoe UI", sans-serif; }
 .pocket-devices { margin: 0; padding: 0; list-style: none; display: grid; }
 .pocket-devices li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border-soft); }

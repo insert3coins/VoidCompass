@@ -253,10 +253,13 @@ class TravelHistory:
         """This game session's arrivals, starting from where it began (the
         last arrival before its LoadGame), oldest first (5.5.3.7)."""
         with self.lock:
-            if not self.session_start:
-                return list(self.rows[-1:])
+            return self.rows_since(self.session_start) if self.session_start else list(self.rows[-1:])
+
+    def rows_since(self, utc):
+        """The arrivals since a moment (written as the journal does), from the last one before it, oldest first (5.9.2)."""
+        with self.lock:
             index = len(self.rows)
-            while index and str(self.rows[index - 1][0]) >= self.session_start:
+            while index and str(self.rows[index - 1][0]) >= utc:
                 index -= 1
             return list(self.rows[max(0, index - 1):])
 

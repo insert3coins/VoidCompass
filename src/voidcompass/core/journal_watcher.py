@@ -1134,7 +1134,7 @@ class JournalWatcher:
                     "genus": data.get("Genus_Localised") or data.get("Genus"),
                     "variant": data.get("Variant_Localised") or data.get("Variant"),
                     # The game's identifiers read the same in every language
-                    # (Survey Operations' Codex flags match on them).
+                    # (the survey's Codex flags match on them).
                     "species_key": data.get("Species"),
                     "variant_key": data.get("Variant"),
                     "sample_idx": data.get("Sample"),

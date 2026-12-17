@@ -31,8 +31,6 @@ def apply_theme_live(runtime, theme_name, palette, skin=None):
         'voidcompass.dashboard.dashboard',
         'voidcompass.dashboard.dashboard_scan_mixin',
         'voidcompass.dashboard.dashboard_core_mixin',
-        'voidcompass.overlays.hud',
-        'voidcompass.exploration.route_strip',
     ):
         module = sys.modules.get(name)
         if module:

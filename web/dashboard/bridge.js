@@ -52,7 +52,7 @@ export function renderBridge(activity, ui) {
   if (label) label.textContent = activity?.label || "";
   if (slot) {
     // Only what's in use: no panels and nothing worth a look, no section.
-    const small = (activity?.small || []).map((item) => `<div class="br-small br-small-${esc(item.kind)}"><small>${esc(item.label)}</small><span>${esc(item.text)}</span>${item.kind === "pad" ? padMap(item.map) : ""}</div>`).join("");
+    const small = (activity?.small || []).map((item) => `<div class="br-small br-small-${esc(item.kind)}"><small>${esc(item.label)}</small><span>${esc(item.text)}</span>${item.note ? `<em>${esc(item.note)}</em>` : ""}${item.kind === "pad" ? padMap(item.map) : ""}</div>`).join("");
     const html = (activity?.panels || []).map(panel).join("")
       + (small ? `<article class="card br-card br-worth" data-br-panel="worth"><header><span>WORTH A LOOK</span></header><div class="bridge-small">${small}</div></article>` : "");
     if (html !== lastHtml) {

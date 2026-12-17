@@ -6,14 +6,16 @@
 (function () {
   const fixed = (value) => Number(value).toFixed(1);
 
-  // A starport as you see it coming in through the slot with the green lights
-  // on your right, as the words say it (and bgol's LandingPad draws it): down
-  // the bay as a tunnel, the pads near the slot on the outer ring and those at
-  // the back on the inner one, a faint ring for each depth (yours lit) and a
-  // hand from the middle out to your pad's side. The slot's lights are two
-  // marks on the rim, green right and red left. Pad 1 is straight below you,
-  // and the numbers go round to your left, over the top and down your right.
+  // A starport as you see it coming in through the slot, as the words say it:
+  // down the bay as a tunnel, the pads near the slot on the outer ring and
+  // those at the back on the inner one, a faint ring for each depth (yours
+  // lit) and a hand from the middle out to your pad's side. The slot's lights
+  // are the two bands on the rim, green on the side Settings has them
+  // (map.lights). With them on your right pad 1 is straight below you and the
+  // numbers go round to your left, over the top and down your right; on your
+  // left it's all half a turn round, and the pads come that way already.
   const DEPTH_RADIUS = [38, 26.5, 16];
+  const BAND = {right: "M95.1 33.6 A48 48 0 0 1 95.1 66.4", left: "M4.9 66.4 A48 48 0 0 1 4.9 33.6"};
 
   function starport(map, css) {
     let mine = null;
@@ -26,19 +28,39 @@
     }).join("");
     const rings = DEPTH_RADIUS.map((r, depth) => `<circle cx="50" cy="50" r="${r}" class="pm-depth${mine?.depth === depth ? " pm-depth-on" : ""}"/>`).join("");
     const hand = mine ? `<line x1="50" y1="50" x2="${fixed(50 - 48 * Math.sin(mine.side))}" y2="${fixed(50 + 48 * Math.cos(mine.side))}" class="pm-hand"/>` : "";
-    const lights = `<path d="M97.3 41.7 A48 48 0 0 1 97.3 58.3" class="pm-slot pm-slot-green"/>`
-      + `<path d="M2.7 58.3 A48 48 0 0 1 2.7 41.7" class="pm-slot pm-slot-red"/>`;
+    const [green, red] = map.lights === "left" ? [BAND.left, BAND.right] : [BAND.right, BAND.left];
+    const lights = `<path d="${green}" class="pm-slot pm-slot-green"/><path d="${red}" class="pm-slot pm-slot-red"/>`;
     return `<svg class="${css}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" class="pm-ring"/>`
       + `${rings}${hand}${dots}${lights}${mine ? `<circle ${mine.at} r="4" class="pm-pad-on"/>` : ""}</svg>`;
   }
 
+  // A carrier as you come in, the end nearest you (map.end) at the bottom: the
+  // pads come that way round already. Its tower is a pale block and its
+  // engines an orange one with their nozzles, each with its name on. You're
+  // the arrow, and the way in goes up the middle of your deck (a squadron
+  // carrier has two) to your pad's row. A colonisation ship's ends have the
+  // pads at them instead: nobody has said what else is there.
+  const BLOCK = 13;
+
   function carrier(map, css) {
-    const boxes = map.pads || [];
-    const xs = boxes.flatMap(([x, , w]) => [x, x + w]);
-    const minX = Math.min(-30, ...xs) - 2, maxX = Math.max(30, ...xs) + 2;
-    const outline = (map.outline || []).map(([x, y]) => `${x},${y}`).join(" ");
+    const boxes = map.pads || [], decks = map.decks || [0], mine = boxes[map.pad - 1], outline = map.outline || [];
+    const ys = outline.map(([, y]) => y), top = Math.min(...ys), bottom = Math.max(...ys), half = Math.max(...decks.map(Math.abs)) + 24;
+    // Each is drawn from the deck's edge outward: down the page at the near end, up it at the far one.
+    const named = (edge, down, words, kind) => `<text x="0" y="${fixed(edge + down * (2 + BLOCK / 2) + 3.8)}" class="pm-end${kind}">${words}</text>`;
+    const ends = {
+      tower: (edge, down) => `<polygon points="-24,${edge + down * 2} 24,${edge + down * 2} 18,${edge + down * (2 + BLOCK)} -18,${edge + down * (2 + BLOCK)}" class="pm-tower"/>` + named(edge, down, "TOWER", ""),
+      engines: (edge, down) => decks.flatMap((at) => [-18, -6, 6, 18].map((x) => `<circle cx="${x + at}" cy="${edge + down * (2 + BLOCK)}" r="4" class="pm-engine"/>`)).join("")
+        + `<rect x="${-half}" y="${down > 0 ? edge + 2 : edge - 2 - BLOCK}" width="${half * 2}" height="${BLOCK}" class="pm-engine"/>` + named(edge, down, "ENGINES", ""),
+    };
+    if (map.kind === "colonisation") { ends.tower = (edge, down) => named(edge, down, "PADS 7, 8", " pm-end-plain"); ends.engines = (edge, down) => named(edge, down, "PADS 1, 2", " pm-end-plain"); }
+    const near = map.end === "engines" ? "engines" : "tower", foot = bottom + BLOCK + (near === "engines" ? 8 : 4);
+    const hull = decks.map((at) => `<polygon points="${outline.map(([x, y]) => `${x + at},${y}`).join(" ")}" class="pm-ring"/>`).join("");
     const rects = boxes.map(([x, y, w, h], index) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${index + 1 === map.pad ? "pm-pad-on" : "pm-pad"}"/>`).join("");
-    return `<svg class="${css}" viewBox="${minX} -50 ${maxX - minX} 95" aria-hidden="true">${outline ? `<polygon points="${outline}" class="pm-ring"/>` : ""}${rects}</svg>`;
+    const deck = decks[Math.floor((map.pad - 1) / 16)] || 0;
+    const way = mine ? `<path d="M${deck} ${map.kind === "colonisation" ? bottom : foot} V${mine[1] + mine[3] / 2} H${mine[0] + (mine[0] < deck ? mine[2] : 0)}" class="pm-line"/>` : "";
+    const you = mine ? `<path d="M${deck} ${foot} l4.5 10 l-4.5 -2.6 l-4.5 2.6 Z" class="pm-ship"/>` : "";
+    const high = top - BLOCK - 7;
+    return `<svg class="${css} pm-carrier" viewBox="${-half - 4} ${high} ${half * 2 + 8} ${foot + 11 - high}" aria-hidden="true">${hull}${rects}${way}${ends[near](bottom, 1)}${ends[near === "tower" ? "engines" : "tower"](top, -1)}${you}</svg>`;
   }
 
   // Pads as [number, metres right, metres ahead] of you. The view is wide

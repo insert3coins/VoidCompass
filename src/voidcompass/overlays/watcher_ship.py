@@ -15,7 +15,7 @@ import re
 
 # Status.json flags it reads.
 GEAR, FA_OFF, HARDPOINTS, LIGHTS, SCOOP, SILENT = 0x4, 0x20, 0x40, 0x100, 0x200, 0x400
-DRIVE_ASSIST, IN_FIGHTER, IN_SRV, ANALYSIS, NIGHT_VISION = 0x8000, 0x02000000, 0x04000000, 0x08000000, 0x10000000
+HANDBRAKE, DRIVE_ASSIST, IN_FIGHTER, IN_SRV, ANALYSIS, NIGHT_VISION = 0x1000, 0x8000, 0x02000000, 0x04000000, 0x08000000, 0x10000000
 ON_FOOT = 0x1  # Flags2
 # GuiFocus.
 SCREEN_FOCUS = {"right_panel": 1, "left_panel": 2, "comms_panel": 3, "role_panel": 4, "galaxy_map": 6,
@@ -279,6 +279,8 @@ COMMANDS = (
        "The SRV", done=("The ship's told.",), example="recall the ship"),
     _c("drive_assist", "drive assist", "switch", {"srv": "ToggleDriveAssist"}, r"drive assist", "The SRV",
        flag=DRIVE_ASSIST, example="drive assist on"),
+    _c("handbrake", "the handbrake", "switch", {"srv": "AutoBreakBuggyButton"}, r"hand ?brake|parking brake", "The SRV",
+       flag=HANDBRAKE, example="handbrake on"),
     _c("turret", "the turret", "press", {"srv": "ToggleBuggyTurretButton"}, r"turret(?: mode)?|srv turret",
        "The SRV", done=("The turret.",), example="turret mode"),
     # On foot.

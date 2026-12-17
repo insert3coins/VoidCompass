@@ -12,12 +12,13 @@ import re
 from collections import defaultdict
 
 from voidcompass.exploration import journal_events
+from voidcompass.mining.tonnes import EVENTS as TONNES_EVENTS, MinedTonnes
 from voidcompass.outrider import commander as cmdr
 
 EXTRA = frozenset({"SellExplorationData", "MultiSellExplorationData", "SellOrganicData", "MarketSell", "MarketBuy",
                    "RedeemVoucher", "MissionCompleted", "CommunityGoalReward", "SearchAndRescue", "PowerplaySalary",
                    "Docked", "Location", "FSDJump", "CarrierJump", "SupercruiseExit", "SupercruiseEntry", "Undocked",
-                   "Embark", "Disembark", "LaunchSRV", "DockSRV", "Statistics", "Rank", "Progress"})
+                   "Embark", "Disembark", "LaunchSRV", "DockSRV", "Statistics", "Rank", "Progress"}) | TONNES_EVENTS
 EVENTS = frozenset(cmdr.EVENTS) | EXTRA
 journal_events.register(EVENTS)
 KINDS = ("exploration", "exobiology", "trade", "mining", "bounties", "bonds", "missions", "other")
@@ -39,6 +40,7 @@ def read(events, hotspot_names=None):
     ship = None
     srv = False
     mined = defaultdict(int)
+    tonnes = MinedTonnes()
     logins, current = [], None
     sales = []
     stats = None
@@ -58,6 +60,12 @@ def read(events, hotspot_names=None):
         ts = str(raw.get("timestamp") or "")
         if not name or not ts:
             continue
+        aboard = tonnes.feed(raw)
+        for row in aboard:
+            mined[re.sub(r"^\$|_name;$", "", row["type"]).casefold()] += row["t"]
+            if stint is not None and not row["srv"]:
+                stint["tons"] += row["t"]
+                stint["refined"][row["name"]] += row["t"]
         if name == "LoadGame":
             current = {"login_ts": ts, "commander": raw.get("Commander"), "ship": raw.get("ShipName") or raw.get("Ship_Localised") or raw.get("Ship")}
             logins.append(current)
@@ -106,14 +114,8 @@ def read(events, hotspot_names=None):
                 pass
 
         sold_mined = 0
-        if name == "MiningRefined":
-            what = str(raw.get("Type_Localised") or raw.get("Type") or "?")
-            key = re.sub(r"^\$|_name;$", "", str(raw.get("Type") or "")).casefold()
-            mined[key] += 1
-            if stint is not None:
-                stint["tons"] += 1
-                stint["refined"][what] += 1
-                stint["end"] = ts
+        if name == "MiningRefined" and stint is not None:
+            stint["end"] = ts
         elif name == "ProspectedAsteroid" and stint is not None:
             stint["prospected"] += 1
             stint["high"] += "High" in str(raw.get("Content") or "")
@@ -131,6 +133,8 @@ def read(events, hotspot_names=None):
             try:
                 cmdr.activity_apply(current["acts"], raw, srv=srv, mined=sold_mined,
                                     place={"id64": id64, "system": here["system"], "body": ring}, ship=ship)
+                if aboard:
+                    cmdr.tonnes_apply(current["acts"], aboard, {"id64": id64, "system": here["system"], "body": ring})
             except Exception:
                 pass
 

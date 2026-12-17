@@ -21,7 +21,7 @@ from voidcompass.core import debug_tap, themes
 from voidcompass.core.config import get_active_profile
 from voidcompass.core.overlay_registry import OVERLAY_SPECS, OVERLAY_SPEC_BY_ATTR
 from voidcompass.core.version import APP_VERSION
-from voidcompass.exploration import bio_values
+from voidcompass.exploration import bio_values, stations
 from voidcompass.exploration.stellar_types import star_type_label
 from voidcompass.dashboard.dashboard_api_records_mixin import ApiRecordsMixin
 from voidcompass.services.local_api import _SECRET_NAME, ApiError, LocalApi, DEFAULT_PORT
@@ -276,7 +276,7 @@ class DashboardApiMixin(ApiRecordsMixin):
             "body": getattr(self, "current_body_name", "") or "",
             "body_id": getattr(self, "current_body_id", None),
             "station": {
-                "name": station, "type": getattr(self, "current_station_type", "") or "",
+                "name": station, "type": stations.type_now(self),
                 "market_id": getattr(self, "current_station_market_id", None),
                 "faction": getattr(self, "current_station_faction", "") or "",
                 "government": getattr(self, "current_station_government", "") or "",
@@ -473,7 +473,7 @@ class DashboardApiMixin(ApiRecordsMixin):
             "x": record.get("x"), "y": record.get("y"), "width": record.get("width"), "height": record.get("height"),
             "opacity": own or int(self.config.get("overlay_opacity_percent") or 100),
             "own_opacity": bool(own), "hide_on_maps": bool(record.get("hide_on_maps")),
-            "hide_in_menus": bool(record.get("hide_in_menus")),
+            "hide_in_menus": bool(record.get("hide_in_menus")), "on_hud": bool(record.get("in_hud")),
         }
 
     def api_overlays(self):
@@ -533,7 +533,7 @@ class DashboardApiMixin(ApiRecordsMixin):
         toast = getattr(self, "toast_hud", None)
         if toast is None:
             raise ApiError(409, "The Cockpit Notifications overlay is off (Overlay Studio)")
-        toast.push(title, message, severity=severity, duration_s=seconds)
+        toast.push(title, message, severity=severity, duration_s=seconds, about=False)      # its own words, whatever they say
         return {"ok": True}
 
     # -- the Watcher and its voice -----------------------------------------------------

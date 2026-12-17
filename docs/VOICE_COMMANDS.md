@@ -180,6 +180,7 @@ The catalogue also covers flight, throttle, ship switches, targeting, combat uti
 | --- | --- |
 | recall the ship | SRV |
 | drive assist on | SRV |
+| handbrake on | SRV |
 | turret mode | SRV |
 
 ### On foot

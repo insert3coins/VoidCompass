@@ -169,55 +169,63 @@ class DashboardShipControlMixin:
                 power = None
         if power is None and asked is None:
             return None
+        if getattr(self, "_pocket_talk_only", False):
+            # 5.9.2: asked from a device on the network that may not press Elite's keys (Settings › Pocket Deck).
+            return "I can't press Elite's keys from that device. You can let me on your PC: Settings, Helm, Pocket Deck."
         if self._ship_recording():
             return "Finish recording your sequence before asking me to press Elite's keys."
         if not self._ship_enabled():
             return watcher_ship.reply("ship_off", rng)
-        flags, where, focus = self._ship_live_status()
+        where = self._ship_live_status()[1]
         if power is not None:
             return self._watcher_ship_power(power, where, rng)
         command = next(item for item in catalogue if item.id == asked["command"])
         if hasattr(command, "power_step") and watcher_ship.sequence_key(command, where) not in self.config.get("watcher_ship_macros", {}):
             return self._watcher_ship_power({"reset": True} if command.power_step == "reset" else {"press": command.power_step}, where, rng)
-        op = asked["op"]
+        return self._ship_ask(command, asked["op"], rng)[1]
+
+    def _ship_ask(self, command, op, rng=None):
+        """Have one command pressed, with every check there is: (whether its keys were queued, what to say). What was
+        said or typed and Pocket Deck's buttons (5.9.2) both come through here."""
+        flags, where, focus = self._ship_live_status()
+        said = lambda outcome, **fields: (False, watcher_ship.reply(outcome, rng, **fields))
         fields = watcher_ship.fields(command)
         action = command.action(where, op)
         if action is None:
-            return watcher_ship.reply("not_here", rng, where=watcher_ship.WHERE[where])
+            return said("not_here", where=watcher_ship.WHERE[where])
         if command.kind == "screen" and op == "toggle":
             op = "off" if watcher_ship.screen_shown(command, focus) else "on"
             action = command.action(where, op)
         if command.menu and focus not in range(1, 12):
-            return watcher_ship.reply("menu_closed", rng)
+            return said("menu_closed")
         if command.docked and not flags & 1:
-            return watcher_ship.reply("not_docked", rng)
+            return said("not_docked")
         if command.docked and focus != 0:
-            return watcher_ship.reply("screen_changed", rng)
+            return said("screen_changed")
         done = watcher_ship.already(command, op, flags, focus, where)
         if done == "not_open":
-            return watcher_ship.reply("screen_not_open", rng, **fields)
+            return said("screen_not_open", **fields)
         if done:
-            return watcher_ship.reply("screen_already" if command.kind == "screen" else f"switch_already_{op}",
-                                      rng, **fields)
+            return said("screen_already" if command.kind == "screen" else f"switch_already_{op}", **fields)
         try:
             steps = self._ship_macro_steps(command, where, op)
         except ValueError as exc:
-            return watcher_ship.reply("macro_invalid", rng, reason=str(exc), **fields)
+            return said("macro_invalid", reason=str(exc), **fields)
         actions = elite_macros.actions_in(steps) if steps else [action]
         # A missing sequence key names the precise action that needs binding.
         problem = self._ship_cannot(actions, rng, None if steps else fields)
         if problem:
-            return problem
+            return False, problem
         self._ship_queue(self._ship_command_job(command, op, where, steps))
         if command.kind == "screen":
-            return watcher_ship.reply("screen_open" if op == "on" else "screen_close", rng, **fields)
+            return True, watcher_ship.reply("screen_open" if op == "on" else "screen_close", rng, **fields)
         if command.kind == "switch":
-            return watcher_ship.reply(f"switch_{op}", rng, **fields)
+            return True, watcher_ship.reply(f"switch_{op}", rng, **fields)
         if command.done:
-            if not command.custom and getattr(rng, "companion_identity", "watcher") != "watcher":
-                return watcher_ship.reply("press", rng, **fields)
-            return rng.choice(command.done) if rng is not None else command.done[0]
-        return watcher_ship.reply("press", rng, **fields)
+            if not getattr(command, "custom", False) and getattr(rng, "companion_identity", "watcher") != "watcher":
+                return True, watcher_ship.reply("press", rng, **fields)
+            return True, rng.choice(command.done) if rng is not None else command.done[0]
+        return True, watcher_ship.reply("press", rng, **fields)
 
     def _ship_macro_steps(self, command, where="ship", op="on"):
         overrides = self.config.get("watcher_ship_macros", {})
@@ -246,11 +254,15 @@ class DashboardShipControlMixin:
         return None
 
     def _watcher_ship_power(self, power, where, rng):
+        return self._ship_power_ask(power, where, rng)[1]
+
+    def _ship_power_ask(self, power, where, rng=None):
+        """The distributor, as _ship_ask: (whether its keys were queued, what to say)."""
         actions = watcher_ship.POWER_ACTIONS.get("ship" if where == "fighter" else where)
         if actions is None:
-            return watcher_ship.reply("not_here", rng, where=watcher_ship.WHERE[where])
+            return False, watcher_ship.reply("not_here", rng, where=watcher_ship.WHERE[where])
         if power.get("invalid"):
-            return watcher_ship.reply("power_invalid", rng)
+            return False, watcher_ship.reply("power_invalid", rng)
         current = getattr(self, "current_pips", None)
         current = tuple(current) if current else None
         target = power.get("target")
@@ -262,20 +274,20 @@ class DashboardShipControlMixin:
         else:
             steps = watcher_ship.plan_power(current, target)
             if steps is None:
-                return watcher_ship.reply("power_invalid", rng)
+                return False, watcher_ship.reply("power_invalid", rng)
         if not steps:
-            return watcher_ship.reply("power_already", rng, pips=watcher_ship.pips_words(target))
+            return False, watcher_ship.reply("power_already", rng, pips=watcher_ship.pips_words(target))
         problem = self._ship_cannot([actions[step] for step in dict.fromkeys(steps)], rng)
         if problem:
-            return problem
+            return False, problem
         self._ship_queue(self._ship_power_job(None if power.get("press") or power.get("reset") else target,
                                               steps, actions))
         if power.get("reset"):
-            return watcher_ship.reply("power_reset", rng)
+            return True, watcher_ship.reply("power_reset", rng)
         if power.get("press"):
             name = watcher_ship.SYSTEM_NAMES[watcher_ship.SYSTEMS[power["press"]]]
-            return watcher_ship.reply("power_press", rng, system=name)
-        return watcher_ship.reply("power_set", rng, pips=watcher_ship.pips_words(target))
+            return True, watcher_ship.reply("power_press", rng, system=name)
+        return True, watcher_ship.reply("power_set", rng, pips=watcher_ship.pips_words(target))
 
     # -- pressed (on its own thread) -----------------------------------------------------------
     def _ship_queue(self, job):

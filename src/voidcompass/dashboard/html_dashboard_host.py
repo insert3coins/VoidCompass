@@ -199,6 +199,38 @@ class DashboardHost:
         self.relaunch_requested = False
         self.renderer_reloads = 0
         self._renderer_reload_at = -_RENDERER_RELOAD_GAP_S
+        # Pocket Deck's window on this PC (5.9.2), one at a time, and whether it's been opened with the app.
+        self.pocket = None
+        self.pocket_started = False
+
+    def open_pocket(self, rect=None):
+        """Pocket Deck in a window of its own, for a second monitor: where it was last put, or brought forward if it's
+        open already."""
+        import webview
+        if self.pocket is not None:
+            try:
+                self.pocket.restore()
+                self.pocket.show()
+                return True
+            except Exception:
+                self.pocket = None
+        try:
+            rect = {key: int(rect[key]) for key in ("x", "y", "width", "height")} if isinstance(rect, dict) else None
+        except (KeyError, TypeError, ValueError):
+            rect = None
+        api = PocketWindowApi()
+        window = webview.create_window("Void Compass · Pocket Deck", f"{self.origin}/pocket/?token={quote(self.token)}", js_api=api,
+                                       width=1500, height=820, min_size=(420, 480), background_color="#070b10", hidden=True)
+        if window is None:
+            return False
+        api._window = window
+        self.pocket = window
+
+        def gone():
+            self.pocket = None
+        window.events.closed += gone
+        _PopOutWindow(self, "pocket-deck", rect).attach(window)
+        return True
 
     def url(self, path):
         return f"{self.origin}{path}?token={quote(self.token)}"
@@ -285,6 +317,13 @@ class DashboardHost:
                 self.post("window_closed")
         finally:
             self.closed_done.set()
+            # Its window goes with the deck's: while one is open this process stays up (5.9.2).
+            pocket, self.pocket = self.pocket, None
+            if pocket is not None:
+                try:
+                    pocket.destroy()
+                except Exception:
+                    pass
 
     def _service_boot_release(self, boot_active, onboarding_active, now):
         """Nudge a stalled client after its own handoff window; never paint it."""
@@ -510,6 +549,11 @@ class DashboardHost:
                     self._service_boot_release(
                         boot_active, onboarding_active, time.monotonic(),
                     )
+                # 5.9.2: Pocket Deck's window comes back with the app, once the deck itself is up.
+                if state.get("pocket_window") is not None and self.page_started and not boot_active and not onboarding_active \
+                        and not self.pocket_started:
+                    self.pocket_started = True
+                    self.open_pocket(state.get("pocket_window"))
                 host_revision = int(state.get("host_revision") or 0)
                 if host_revision != self.host_revision:
                     self.host_revision = host_revision
@@ -543,6 +587,21 @@ class DashboardHost:
             time.sleep(0.35)
 
 
+class PocketWindowApi:
+    """What Pocket Deck's window on this PC may ask of it (5.9.2): the whole screen, and back."""
+
+    __slots__ = ("_window",)
+
+    def __init__(self):
+        self._window = None
+
+    def full_screen(self):
+        if self._window is None:
+            return False
+        self._window.toggle_fullscreen()
+        return True
+
+
 class DashboardApi:
     """Small native capability surface exposed only to bundled dashboard JS."""
 
@@ -563,6 +622,8 @@ class DashboardApi:
         page = str(page or "")
         if not _re.fullmatch(r"[a-z][a-z0-9-]{1,39}", page):
             return False
+        if page == "pocket-deck":
+            return self._host.open_pocket(rect)
         try:
             rect = {key: int(rect[key]) for key in ("x", "y", "width", "height")} if isinstance(rect, dict) else None
         except (KeyError, TypeError, ValueError):

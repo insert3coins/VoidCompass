@@ -2278,8 +2278,11 @@ function selectStudioOverlay(id, follow = false) {
   text("studio-selected-size", `${selected.width} × ${selected.height}`);
   text("studio-selected-display", monitor.label);
   text("studio-selected-renderer", selected.html_ready ? "HTML READY" : selected.enabled ? "LINKING" : "STANDBY");
+  // On the Navigation HUD or in a window of its own (5.9.2): yours to pick, for each one the HUD can show.
+  text("studio-selected-what", selected.hud_can ? "In a window of its own" : "Enabled");
   text("studio-selected-visibility", selected.shown ? "On screen now"
-    : selected.enabled ? "Shows when it has something to report" : "Off for this commander");
+    : selected.enabled ? selected.in_hud ? "Your Tall HUD shows it now, so this hides" : "Shows when it has something to report"
+      : selected.in_hud ? "It's on your Navigation HUD" : "Off for this commander");
   // A focused switch keeps the click just made while its save is in flight,
   // but only for the overlay it was clicked for: choosing another overlay
   // (the stage cards don't take focus) always shows that overlay's own state.
@@ -2289,6 +2292,12 @@ function selectStudioOverlay(id, follow = false) {
     input.dataset.overlayId = id;
   };
   fill(byId("studio-selected-enabled"), Boolean(selected.enabled));
+  const tallKeep = byId("studio-selected-tallkeep"), standsIn = (studioData().options || {}).hud_pages_takeover !== false;
+  byId("studio-own-tall").hidden = !selected.enabled || typeof selected.tall_keep !== "boolean";
+  fill(tallKeep, !standsIn || selected.tall_keep === true);
+  tallKeep.disabled = !standsIn;
+  text("studio-selected-tallkeep-note", !standsIn ? "It stays: your HUD doesn't stand in for other overlays"
+    : selected.tall_keep ? "It stays, and the HUD leaves out what it says" : "A Tall HUD shows it for you, and this hides");
   // 5.8.3: the groups it's in, a switch each.
   renderGroupMembership(studioData(), id);
   // Each overlay's own choice (5.8.4): there's no switch for all to wait on.
@@ -2323,6 +2332,8 @@ function selectStudioOverlay(id, follow = false) {
   });
   const none = document.querySelector('[data-studio-settings="none"]');
   if (none) none.hidden = own;
+  // Drawn as the Navigation HUD is (5.9.2), so how it looks is set there.
+  byId("studio-hud-look").hidden = !document.querySelector(`[data-studio-settings="${id}"][data-hud-look]`);
   renderStudioMoveDisplay(selected, monitor);
 }
 
@@ -2379,6 +2390,9 @@ function queueStudioOpacity(value, flush = false) {
   else studioOpacityTimer = setTimeout(() => sendStudioOpacity(percent), delay);
 }
 
+// The Navigation HUD's pages that have an overlay of their own (hud_pages.OWN_WINDOW), by that overlay's name.
+const STUDIO_WINDOWS = {survey: "Survey", expedition: "Expedition", trade: "Trade Route", colony: "Construction Needs", carrier: "Fleet Carrier", powerplay: "Powerplay"};
+
 function updateStudioOptionControls(options, groundTarget = {}) {
   options = renderCompanionStudio(options);
   document.querySelectorAll("[data-overlay-option]").forEach((input) => {
@@ -2386,6 +2400,24 @@ function updateStudioOptionControls(options, groundTarget = {}) {
   });
   document.querySelectorAll("[data-studio-setting]").forEach((field) => {
     if (document.activeElement !== field) field.value = options[field.dataset.studioSetting] ?? "";
+  });
+  document.querySelectorAll("[data-studio-percent]").forEach((note) => {
+    const field = document.querySelector(`[data-studio-setting="${note.dataset.studioPercent}"]`);
+    note.textContent = `${Math.round(number(field?.value, 0))}%`;
+  });
+  // The Navigation HUD's options that only count with others: "size:tall", "survey:off". Several rules must all hold.
+  const apart = new Set(options.hud_pages_apart || []);
+  const hudNow = {size: options.hud_size, pages: options.hud_pages, scene: options.hud_scene_mode, ...Object.fromEntries(Object.keys(STUDIO_WINDOWS).map((page) => [page, apart.has(page) ? "on" : "off"]))};
+  const windows = Object.entries(STUDIO_WINDOWS).filter(([page]) => apart.has(page)).map(([, name]) => name);
+  const apartNote = byId("studio-hud-apart");
+  if (apartNote) {
+    apartNote.hidden = !windows.length;
+    const named = windows.length > 1 ? `${windows.slice(0, -1).join(", ")} and ${windows.at(-1)}` : windows[0] || "";
+    apartNote.textContent = `${named} ${windows.length > 1 ? "have overlays of their own. Turn one" : "has an overlay of its own. Turn it"} off and it comes up here instead.`;
+  }
+  for (const option of byId("studio-hud-page-held")?.options || []) option.disabled = apart.has(option.value);
+  document.querySelectorAll("[data-hud-when]").forEach((node) => {
+    node.hidden = !node.dataset.hudWhen.split(" ").map((rule) => rule.split(":")).every(([what, wants]) => wants.split(",").includes(hudNow[what]));
   });
   const layoutMode = byId("studio-layout-mode");
   if (layoutMode && document.activeElement !== layoutMode) layoutMode.checked = Boolean(options.layout_mode);
@@ -3158,7 +3190,7 @@ const SETTINGS_SECTIONS = [
   // 5.8.7: plugins, turned on and off here, each showing what it asks for first.
   {id: "plugins", title: "Plugins", heading: "Bring your own", category: "EXTENSIONS", detail: "Plugins add their own pages, overlays and crew lines. Each runs sandboxed and does only what you allow it."},
   // 5.9.1: Pocket Deck, out of Integrations into a section of its own: it's yours, not a service.
-  {id: "pocket", title: "Pocket Deck", heading: "The deck in your hand", category: "YOUR DEVICES", detail: "Void Compass on your phone, a tablet or another computer at home: switch it on here, then pair each device with a code."},
+  {id: "pocket", title: "Pocket Deck", heading: "A second screen", category: "YOUR DEVICES", detail: "A screen for what you're doing, on your second monitor, or on a phone, a tablet or another computer at home."},
 ].sort((a, b) => a.title.localeCompare(b.title, "en"));
 let settingsSection = "journal";
 let settingsSaveSequence = 0;
@@ -3401,7 +3433,7 @@ const SETTINGS_GROUP_NOTES = {
   "RAVEN COLONIAL": "Keep your colonisation team in the loop.", BGS: "Online reference data for the background simulation.",
   TRADING: "Market and route searches when you ask for them.", EDDN: "Contribute the markets you visit to the network.",
   "LOCAL API": "Connect your own tools and devices.", DISCORD: "Carrier and expedition updates for your channel.",
-  "ON YOUR NETWORK": "Off until you switch it on, and only for the devices you pair.",
+  "ON YOUR TABLET": "Or a phone, or another computer at home. Just its address: no code, nothing to install.",
   "YOUR DEVICES": "Each pairs once with a code, and stays paired until you forget it.",
   DIAGNOSTICS: "Useful evidence when something needs attention.", RECOVERY: "Checkpoints for this commander, and backups of everything as Void Compass closes.",
   "JOURNAL CACHE": "Rebuild the local exploration archive from your journals.",
@@ -3466,18 +3498,24 @@ function settingNote(textValue, id = "") {
   return `<p class="setting-note"${id ? ` id="${escapeHtml(id)}"` : ""}>${escapeHtml(textValue)}</p>`;
 }
 
-// Settings › Pocket Deck (5.9.1): Void Compass on another device on your network. Switch, port, where to open it,
-// then your devices: a pairing code (and its QR code) for five minutes, and the devices paired, each one forgettable.
+// Settings › Pocket Deck (5.9.1, redone 5.9.2): its window on this PC; on your tablet, phone or another computer, by its
+// address alone (or its QR code), with a code for new devices only where that's switched on; and who may press its buttons.
 function pocketSettings(value, pocket) {
   const running = Boolean(pocket.running);
   const urls = Array.isArray(pocket.urls) ? pocket.urls : [];
-  const status = running ? {tone: "good", text: urls.length ? `OPEN ${urls[0]}` : `LISTENING ON PORT ${pocket.port}`}
-    : pocket.error ? {tone: "bad", text: pocket.error} : null;
-  const pairing = pocket.pairing;
+  const asks = value.pocket_code === true;
+  const status = running ? {tone: "good", text: `LISTENING ON PORT ${pocket.port}`} : pocket.error ? {tone: "bad", text: pocket.error} : null;
+  const picture = (svg) => String(svg || "").startsWith("<svg") ? svg : "";
+  const address = !running ? "" : urls.length ? `<div class="pocket-pairing" data-search="${settingSearchText("pocket deck address open browser qr phone tablet")}">
+        <div class="pocket-qr" aria-label="QR code for its address">${picture(pocket.qr)}</div>
+        <div class="pocket-code"><small>OPEN THIS ON YOUR TABLET</small><b class="pocket-address">${escapeHtml(urls[0])}</b>
+          <span>Type it into the browser on any device on your home network, or point the device's camera at the QR code. ${asks ? "New devices are asked for a code." : "That's all: there's no code."}${urls.length > 1 ? ` If it doesn't open, try ${urls.slice(1).map(escapeHtml).join(" or ")}.` : ""}</span></div></div>`
+    : settingNote("This PC isn't on a home network just now, so other devices can't reach it.");
+  const pairing = asks ? pocket.pairing : null;
   const minutes = pairing ? Math.max(1, Math.ceil((Number(pairing.until) - Date.now() / 1000) / 60)) : 0;
   const pair = !running ? "" : pairing
     ? `<div class="pocket-pairing" data-search="${settingSearchText("pocket deck pair code qr phone tablet")}">
-        <div class="pocket-qr" aria-label="QR code for the pairing link">${String(pairing.qr || "").startsWith("<svg") ? pairing.qr : ""}</div>
+        <div class="pocket-qr" aria-label="QR code for the pairing link">${picture(pairing.qr)}</div>
         <div class="pocket-code"><small>PAIRING CODE</small><b>${escapeHtml(pairing.code)}</b>
           <span>Scan the QR code with the device's camera, or open ${escapeHtml(urls[0] || "the address above")} in its browser and type the code. It works once, for ${minutes} more minute${minutes === 1 ? "" : "s"}.</span>
           <button type="button" data-ws-page="settings" data-ws-op="pocket_pair_stop">STOP</button></div></div>`
@@ -3489,10 +3527,16 @@ function pocketSettings(value, pocket) {
   };
   const list = devices.length ? `<ul class="pocket-devices">${devices.map((row) => `<li><span><b>${escapeHtml(row.name)}</b><small>Last seen ${escapeHtml(seen(row.last_seen))}${row.address ? ` · ${escapeHtml(row.address)}` : ""}</small></span>
       <button type="button" data-pocket-forget="${escapeHtml(row.id)}">FORGET</button></li>`).join("")}</ul>` : "";
-  const none = devices.length ? "" : settingNote(running ? "No devices paired yet." : "Switch Pocket Deck on above, then pair your phone, tablet or other computer here.");
-  return settingGroup("ON YOUR NETWORK", settingSwitch({key: "pocket_enabled", label: "Pocket Deck", detail: "Void Compass on your phone, tablet or another computer on your home network: open its address in the device's browser and pair it with a code. Only devices you pair see anything. It shows what you're flying, the system, exploration, organics and Rhino mining, and talks to your companion. Windows may ask to let Void Compass through its firewall: allow it on private networks.", checked: value.pocket_enabled === true})
-      + settingText({key: "pocket_port", id: "setting-pocket-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7390 unless another program uses it.", value: String(value.pocket_port ?? 7390), status}))
-    + settingGroup("YOUR DEVICES", pair + list + none);
+  const none = devices.length ? "" : settingNote(running ? "No devices paired yet." : "Switch it on above, then pair your tablet, phone or other computer here.");
+  return settingGroup("ON THIS PC", settingActions('<button type="button" data-pocket-window>OPEN POCKET DECK</button>', "pocket deck second monitor window open this pc")
+      + settingNote("A screen for what you're doing, made for a second monitor: on foot, in the Rhino, among asteroids and flying, with your companion beside it. It changes by itself as you step out, drive, mine, fight or dock. F11 fills the screen.")
+      + settingSwitch({key: "pocket_window_at_start", label: "Open it with Void Compass", detail: "It comes back where you last put it.", checked: value.pocket_window_at_start === true}))
+    + settingGroup("ON YOUR TABLET", settingSwitch({key: "pocket_enabled", label: "Open it on other devices", detail: "The same on your tablet, phone or another computer: open its address in the device's browser. Anyone on your home network can then see it and talk to your companion. Windows may ask to let Void Compass through its firewall: allow it on private networks.", checked: value.pocket_enabled === true}) + address
+      + settingText({key: "pocket_port", id: "setting-pocket-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7390 unless another program uses it.", value: String(value.pocket_port ?? 7390), status})
+      + settingSwitch({key: "pocket_code", label: "Ask new devices for a code", detail: "For a network you share with people you don't know. Each device then pairs once, with a code from here.", checked: asks}))
+    + (asks ? settingGroup("YOUR DEVICES", pair + list + none) : "")
+    + settingGroup("ITS BUTTONS", settingActions('<button type="button" data-page="settings" data-settings-section="controls" data-helm-tab="pocket">CHOOSE THEM IN HELM</button>', "pocket deck buttons keys helm landing gear lights pips press elite controls")
+      + settingNote(`A row under each screen: landing gear, lights, shield, medkit, the maps and more, and the power pips. They press Elite's own controls, so the buttons, their keys and who may press them are all in Helm. ${({all: "Now: on this PC and your other devices.", off: "Now: off."})[value.pocket_buttons] || "Now: on this PC only."}`));
 }
 
 // The deck's sounds (deck-sounds.js): on or off, how loud, a TRY for each, and your own files in place of ours.
@@ -3528,8 +3572,8 @@ function settingsSummaries(data) {
     integrations: [value.edsm_upload_enabled ? "EDSM ON" : "EDSM OFF", value.inara_upload_enabled ? "INARA ON" : "INARA OFF", value.eddn_market_upload_enabled ? "EDDN ON" : "EDDN OFF", value.api_enabled ? "API ON" : "API OFF", value.stream_chat_enabled ? "CHAT ON" : ""].filter(Boolean).join(" · "),
     diagnostics: String(data.health?.level || "NOMINAL").toUpperCase(),
     updates: "NEW RELEASES FROM GITHUB",
-    pocket: !value.pocket_enabled ? "OFF" : !data.pocket?.running ? "NOT LISTENING"
-      : `ON · ${numeric(pocketDevices)} DEVICE${pocketDevices === 1 ? "" : "S"} PAIRED`,
+    pocket: !value.pocket_enabled ? "ON THIS PC" : !data.pocket?.running ? "NOT LISTENING"
+      : value.pocket_code !== true ? "ON · OTHER DEVICES TOO" : `ON · ${numeric(pocketDevices)} DEVICE${pocketDevices === 1 ? "" : "S"} PAIRED`,
   };
 }
 
@@ -3568,7 +3612,9 @@ function settingsSectionBody(id, data) {
         + settingActions(`<button type="button" data-page="watcher" data-watcher-open="orders">CREW ORDERS</button>`, "crew orders officers campaigns errands"))
       + settingGroup("CREW CALLS", settingSelect({key: "target_remarks", label: "When you target a system", detail: "Whether it's new to everyone, known but unscanned by you, or a place you've finished.", value: value.target_remarks || "crew", options: [["crew", "Your companion says"], ["tone", "A notification"], ["off", "Nothing"]]})
         + settingSelect({key: "leave_behind_cr", label: "Money left behind", detail: "Target onward with mapping or biology undone worth at least this, and you're told before you go.", value: number(value.leave_behind_cr, 2000000), options: [[0, "Never"], [1000000, "1 million"], [2000000, "2 million"], [5000000, "5 million"], [10000000, "10 million"], [25000000, "25 million"]], type: "number"})
-        + settingSwitch({key: "pad_location", label: "Where your pad is", detail: "\"Pad 34: at the back, up on your right\" as docking is granted, with a small diagram on the Dashboard (from bgol's LandingPad tables). At surface ports, outposts and settlements, where no pad tables exist, each pad you land on is remembered, and the next time you're given it there the pad finder (the Nav HUD and the Bridge's pad card) shows where it is around you, with callouts at 1 km, 300 m and overhead. Every station's pad shows on the pad finder from clearance until you're down.", checked: value.pad_location !== false})
+        + settingSwitch({key: "pad_location", label: "Where your pad is", detail: "\"Pad 34: at the back, up on your right, with the green lights on your right\" as docking is granted, with a small diagram on the Dashboard (from bgol's LandingPad tables). On a carrier it's the side you see it on from the end nearest you, and which side that is from the other end. At surface ports, outposts and settlements, where no pad tables exist, each pad you land on is remembered, and the next time you're given it there the pad finder (the Nav HUD and the Bridge's pad card) shows where it is around you, with callouts at 1 km, 300 m and overhead. Every station's pad shows on the pad finder from clearance until you're down.", checked: value.pad_location !== false})
+        + settingSelect({key: "pad_lights", label: "Green lights as you fly in", detail: "A starport's way in has green lights at one end and red at the other. Elite doesn't say which way up you are, so tell Void Compass which side you keep the green ones on: left and right, up and down are then yours, on the Nav HUD, on the Dashboard and in what your companion says. If a pad at a starport turns up on the opposite side to where you were told, this is the one to change.", value: value.pad_lights === "left" ? "left" : "right", options: [["right", "On your right"], ["left", "On your left"]]})
+        + settingSelect({key: "pad_carrier_end", label: "Carriers as you come in", detail: "Which end of a carrier is usually nearest you as you come in to land. A pad that's on your right from the tower end is on your left from the engine end, and Elite doesn't say which end you're at, so Void Compass goes by this one, draws it nearest you, and always tells you the other one too. From either end, your ship lands facing the tower.", value: value.pad_carrier_end === "engines" ? "engines" : "tower", options: [["tower", "The tower is nearest"], ["engines", "The engines are nearest"]]})
         + settingSwitch({key: "crew_warnings", label: "Crew warnings", detail: "Wanted (and the nearest Interstellar Factors), the wrong suit for biology, oxygen or health low with data aboard, no limpets on undock.", checked: value.crew_warnings !== false})
         + settingSwitch({key: "mining_recap", label: "Mining recap", detail: "After a stint of 20 t or more: what you refined, your rate and the best rock.", checked: value.mining_recap !== false})
         + settingSwitch({key: "canonn_reports", label: "Phenomena reports", detail: "On arriving in a system, ask Canonn what other commanders found there: hear the phenomena in space not yet in your Codex for the region, and see every site reported on the Dashboard's Sites here. Only the system's name is sent.", checked: value.canonn_reports !== false}))
@@ -4255,7 +4301,7 @@ function settingsFingerprint(data = {}) {
     eddn: data.eddn, controllers: data.controllers, voice: data.voice, backups: data.backups,
     // Pocket Deck: its server coming up, a pairing code, a device paired or forgotten. Not a device's last-seen
     // time, which moves each time it asks for news.
-    pocket: [pocket.running, pocket.port, pocket.error, pocket.urls, pocket.pairing?.code, pocket.pairing?.until,
+    pocket: [pocket.running, pocket.port, pocket.error, pocket.urls, pocket.code, pocket.pairing?.code, pocket.pairing?.until,
       (pocket.devices || []).map((row) => [row.id, row.name, row.address])],
   });
 }
@@ -4963,6 +5009,10 @@ document.addEventListener("click", async (event) => {
     // Links into Settings may name the section to open.
     if (pageButton.dataset.page === "settings" && pageButton.dataset.settingsSection) {
       settingsSection = pageButton.dataset.settingsSection;
+      // From inside Settings (Voice's and Pocket Deck's buttons to Helm) it isn't drawn again: the section changes here.
+      const search = byId("settings-search");
+      if (search) search.value = "";
+      applySettingsView();
     }
     // Links into Overlay Studio may name the overlay to select there.
     if (pageButton.dataset.page === "overlay-studio" && pageButton.dataset.studioSelect) {
@@ -5655,6 +5705,12 @@ document.addEventListener("click", async (event) => {
     if (await command("overlay_studio", {operation: "every_hiding", where, hide})) showToast(`Every overlay ${hide ? "hides" : "stays on screen"} ${where === "maps" ? "on the maps" : "in the menus"}`);
   }
 });
+byId("studio-selected-tallkeep").addEventListener("change", async (event) => {
+  const wanted = event.target.checked;
+  if (!studioSelectedId || !(await command("overlay_studio", {operation: "tall_keep", overlay_id: studioSelectedId, keep: wanted}))) {
+    event.target.checked = !wanted;
+  }
+});
 byId("studio-selected-maphide").addEventListener("change", async (event) => {
   const wanted = event.target.checked;
   if (!studioSelectedId || !(await command("overlay_studio", {operation: "map_hiding", overlay_id: studioSelectedId, hide: wanted}))) {
@@ -5765,6 +5821,9 @@ document.querySelectorAll("[data-overlay-option]").forEach((input) => {
 });
 
 // Each setting saves on its own as it changes; nothing waits on an Apply.
+document.querySelectorAll("[data-studio-percent]").forEach((note) => {
+  document.querySelector(`[data-studio-setting="${note.dataset.studioPercent}"]`)?.addEventListener("input", (event) => { note.textContent = `${event.target.value}%`; });
+});
 document.querySelectorAll("[data-studio-setting]").forEach((field) => {
   field.addEventListener("change", async () => {
     const accepted = await command("overlay_studio", {
@@ -5812,7 +5871,14 @@ if (!SOLO_PAGE) {
   startPulse(document.querySelector(".console-pulse"));
 }
 startSounds(apiUrl);
-// Settings › Integrations › Pocket Deck: forget one paired device.
+// 5.9.2: Pocket Deck in a window of its own on this PC (Settings, and the Dashboard's button).
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-pocket-window]") : null;
+  if (!button) return;
+  button.blur();  // (keeping the focus would hold Settings' redraws back)
+  window.pywebview?.api?.pop_out?.("pocket-deck", model?.popout_geometry?.["pocket-deck"] || null);
+});
+// Settings › Pocket Deck: forget one paired device.
 document.addEventListener("click", async (event) => {
   const button = event.target instanceof Element ? event.target.closest("[data-pocket-forget]") : null;
   if (!button) return;

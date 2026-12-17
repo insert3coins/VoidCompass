@@ -15,6 +15,7 @@ import time
 from urllib.parse import parse_qs, unquote, urlparse
 
 from voidcompass.core.static_assets import asset_type, read_asset
+from voidcompass.exploration.galactic_regions import regions_file
 
 
 def _clean_shapes(value):
@@ -825,6 +826,9 @@ class HtmlOverlayServer:
                     found = provider(name) if callable(provider) and name else None
                 except Exception:
                     found = None
+                if found is None and name == "regions":
+                    # 5.9.2: the galaxy's regions, for any page that draws it.
+                    found = regions_file()
                 if not (isinstance(found, tuple) and len(found) == 2 and isinstance(found[0], (bytes, bytearray))):
                     self._send_json(handler, {"error": "not found"}, 404)
                     return

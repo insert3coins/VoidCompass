@@ -1,6 +1,6 @@
 // Planetary (5.5.12): Materials & Sites and Ground & Exobio as one page, in
 // three tabs. ON THE GROUND is the compass, the field map and the planet;
-// EXOBIOLOGY is what lives here, as Survey Operations reads it, and the
+// EXOBIOLOGY is what lives here, as the survey reads it, and the
 // sample you're working on; SITES is your saved surface sites.
 //
 // Compass, marker and trail buttons are the deck's own ground commands
@@ -291,7 +291,7 @@ function herePanel(data, esc) {
   const head = `<div class="po-here"><div><b>${esc(here.name)}</b><small>${esc([here.planet_class, known(here.gravity_g) ? `${n(here.gravity_g).toFixed(2)} g` : "", known(here.temperature_k) ? `${whole(here.temperature_k)} K` : "", here.atmosphere].filter(Boolean).join(" · "))}</small></div>
     <div class="po-figures"><span>SIGNALS <b>${whole(done)} / ${whole(here.bio_count)}</b></span><span>WORTH <b>${range(here.min_value, here.max_value)}</b></span>${here.first_footfall ? `<span class="po-footfall">FIRST FOOTFALL <b>×5</b></span>` : ""}</div></div>`;
   const list = sorted.length ? `<ul class="po-species-list">${sorted.map((row) => speciesRow(row, esc)).join("")}</ul>` : empty("No biology here, or none scanned yet.");
-  return panel("THIS PLANET'S BIOLOGY", `${head}${list}`, {wide: true, note: data.exobiology?.codex_flags ? "Codex flags as on Survey Operations" : ""});
+  return panel("THIS PLANET'S BIOLOGY", `${head}${list}`, {wide: true, note: data.exobiology?.codex_flags ? "Codex flags as on the Survey overlay" : ""});
 }
 
 function systemPanel(data, esc) {

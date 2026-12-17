@@ -21,10 +21,11 @@ from voidcompass.core.persistence_queue import persistence_queue
 from datetime import datetime
 
 from voidcompass.exploration import bio_values
+from voidcompass.mining.tonnes import MinedTonnes
 
 
 MINING_EVENTS = {
-    "AsteroidCracked", "BuyDrones", "Cargo", "CollectCargo", "Died",
+    "AsteroidCracked", "BuyDrones", "Cargo", "CargoTransfer", "CollectCargo", "Died",
     "EjectCargo", "LaunchDrone", "Loadout", "MarketSell", "MiningRefined",
     "ProspectedAsteroid", "SAASignalsFound", "FSSBodySignals", "SellDrones", "Shutdown",
     "LaunchSRV", "DockSRV", "RestockVehicle", "SRVDestroyed",
@@ -140,16 +141,10 @@ def _new_mining_session(ts, context=None):
         "target_total_pct": 0.0, "target_best_pct": 0.0,
         "prospect_log": [], "current_prospect": None,
         "last_refined_ts": None,
-        # Rhino MiningRefined events are processing pulses rather than a
-        # one-event/one-tonne receipt.  Surface haul accounting therefore
-        # follows positive changes in the SRV Cargo count and survives cargo
-        # transfers back to the mothership.
-        "cargo_count_start": cargo_count,
+        # What came aboard, by the hold's own count (mining/tonnes.py); ``refined`` counts Elite's events, which run high.
+        "tonnes": {}, "hold_read": False,
         "cargo_count_current": cargo_count,
-        "cargo_gained_t": 0,
         "cargo_removed_t": 0,
-        "cargo_gain_unassigned_t": 0,
-        "cargo_gained": {},
     }
 
 
@@ -198,6 +193,7 @@ class SpecialistEngine:
         self._lock = threading.RLock()
         self.path = path
         self.position = None
+        self._mined = MinedTonnes()
         self.state = _defaults()
         self._dirty = False
         self._load()
@@ -260,15 +256,16 @@ class SpecialistEngine:
         if not isinstance(event, dict) or not event.get("event"):
             return False
         kind = event["event"]
-        relevant = kind in MINING_EVENTS or kind in COMBAT_EVENTS or kind in EXOBIO_EVENTS or kind == "CargoTransfer"
-        if not relevant:
+        with self._lock:
+            aboard = self._mined.feed(event)        # a restart replays the journal's end: followed again, counted once
+        if kind not in MINING_EVENTS and kind not in COMBAT_EVENTS and kind not in EXOBIO_EVENTS:
             return False
         uid = str(event_uid or self._fallback_uid(event))
         with self._lock:
             if uid in self.state["seen"]:
                 return False
-            changed = False
             ts = _epoch_ms(event.get("timestamp"))
+            changed = self._came_aboard(kind, aboard)
             if kind in MINING_EVENTS:
                 changed |= self._observe_mining(event, ts, context or {})
             if kind in VEHICLE_EVENTS:
@@ -301,15 +298,66 @@ class SpecialistEngine:
             self.state["combat"]["cargo"] = cargo
             self._save()
 
+    def _came_aboard(self, kind, rows):
+        """The run's tonnes, from the hold (a change can be a tonne or two back)."""
+        session = self.state["mining"].get("session") or {}
+        if not session.get("active") or "tonnes" not in session:
+            return False
+        surface = str(session.get("mode") or "").casefold() == "surface"
+        rows = [row for row in rows if row["srv"] == surface]
+        if rows or (kind == "Cargo" and surface == self._mined.in_srv and sum(row["count"] for row in session["refined"].values()) >= 3):
+            session["hold_read"] = True
+        for row in rows:
+            _named_increment(session["tonnes"], _symbol(row["type"]), row["name"], row["t"])
+        current = session.get("current_prospect")
+        if rows and isinstance(current, dict):
+            current["refined_since_prospect"] = max(0, _int(current.get("refined_since_prospect")) + sum(row["t"] for row in rows))
+        return bool(rows)
+
+    def _kept_before(self):
+        """The runs from before 5.9.2 that haven't been counted again."""
+        state = self.state["mining"]
+        return [session for session in [state.get("session") or {}, *(state.get("history") or [])]
+                if session.get("refined") and "tonnes" not in session and not session.get("looked_for")]
+
+    def to_count_again(self):
+        with self._lock:
+            return bool(self._kept_before())
+
+    def count_again(self, counted):
+        """The runs kept before 5.9.2, as the hold counted them (mining/recount.py). A run the journals no longer have stays."""
+        changed = 0
+        with self._lock:
+            kept = self._kept_before()
+            for session in kept:
+                session["looked_for"] = True
+                began = _int(session.get("started_ts")) / 1000
+                ended = _int(session.get("ended_ts") or (_epoch_ms() if session.get("active") else session.get("last_event_ts"))) / 1000
+                surface = str(session.get("mode") or "").casefold() == "surface"
+                tonnes = {}
+                for at, srv, kind, name, count in counted.aboard:
+                    if srv == surface and began <= at <= ended + 1:
+                        _named_increment(tonnes, _symbol(kind), name, count)
+                if tonnes:
+                    total = sum(row["count"] for row in tonnes.values())
+                    session.update(tonnes=tonnes, hold_read=True, cargo_removed_t=min(total, _int(session.get("cargo_removed_t"))))
+                    changed += 1
+            if kept:
+                self._save()
+        return changed
+
+    @staticmethod
+    def _run_tonnes(session):
+        """A run's {symbol: {name, count}}: the hold's count; before it's been read, an event is the best there is."""
+        if "tonnes" in session and (session.get("hold_read") or not session.get("refined")):
+            return {key: row for key, row in session["tonnes"].items() if _int(row.get("count")) > 0}
+        if str(session.get("mode") or "").casefold() == "surface" and session.get("cargo_gained"):
+            return session["cargo_gained"]          # kept before 5.9.2, and its journal's gone
+        return session.get("refined") or {}
+
     def _update_mining_cargo(self, cargo=None, *, vessel=None, count=None,
                              capacity=None, vehicle=None):
-        """Apply one cargo observation without confusing capacity and yield.
-
-        Journal Cargo rows reliably expose the total count while Cargo.json
-        supplies the commodity inventory.  Either can arrive first, so total
-        gains are accumulated once and assigned to commodities when the
-        detailed inventory becomes available.
-        """
+        """What's in the hold now: Cargo.json lists it, the journal's Cargo gives the total. Either can come first."""
         state = self.state["mining"]
         previous_context = state.get("cargo_context") or {}
         vessel_name = str(vessel or previous_context.get("vessel") or "Ship")
@@ -322,10 +370,7 @@ class SpecialistEngine:
             "capacity": max(0, _int(
                 previous_context.get("capacity") if capacity is None else capacity
             )),
-            "vehicle": str(
-                previous_context.get("vehicle") if vehicle is None else vehicle
-                or ""
-            ),
+            "vehicle": str((previous_context.get("vehicle") if vehicle is None else vehicle) or ""),
             "count": cargo_count,
         }
         state["cargo_context"] = context
@@ -343,80 +388,9 @@ class SpecialistEngine:
         if not applies:
             return
 
-        if surface and "cargo_gained_t" not in session:
-            # Keep an active pre-5.4.2.3 Rhino session continuous.  Earlier
-            # builds retained current/start inventories but did not accumulate
-            # transfers, so preserve their truthful positive delta as the
-            # migration baseline before accepting new live cargo changes.
-            legacy_gained = {}
-            for symbol in set(session.get("cargo_start") or {}) | set(session.get("cargo_current") or {}):
-                current_row = (session.get("cargo_current") or {}).get(symbol) or {}
-                gained = max(
-                    0,
-                    _int(current_row.get("count"))
-                    - _int(((session.get("cargo_start") or {}).get(symbol) or {}).get("count")),
-                )
-                if gained:
-                    legacy_gained[symbol] = {
-                        "name": current_row.get("name") or symbol.replace("_", " ").title(),
-                        "count": gained,
-                    }
-            legacy_total = sum(_int(row.get("count")) for row in legacy_gained.values())
-            legacy_current = sum(
-                _int(row.get("count"))
-                for row in (session.get("cargo_current") or {}).values()
-            )
-            session.update(
-                cargo_gained=legacy_gained,
-                cargo_gained_t=legacy_total,
-                cargo_removed_t=0,
-                cargo_gain_unassigned_t=0,
-                cargo_count_start=sum(
-                    _int(row.get("count"))
-                    for row in (session.get("cargo_start") or {}).values()
-                ),
-                cargo_count_current=legacy_current,
-            )
-
-        previous_count = session.get("cargo_count_current")
-        if previous_count is None:
-            previous_count = session.get("cargo_count_start")
-        if previous_count is None:
-            previous_count = cargo_count
-        delta = cargo_count - max(0, _int(previous_count))
         session["cargo_count_current"] = cargo_count
-        if surface and delta > 0:
-            session["cargo_gained_t"] = _int(session.get("cargo_gained_t")) + delta
-            session["cargo_gain_unassigned_t"] = (
-                _int(session.get("cargo_gain_unassigned_t")) + delta
-            )
-        elif surface and delta < 0:
-            session["cargo_removed_t"] = _int(session.get("cargo_removed_t")) - delta
-
         if cargo is None:
             return
-        previous_cargo = session.get("cargo_current") or {}
-        if surface:
-            increases = []
-            for symbol, row in cargo.items():
-                gained = max(
-                    0,
-                    _int(row.get("count"))
-                    - _int((previous_cargo.get(symbol) or {}).get("count")),
-                )
-                if gained:
-                    increases.append((symbol, row, gained))
-            budget = max(0, _int(session.get("cargo_gain_unassigned_t")))
-            gained_bucket = session.setdefault("cargo_gained", {})
-            for symbol, row, observed in increases:
-                attributed = min(observed, budget)
-                if not attributed:
-                    continue
-                _named_increment(
-                    gained_bucket, symbol, row.get("name") or symbol, attributed,
-                )
-                budget -= attributed
-            session["cargo_gain_unassigned_t"] = budget
         session["cargo_current"] = copy.deepcopy(cargo)
 
     def _observe_vehicle(self, event, ts, context):
@@ -640,6 +614,14 @@ class SpecialistEngine:
             if state.get("session") and state["session"].get("active"):
                 state["session"]["last_event_ts"] = ts
             return True
+        if kind == "CargoTransfer":
+            session = state.get("session") or {}
+            if not session.get("active") or session.get("mode") != "surface":
+                return False
+            sent = sum(_int(row.get("Count")) for row in event.get("Transfers") or []
+                       if isinstance(row, dict) and str(row.get("Direction") or "").casefold() == "toship")
+            session["cargo_removed_t"] = _int(session.get("cargo_removed_t")) + sent
+            return bool(sent)
         if kind == "LaunchSRV":
             vehicle = str(
                 event.get("SRVType_Localised") or event.get("SRVType")
@@ -759,16 +741,13 @@ class SpecialistEngine:
             symbol = _symbol(event.get("Type") or event.get("Type_Localised"))
             _named_increment(session["refined"], symbol, event.get("Type_Localised") or event.get("Type"), max(1, _int(event.get("Count"), 1)))
             session["last_refined_ts"] = ts
-            current = session.get("current_prospect")
-            if isinstance(current, dict):
-                current["refined_since_prospect"] = _int(current.get("refined_since_prospect")) + max(1, _int(event.get("Count"), 1))
         elif kind in {"CollectCargo", "EjectCargo"}:
             bucket = session["collected"] if kind == "CollectCargo" else session["jettisoned"]
             symbol = _symbol(event.get("Type") or event.get("Type_Localised"))
             _named_increment(bucket, symbol, event.get("Type_Localised") or event.get("Type"), max(1, _int(event.get("Count"), 1)))
         elif kind == "MarketSell":
             symbol = _symbol(event.get("Type") or event.get("Type_Localised"))
-            refined = (session["refined"].get(symbol) or {}).get("count", 0)
+            refined = (self._run_tonnes(session).get(symbol) or {}).get("count", 0)
             previous = (session["sales"].get(symbol) or {}).get("count", 0)
             sold = max(0, _int(event.get("Count")))
             attributable = min(max(0, refined - previous), sold)
@@ -1175,7 +1154,6 @@ class SpecialistEngine:
         session = copy.deepcopy(source or {})
         if not session:
             return None
-        has_surface_cargo_accounting = "cargo_gained_t" in session
         session.setdefault("refined", {})
         session.setdefault("prospected_materials", {})
         session.setdefault("cargo_start", {})
@@ -1194,56 +1172,15 @@ class SpecialistEngine:
             ("target_hits", 0), ("qualified_rocks", 0),
             ("target_total_pct", 0.0), ("target_best_pct", 0.0),
             ("prospect_log", []), ("current_prospect", None),
-            ("cargo_gained_t", 0), ("cargo_removed_t", 0),
-            ("cargo_gain_unassigned_t", 0), ("cargo_gained", {}),
+            ("cargo_removed_t", 0),
         ):
             session.setdefault(key, copy.deepcopy(default))
         processing = [{"symbol": key, **row} for key, row in session["refined"].items()]
         processing.sort(key=lambda row: (-row["count"], row["name"]))
         processing_events = sum(row["count"] for row in processing)
-        surface_mode = str(session.get("mode") or "").casefold() == "surface"
-        if surface_mode:
-            gained_bucket = copy.deepcopy(session.get("cargo_gained") or {})
-            if not has_surface_cargo_accounting:
-                # Migration path for sessions captured before Rhino cargo-gain
-                # accounting existed.  The current-minus-start inventory is a
-                # truthful lower bound, unlike MiningRefined event counts.
-                for key in set(session["cargo_start"]) | set(session["cargo_current"]):
-                    current_row = session["cargo_current"].get(key) or {}
-                    gained = max(
-                        0,
-                        _int(current_row.get("count"))
-                        - _int((session["cargo_start"].get(key) or {}).get("count")),
-                    )
-                    if gained:
-                        gained_bucket[key] = {
-                            "name": current_row.get("name") or key.replace("_", " ").title(),
-                            "count": gained,
-                        }
-                session["cargo_gained_t"] = sum(
-                    _int(row.get("count")) for row in gained_bucket.values()
-                )
-            refined_t = max(0, _int(session.get("cargo_gained_t")))
-            attributed_t = sum(
-                _int(row.get("count")) for row in gained_bucket.values()
-            )
-            unattributed_t = max(0, refined_t - attributed_t)
-            if unattributed_t:
-                if len(processing) == 1:
-                    row = processing[0]
-                    _named_increment(
-                        gained_bucket, row["symbol"], row.get("name"), unattributed_t,
-                    )
-                else:
-                    _named_increment(
-                        gained_bucket, "surface_cargo",
-                        "Recovered surface cargo", unattributed_t,
-                    )
-            refined = [{"symbol": key, **row} for key, row in gained_bucket.items()]
-            refined.sort(key=lambda row: (-row["count"], row["name"]))
-        else:
-            refined = processing
-            refined_t = processing_events
+        refined = [{"symbol": key, **row} for key, row in SpecialistEngine._run_tonnes(session).items()]
+        refined.sort(key=lambda row: (-row["count"], row["name"]))
+        refined_t = sum(row["count"] for row in refined)
         targets = []
         for key, row in session["prospected_materials"].items():
             sightings = row.get("sightings") or 0
@@ -1470,6 +1407,17 @@ class SpecialistEngine:
     def mining_snapshot(self):
         with self._lock:
             return self._mining_snapshot()
+
+    def mining_session(self):
+        """The run on now with its plan, without the history (5.9.2: Pocket Deck asks every second), or None."""
+        with self._lock:
+            state = self.state.get("mining") or {}
+            if not (state.get("session") or {}).get("active"):
+                return None
+            session = self._present_mining_session(state["session"])
+            scans = state.get("ring_scans") or []
+            return {"session": session, "plan": {**_default_mining_plan(), **copy.deepcopy(state.get("plan") or {})},
+                    "ring_scans": copy.deepcopy(scans[:12])}
 
     def combat_snapshot(self):
         with self._lock:

@@ -188,7 +188,7 @@ EVENTS = {
     "prospected_rich": ("Prospector reports {material} at {percent}.", "{material}, {percent}. A rock with an unusually persuasive proposal."),
     "motherlode": ("Core material identified: {material}.", "{material}. We should give this one the attention its contents warrant."),
     "cracked": ("Core detonation recorded. Assess the fragments.", "The core is open. I shall leave the dramatic part out of the inventory."),
-    "rhino_full": ("Rhino hold full. Arrange unloading before collecting more.", "The Rhino is full. Even a generous manifest has a final line."),
+    "rhino_full": ("Rhino hold full. Call the ship and transfer it before collecting more.", "The Rhino is full. Even a generous manifest has a final line."),
     "hold_full_mining": ("Mining hold full. Review the next step.", "The hold is full. An excellent argument for finding someone who buys its contents."),
     "hold_full": ("Cargo hold full. Review loading or unloading.", "The hold has reached its limit. The manifest has been trying to make that point."),
     "srv_full": ("{srv} hold full. Arrange transfer or unloading.", "The {srv} has no further cargo space. A small vehicle's entirely reasonable objection."),

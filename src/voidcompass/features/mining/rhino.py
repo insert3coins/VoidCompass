@@ -43,8 +43,18 @@ class RhinoPart:
         session = snapshot.get("session") or {}
         if str(session.get("mode") or "") != "surface":
             return None
-        return {key: session.get(key) for key in ("refined_t", "tons_per_hour", "cargo_removed_t", "started", "ended",
-                                                    "duration_s", "yield")} | {"active": bool(snapshot.get("active"))}
+        return {key: session.get(key) for key in ("refined_t", "refined", "tons_per_hour", "cargo_removed_t", "started_ts",
+                                                  "duration_s")} | {"active": bool(snapshot.get("active"))}
+
+    def _rhino_gave(self, system, body, since):
+        """(tonnes, {commodity: tonnes}) since the Rhino went out, by its hold: every rig's in it, marked or not. What your rigs
+        say when the engine has no run. A trip that refined nothing gave nothing: the run before it isn't this one's."""
+        run = self._rhino_run() or {}
+        taken = {}
+        if since is None or float(run.get("started_ts") or 0) / 1000 >= float(since) - 1:
+            taken = {row["name"]: int(row["count"]) for row in run.get("refined") or ()}
+        taken = taken or {name: tonnes for name, tonnes in self.rig_store().tonnes_on(system, body, since=since).items() if tonnes}
+        return sum(taken.values()), taken
 
     def _rhino_found(self):
         """The commodities you've found with the Rhino (your deposits and what

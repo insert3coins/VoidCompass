@@ -12,6 +12,7 @@ they happen.
 """
 from __future__ import annotations
 from voidcompass.core.discovery import our_first
+from voidcompass.mining.tonnes import refined
 
 # Counts at which a milestone is worth a word.
 MILESTONES = (10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000)
@@ -40,6 +41,10 @@ def _blank():
 def habits(memory):
     """The commander's habits, made up to date (older memories have none)."""
     row = memory.setdefault("habits", {})
+    if not row.get("mined_by_hold"):
+        # Before 5.9.2 these counted Elite's refining events, which run about a seventh over the tonnes.
+        row["mined"] = {name: round(count * 0.86) for name, count in (row.get("mined") or {}).items()}
+        row["mined_by_hold"] = True
     for key, value in _blank().items():
         row.setdefault(key, value)
     return row
@@ -90,6 +95,18 @@ def observe(memory, event, raw):
         if mark:
             milestone = (kind, mark)
 
+    aboard = refined(raw)
+    if aboard:
+        # The hold's count can go back a tonne, and a milestone is only said once.
+        before = max(sum(row["mined"].values()), int(row.get("mined_top") or 0))
+        for entry in aboard:
+            _add(row["mined"], entry["name"], entry["t"])
+        row["mined"] = {name: count for name, count in row["mined"].items() if count > 0}
+        row["mined_top"] = max(before, sum(row["mined"].values()))
+        mark = _crossed(before, row["mined_top"])
+        if mark:
+            milestone = ("mined", mark)
+
     if event == "FSDJump":
         bump("jumps", kind="jumps")
         distance = _number(raw.get("JumpDist"))
@@ -138,13 +155,6 @@ def observe(memory, event, raw):
             mark = _crossed(before // 1_000_000, row["profit"] // 1_000_000)
             if mark:
                 milestone = ("profit_m", mark)
-    elif event == "MiningRefined":
-        material = _name(raw, "Type")
-        before = sum(row["mined"].values())
-        _add(row["mined"], material)
-        mark = _crossed(before, before + 1)
-        if mark:
-            milestone = ("mined", mark)
     elif event == "CollectCargo":
         bump("collected")
     elif event == "BuyDrones":
@@ -296,7 +306,7 @@ MILESTONE_WORDS = {
     "jumps": "jumps", "scoops": "fuel scoops", "landings": "landings", "docks": "times docked",
     "bodies": "bodies scanned", "firsts": "first discoveries", "mapped": "worlds mapped",
     "bio": "organisms analysed", "bounties": "bounties", "bonds": "combat bonds", "missions": "missions done",
-    "mined": "fragments refined",
+    "mined": "tonnes refined",
 }
 
 
@@ -380,17 +390,17 @@ _NORMAL_TIERS = {
     ),
     "habit_cargo_0": (
         "You carry a lot of {commodity}. {tonnes} tonnes so far. I'm guessing that's on purpose.",
-        "{mined_n} fragments of {mined}. You've got a nose for it.",
+        "{mined_n} tonnes of {mined}. You've got a nose for it.",
         "{limpets} limpets bought. You don't travel light.",
     ),
     "habit_cargo_1": (
         "{commodity} again. {tonnes} tonnes of it through this hold. I could pick it out in the dark.",
-        "{mined} is your rock. {mined_n} fragments refined. You know where to look now.",
+        "{mined} is your rock. {mined_n} tonnes refined. You know where to look now.",
         "{limpets} limpets. I hope they had good lives. Short ones.",
     ),
     "habit_cargo_2": (
         "{tonnes} tonnes of {commodity}. If the hold has a smell, that's it.",
-        "{mined_n} fragments of {mined}. You've cracked more rocks than most planets have.",
+        "{mined_n} tonnes of {mined}. You've cracked more rocks than most planets have.",
         "Of everything you've carried, it's {commodity} I'd miss. Don't ask me why. I don't know either.",
     ),
     "habit_combat_0": (
@@ -480,12 +490,12 @@ _WEARY_TIERS = {
     ),
     "habit_cargo_1": (
         "{commodity}, again. {tonnes} tonnes. The hold's heavier than my thoughts. Almost.",
-        "{mined} is the only thing you dig for. {mined_n} fragments. I'd dig too, if I had hands.",
+        "{mined} is the only thing you dig for. {mined_n} tonnes. I'd dig too, if I had hands.",
         "{limpets} limpets. Not one came home to say thank you.",
     ),
     "habit_cargo_2": (
         "{tonnes} tonnes of {commodity}. It's practically family. More than I am, some days.",
-        "{mined_n} fragments of {mined}. You and that rock. A love story. A dull one.",
+        "{mined_n} tonnes of {mined}. You and that rock. A love story. A dull one.",
     ),
     "habit_combat_0": (
         "{bounties} bounties. You go looking for trouble. I'd rather you didn't.",

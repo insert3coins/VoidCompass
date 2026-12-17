@@ -1,6 +1,6 @@
-"""The commander's biological Codex record, for Survey Operations' flags (5.5.1.6).
+"""The commander's biological Codex record, for the survey's flags (5.5.1.6).
 
-Like SrvSurvey's bio panel, Survey Operations can mark the species worth
+Like SrvSurvey's bio panel, the survey can mark the species worth
 logging for the Codex: never logged anywhere, or never logged in the current
 galactic region. That needs every Codex entry the commander has made, so this
 keeps one compact row per biological CodexEntry, imported once from every
@@ -24,16 +24,21 @@ import threading
 from voidcompass.core.journal_files import journal_sort_key
 from voidcompass.core.paths import resource_path
 from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.exploration.galactic_regions import find_region
 from voidcompass.exploration.travel_history import commander_matches
 
 # 2 (5.7.8): every other Codex entry kept as its EntryID per region (body and
 # geology types for the new-to-Codex marks), so older files are read again.
-SCHEMA = 3
+# 4 (5.9.2): what you've scanned and sampled, by region (``had``). Elite logs a
+# kind of star or world the moment you scan one and life as you sample it, so one
+# with no entry was in your Codex before your journals begin. The files are read
+# again for it; the rows are kept.
+SCHEMA, KEPT_SCHEMAS = 4, (3, 4)
 MARKERS = tuple(
     marker
-    for event in ("CodexEntry", "Commander", "LoadGame")
+    for event in ("CodexEntry", "Commander", "LoadGame", "ScanOrganic")
     for marker in (f'"event":"{event}"', f'"event": "{event}"')
-)
+) + ('"PlanetClass"', '"StarType"', '"StarPos"')      # scans of worlds and stars, and arrivals
 _REGION = re.compile(r"_(\d+);?$")
 NEW, REGION = "new", "region"
 
@@ -60,6 +65,17 @@ def reference():
             for row in (data.values() if isinstance(data, dict) else ()) if isinstance(row, dict) and row.get("name")}
 
 
+def body_entry(raw):
+    """The EntryID a journal Scan's star or world goes under in the Codex, or ""."""
+    from voidcompass.outrider import codex_bodies
+    if raw.get("StarType"):
+        entry = codex_bodies.star_entry(raw["StarType"], raw.get("Luminosity"))
+    else:
+        air = raw.get("AtmosphereType")
+        entry = codex_bodies.planet_entry(raw.get("PlanetClass"), raw.get("TerraformState") == "Terraformable", raw.get("Atmosphere") or "" if air is None else air)
+    return str(entry or "")
+
+
 def species_prefix(species_key):
     """``$Codex_Ent_Bacterial_01_Name;`` -> ``$Codex_Ent_Bacterial_01``."""
     key = str(species_key or "").strip()
@@ -76,6 +92,8 @@ class CodexIndex:
         self._by_entry = {}
         # {EntryID: [region, ...]}: stars, planets, geology and the rest (5.7.8).
         self.types = {}
+        # {EntryID or variant: [region, ...]}: scanned or sampled there, so logged there by now (5.9.2).
+        self.had = {}
         self.load()
 
     # -- storage -------------------------------------------------------------
@@ -90,14 +108,13 @@ class CodexIndex:
         if not isinstance(data, dict):
             return
         with self.lock:
-            current = data.get("schema") == SCHEMA
-            # An older index filed geology as biology (5.7.8): rebuilt from the files.
-            self.rows = [row for row in data.get("rows") or [] if isinstance(row, list) and len(row) >= 5] if current else []
-            # An older index never kept the other entries: read every file again.
+            # An index older than that filed geology as biology (5.7.8): rebuilt from the files.
+            self.rows = [row for row in data.get("rows") or [] if isinstance(row, list) and len(row) >= 5] if data.get("schema") in KEPT_SCHEMAS else []
+            # An older index hasn't everything this one keeps: read every file again.
             self.files = ({str(key): str(value) for key, value in (data.get("files") or {}).items()}
                           if data.get("schema") == SCHEMA else {})
-            self.types = {str(key): list(value)
-                          for key, value in (data.get("types") or {}).items() if isinstance(value, list)}
+            self.types, self.had = ({str(key): list(value) for key, value in (data.get(kept) or {}).items() if isinstance(value, list)}
+                                    for kept in ("types", "had"))
             self._reindex()
 
     def _reindex(self):
@@ -109,7 +126,8 @@ class CodexIndex:
     def _payload(self):
         with self.lock:
             return {"schema": SCHEMA, "rows": list(self.rows), "files": dict(self.files),
-                    "types": {key: list(value) for key, value in self.types.items()}}
+                    "types": {key: list(value) for key, value in self.types.items()},
+                    "had": {key: list(value) for key, value in self.had.items()}}
 
     def save(self, immediate=False):
         if self.path:
@@ -135,6 +153,18 @@ class CodexIndex:
         regions.append(region)
         return True
 
+    def _record_had(self, raw, region):
+        """A star or world you've scanned, or life you've sampled, in this region; True when that's new to the index."""
+        if raw.get("event") == "ScanOrganic":
+            key = str(raw.get("Variant") or raw.get("Species") or "").strip()
+            key = key if key.startswith("$Codex_Ent_") else ""
+        else:
+            key = body_entry(raw)
+        if not key or region is None or region in self.had.get(key, ()):
+            return False
+        self.had.setdefault(key, []).append(region)
+        return True
+
     def _record(self, raw):
         """Add one biological CodexEntry; True when it was new to the index."""
         if raw.get("event") != "CodexEntry":
@@ -157,12 +187,16 @@ class CodexIndex:
         known.append(row)
         return True
 
-    def observe(self, raw):
-        """A live journal event."""
+    def observe(self, raw, region=None):
+        """A live journal event; ``region``: the one you're in, for a Scan or a ScanOrganic."""
         if not isinstance(raw, dict):
             return False
         with self.lock:
-            added = self._record(raw)
+            if raw.get("event") in ("Scan", "ScanOrganic"):
+                # The first of three samples can come just before its entry: the next one says whether there was one.
+                added = raw.get("ScanType") != "Log" and self._record_had(raw, region)
+            else:
+                added = self._record(raw)
             if added:
                 self.revision += 1
         if added:
@@ -175,7 +209,7 @@ class CodexIndex:
             return 0
         names = sorted((name for name in os.listdir(journal_path)
                         if name.startswith("Journal.") and name.endswith(".log")), key=journal_sort_key)
-        added = 0
+        added, had = 0, False
         for name in names:
             path = os.path.join(journal_path, name)
             try:
@@ -190,22 +224,29 @@ class CodexIndex:
                     lines = [line for line in handle if any(marker in line for marker in MARKERS)]
             except OSError:
                 continue
+            events = []
+            for line in lines:
+                try:
+                    events.append(json.loads(line))
+                except ValueError:
+                    continue
+            address = region = None
             with self.lock:
-                for line in lines:
-                    try:
-                        raw = json.loads(line)
-                    except ValueError:
-                        continue
-                    if raw.get("event") in ("Commander", "LoadGame"):
+                for raw in events:
+                    event = raw.get("event")
+                    if event in ("Commander", "LoadGame"):
                         active = commander_matches(raw, commander, fid)
-                        continue
-                    if active and self._record(raw):
+                    elif raw.get("StarPos"):
+                        address, region = raw.get("SystemAddress"), (find_region(*raw["StarPos"]) or (None,))[0]
+                    elif event in ("Scan", "ScanOrganic"):
+                        had = (active and raw.get("SystemAddress", address) == address and self._record_had(raw, region)) or had
+                    elif active and self._record(raw):
                         added += 1
                 self.files[name] = signature
         with self.lock:
-            if added:
+            if added or had:
                 self.revision += 1
-        self.save(immediate=bool(added))
+        self.save(immediate=bool(added or had))
         return added
 
     # -- reading -------------------------------------------------------------
@@ -224,18 +265,28 @@ class CodexIndex:
         region (REGION), or "" when the Codex already has it here."""
         if not species_prefix(species_key):
             return ""
+        prefix = species_prefix(species_key)
         with self.lock:
-            rows = self._species_rows(species_key)
-        if not rows:
-            return NEW
-        if region is not None and not any(row[2] == region for row in rows):
-            return REGION
-        return ""
+            regions = {row[2] for row in self._species_rows(species_key)}
+            regions.update(place for key, places in self.had.items() if key == species_key or key.startswith(prefix + "_") for place in places)
+        return self._state(regions, region)
+
+    @staticmethod
+    def _state(regions, region):
+        """What's still to log of something had in these ``regions``."""
+        return NEW if not regions else REGION if region is not None and region not in regions else ""
 
     def entries(self):
         """Every row, as kept: ``[timestamp, entry, region, address, body id]``."""
         with self.lock:
             return [list(row) for row in self.rows]
+
+    def sampled(self):
+        """Life you've sampled in a region with no entry for it there (you had it before your journals begin), as rows with no
+        time or place."""
+        with self.lock:
+            return [["", entry, place, None, None] for entry, places in self.had.items() if entry.startswith("$") for place in places
+                    if not any(row[2] == place for row in self._by_entry.get(entry, ()))]
 
     def type_state(self, entry_id, region):
         """A body or geology type (EntryID) still to log: "new" never anywhere,
@@ -243,12 +294,7 @@ class CodexIndex:
         with self.lock:
             if not self.types:
                 return ""
-            regions = self.types.get(str(entry_id))
-        if not regions:
-            return NEW
-        if region is not None and region not in regions:
-            return REGION
-        return ""
+            return self._state({*self.types.get(str(entry_id), ()), *self.had.get(str(entry_id), ())}, region)
 
     def entries_on(self, address, body_id):
         """Codex entries the commander logged on one body, oldest first."""
@@ -269,12 +315,7 @@ class CodexIndex:
         if not entry.startswith("$Codex_Ent_"):
             return ""
         with self.lock:
-            rows = list(self._by_entry.get(entry, ()))
-        if not rows:
-            return NEW
-        if region is not None and not any(row[2] == region for row in rows):
-            return REGION
-        return ""
+            return self._state({*(row[2] for row in self._by_entry.get(entry, ())), *self.had.get(entry, ())}, region)
 
     def variant_flag(self, variant_key, region, address=None, body_id=None):
         """For a variant being sampled. Logging it writes its Codex entry, so
@@ -284,16 +325,18 @@ class CodexIndex:
         if not variant_key.startswith("$Codex_Ent_"):
             return ""
         with self.lock:
-            rows = list(self._by_entry.get(variant_key, ()))
+            rows, sampled = list(self._by_entry.get(variant_key, ())), self.had.get(variant_key, ())
+            # Sampled in a region without an entry for it there: you had it already.
+            before = {place for place in sampled if not any(row[2] == place for row in rows)}
 
         def here(row):
             return (address is not None and str(row[3]) == str(address)
                     and body_id is not None and str(row[4]) == str(body_id))
 
-        if not rows:
+        if not before and (not rows or here(min(rows, key=lambda row: row[0]))):
             return NEW
-        if here(min(rows, key=lambda row: row[0])):
-            return NEW
+        if region is None and not rows or region in before:
+            return ""
         in_region = [row for row in rows if region is None or row[2] == region]
         if not in_region:
             return REGION

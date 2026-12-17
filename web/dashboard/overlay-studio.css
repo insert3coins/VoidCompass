@@ -223,8 +223,11 @@
 .studio-field > div { display: flex; align-items: center; }
 .studio-field input { width: 76px; text-align: right; }
 .studio-field select { width: 110px; }
+.studio-field-wide select { flex: none; width: 168px; }
 .studio-field div > b { min-width: 42px; height: 33px; display: grid; place-items: center; border: 1px solid var(--border); border-left: 0; color: var(--dim); font: 700 8px Consolas, monospace; }
 .studio-field input:disabled { opacity: .42; }
+.overlay-studio-page .studio-slider input { flex: none; width: 112px; padding: 0; border: 0; background: none; accent-color: var(--accent); cursor: ew-resize; }
+.studio-slider div > b { min-width: 38px; height: auto; display: block; border: 0; color: var(--text); font: 600 12px "Segoe UI", sans-serif; text-align: right; }
 /* A field flashes as its own setting is saved (or refused). */
 .studio-field.saved :is(input, select) { animation: studio-saved .9s ease-out; }
 .studio-field.rejected :is(input, select) { border-color: var(--red); }

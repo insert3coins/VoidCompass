@@ -124,16 +124,16 @@ function historyWords(card) {
   return `Your ${nth(history.run)} run here${rate ? ` · ${rate}` : ""}${best}`;
 }
 
-// Back in the ship after a Rhino run: what it gave, what's still out, what's next.
+// Back in the ship after a Rhino run: what it gave, the rigs going aboard lost, what's next.
 function aboardPanel(data, esc) {
   const card = data.aboard;
   if (!card) return "";
   const taken = (card.taken || []).map((row) => `<li><b>${esc(row.commodity)}</b><em>${whole(row.t)} t</em></li>`).join("");
-  const out = (card.out || []).map((rig) => `<p class="rh-out">RIG ${rig.slot} STILL OUT · ${distance(rig.distance_m)}${rig.commodity ? ` · ${esc(rig.commodity)}` : ""}</p>`).join("");
+  const lost = (card.lost || []).map((rig) => `<p class="rh-out">RIG ${rig.slot} LOST${rig.distance_m != null ? ` · ${distance(rig.distance_m)} OFF` : ""}${rig.commodity ? ` · ${esc(rig.commodity)}` : ""}</p>`).join("");
   return panel("BACK ABOARD", `<div class="rh-aboard">
-      <div><span>REFINED</span><b>${whole(card.refined_t)} t</b></div><div><span>RIGS OUT</span><b>${(card.out || []).length || "None"}</b></div>
+      <div><span>REFINED</span><b>${whole(card.refined_t)} t</b></div><div><span>RIGS LOST</span><b>${(card.lost || []).length || "None"}</b></div>
       ${card.minutes != null ? `<div><span>RUN</span><b>${whole(card.minutes)} min</b></div>` : ""}
-    </div>${taken ? `<ul class="rh-taken">${taken}</ul>` : ""}${out}
+    </div>${taken ? `<ul class="rh-taken">${taken}</ul>` : ""}${lost}${lost ? `<p class="rh-dim">Going aboard loses the rigs still out. With a full hold, call your ship, request to board, and move the cargo over without going in.</p>` : ""}
     ${card.site ? `<p class="rh-sub">Saved as <b>${esc(card.site.name)}</b>${card.site.swept != null ? ` · ${Math.floor(n(card.site.swept))}% swept` : ""}</p>` : ""}
     ${historyWords(card) ? `<p class="rh-sub">${historyWords(card)}</p>` : ""}
     <p class="rh-dim">Next: ${esc(card.next)}</p>`, {cls: "rh-aboard-panel"});
@@ -238,16 +238,16 @@ function depositsList(data, esc) {
 }
 
 // -- MAP: the figures, the map, its line and the rigs ------------------------------------------
-// Back aboard: the run, the holds and what's still out.
+// Back aboard: the run, the holds and the rigs that cost.
 function aboardFigures(data) {
   const card = data.aboard;
   const hold = (name) => (data.holds || []).find((row) => row.name === name);
   const ship = hold("SHIP"), rhino = hold("RHINO");
-  const nearest = (card.out || []).slice().sort((a, b) => n(a.distance_m) - n(b.distance_m))[0];
+  const lost = card.lost || [];
   const kinds = (card.taken || []).length;
   return `<div class="rh-tiles aboard">
     ${tile("REFINED", `${whole(card.refined_t)} t`, kinds ? `${kinds} commodit${kinds === 1 ? "y" : "ies"} from your rigs` : "this run")}
-    ${tile("RIGS OUT", (card.out || []).length ? `${(card.out || []).length}` : "None", nearest ? `rig ${nearest.slot} ${distance(nearest.distance_m)} away` : "all collected")}
+    ${tile("RIGS LOST", lost.length ? `${lost.length}` : "None", lost.length ? `still out as you went aboard: ${lost.map((rig) => rig.slot).join(", ")}` : "none left out")}
     ${tile("SHIP HOLD", ship ? `${whole(ship.used)} / ${whole(ship.capacity)} t` : "—", ship ? `${whole(ship.free)} t free` : "")}
     ${tile("RHINO HOLD", rhino ? `${whole(rhino.used)} / ${whole(rhino.capacity)} t` : "—", rhino && n(rhino.used) ? "still aboard the Rhino" : "")}
     ${tile("RUN", card.minutes != null ? `${whole(card.minutes)} min` : "—", card.site ? `at ${lastUi.escapeHtml(card.site.name)}` : "")}
@@ -309,20 +309,20 @@ function rigClock(rig) {
 // A card for each of the six rigs: out (what it's working, how far and which
 // way, its clock) or free, with its key to put it down or pick it up.
 function rigsGrid(data, esc) {
+  if (data.aboard) return "";   // none can be out: going aboard loses them
   const rows = new Map(((data.rigs || {}).rigs || []).map((rig) => [n(rig.slot), rig]));
-  const keyed = !data.aboard;
   const order = (data.rigs?.collect_order || []).map((slot) => `#${slot}`).join(" → ");
   const cards = [1, 2, 3, 4, 5, 6].map((slot) => {
     const rig = rows.get(slot);
-    const toggle = button(data, "rig", rig ? `RIG ${slot} UP` : `RIG ${slot} DOWN`, keyed ? `rig_${slot}` : "", {slot}, rig ? "down" : "");
+    const toggle = button(data, "rig", rig ? `RIG ${slot} UP` : `RIG ${slot} DOWN`, `rig_${slot}`, {slot}, rig ? "down" : "");
     if (!rig) return `<div class="rh-rig free"><header><b>${slot}</b><span>FREE</span></header>${toggle}</div>`;
     const clock = rigClock(rig);
     const where = rig.here ? "HERE" : `${distance(rig.distance_m)} ${compass(rig.bearing)}`;
     return `<div class="rh-rig ${clock.cls}"><header><b>${slot}</b><span>${esc(rig.commodity || "Working")}${n(rig.tonnes) ? ` · ${whole(rig.tonnes)} t` : ""}</span><em>${where}</em></header>
       <strong>${clock.text}</strong><small>${esc(clock.sub)}</small>${toggle}</div>`;
   }).join("");
-  return panel("RIGS", `<div class="rh-rigs">${cards}</div>${order ? `<p class="rh-dim">Collect in the order they went down: ${order}</p>` : ""}`,
-    {note: keyed ? "the keys work in the Rhino" : "from the ship, the buttons put a rig right by hand", cls: "rh-rigs-panel"});
+  return panel("RIGS", `<div class="rh-rigs">${cards}</div>${order ? `<p class="rh-dim">Ready in this order: ${order}</p>` : ""}`,
+    {note: "the keys work in the Rhino", cls: "rh-rigs-panel"});
 }
 
 // The map and the keys are for the Rhino (and, back aboard after a run, the

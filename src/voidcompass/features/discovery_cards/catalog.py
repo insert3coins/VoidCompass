@@ -734,5 +734,5 @@ def region_card(x, z):
 
 
 def star_value(star_type, mass):
-    """What a star pays scanned, as the Survey overlay and Explore have it."""
+    """What a star pays scanned, as the survey and Explore have it."""
     return stellar_types.star_value(star_type, mass)

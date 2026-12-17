@@ -19,6 +19,7 @@ import time
 
 from voidcompass.core import companions, stream_chat, stream_games
 from voidcompass.core.stream_crew import CrewStore, rank_of
+from voidcompass.mining.tonnes import refined
 from voidcompass.overlays import stream_chat_lines
 
 TICK_MS = 1000
@@ -214,6 +215,7 @@ class StreamChatFeature(Feature):
         if session is None:
             self._stream_session_reset()
             session = self._stream_session
+        session["tonnes"] += sum(row["t"] for row in refined(raw))
         if event == "FSDJump":
             session["jumps"] += 1
             session["ly"] += float(raw.get("JumpDist") or 0)
@@ -231,8 +233,6 @@ class StreamChatFeature(Feature):
             session["mapped"] += 1
         elif event == "ScanOrganic" and raw.get("ScanType") == "Analyse":
             session["bio"] += 1
-        elif event == "MiningRefined":
-            session["tonnes"] += 1
         elif event == "MarketSell":
             session["earned"] += int(raw.get("TotalSale") or 0)
         elif event in ("SellExplorationData", "MultiSellExplorationData"):

@@ -635,20 +635,13 @@ def _request_json(url, payload=None, timeout=1.5):
 # The deck's own overlay pages (template: path under web/); the features name theirs (5.8.7).
 _DECK_TEMPLATES = {
     "navigation": "/navigation_hud/index.html",
-    "cargo": "/cargo/index.html",
-    "carrier": "/carrier/index.html",
-    "prospector": "/prospector/index.html",
     "heartbeat": "/heartbeat/index.html",
-    "survey": "/survey/index.html",
+    # The same page (5.9.2): it tells which overlay it is by the id.
+    "survey": "/navigation_hud/index.html",
+    "hud_page": "/navigation_hud/index.html",
     "toast": "/toast/index.html",
-    "gravity": "/gravity/index.html",
-    "ground": "/ground/index.html",
-    "station": "/station/index.html",
-    "contact_scope": "/contact_scope/index.html",
-    "jump_info": "/jump_info/index.html",
     "stream_chat": "/stream_chat/index.html",
     "galaxy_minimap": "/galaxy_minimap/index.html",
-    "planet-materials-overlay": "/planet-materials-overlay/index.html",
 }
 
 class _WindowController:

@@ -17,7 +17,6 @@ from voidcompass.powerplay import powerplay_operations
 
 class PowerplayFeature(Feature):
     id = "powerplay"
-    overlays = {'powerplay-overlay': '/powerplay-overlay/index.html'}
     title = "Powerplay"
     page = "powerplay"
     events = frozenset(powerplay_operations.POWERPLAY_EVENTS)

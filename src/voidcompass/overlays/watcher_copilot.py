@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 import math
 import re
 
+from voidcompass.exploration.stations import station_kind
+
 # What a question is about: the systems asked, by the words in it. Narrow on
 # purpose (5.7.2): "how's it going" brought the route, "are you alive" the
 # exobiology readout and "what do you need" the colony, and it recited them.
@@ -396,13 +398,6 @@ def market_lines(station, items, asked=(), docked=False, age_s=None, best=None, 
     return lines
 
 
-STATION_KINDS = {
-    "coriolis": "Coriolis starport", "orbis": "Orbis starport", "ocellus": "Ocellus starport",
-    "bernal": "Ocellus starport", "dodec": "Dodec starport", "outpost": "outpost", "asteroidbase": "asteroid base",
-    "megaship": "megaship", "fleetcarrier": "fleet carrier", "craterport": "planetary port",
-    "crateroutpost": "planetary outpost", "surfacestation": "planetary port", "onfootsettlement": "settlement",
-    "planetaryconstructiondepot": "planetary construction site", "spaceconstructiondepot": "orbital construction site",
-}
 # The services worth saying, by the game's own names for them.
 STATION_SERVICES = (
     ("shipyard", "shipyard"), ("outfitting", "outfitting"), ("commodities", "market"), ("blackmarket", "black market"),
@@ -428,9 +423,7 @@ def station_lines(name, kind="", system="", faction="", faction_state="", govern
     """The station you're docked at (5.7.2), as the game describes it on docking."""
     if not name:
         return ["Not docked at a station right now"]
-    readable = STATION_KINDS.get(re.sub(r"[\s_]", "", str(kind or "")).casefold(), "")
-    if not readable and kind:
-        readable = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(kind)).lower()
+    readable = station_kind(kind)
     article = "an" if readable[:1].casefold() in ("a", "e", "i", "o", "u") else "a"
     lines = [f"Docked at {name}" + (f", {article} {readable}" if readable else "") + (f" in {system}" if system else "")]
     if faction:
@@ -1422,7 +1415,7 @@ OVERLAY_NAMES = {
     "powerplay": ("powerplay overlay", "power play", "powerplay"),
     "gravity": ("gravity warning", "gravity overlay", "gravity"),
     "station": ("station information", "station info", "station overlay"),
-    "survey": ("survey operations", "survey overlay", "survey"),
+    "survey": ("survey operations", "survey overlay", "survey list", "survey"),
     "toast": ("cockpit notifications", "notifications", "toasts"),
     "achievements": ("achievements overlay", "achievements"),
     "galnet-ticker": ("galnet ticker", "news ticker", "ticker", "galnet"),

@@ -89,6 +89,13 @@ def region_raster():
     }
 
 
+@lru_cache(maxsize=1)
+def regions_file():
+    """(the raster as JSON, its type), for the overlays that draw the galaxy with it (web/galactic_map/flat-map.js): the Galaxy
+    Minimap, and the small map on Expedition. About 0.5 MB, asked for once by each page."""
+    return json.dumps(region_raster(), separators=(",", ":")).encode("utf-8"), "application/json; charset=utf-8"
+
+
 @lru_cache(maxsize=6)
 def _sampled_grid(step):
     """Sample the source raster into a square grid of region identifiers."""

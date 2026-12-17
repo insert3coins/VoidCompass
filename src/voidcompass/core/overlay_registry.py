@@ -26,45 +26,46 @@ class OverlaySpec:
 
 
 OVERLAY_SPECS = (
-    OverlaySpec("hud", "navigation", "Void Compass Navigation HUD", "overlay_enabled", "hud_x", "hud_y", (100, 100), (430, 230), "Navigation HUD", "NAVIGATION", True, "navigation", "overlay_hotkey_navigation", "Navigation HUD", False),
-    OverlaySpec("cargo_hud", "cargo", "Void Compass Cargo", "cargo_overlay_enabled", "cargo_hud_x", "cargo_hud_y", (800, 400), (410, 260), "Cargo Manifest", "CARGO", False, "cargo", "overlay_hotkey_cargo", "Cargo Manifest"),
-    OverlaySpec("carrier_hud", "carrier", "Void Compass Carrier", "carrier_overlay_enabled", "carrier_hud_x", "carrier_hud_y", (30, 180), (430, 270), "Fleet / Squadron Carrier HUD", "CARRIER", False, "carrier", "overlay_hotkey_carrier", "Fleet Carrier"),
-    OverlaySpec("prospector_hud", "prospector", "Void Compass Prospector", "prospector_overlay_enabled", "prospector_hud_x", "prospector_hud_y", (30, 600), (400, 250), "Prospector Analysis", "PROSPECTOR", True, "prospector", "overlay_hotkey_prospector", "Prospector Results"),
-    OverlaySpec("planet_materials_hud", "planet-materials", "Void Compass Planet Materials", "planet_materials_overlay_enabled", "planet_materials_hud_x", "planet_materials_hud_y", (820, 80), (440, 390), "Planet Materials", "PLANET MATS", False, "planet_materials", "overlay_hotkey_planet_materials", "Planet Materials"),
-    OverlaySpec("powerplay_hud", "powerplay", "Void Compass Powerplay Operations", "powerplay_overlay_enabled", "powerplay_hud_x", "powerplay_hud_y", (820, 490), (430, 310), "Powerplay Operations", "POWERPLAY", False, "powerplay", "overlay_hotkey_powerplay", "Powerplay Operations"),
-    OverlaySpec("gravity_warning_hud", "gravity", "Void Compass Gravity Warning", "gravity_warning_overlay_enabled", "gravity_warning_hud_x", "gravity_warning_hud_y", (1200, 530), (320, 106), "Gravity Warning", "GRAVITY", True, "gravity", "overlay_hotkey_gravity", "Gravity Warning"),
-    OverlaySpec("station_info_hud", "station", "Void Compass Station Link", "station_info_overlay_enabled", "station_info_hud_x", "station_info_hud_y", (30, 380), (520, 442), "Station Information", "STATION", True, "station_info", "overlay_hotkey_station_info", "Station Info"),
-    OverlaySpec("survey_status_hud", "survey", "Void Compass Survey Operations", "survey_status_overlay_enabled", "survey_status_hud_x", "survey_status_hud_y", (30, 520), (480, 340), "Survey Operations", "SURVEY", True, "survey", "overlay_hotkey_survey", "Survey Operations"),
-    OverlaySpec("toast_hud", "toast", "Void Compass Cockpit Notifications", "toast_overlay_enabled", "toast_hud_x", "toast_hud_y", (1200, 80), (400, 94), "Cockpit Notifications", "NOTIFY", True, "notifications", "overlay_hotkey_notifications", "Cockpit Notifications"),
+    OverlaySpec("hud", "navigation", "Void Compass Navigation HUD", "overlay_enabled", "hud_x", "hud_y", (100, 100), (500, 344), "Navigation HUD", "NAVIGATION", True, "navigation", "overlay_hotkey_navigation", "Navigation HUD", False),
+    OverlaySpec("cargo_hud", "cargo", "Void Compass Cargo", "cargo_overlay_enabled", "cargo_hud_x", "cargo_hud_y", (1400, 420), (500, 440), "Cargo Manifest", "CARGO", False, "cargo", "overlay_hotkey_cargo", "Cargo Manifest"),
+    OverlaySpec("carrier_hud", "carrier", "Void Compass Carrier", "carrier_overlay_enabled", "carrier_hud_x", "carrier_hud_y", (1400, 420), (500, 506), "Fleet / Squadron Carrier HUD", "CARRIER", False, "carrier", "overlay_hotkey_carrier", "Fleet Carrier"),
+    OverlaySpec("prospector_hud", "prospector", "Void Compass Prospector", "prospector_overlay_enabled", "prospector_hud_x", "prospector_hud_y", (100, 456), (500, 520), "Prospector Analysis", "PROSPECTOR", True, "prospector", "overlay_hotkey_prospector", "Prospector Results"),
+    OverlaySpec("planet_materials_hud", "planet-materials", "Void Compass Planet Materials", "planet_materials_overlay_enabled", "planet_materials_hud_x", "planet_materials_hud_y", (1400, 420), (500, 620), "Planet Materials", "PLANET MATS", False, "planet_materials", "overlay_hotkey_planet_materials", "Planet Materials"),
+    OverlaySpec("powerplay_hud", "powerplay", "Void Compass Powerplay Operations", "powerplay_overlay_enabled", "powerplay_hud_x", "powerplay_hud_y", (1400, 420), (500, 420), "Powerplay Operations", "POWERPLAY", False, "powerplay", "overlay_hotkey_powerplay", "Powerplay Operations"),
+    OverlaySpec("gravity_warning_hud", "gravity", "Void Compass Gravity Warning", "gravity_warning_overlay_enabled", "gravity_warning_hud_x", "gravity_warning_hud_y", (950, 420), (440, 108), "Gravity Warning", "GRAVITY", True, "gravity", "overlay_hotkey_gravity", "Gravity Warning"),
+    OverlaySpec("station_info_hud", "station", "Void Compass Station Link", "station_info_overlay_enabled", "station_info_hud_x", "station_info_hud_y", (100, 456), (500, 500), "Station Information", "STATION", True, "station_info", "overlay_hotkey_station_info", "Station Info"),
+    # 5.9.2: made new. It's the Navigation HUD's page in a window of its own (overlays/survey_hud.py), so like that it has its own bridge.
+    OverlaySpec("survey_status_hud", "survey", "Void Compass Survey", "survey_status_overlay_enabled", "survey_status_hud_x", "survey_status_hud_y", (100, 456), (500, 800), "Survey", "SURVEY", True, "survey", "overlay_hotkey_survey", "Survey", False),
+    OverlaySpec("toast_hud", "toast", "Void Compass Cockpit Notifications", "toast_overlay_enabled", "toast_hud_x", "toast_hud_y", (1480, 60), (400, 84), "Cockpit Notifications", "NOTIFY", True, "notifications", "overlay_hotkey_notifications", "Cockpit Notifications"),
     # 5.5.4: achievements in their own window, on or off apart from notifications.
-    OverlaySpec("achievement_hud", "achievements", "Void Compass Achievements", "achievement_overlay_enabled", "achievement_hud_x", "achievement_hud_y", (1200, 230), (420, 120), "Achievements", "ACHIEVE", True, "achievements", "overlay_hotkey_achievements", "Achievements"),
+    OverlaySpec("achievement_hud", "achievements", "Void Compass Achievements", "achievement_overlay_enabled", "achievement_hud_x", "achievement_hud_y", (1460, 404), (420, 112), "Achievements", "ACHIEVE", True, "achievements", "overlay_hotkey_achievements", "Achievements"),
     OverlaySpec("galnet_ticker_hud", "galnet-ticker", "Void Compass Galnet Ticker", "galnet_ticker_overlay_enabled", "galnet_ticker_hud_x", "galnet_ticker_hud_y", (360, 12), (860, 34), "Galnet Ticker", "GALNET", False, "galnet_ticker", "overlay_hotkey_galnet_ticker", "Galnet Ticker"),
     OverlaySpec("music_player_hud", "music-player", "Void Compass Music Player", "music_player_overlay_enabled", "music_player_hud_x", "music_player_hud_y", (40, 880), (460, 154), "Music Player", "MUSIC", False, "music_player", "overlay_hotkey_music_player", "Music Player"),
     OverlaySpec("heartbeat_hud", "heartbeat", "Void Compass Companion", "heartbeat_overlay_enabled", "heartbeat_hud_x", "heartbeat_hud_y", (24, 24), (54, 54), "Companion", "COMPANION", True, "heartbeat", "overlay_hotkey_heartbeat", "Companion"),
-    OverlaySpec("contact_scope_hud", "contact-scope", "Void Compass Deep Space Contacts", "contact_scope_overlay_enabled", "contact_scope_hud_x", "contact_scope_hud_y", (1180, 250), (480, 270), "Deep Space Contact Scope", "CONTACTS", True, "contact_scope", "overlay_hotkey_contact_scope", "Deep Space Contacts"),
+    OverlaySpec("contact_scope_hud", "contact-scope", "Void Compass Deep Space Contacts", "contact_scope_overlay_enabled", "contact_scope_hud_x", "contact_scope_hud_y", (980, 64), (440, 340), "Deep Space Contact Scope", "CONTACTS", True, "contact_scope", "overlay_hotkey_contact_scope", "Deep Space Contacts"),
     # Shown only while the frame shift drive charges and in witch space.
-    OverlaySpec("jump_info_hud", "jump-info", "Void Compass Jump Info", "jump_info_overlay_enabled", "jump_info_hud_x", "jump_info_hud_y", (680, 64), (560, 180), "Jump Info", "JUMP INFO", True, "jump_info", "overlay_hotkey_jump_info", "Jump Info"),
+    OverlaySpec("jump_info_hud", "jump-info", "Void Compass Jump Info", "jump_info_overlay_enabled", "jump_info_hud_x", "jump_info_hud_y", (980, 64), (500, 577), "Jump Info", "JUMP INFO", True, "jump_info", "overlay_hotkey_jump_info", "Jump Info"),
     # Colonisation (5.5.2): at construction sites, in station services, or on
     # the right-hand panel; after SrvSurvey's build commodities panel.
-    OverlaySpec("colony_needs_hud", "colony-needs", "Void Compass Construction Needs", "colony_needs_overlay_enabled", "colony_needs_hud_x", "colony_needs_hud_y", (1520, 120), (360, 320), "Construction Needs", "COLONY", True, "colony_needs", "overlay_hotkey_colony_needs", "Construction Needs"),
+    OverlaySpec("colony_needs_hud", "colony-needs", "Void Compass Construction Needs", "colony_needs_overlay_enabled", "colony_needs_hud_x", "colony_needs_hud_y", (1400, 420), (500, 640), "Construction Needs", "COLONY", True, "colony_needs", "overlay_hotkey_colony_needs", "Construction Needs"),
     # Trading (5.5.2.6): only while a trade route is being followed.
     # 5.6.1: an expedition at a glance; the HUD's EXPEDITION page stands in for it.
-    OverlaySpec("expedition_hud", "expedition", "Void Compass Expedition", "expedition_overlay_enabled", "expedition_hud_x", "expedition_hud_y", (40, 560), (380, 220), "Expedition", "EXPEDITION", True, "expedition", "overlay_hotkey_expedition", "Expedition"),
-    OverlaySpec("trade_route_hud", "trade-route", "Void Compass Trade Route", "trade_route_overlay_enabled", "trade_route_hud_x", "trade_route_hud_y", (1520, 480), (360, 150), "Trade Route", "TRADE", True, "trade_route", "overlay_hotkey_trade_route", "Trade Route"),
+    OverlaySpec("expedition_hud", "expedition", "Void Compass Expedition", "expedition_overlay_enabled", "expedition_hud_x", "expedition_hud_y", (1400, 420), (500, 480), "Expedition", "EXPEDITION", True, "expedition", "overlay_hotkey_expedition", "Expedition"),
+    OverlaySpec("trade_route_hud", "trade-route", "Void Compass Trade Route", "trade_route_overlay_enabled", "trade_route_hud_x", "trade_route_hud_y", (1400, 420), (500, 344), "Trade Route", "TRADE", True, "trade_route", "overlay_hotkey_trade_route", "Trade Route"),
     # 5.7.7: the order waiting for your answer, or the one you're on.
     # 5.8.3: your companion answering your stream's chat, its games and the credits.
     OverlaySpec("stream_chat_hud", "stream-chat", "Void Compass Stream Chat", "stream_chat_overlay_enabled", "stream_chat_hud_x", "stream_chat_hud_y", (40, 300), (420, 240), "Stream Chat", "STREAM", True, "stream_chat", "overlay_hotkey_stream_chat", "Stream Chat"),
-    OverlaySpec("orders_hud", "crew-orders", "Void Compass Crew Orders", "crew_orders_overlay_enabled", "orders_hud_x", "orders_hud_y", (1520, 640), (360, 170), "Crew Orders", "ORDERS", True, "crew_orders", "overlay_hotkey_crew_orders", "Crew Orders"),
+    OverlaySpec("orders_hud", "crew-orders", "Void Compass Crew Orders", "crew_orders_overlay_enabled", "orders_hud_x", "orders_hud_y", (612, 64), (360, 170), "Crew Orders", "ORDERS", True, "crew_orders", "overlay_hotkey_crew_orders", "Crew Orders"),
     # 5.5.3.7: the Milky Way in a corner, with you on it; and a Polaroid of
     # each screenshot taken in game.
     OverlaySpec("galaxy_minimap_hud", "galaxy-minimap", "Void Compass Galaxy Minimap", "galaxy_minimap_overlay_enabled", "galaxy_minimap_hud_x", "galaxy_minimap_hud_y", (40, 600), (240, 280), "Galaxy Minimap", "MINIMAP", False, "galaxy_minimap", "overlay_hotkey_galaxy_minimap", "Galaxy Minimap"),
     # 5.5.18: the ground round you in the Rhino, apart from the minimap.
-    OverlaySpec("rhino_map_hud", "rhino-map", "Void Compass Rhino Map", "rhino_map_overlay_enabled", "rhino_map_hud_x", "rhino_map_hud_y", (300, 600), (240, 280), "Rhino Map", "RHINO MAP", True, "rhino_map", "overlay_hotkey_rhino_map", "Rhino Map"),
+    OverlaySpec("rhino_map_hud", "rhino-map", "Void Compass Rhino Map", "rhino_map_overlay_enabled", "rhino_map_hud_x", "rhino_map_hud_y", (612, 790), (240, 280), "Rhino Map", "RHINO MAP", True, "rhino_map", "overlay_hotkey_rhino_map", "Rhino Map"),
     # The Rhino's readouts: a compass tape, the guide, the deposit you're on, the targets and the status.
     OverlaySpec("postcard_hud", "postcards", "Void Compass Postcards", "postcard_overlay_enabled", "postcard_hud_x", "postcard_hud_y", (1700, 640), (380, 330), "Postcards", "POSTCARDS", True, "postcards", "overlay_hotkey_postcards", "Postcards"),
     # Rhino mining (5.5.10): the rigs you've set down, after SrvSurvey's rig tracker.
-    OverlaySpec("rig_tracker_hud", "rig-tracker", "Void Compass Rig Tracker", "rig_tracker_overlay_enabled", "rig_tracker_hud_x", "rig_tracker_hud_y", (1320, 400), (420, 155), "Rig Tracker", "RIGS", True, "rig_tracker", "overlay_hotkey_rig_tracker", "Rig Tracker"),
-    OverlaySpec("ground_popup", "ground-target", "Void Compass Planet Waypoint Navigation", "ground_popup_enabled", "ground_popup_x", "ground_popup_y", (1320, 160), (420, 208), "Planet Waypoint Navigation", "SURFACE NAV", True, "planet_waypoint", "overlay_hotkey_planet_waypoint", "Planet Waypoint Navigation"),
+    OverlaySpec("rig_tracker_hud", "rig-tracker", "Void Compass Rig Tracker", "rig_tracker_overlay_enabled", "rig_tracker_hud_x", "rig_tracker_hud_y", (1400, 420), (500, 635), "Rig Tracker", "RIGS", True, "rig_tracker", "overlay_hotkey_rig_tracker", "Rig Tracker"),
+    OverlaySpec("ground_popup", "ground-target", "Void Compass Planet Waypoint Navigation", "ground_popup_enabled", "ground_popup_x", "ground_popup_y", (980, 64), (500, 344), "Planet Waypoint Navigation", "SURFACE NAV", True, "planet_waypoint", "overlay_hotkey_planet_waypoint", "Planet Waypoint Navigation"),
     # 5.8.7: plugins' overlays, each in a slot bound to it when its plugin is turned on (Settings › Plugins).
     # Overlay Studio lists a slot only while it's bound, under its plugin's title.
     *(OverlaySpec(f"plugin_hud_{n}", f"plugin-{n}", f"Void Compass Plugin Overlay {n}", f"plugin_overlay_{n}_enabled",
@@ -76,6 +77,10 @@ PLUGIN_SLOT_ATTRS = tuple(f"plugin_hud_{n}" for n in range(1, 5))
 OVERLAY_SPEC_BY_ATTR = {spec.attr: spec for spec in OVERLAY_SPECS}
 DEFAULT_POSITIONS = {spec.attr: spec.default_position for spec in OVERLAY_SPECS}
 DEFAULT_SIZES = {spec.attr: spec.default_size for spec in OVERLAY_SPECS}
+# Where the ones drawn as the HUD is start, and their neighbours. (Notifications start at the right edge of whatever screen you have.)
+PLACED = ("cargo_hud", "carrier_hud", "prospector_hud", "planet_materials_hud", "powerplay_hud", "gravity_warning_hud", "station_info_hud", "survey_status_hud", "contact_scope_hud",
+          "jump_info_hud", "colony_needs_hud", "expedition_hud", "trade_route_hud", "orders_hud", "rhino_map_hud", "rig_tracker_hud", "ground_popup")
+DEFAULT_PLACES = {key: value for spec in OVERLAY_SPECS if spec.attr in PLACED for key, value in zip((spec.x_key, spec.y_key), spec.default_position)}
 OVERLAY_LABELS = {spec.attr: spec.label for spec in OVERLAY_SPECS}
 OVERLAY_CARD_LABELS = {spec.attr: spec.card_label for spec in OVERLAY_SPECS}
 OVERLAY_ENABLE_KEYS = {spec.attr: spec.enabled_key for spec in OVERLAY_SPECS}
@@ -100,9 +105,11 @@ OVERLAY_HOTKEY_SPECS = (
     # 5.8.1: overlay groups, by their place in Overlay Studio's list.
     *((f"group_{slot}", f"overlay_hotkey_group_{slot}", f"Overlay group {slot}", None) for slot in range(1, 9)),
     _overlay_hotkey("navigation"),
-    # The HUD's pages (5.5.17): follow what you're doing or choose, and the next page.
-    ("hud_pages_mode", "overlay_hotkey_hud_pages_mode", "Navigation HUD: page mode (auto / manual)", None),
+    # The HUD's pages (5.5.17): follow what you're doing or choose, and the next page; its size (5.9.2).
+    ("hud_pages_mode", "overlay_hotkey_hud_pages_mode", "Navigation HUD: follow what you're doing / stay on this page", None),
     ("hud_page_next", "overlay_hotkey_hud_page_next", "Navigation HUD: next page", None),
+    ("hud_size_next", "overlay_hotkey_hud_size_next", "Navigation HUD: next size (Slim, Standard, Tall)", None),
+    _overlay_hotkey("survey"),
     _overlay_hotkey("jump_info"),
     _overlay_hotkey("colony_needs"),
     _overlay_hotkey("trade_route"),
@@ -117,7 +124,6 @@ OVERLAY_HOTKEY_SPECS = (
     _overlay_hotkey("expedition"),
     ("colony_refresh", "overlay_hotkey_colony_refresh", "Construction Needs: refresh from Raven Colonial", None),
     ("colony_fold", "overlay_hotkey_colony_fold", "Construction Needs: fold / unfold covered groups", None),
-    _overlay_hotkey("survey"),
     _overlay_hotkey("contact_scope"),
     _overlay_hotkey("station_info"),
     _overlay_hotkey("cargo"),
@@ -182,7 +188,6 @@ DEFAULT_OVERLAY_HOTKEYS = {
 TEXT_SIZES = (0, 75, 85, 100, 110, 125, 150, 175, 200)
 TEXT_SIZE_KEYS = {
     "hud": "hud_text_scale_percent",
-    "survey_status_hud": "survey_text_scale_percent",
     "music_player_hud": "music_player_text_scale_percent",
     "galnet_ticker_hud": "galnet_ticker_text_scale_percent",
     "galaxy_minimap_hud": "galaxy_minimap_text_scale_percent",
@@ -194,6 +199,7 @@ TEXT_SIZE_KEYS = {
     "powerplay_hud": "powerplay_text_scale_percent",
     "gravity_warning_hud": "gravity_text_scale_percent",
     "station_info_hud": "station_text_scale_percent",
+    "survey_status_hud": "survey_text_scale_percent",
     "toast_hud": "toast_text_scale_percent",
     "achievement_hud": "achievement_text_scale_percent",
     "contact_scope_hud": "contact_scope_text_scale_percent",
@@ -210,6 +216,36 @@ TEXT_SIZE_KEYS = {
     **{f"plugin_hud_{n}": f"plugin_{n}_text_scale_percent" for n in range(1, 5)},
 }
 OVERLAY_ATTR_BY_ENABLED = {spec.enabled_key: spec.attr for spec in OVERLAY_SPECS}
+
+# The overlays drawn as the Navigation HUD is, each in a window of its own (5.9.2), and the setting with its size. Compact is
+# Slim's one row with its list under it. A warning starts as one row, what fits in two rows without its list, the rest with it.
+PAGE_SIZES = ("slim", "compact", "standard", "tall")
+SIZE_KEYS = {
+    "survey_status_hud": "survey_size",
+    "expedition_hud": "expedition_size",
+    "trade_route_hud": "trade_route_size",
+    "colony_needs_hud": "colony_needs_size",
+    "carrier_hud": "carrier_size",
+    "powerplay_hud": "powerplay_size",
+    "prospector_hud": "prospector_size",
+    "station_info_hud": "station_size",
+    "jump_info_hud": "jump_info_size",
+    "planet_materials_hud": "planet_materials_size",
+    "ground_popup": "ground_size",
+    "rig_tracker_hud": "rig_tracker_size",
+    "contact_scope_hud": "contact_scope_size",
+    "gravity_warning_hud": "gravity_size",
+    "cargo_hud": "cargo_size",
+}
+SIZE_DEFAULTS = {key: "tall" for key in SIZE_KEYS.values()}
+SIZE_DEFAULTS.update(gravity_size="slim", trade_route_size="standard", ground_size="standard", contact_scope_size="compact")
+
+
+def overlay_size(config, attr):
+    """The size you chose for one of those: slim, compact, standard or tall."""
+    key = SIZE_KEYS[attr]
+    value = str((config or {}).get(key) or "").casefold()
+    return value if value in PAGE_SIZES else SIZE_DEFAULTS[key]
 
 
 def text_size_choice(value):

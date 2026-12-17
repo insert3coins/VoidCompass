@@ -6,7 +6,7 @@ The species predictions come from EDMC-BioScan's requirements
 brightest parent star, sometimes on a surface material. SrvSurvey describes
 both in its ``bio-criteria`` files, packaged in ``data/bio_criteria`` (GPL-3,
 see the README there); this module reads them the way SrvSurvey's
-``BioPredictor`` does, so Survey Operations can flag each colour the
+``BioPredictor`` does, so the survey can flag each colour the
 commander's Codex still lacks.
 
 Only Odyssey genera are coloured: a legacy species is its own Codex entry.

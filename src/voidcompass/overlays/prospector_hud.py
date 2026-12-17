@@ -133,11 +133,14 @@ class ProspectorHUD:
         self.show()
         self._schedule_hide()
 
-    def add_refined(self, material):
-        if not material or not self._last_raw:
+    def add_refined(self, rows):
+        """Tonnes aboard since this rock was prospected (mining/tonnes.py)."""
+        if not self._last_raw:
             return
-        material = _clean_token(material)
-        self._refined[material] = self._refined.get(material, 0) + 1
+        for row in rows:
+            if not row["srv"]:
+                material = _clean_token(row["name"])
+                self._refined[material] = max(0, self._refined.get(material, 0) + row["t"])
         self._redraw()
 
     def _redraw(self):

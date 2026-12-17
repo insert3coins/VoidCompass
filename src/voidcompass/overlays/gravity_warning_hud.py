@@ -7,6 +7,7 @@ as ProspectorHUD.
 """
 from voidcompass.core.application_runtime import OverlayWindowState
 from voidcompass.core.config import save_config
+from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR
 from voidcompass.overlays import overlay_chrome
 from voidcompass.core import themes
 _CHROMA = '#ff00ff'
@@ -31,10 +32,9 @@ class GravityWarningHUD:
         self._telemetry = None
         self._palette = themes.normalize_theme(themes.ACTIVE_PALETTE)
         self.win = OverlayWindowState(root)
-        screen_w = root.winfo_screenwidth()
-        default_x = max(30, screen_w - self.WIDTH - 30)
+        default_x, default_y = OVERLAY_SPEC_BY_ATTR['gravity_warning_hud'].default_position
         x = self._safe_int(config.get('gravity_warning_hud_x'), default_x)
-        y = self._safe_int(config.get('gravity_warning_hud_y'), 530)
+        y = self._safe_int(config.get('gravity_warning_hud_y'), default_y)
         self.config['gravity_warning_hud_x'] = x
         self.config['gravity_warning_hud_y'] = y
         self.win.geometry(overlay_chrome.position_geometry(x, y))

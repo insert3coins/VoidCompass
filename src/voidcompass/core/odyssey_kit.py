@@ -110,6 +110,35 @@ def inventory_summary(raw, timestamp=None):
     return out
 
 
+_KINDS = {"item": "items", "component": "components", "consumable": "consumables", "data": "data"}
+
+
+def inventory_changed(summary, raw):
+    """The backpack after a BackpackChange (5.9.2): what went in and what came out, or None when it says nothing."""
+    out = {key: value for key, value in (summary or {}).items()}
+    for key in _KINDS.values():
+        out[key] = [dict(row) for row in out.get(key) or ()]
+    moved = False
+    for field, sign in (("Added", 1), ("Removed", -1)):
+        for row in (raw or {}).get(field) or ():
+            kind = _KINDS.get(str((row or {}).get("Type") or "").casefold()) if isinstance(row, dict) else None
+            label = (str(row.get("Name_Localised") or "").strip() or _readable(row.get("Name"), {}, "")) if kind else ""
+            if not label:
+                continue
+            held = next((item for item in out[kind] if item["name"] == label), None)
+            if held is None:
+                held = {"name": label, "count": 0}
+                out[kind].append(held)
+            held["count"] = max(0, int(held["count"]) + sign * int(row.get("Count") or 0))
+            moved = True
+    if not moved:
+        return None
+    for key in _KINDS.values():
+        out[key] = sorted((row for row in out[key] if row["count"]), key=lambda row: (-row["count"], row["name"]))
+    out["ts"] = (raw or {}).get("timestamp") or out.get("ts")
+    return out
+
+
 def _section(statistics, name):
     for key, value in (statistics or {}).items():
         if str(key).casefold() == name.casefold() and isinstance(value, dict):

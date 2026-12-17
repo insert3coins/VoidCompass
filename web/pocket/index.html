@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05080c">
   <meta name="referrer" content="no-referrer">
   <title>Void Compass · Pocket Deck</title>
@@ -17,125 +17,103 @@
 <body>
   <!-- Pairing: the code from Void Compass's Settings (in the link when the QR code was scanned). -->
   <main id="pair" class="pair" hidden>
-    <section class="hud pair-card">
-      <div class="hud-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="notice"><span class="notice-tag">LINK</span><strong>POCKET DECK</strong></div>
+    <section class="card pair-card">
+      <header><span>Pocket Deck</span><b>Link this device</b></header>
       <p>In Void Compass on your PC: Settings › Pocket Deck › <b>PAIR A DEVICE</b>. Then type the code it shows, or scan its QR code.</p>
       <form id="pair-form" autocomplete="off">
-        <label><span class="section-label">PAIRING CODE</span><input id="pair-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
-        <label><span class="section-label">THIS DEVICE</span><input id="pair-name" maxlength="40" placeholder="My tablet"></label>
-        <button type="submit" class="primary">PAIR</button>
+        <label><span>Pairing code</span><input id="pair-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
+        <label><span>This device</span><input id="pair-name" maxlength="40" placeholder="My tablet"></label>
+        <button type="submit" class="primary">Pair</button>
       </form>
       <p id="pair-status" class="pair-status" role="status"></p>
     </section>
   </main>
 
-  <!-- The deck, drawn as the Navigation HUD is: its plate carries your companion where the HUD has your ship. -->
-  <div id="app" class="hud app" hidden>
-    <div class="hud-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <header class="status-plate" id="plate">
-      <!-- The face sits here, and moves into TALK while that's open (one display, so one 3D view on the device). -->
-      <figure id="core" class="holo" title="Talk">
-        <div class="holo-bay"><div id="face" class="face" data-plain="false"><i id="orb" class="orb" aria-hidden="true"></i></div><i class="holo-emitter" aria-hidden="true"></i></div>
-        <figcaption><b id="who-role">COMPANION</b><small id="who-name">—</small></figcaption>
-      </figure>
-      <div class="status-main">
-        <div id="notice" class="notice">
-          <span class="notice-tag">COMMS</span><strong id="who-state" data-state="idle">ON WATCH</strong>
-          <span class="top-side"><span id="link" class="link" data-state="ok">LIVE</span><button type="button" id="menu-button" class="ghost" aria-expanded="false" aria-label="Options">⚙</button></span>
-        </div>
-        <div id="comms" class="deck">
-          <p id="who-line" class="who-line">Quiet for now.</p>
-          <span id="ship-readout" class="readout"></span>
-          <div class="deck-rail" aria-hidden="true"><span class="rail-ticks"></span><i id="ship-rail" class="rail-fill"></i></div>
-        </div>
-        <div class="systems-row">
-          <div id="lamps" class="lamps" aria-label="Ship"></div>
-          <div id="fuel-gauge" class="fuel-gauge" aria-label="Fuel"><span>FUEL</span><span id="fuel-cells" class="fuel-cells"></span><strong id="fuel-value">--</strong></div>
-        </div>
+  <div id="app" class="deck" hidden>
+    <header class="head">
+      <nav class="tabs" role="tablist" aria-label="Pocket Deck">
+        <button type="button" class="tab" role="tab" data-tab="foot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M12 8.5v6M12 14.5l-3.4 6.5M12 14.5l3.4 6.5M7 12l5-2.6 5 2.6"/></svg><span>On foot</span></button>
+        <button type="button" class="tab" role="tab" data-tab="rhino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14V8h9l5 4h4v2z"/><circle cx="7" cy="17" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg><span id="tab-vehicle">Rhino</span></button>
+        <button type="button" class="tab" role="tab" data-tab="rock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l7 1 6 6-1 7-7 4-8-3-2-8z"/><path d="M9 9l4 2-1 4"/></svg><span>Asteroids</span></button>
+        <button type="button" class="tab" role="tab" data-tab="fly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 9 7 5v2l-7-1-1 4h-4l-1-4-7 1v-2l7-5z"/></svg><span>Flight</span></button>
+        <button type="button" class="tab" role="tab" data-tab="survey"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"/></svg><span>Survey</span></button>
+        <button type="button" class="tab" role="tab" data-tab="talk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H11l-5 5v-5H3z"/></svg><span>Talk</span></button>
+        <button type="button" class="tab" role="tab" data-tab="keys" id="tab-keys" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>Buttons</span></button>
+      </nav>
+      <button type="button" id="follow" class="follow" aria-pressed="true"><i></i><span id="follow-words">Following you</span></button>
+      <div class="place"><strong id="place">—</strong><small id="doing"></small></div>
+      <div class="coords">
+        <div class="ground"><small>Latitude</small><b id="lat"></b></div>
+        <div class="ground"><small>Longitude</small><b id="lon"></b></div>
+        <div class="ground"><small>Heading</small><b id="heading"></b></div>
+        <div id="legal-box"><small>You are</small><b class="ok" id="legal"></b></div>
       </div>
+      <span id="link" class="link" data-state="ok">Live</span>
+      <button type="button" id="menu-button" class="options" aria-expanded="false" aria-label="Options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8"/></svg></button>
     </header>
-    <nav class="tabs" role="tablist" aria-label="Pocket Deck">
-      <button type="button" role="tab" data-tab="now">NOW</button>
-      <button type="button" role="tab" data-tab="explore">EXPLORE</button>
-      <button type="button" role="tab" data-tab="bio">BIO<i></i></button>
-      <button type="button" role="tab" data-tab="rhino">RHINO<i></i></button>
-      <button type="button" role="tab" data-tab="talk">TALK</button>
-    </nav>
-    <section id="menu" class="menu" hidden>
-      <label class="row"><input type="checkbox" id="opt-follow"><span><b>Follow the game</b><small>Open BIO when you start sampling and RHINO when you take the Rhino out.</small></span></label>
-      <label class="row"><input type="checkbox" id="opt-sounds"><span><b>Sounds on this device</b><small>The deck's sounds here too: a click, the jump, the arrival, danger and the rest.</small></span></label>
-      <button type="button" id="unpair" class="danger">FORGET THIS DEVICE</button>
+
+    <section id="menu" class="card menu" hidden>
+      <label class="option"><input type="checkbox" id="opt-follow"><span><b>Follow the game</b><small>Change screen with what you're doing. Choosing a screen holds it there until you follow again.</small></span></label>
+      <label class="option"><input type="checkbox" id="opt-sounds"><span><b>Sounds on this device</b><small>The deck's sounds here too: a click, the jump, the arrival, danger and the rest.</small></span></label>
+      <label class="option"><input type="checkbox" id="opt-holograms"><span><b>Holograms</b><small>The suit, the Rhino, the rocks, the route and the rest, drawn live. Off is easier on an old phone's battery.</small></span></label>
+      <div class="menu-actions">
+        <button type="button" id="full-screen" class="plain">Full screen</button>
+        <button type="button" id="unpair" class="plain danger">Forget this device</button>
+      </div>
     </section>
-    <main class="panes">
-      <section class="pane" data-pane="now">
-        <div class="section location wide">
-          <div class="location-line"><span id="sys-star" class="star-orb star-unknown"><i></i></span><strong id="sys-name" class="big-name">—</strong><span id="sys-star-chip" class="star-chip" hidden></span></div>
-          <div class="location-meta"><span id="sys-region">REGION UNKNOWN</span><span id="ship-where"></span></div>
+
+    <div class="stage" id="stage">
+      <!-- The screens share their places: what each one shows in them is screens.js's. -->
+      <section class="card left" id="left" data-part="data" aria-label="You">
+        <div class="bay" id="bay">
+          <canvas id="left-canvas"></canvas><div class="art" id="left-art" hidden></div>
+          <div class="bay-name"><div><h2 id="left-name"></h2><p id="left-under"></p></div><div class="lamp" id="left-lamp" hidden><i></i><span></span></div></div>
+          <div class="call" data-at="a"></div><div class="call" data-at="b"></div>
+          <div class="call right" data-at="c"></div><div class="call right" data-at="d"></div>
+          <svg class="calls" id="calls" aria-hidden="true"></svg>
         </div>
-        <div id="route-block" class="section route wide" data-route-state="empty">
-          <div class="route-target"><span class="section-label">NEXT JUMP</span><span id="route-star" class="star-orb star-unknown"><i></i></span><strong id="route-next">NO ROUTE</strong><b id="route-leg" class="route-leg"></b></div>
-          <div class="route-track-line"><span class="track-end">HERE</span><div class="route-track"><i class="route-line"></i><i id="route-bar" class="route-progress"></i><span id="route-hops" class="route-hops"></span></div><span class="track-end">DEST</span></div>
-          <div class="route-meta"><span id="route-left"></span><span id="route-final">Plot a route in the game.</span></div>
-          <p id="route-warning" class="hud-warning" hidden></p>
-        </div>
-        <div class="section ship">
-          <div class="section-head"><span class="section-label">YOUR SHIP</span><b id="ship-state" class="state-chip">—</b></div>
-          <div class="name-line"><strong id="ship-name" class="mid-name">—</strong><small id="ship-type"></small></div>
-          <div class="chips">
-            <span id="chip-hull" class="chip"><b>HULL</b><em id="ship-hull">—</em></span>
-            <span class="chip"><b>CARGO</b><em id="ship-cargo">—</em></span>
-            <span id="chip-legal" class="chip"><b>LEGAL</b><em id="ship-legal">—</em></span>
+        <div id="left-below"></div>
+      </section>
+      <section class="card vitals" id="vitals" data-part="data" aria-label="Readings"></section>
+      <div class="alarm" id="alarm" role="alert" data-part="data" hidden></div>
+      <section class="card main" id="main" data-part="data">
+        <div class="title" id="title"></div>
+        <div class="reach" id="reach">
+          <div class="view" id="view">
+            <canvas id="view-canvas"></canvas><canvas id="view-scene" hidden></canvas><div id="view-map" class="map"></div>
+            <svg class="names" id="view-names" aria-hidden="true"></svg>
+            <svg class="arcs" id="view-arcs" viewBox="0 0 400 400" aria-hidden="true" hidden></svg><div class="art foe" id="view-art" hidden></div>
+            <p class="view-note" id="view-note"></p>
+            <div class="count" id="count"></div><div class="flash" id="flash"></div>
           </div>
+          <div class="read" id="read"></div>
         </div>
-        <div class="section system">
-          <div class="section-head"><span class="section-label">THIS SYSTEM</span><b id="sys-population" class="state-chip">—</b></div>
-          <dl id="sys-facts" class="facts"></dl>
-          <ol id="sys-factions" class="hud-list"></ol>
-          <ol id="sys-sites" class="hud-list"></ol>
-        </div>
-        <div class="section unsold">
-          <div class="section-head"><span class="section-label">DATA ABOARD</span><b id="unsold-total" class="state-chip">—</b></div>
-          <div id="unsold" class="chips"></div>
+        <div class="verdict" id="verdict"></div>
+      </section>
+      <div class="side" data-part="data">
+        <section class="card" id="side-a"></section>
+        <section class="card" id="side-b"></section>
+        <section class="card log" id="side-log"><header><span>Recent</span></header><ul id="log"></ul></section>
+      </div>
+
+      <section class="card talk" id="talk" data-part="talk" hidden>
+        <div class="talk-face" id="talk-face"></div>
+        <div class="talk-side">
+          <header><span id="talk-name">Your companion</span><b id="talk-state"></b></header>
+          <ol id="talk-log" class="talk-log"></ol>
+          <form id="talk-form" class="talk-form" autocomplete="off"><input id="talk-text" maxlength="300" placeholder="Ask your companion…" aria-label="What to say"><button type="submit" class="primary">Send</button></form>
         </div>
       </section>
-      <section class="pane" data-pane="explore" hidden>
-        <div class="section survey wide">
-          <div class="survey-head"><span class="section-label">SYSTEM SURVEY</span><span id="survey-title" class="survey-system">—</span><strong id="survey-count" class="survey-count">—</strong><b id="survey-percent" class="survey-percent"></b></div>
-          <div class="survey-bar"><i id="survey-fill"></i></div>
-          <ol id="survey-bodies" class="hud-list bodies"></ol>
-        </div>
+
+      <!-- Your companion: the face sits here, and moves into Talk while that's open (one display, so one 3D view). -->
+      <section class="card comp" id="comp" title="Talk to your companion" tabindex="0" role="button" aria-label="Talk to your companion">
+        <div class="comp-bay" id="comp-bay"><div id="face" class="face" data-plain="false"><i id="orb" class="orb" aria-hidden="true"></i></div></div>
+        <div class="comp-words"><p><b id="who-name">—</b><span id="who-state" data-state="idle">On watch</span></p><q id="who-line">Quiet for now.</q></div>
       </section>
-      <section class="pane" data-pane="bio" hidden>
-        <div class="section bio wide">
-          <div class="section-head"><span class="section-label">SAMPLING</span><b id="bio-body" class="state-chip">—</b></div>
-          <strong id="bio-species" class="mid-name">Nothing being sampled</strong>
-          <div class="bio-steps" id="bio-steps"><i></i><i></i><i></i></div>
-          <div id="bio-gauge" class="gauge" data-state="idle"><strong id="bio-distance">—</strong><small id="bio-need">Take a sample to begin</small></div>
-          <ol id="bio-samples" class="hud-list"></ol>
-        </div>
-        <div class="section wide"><div class="section-head"><span class="section-label">DONE ON THIS WORLD</span><b id="bio-done-count" class="state-chip"></b></div><ol id="bio-done" class="hud-list"></ol></div>
-      </section>
-      <section class="pane" data-pane="rhino" hidden>
-        <div class="section wide">
-          <div class="section-head"><span class="section-label">YOUR RIGS</span><b id="rig-body" class="state-chip">—</b></div>
-          <p id="rig-spot" class="dim"></p>
-          <ol id="rigs" class="hud-list rigs"></ol>
-        </div>
-        <div class="section wide"><div class="section-head"><span class="section-label">DEPOSITS</span><b id="deposit-value" class="state-chip"></b></div><ol id="deposits" class="hud-list"></ol></div>
-      </section>
-      <section class="pane" data-pane="talk" hidden>
-        <div class="section talk wide">
-          <div class="section-head"><span class="section-label">COMMS</span><b id="talk-who" class="state-chip"></b></div>
-          <div class="talk-body">
-            <div id="talk-face" class="talk-face"></div>
-            <ol id="talk-log" class="talk-log"></ol>
-          </div>
-          <form id="talk-form" class="talk-form" autocomplete="off"><input id="talk-text" maxlength="300" placeholder="Ask your companion…"><button type="submit" class="primary">SEND</button></form>
-        </div>
-      </section>
-    </main>
-    <div class="scanlines" aria-hidden="true"></div><div class="vignette" aria-hidden="true"></div>
+
+      <div class="keys" id="keys" hidden></div>
+    </div>
+    <div id="said" class="said" role="status" hidden></div>
   </div>
   <script type="module" src="pocket.js"></script>
 </body>

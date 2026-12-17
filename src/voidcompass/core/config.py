@@ -3,7 +3,7 @@ import os
 import json
 import re
 from voidcompass.core.platform_support import application_dir, default_screenshot_path, detect_elite_journal_path
-from voidcompass.core.overlay_registry import OVERLAY_ENABLE_DEFAULTS
+from voidcompass.core.overlay_registry import DEFAULT_PLACES, OVERLAY_ENABLE_DEFAULTS, SIZE_DEFAULTS
 from voidcompass.core import companions
 from voidcompass.features import catalog as _features
 
@@ -75,7 +75,19 @@ RETIRED_HATCHLING_CONFIG_KEYS = (
     "hatchling_text_scale_percent", "hatchling_look", "hatchling_pet_size", "hatchling_roam",
     "hatchling_needs", "hatchling_chatter", "hatchling_speech", "hatchling_glow", "hatchling_sounds",
 )
+# 5.9.2: how the Survey overlay drew itself before it was made new (its switch, place and text size are still its own).
+# Where each overlay started before 5.9.2.
+_ONCE_PLACED = {(f"{name}_x", f"{name}_y"): spot for name, spot in {
+    "prospector_hud": (30, 600), "planet_materials_hud": (820, 80), "powerplay_hud": (820, 490), "cargo_hud": (800, 400), "carrier_hud": (30, 180), "station_info_hud": (30, 380),
+    "contact_scope_hud": (1180, 250), "jump_info_hud": (680, 64), "colony_needs_hud": (1520, 120), "trade_route_hud": (1520, 480), "expedition_hud": (40, 560), "orders_hud": (1520, 640),
+    "rig_tracker_hud": (1320, 400), "rhino_map_hud": (300, 600), "ground_popup": (1320, 160)}.items()}
+RETIRED_SURVEY_CONFIG_KEYS = (
+    "survey_status_show_all_bodies", "survey_species_lists", "survey_grow_to", "survey_spotlight_rotation", "survey_spotlight_threshold",
+    "hud_survey_open", "hud_survey_version",
+)
 DEPRECATED_CONFIG_KEYS = (
+    'hud_anim_interval_ms',
+    'hud_animation_cadence_version',
     'engineer_window_geometry',
     'bgs_window_geometry',
     'carrier_window_geometry',
@@ -189,6 +201,10 @@ PROFILE_TEXT_SETTINGS = (
     "start_page",
     # 5.7.8: what's said as you target a system: "crew", "tone" (a toast) or "off".
     "target_remarks",
+    # 5.9.2: the side a starport's green lights are on as you fly in: "right" or "left".
+    "pad_lights",
+    # 5.9.2: the end of a carrier that's nearest as you come in to land: "tower" or "engines".
+    "pad_carrier_end",
     # 5.8.1: Rhino surface commodities you never mine, comma separated (Settings).
     "rhino_commodities_hidden",
     # 5.7.7: Crew Orders, how often and which kinds.
@@ -215,7 +231,6 @@ PROFILE_TEXT_SETTINGS = (
     "ui_theme_name",
     "hud_crt_intensity",
     "hud_animation_intensity",
-    "survey_spotlight_rotation",
     "heartbeat_eye_color",
     "heartbeat_liveliness",
     "heartbeat_thoughts",
@@ -243,6 +258,9 @@ PROFILE_TEXT_SETTINGS = (
     "watcher_listen_model",
     "home_system",
     "hud_scene_mode",
+    "hud_size",
+    "hud_page_held",
+    *SIZE_DEFAULTS,          # each overlay's own size, for those drawn as the HUD is (5.9.2)
     "hud_distance_from",
     "hud_font_face",
     "hud_label_size",
@@ -272,6 +290,7 @@ PROFILE_TEXT_SETTINGS = (
     "overlay_hotkey_navigation_layout",
     "overlay_hotkey_hud_page_next",
     "overlay_hotkey_hud_pages_mode",
+    "overlay_hotkey_hud_size_next",
     "hud_pages",
     "overlay_hotkey_survey",
     "overlay_hotkey_contact_scope",
@@ -416,6 +435,7 @@ PROFILE_BOOL_SETTINGS = (
     "overlay_mouse_passthrough",
     "overlay_hotkeys_enabled",
     "hud_pages_takeover",
+    "hud_fold",
     "hud_hold_lists",
     "hud_page_expedition",
     "hud_page_jump",
@@ -429,7 +449,6 @@ PROFILE_BOOL_SETTINGS = (
     "hud_page_carrier",
     "hud_page_trade",
     "hud_page_powerplay",
-    "hud_compact_mode",
     "hud_bright_labels",
     "heartbeat_idle_motion",
     "heartbeat_thought_backdrop",
@@ -452,10 +471,8 @@ PROFILE_BOOL_SETTINGS = (
     "station_info_overlay_enabled",
     "station_info_auto_hide_enabled",
     "survey_status_overlay_enabled",
-    "survey_status_show_all_bodies",
     "survey_codex_flags",
     "survey_spansh_bodies",
-    "survey_species_lists",
     "contact_scope_overlay_enabled",
     "jump_info_overlay_enabled",
     "colony_needs_overlay_enabled",
@@ -492,7 +509,6 @@ PROFILE_BOOL_SETTINGS = (
     "music_jump_duck",
     # Session flight logs (5.5.3.8).
     "flight_log_notice",
-    "hud_pages_tip_shown",
     # Sell cargo's "near me" (5.5.10).
     "trading_sell_large",
     "trading_sell_carriers",
@@ -595,8 +611,6 @@ PROFILE_VALUE_SETTINGS = (
     "overlay_visibility_version",
     "survey_status_hud_x",
     "survey_status_hud_y",
-    "survey_spotlight_threshold",
-    "survey_grow_to",
     "survey_text_scale_percent",
     "hud_text_scale_percent",
     "contact_scope_hud_x",
@@ -699,6 +713,8 @@ PROFILE_VALUE_SETTINGS = (
     "expedition_gec_enabled",
     "expedition_poi_range_ly",
     "hud_pages_text_percent",
+    "hud_glass",
+    "hud_moments_version",
     "ground_target_window_geometry",
     "ground_popup_geometry",
     "ground_popup_x",
@@ -721,6 +737,8 @@ PROFILE_VALUE_SETTINGS = (
     "overlay_frame_rate",
     "overlay_map_keep_visible",
     "overlay_menu_hide",
+    # 5.9.2: the overlays that keep their window beside a Tall Navigation HUD.
+    "hud_tall_keep",
     # 5.8.1: overlay groups and which are on.
     "overlay_groups",
     "overlay_group_state",
@@ -760,8 +778,6 @@ GLOBAL_ONLY_KEYS = (
     "db_commit_interval_ms",
     "screenshot_max_convert_per_cycle",
     "overlay_topmost_refresh_ms",
-    "hud_anim_interval_ms",
-    "hud_animation_cadence_version",
     "runtime_trace_enabled",
     "runtime_trace_path",
     "crash_reporting_enabled",
@@ -789,6 +805,11 @@ GLOBAL_ONLY_KEYS = (
     "pocket_enabled",
     "pocket_port",
     "pocket_devices",
+    # 5.9.2: its window on this PC, opened with the app; and its buttons, which press Elite's keys.
+    "pocket_window_at_start",
+    "pocket_buttons",
+    "pocket_button_rows",
+    "pocket_code",
     # 5.8.7: plugins are installed on this PC (beside the exe), so which are on, and what each was
     # allowed, is this PC's too; each plugin's own data and settings are kept per commander.
     "plugins_enabled",
@@ -904,6 +925,26 @@ def get_active_profile(config):
     return key
 
 
+def _survey_comes_back(profile):
+    """A build between 5.9.1 and 5.9.2 had the survey in the Navigation HUD and dropped the overlay's own settings. It's back:
+    on, and on the other side of the HUD's screen, as low as the HUD or as high as its longest list needs."""
+    from voidcompass.core import display_scale
+    from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR
+    from voidcompass.overlays.hud_moments import SIZE_BOX, TALLEST_SURVEY
+    hud, spot = OVERLAY_SPEC_BY_ATTR["hud"].default_position, OVERLAY_SPEC_BY_ATTR["survey_status_hud"].default_position
+    try:
+        x, y = int(float(profile.get("hud_x", hud[0]))), int(float(profile.get("hud_y", hud[1])))
+    except (TypeError, ValueError):
+        x, y = hud
+    screen = display_scale.monitor_bounds(x + SIZE_BOX["tall"][0] // 2, y)
+    if screen is not None:
+        left, top, right, bottom = screen
+        scale = display_scale.monitor_scale(x + SIZE_BOX["tall"][0] // 2, y)
+        wide, tall = round(SIZE_BOX["tall"][0] * scale), round(TALLEST_SURVEY * scale)
+        spot = (max(left, left + right - x - wide), max(top, min(y, bottom - tall)))
+    profile.update(survey_status_overlay_enabled=True, survey_status_hud_x=spot[0], survey_status_hud_y=spot[1])
+
+
 def apply_profile_config(config, profile_key=None):
     """Overlay commander-specific settings onto the mutable runtime config."""
     key = profile_key or get_active_profile(config)
@@ -926,8 +967,8 @@ def apply_profile_config(config, profile_key=None):
         profile.pop(setting, None)
         config.pop(setting, None)
     # System Intelligence was retired as a standalone overlay. Its system and
-    # survey facts remain available through the dashboard, Navigation HUD and
-    # Survey Operations, but its old switch, hotkey and geometry must not leak
+    # survey facts remain available through the dashboard and the Navigation
+    # HUD, but its old switch, hotkey and geometry must not leak
     # back into commander profiles written by earlier releases.
     for setting in RETIRED_SYSTEM_INFO_CONFIG_KEYS + RETIRED_HATCHLING_CONFIG_KEYS:
         profile.pop(setting, None)
@@ -971,7 +1012,7 @@ def apply_profile_config(config, profile_key=None):
         except (TypeError, ValueError):
             pass
         profile["station_info_timeout_semantics_version"] = 1
-    # v5.5.3 made Survey Operations' Codex flags per colour and on by default.
+    # v5.5.3 made the survey's Codex flags per colour and on by default.
     # Switch them on once for profiles saved while they were off by default;
     # a commander who turns them off afterwards keeps that choice.
     try:
@@ -981,6 +1022,42 @@ def apply_profile_config(config, profile_key=None):
     if codex_flags_version < 1:
         profile["survey_codex_flags"] = True
         profile["survey_codex_flags_version"] = 1
+    # v5.9.2 redrew the Navigation HUD: it shows what you're doing for everyone. Once: a profile that had its pages on keeps
+    # them in place of the other overlays, which is now its tallest size; one that had them off gets the standard size, with
+    # its other overlays left on beside it. A page held, or switched off, only ever stopped the old HUD's lower half: the
+    # rest went on following you. Now it would keep all of it on the route, so everyone starts out following, with each
+    # moment that comes up by itself on. (An expedition, a trade run and Powerplay only stand in for the route: as you had them.)
+    # An overlay you'd kept by switching its page off would go with that, so then none of yours are stood in for.
+    try:
+        moments_version = int(profile.get("hud_moments_version") or 0)
+    except (TypeError, ValueError):
+        moments_version = 0
+    if moments_version < 1:
+        had_pages = str(profile.get("hud_pages") or "off").casefold() in ("auto", "manual")
+        from voidcompass.core.overlay_registry import OVERLAY_ENABLE_KEYS, OVERLAY_SPECS
+        from voidcompass.overlays.hud_pages import OWN_WINDOW, covered_overlays
+        # Its pages stood in for the overlays of work that goes on while you fly (the survey, an expedition, a trade run, a site,
+        # your carrier, Powerplay). With one of those on the HUD leaves that to it now, so they stay off and the HUD keeps them.
+        if had_pages and profile.get("hud_pages_takeover", True):
+            for page, attr in OWN_WINDOW.items():
+                if profile.get(f"hud_page_{page}", True):
+                    profile[OVERLAY_ENABLE_KEYS[attr]] = False
+        profile.update(hud_size="tall" if had_pages else "standard", hud_pages="auto", hud_moments_version=1)
+        # They're bigger than they were: one that has never been moved starts where there's room for it now.
+        for (x, y), spot in _ONCE_PLACED.items():
+            if (profile.get(x), profile.get(y)) == spot:
+                profile[x], profile[y] = DEFAULT_PLACES[x], DEFAULT_PLACES[y]
+        covered = covered_overlays(profile)
+        for moment in ("jump", "survey", "planet", "rhino", "mining", "combat", "station", "colony", "carrier"):
+            profile[f"hud_page_{moment}"] = True
+        covered = covered_overlays(profile) - covered
+        if any(spec.attr in covered and profile.get(spec.enabled_key, config.get(spec.enabled_key, spec.default_enabled)) for spec in OVERLAY_SPECS):
+            profile["hud_pages_takeover"] = False
+    if "hud_survey_version" in profile:
+        _survey_comes_back(profile)
+    for retired in ("hud_pages_tip_shown", "hud_compact_mode", *RETIRED_SURVEY_CONFIG_KEYS):
+        profile.pop(retired, None)
+        config.pop(retired, None)
     # v5.8.2 hides the overlays with the game closed (or at its main menu) by
     # default. Switched on once for profiles saved while it was off by default;
     # a commander who turns it off afterwards keeps that choice.
@@ -1071,7 +1148,7 @@ def apply_profile_config(config, profile_key=None):
     text_defaults = {
         "edsm_cmdr_name": profile.get("commander_name", ""),
         "orders_frequency": "session",
-        "start_page": "last", "target_remarks": "crew", "rhino_commodities_hidden": "",
+        "start_page": "last", "target_remarks": "crew", "pad_lights": "right", "pad_carrier_end": "tower", "rhino_commodities_hidden": "",
         "crew_banter": "sometimes", "crew_banter_size": "three", "crew_banter_length": "short",
         # 5.7.7: a duty never chosen showed blank; it starts at its default.
         "crew_rota_docked": "aster", "crew_rota_scanning": "axiom", "crew_rota_surface": "axiom",
@@ -1086,7 +1163,6 @@ def apply_profile_config(config, profile_key=None):
         "ui_theme_name": _themes.DEFAULT_THEME_NAME,
         "hud_crt_intensity": "Subtle",
         "hud_animation_intensity": "Standard",
-        "survey_spotlight_rotation": "auto",
         "heartbeat_eye_color": "theme",
         "heartbeat_liveliness": "standard",
         "heartbeat_thoughts": "rare",
@@ -1116,6 +1192,9 @@ def apply_profile_config(config, profile_key=None):
         "watcher_listen_model": "accurate",
         "home_system": "",
         "hud_scene_mode": "full",
+        "hud_size": "standard",
+        "hud_page_held": "nav",
+        **SIZE_DEFAULTS,
         "hud_distance_from": "sol",
         "hud_font_face": "cockpit",
         "hud_label_size": "standard",
@@ -1145,8 +1224,10 @@ def apply_profile_config(config, profile_key=None):
         "overlay_hotkey_navigation_layout": "",
         "overlay_hotkey_hud_page_next": "",
         "overlay_hotkey_hud_pages_mode": "",
-        "hud_pages": "off",
+        "overlay_hotkey_hud_size_next": "",
+        "hud_pages": "auto",
         "hud_pages_takeover": True,
+        "hud_fold": False,
         "hud_hold_lists": True,
         "hud_page_expedition": True,
         "hud_page_jump": True,
@@ -1291,12 +1372,9 @@ def apply_profile_config(config, profile_key=None):
         # Existing profile files without the old boolean retain Expanded;
         # genuinely new commander profiles begin with the everyday Standard
         # layout. Stored True/False choices remain authoritative either way.
-        "hud_compact_mode": not profile_config_exists,
         "station_info_auto_hide_enabled": False,
-        "survey_status_show_all_bodies": False,
         "survey_codex_flags": True,
         "survey_spansh_bodies": True,
-        "survey_species_lists": True,
         "raven_sync_enabled": True,
         "bgs_online_enabled": True,
         "trading_online_enabled": True,
@@ -1330,7 +1408,6 @@ def apply_profile_config(config, profile_key=None):
         "music_follow_game": False,
         "music_jump_duck": True,
         "flight_log_notice": True,
-        "hud_pages_tip_shown": False,
         "trading_sell_large": False,
         "trading_sell_carriers": False,
         "trading_sell_planetary": True,
@@ -1378,6 +1455,7 @@ def apply_profile_config(config, profile_key=None):
                 "overlay_transparency_fix": False,
                 "overlay_classic_windows": False,
                 "overlay_map_keep_visible": [],
+                "hud_tall_keep": [],
                 "overlay_groups": [],
                 "overlay_group_state": {},
                 # Overlays that hide while a menu is open: each overlay's own choice (5.8.4).
@@ -1401,8 +1479,6 @@ def apply_profile_config(config, profile_key=None):
                 "explore_map_annotations": [],
                 "explore_map_annotation_geometry": "470x360",
                 "stellar_survey_queue_state": {},
-                "survey_spotlight_threshold": 8,
-                "survey_grow_to": 900,
                 "survey_text_scale_percent": 0,
                 "hud_text_scale_percent": 0,
                 "contact_scope_timeout_s": 45,
@@ -1419,6 +1495,7 @@ def apply_profile_config(config, profile_key=None):
                 "expedition_risk_cr": 100_000_000,
                 "expedition_poi_range_ly": 150,
                 "hud_pages_text_percent": 100,
+                "hud_glass": 70,
                 "rhino_map_text_scale_percent": 0,
                 "postcard_hold_s": 10,
                 "postcard_themes": {},
@@ -1565,6 +1642,10 @@ def load_config():
         'pocket_enabled': False,
         'pocket_port': 7390,
         'pocket_devices': [],
+        'pocket_window_at_start': False,
+        'pocket_buttons': 'pc',         # 'pc' (its window on this PC), 'all' (other devices too) or 'off'
+        'pocket_button_rows': {},       # what you've taken off a row or put on it (core/pocket_buttons.py)
+        'pocket_code': None,            # ask new devices for a code; None: not settled yet (PocketDeck.settle_code)
         'plugins_enabled': [],
         'plugins_granted': {},
         'plugins_declined': {},
@@ -1580,7 +1661,8 @@ def load_config():
         'overlay_hotkey_navigation_layout': '',
         'overlay_hotkey_hud_page_next': '',
         'overlay_hotkey_hud_pages_mode': '',
-        'hud_pages': 'off',
+        'overlay_hotkey_hud_size_next': '',
+        'hud_pages': 'auto',
         'hud_pages_takeover': True,
         'hud_hold_lists': True,
         'hud_page_expedition': True,
@@ -1672,37 +1754,19 @@ def load_config():
         'overlay_hotkey_watcher_talk': 'Ctrl+Alt+Shift+F8',
         # New installs start with Standard. An older root config that somehow
         # lacks the setting keeps the historical Expanded default.
-        'hud_compact_mode': not config_existed,
         'prospector_hud_timeout_s': 45,
-        'prospector_hud_x': 30,
-        'prospector_hud_y': 600,
-        'planet_materials_hud_x': 820,
-        'planet_materials_hud_y': 80,
-        'powerplay_hud_x': 820,
-        'powerplay_hud_y': 490,
         'hud_x': 100,
         'hud_y': 100,
-        'cargo_hud_x': 800,
-        'cargo_hud_y': 400,
-        'carrier_hud_x': 30,
-        'carrier_hud_y': 180,
-        # gravity_warning_hud_x intentionally omitted — defaults to a
-        # screen-width-relative right-edge position computed in its own
-        # constructor (matches toast_hud_x/_y).
-        'gravity_warning_hud_y': 530,
+        **DEFAULT_PLACES,                # where each starts (core/overlay_registry.py)
         'gravity_warning_hud_timeout_s': 20,
         'gravity_warning_threshold_g': 3.0,
-        'station_info_hud_x': 30,
-        'station_info_hud_y': 380,
         'station_info_auto_hide_enabled': False,
         'station_info_timeout_s': 30,
         'station_info_timeout_semantics_version': 1,
-        'survey_status_hud_x': 30,
-        'survey_status_hud_y': 520,
-        'survey_status_show_all_bodies': False,
+        **SIZE_DEFAULTS,                 # each overlay's own size, for those drawn as the HUD is (5.9.2)
+        'survey_text_scale_percent': 0,
         'survey_codex_flags': True,
         'survey_spansh_bodies': True,
-        'survey_species_lists': True,
         'survey_codex_flags_version': 1,
         'overlay_hide_when_game_closed_version': 1,
         'overlay_visibility_version': 1,
@@ -1719,30 +1783,23 @@ def load_config():
         'colony_hide_other_overlays': False,
         'colony_planner_include_planned': False,
         'colony_planner_buff_nerf': True,
-        'survey_spotlight_rotation': 'auto',
-        'survey_spotlight_threshold': 8,
-        'survey_grow_to': 900,
-        'survey_text_scale_percent': 0,
         'hud_text_scale_percent': 0,
         'hud_font_face': 'cockpit',
         'hud_label_size': 'standard',
         'hud_bright_labels': False,
         # Navigation HUD hologram: full, still (low-end PCs) or off (5.5.3).
         'hud_scene_mode': 'full',
+        # 5.9.2: one row (slim), as designed (standard), or with the moment's list, in place of other overlays (tall); folding
+        # to one row by itself when nothing's going on; and how solid what's behind its words is, in percent.
+        'hud_size': 'standard',
+        'hud_page_held': 'nav',
+        'hud_fold': False,
+        'hud_glass': 70,
         # 5.7.8: the Nav HUD's distance, from Sol or your home system.
         'hud_distance_from': 'sol',
-        'contact_scope_hud_x': 1180,
-        'contact_scope_hud_y': 250,
         'contact_scope_timeout_s': 45,
-        'jump_info_hud_x': 680,
-        'jump_info_hud_y': 64,
         'jump_info_linger_s': 0,
-        'colony_needs_hud_x': 1520,
-        'colony_needs_hud_y': 120,
         **{f'plugin_hud_{n}_{axis}': value for n in range(1, 5) for axis, value in (("x", 80 + 40 * n), ("y", 200 + 70 * n))},
-        'trade_route_hud_x': 1520,
-        'trade_route_hud_y': 480,
-        'orders_hud_x': 1520,
         'stream_chat_hud_x': 40,
         'stream_chat_hud_y': 300,
         'stream_chat_cooldown_s': 20,
@@ -1751,17 +1808,10 @@ def load_config():
         'helm_daily_days': 30,
         'helm_before_keep': 100,
         'stream_chat_height': 480,
-        'orders_hud_y': 640,
-        'expedition_hud_x': 40,
-        'expedition_hud_y': 560,
-        'rig_tracker_hud_x': 1320,
-        'rig_tracker_hud_y': 400,
         # 5.5.3.7: the Galaxy Minimap (size, whole galaxy or around you, the
         # plotted route) and Postcards (hold, photo, size).
         'galaxy_minimap_hud_x': 40,
         'galaxy_minimap_hud_y': 600,
-        'rhino_map_hud_x': 300,
-        'rhino_map_hud_y': 600,
         'rhino_map_size': 240,
         'galaxy_minimap_size': 240,
         'galaxy_minimap_view': 'route',
@@ -1783,7 +1833,6 @@ def load_config():
         'music_follow_game': False,
         'music_jump_duck': True,
         'flight_log_notice': True,
-        'hud_pages_tip_shown': False,
         'trading_sell_large': False,
         'trading_sell_carriers': False,
         'trading_sell_planetary': True,
@@ -1862,6 +1911,8 @@ def load_config():
         'orders_frequency': 'session',
         'start_page': 'last',
         'target_remarks': 'crew',
+        'pad_lights': 'right',
+        'pad_carrier_end': 'tower',
         'rhino_commodities_hidden': '',
         'crew_warnings': True,
         'pad_location': True,
@@ -2005,8 +2056,6 @@ def load_config():
         'settings_geometry': '980x800',
         'ground_target_window_geometry': '430x230+1220+260',
         'ground_popup_geometry': '340x140+1320+160',
-        'ground_popup_x': 1320,
-        'ground_popup_y': 160,
         'ground_popup_position_migrated': False,
         'ground_target_active': False,
         'ground_target_lat': None,
@@ -2022,8 +2071,6 @@ def load_config():
         'db_commit_interval_ms': 250,
         'screenshot_max_convert_per_cycle': 2,
         'overlay_topmost_refresh_ms': 12000,
-        'hud_anim_interval_ms': 33,
-        'hud_animation_cadence_version': 2,
         'runtime_trace_enabled': True,
         'runtime_trace_path': 'logs/runtime_trace.log',
         'crash_reporting_enabled': True,
@@ -2095,6 +2142,7 @@ def load_config():
         'overlay_transparency_fix': False,
         'overlay_classic_windows': False,
         'overlay_map_keep_visible': [],
+        'hud_tall_keep': [],
         'overlay_groups': [],
         'overlay_group_state': {},
         'overlay_menu_hide': [],
@@ -2126,30 +2174,6 @@ def load_config():
                 defaults.update(data)
                 if "watcher_listen_model" not in data:
                     defaults["watcher_listen_model"] = "accurate"
-                # Navigation animation originally shipped at 100 ms, then
-                # 40 ms. Advance only exact shipped defaults through each
-                # cadence generation; deliberate custom values stay intact.
-                try:
-                    cadence_version = int(data.get("hud_animation_cadence_version") or 0)
-                except (TypeError, ValueError):
-                    cadence_version = 0
-                if cadence_version < 1:
-                    try:
-                        legacy_interval = int(float(data.get("hud_anim_interval_ms", 100)))
-                    except (TypeError, ValueError):
-                        legacy_interval = 100
-                    if legacy_interval == 100:
-                        defaults["hud_anim_interval_ms"] = 40
-                    cadence_version = 1
-                if cadence_version < 2:
-                    try:
-                        previous_interval = int(float(defaults.get("hud_anim_interval_ms", 40)))
-                    except (TypeError, ValueError):
-                        previous_interval = 40
-                    if previous_interval == 40:
-                        defaults["hud_anim_interval_ms"] = 33
-                    cadence_version = 2
-                defaults["hud_animation_cadence_version"] = cadence_version
         except Exception:
             pass
     if not defaults['journal_path']:

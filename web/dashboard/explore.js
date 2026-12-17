@@ -10,9 +10,9 @@
  *
  * 5.6.1: the page in the newer pages' style. The route (NavRoute, waypoints and
  * the neutron plotter) lives on the Expeditions page now; a slim next-waypoint
- * line stays in the hero. The board ranks like the Survey overlay and the Nav
- * HUD (biology still to do, then geology and mining, then value), with a sort
- * switch, and a picked body opens its details in place.
+ * line stays in the hero. The board ranks like the Survey overlay (5.9.2: the
+ * best paid first, those a long way out last), with a sort switch, and a picked
+ * body opens its details in place.
  *
  * Each view fills the window and scrolls its own lists, so no control sits
  * below the fold. The survey board is fed by the live snapshot, so every
@@ -40,9 +40,9 @@ const VIEWS = [
 const VIEW_IDS = VIEWS.map((view) => view.id);
 const FILTERS = [["all", "ALL"], ["todo", "TO DO"], ["bio", "BIOLOGY"], ["done", "DONE"]];
 const FILTER_IDS = FILTERS.map(([id]) => id);
-// How the board ranks the bodies still to survey (5.6.1). BIO FIRST is the
-// Survey overlay's and the Nav HUD's order.
-const SORTS = [["bio", "BIO FIRST"], ["value", "VALUE"], ["distance", "DISTANCE"]];
+// How the board ranks the bodies still to survey (5.6.1). WHERE NEXT is the
+// Survey overlay's order, after whatever you've pinned (5.9.2).
+const SORTS = [["next", "WHERE NEXT"], ["value", "VALUE"], ["distance", "DISTANCE"]];
 const SORT_IDS = SORTS.map(([id]) => id);
 const STATUS = {
   targeted: ["⌖", "ELITE TARGET"], pinned: ["◆", "PINNED"], pending: ["●", "TO DO"],
@@ -51,7 +51,7 @@ const STATUS = {
 };
 const RANK = {targeted: 0, pinned: 1, pending: 2, awaiting: 3, listed: 3, skipped: 4, complete: 5, known: 6};
 
-let prefs = {profile: null, view: "overview", filter: "all", sort: "bio"};
+let prefs = {profile: null, view: "overview", filter: "all", sort: "next"};
 // SYSTEM shows the system you're in, or one opened from another tab.
 let systemViewing = null;
 let directive = null;
@@ -87,7 +87,7 @@ function loadPrefs(ui) {
     // PROSPECTS was split up in 5.7.8, and PLOT ROUTE is the Route page of its own.
     view: VIEW_IDS.includes(saved.view) ? saved.view : "overview",
     filter: FILTER_IDS.includes(saved.filter) ? saved.filter : "all",
-    sort: SORT_IDS.includes(saved.sort) ? saved.sort : "bio",
+    sort: SORT_IDS.includes(saved.sort) ? saved.sort : "next",
   };
   return prefs;
 }
@@ -186,7 +186,7 @@ function bind(root, ui) {
     }
     const sort = event.target.closest("[data-explore-sort]");
     if (sort) {
-      loadPrefs(ui).sort = SORT_IDS.includes(sort.dataset.exploreSort) ? sort.dataset.exploreSort : "bio";
+      loadPrefs(ui).sort = SORT_IDS.includes(sort.dataset.exploreSort) ? sort.dataset.exploreSort : "next";
       savePrefs();
       boardFingerprint = "";
       renderBoard(root, ui);
@@ -443,7 +443,7 @@ export function resetExploreProfile() {
   liveTargetId = "";
   surveyState = null;
   workspaceData = null;
-  prefs = {profile: null, view: "overview", filter: "all", sort: "bio"};
+  prefs = {profile: null, view: "overview", filter: "all", sort: "next"};
 }
 
 function sameSystem(left, right) {
@@ -492,8 +492,9 @@ function boardModel(ui) {
     };
   });
   // Targeted and pinned stay on top, finished work at the bottom; the bodies
-  // still to survey go in the order chosen (5.6.1). BIO FIRST is the Survey
-  // overlay's: biology still to do, then geology and mining, then value.
+  // still to survey go in the order chosen (5.6.1). WHERE NEXT is the queue's,
+  // which is the Survey overlay's; until that's here, and for the rest:
+  // biology still to do, then geology and mining, then value.
   const group = (status) => (status === "targeted" ? 0 : status === "pinned" ? 1 : ["pending", "awaiting", "listed"].includes(status) ? 2 : RANK[status]);
   const value = (row) => ui.number(row.queued?.value);
   const distance = (row) => (row.queued?.distance_ls === null || row.queued?.distance_ls === undefined ? Infinity : ui.number(row.queued.distance_ls));
@@ -502,8 +503,9 @@ function boardModel(ui) {
     if (ui.number(body.bio_count) > ui.number(body.bio_done)) return 0;
     return ui.number(body.geo_count) || ui.number(body.mining_count) || body.rhino?.hint ? 1 : 2;
   };
+  const place = (row) => (row.queued?.place === null || row.queued?.place === undefined ? 1e9 : ui.number(row.queued.place));
   const order = {
-    bio: (left, right) => work(left) - work(right) || value(right) - value(left),
+    next: (left, right) => place(left) - place(right) || work(left) - work(right) || value(right) - value(left),
     value: (left, right) => value(right) - value(left),
     distance: (left, right) => distance(left) - distance(right),
   }[prefs.sort] || ((left, right) => value(right) - value(left));

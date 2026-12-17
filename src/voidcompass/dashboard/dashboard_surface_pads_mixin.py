@@ -8,6 +8,7 @@ import math
 
 from voidcompass.core import surface_pads
 from voidcompass.core.config import get_active_profile, get_profile_file
+from voidcompass.exploration import stations
 from voidcompass.outrider import pads as orbital_pads
 
 
@@ -83,9 +84,9 @@ class DashboardSurfacePadsMixin:
             return None
         here = self._surface_here()
         market = raw.get("MarketID")
+        kind = stations.true_type(raw.get("StationType"), raw.get("StationName"), market, getattr(self, "contact_ledger", None))
         # An outpost in orbit near enough for a latitude still moves under you: not a surface station.
-        if (here is None or market is None or orbital_pads.layout(raw.get("StationType"), raw.get("StationName") or "", market)
-                or orbital_pads.in_space(raw.get("StationType"))):
+        if here is None or market is None or orbital_pads.layout(kind, raw.get("StationName") or "", market) or orbital_pads.in_space(kind):
             self._surface_pad_pending = None
             return None
         station = str(raw.get("StationName_Localised") or raw.get("StationName") or "")

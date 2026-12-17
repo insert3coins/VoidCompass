@@ -46,11 +46,12 @@ from voidcompass.mining.planet_materials import PlanetMaterialsStore, mining_mat
 from voidcompass.mining.rhino_intelligence import ground_intelligence, rhino_forecast, rhino_hint
 from voidcompass.core.config import get_active_profile, get_profile_dir
 from voidcompass.exploration.exploration_intelligence import body_completion
-from voidcompass.overlays.survey_status_hud import body_codex_flag
+from voidcompass.exploration.survey_model import body_codex_flag
 from voidcompass.core.diagnostic_logs import application_base_dir
 from voidcompass.core import deck_sounds
 from voidcompass.exploration.galactic_regions import find_region
 from voidcompass.exploration.route_stars import is_scoopable
+from voidcompass.exploration.stations import station_name
 from voidcompass.exploration.stellar_types import star_type_label
 from voidcompass.core.global_hotkeys import (
     DEFAULT_OVERLAY_HOTKEYS,
@@ -166,7 +167,7 @@ SETTINGS_FIELDS = {
     "raven_api_key": str, "raven_sync_enabled": bool,
     "raven_share_ship_cargo": bool, "bgs_online_enabled": bool, "trading_online_enabled": bool,
     "orders_enabled": bool, "orders_frequency": str, "orders_campaigns": bool, "start_page": str,
-    "target_remarks": str, "crew_warnings": bool, "pad_location": bool, "mining_recap": bool,
+    "target_remarks": str, "crew_warnings": bool, "pad_location": bool, "pad_lights": str, "pad_carrier_end": str, "mining_recap": bool,
     "canonn_reports": bool, "leave_behind_cr": int, "rhino_commodities_hidden": str,
     "orders_kind_exobiology": bool, "orders_kind_exploration": bool, "orders_kind_travel": bool, "orders_kind_trade": bool, "orders_kind_colonisation": bool, "orders_kind_powerplay": bool,
     "orders_watcher": bool, "orders_copy_target": bool, "orders_open_map": bool,
@@ -192,7 +193,7 @@ SETTINGS_FIELDS = {
     "achievement_notifications_enabled": bool,
     "adaptive_command_enabled": bool,
     "api_enabled": bool, "api_port": int,
-    "pocket_enabled": bool, "pocket_port": int,
+    "pocket_enabled": bool, "pocket_port": int, "pocket_window_at_start": bool, "pocket_code": bool,
     "api_allow_lan": bool, "api_allow_control": bool,
     "stream_chat_enabled": bool, "stream_chat_channel": str, "stream_chat_voice": bool,
     "stream_chat_welcomes": bool, "stream_chat_naming": bool,
@@ -283,7 +284,7 @@ def _watcher_echoes(memory):
 # named here; tests/test_controllers_573.py fails on one that hasn't.
 HOTKEY_GROUP_OF = {
     "toggle_all": "controls", "layout_studio": "controls",
-    "hud_page_next": "navigation", "hud_pages_mode": "navigation", "galaxy_minimap_view": "navigation",
+    "hud_page_next": "navigation", "hud_pages_mode": "navigation", "hud_size_next": "navigation", "galaxy_minimap_view": "navigation",
     **{f"rig_{slot}": "rhino" for slot in range(1, 7)}, "rig_clear": "rhino", "rhino_map_range": "rhino",
     "rhino_survey_centre": "rhino", "rhino_survey_edge": "rhino", "rhino_survey_clear": "rhino",
     "rhino_deposit_mark": "rhino", "rhino_deposit_mined_out": "rhino", "rhino_trace": "rhino", "rhino_trace_forget": "rhino",
@@ -1876,7 +1877,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             ),
             "ship": {
                 "name": _text(ship.get("ship_name") or ship.get("user_ship_name") or ship.get("ship"), 120),
-                "type": _text(ship.get("ship_localised") or ship.get("ship"), 120),
+                "type": _text(_ship_type_name(ship.get("ship"), ship.get("ship_localised")), 120),
                 "ident": _text(ship.get("ship_ident"), 60),
                 "id": ship.get("ship_id"),
                 "cargo": ship.get("cargo_capacity"),
@@ -2470,9 +2471,10 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "low_fuel_threshold_pct", "auto_copy_waypoint", "expedition_risk_cr",
             "expedition_gec_enabled", "expedition_poi_range_ly",
             "achievement_notifications_enabled", "adaptive_command_enabled",
-            "home_system", "start_page", "target_remarks", "crew_warnings", "pad_location", "mining_recap",
+            "home_system", "start_page", "target_remarks", "crew_warnings", "pad_location", "pad_lights", "pad_carrier_end", "mining_recap",
             "canonn_reports", "leave_behind_cr", "rhino_commodities_hidden",
             "api_enabled", "api_port", "api_allow_lan", "api_allow_control", "pocket_enabled", "pocket_port",
+            "pocket_window_at_start", "pocket_buttons", "pocket_code",
             "stream_chat_enabled", "stream_chat_channel", "stream_chat_voice", "stream_chat_welcomes", "stream_chat_naming", "stream_chat_where", "stream_chat_cooldown_s", "stream_chat_game_gap_min", "stream_chat_blocked",
             "materials_wanted_toast", "materials_ready_toast", "materials_hide_unused", "materials_locker_sort", "materials_roll",
         ):
@@ -2486,7 +2488,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             ("raven_sync_enabled", True), ("raven_share_ship_cargo", False), ("bgs_online_enabled", True),
             ("trading_online_enabled", True),
             ("orders_enabled", True), ("orders_frequency", "session"), ("start_page", "last"),
-            ("target_remarks", "crew"), ("crew_warnings", True), ("pad_location", True), ("mining_recap", True),
+            ("target_remarks", "crew"), ("crew_warnings", True), ("pad_location", True), ("pad_lights", "right"), ("pad_carrier_end", "tower"), ("mining_recap", True),
             ("canonn_reports", True), ("leave_behind_cr", 2_000_000),
             ("orders_campaigns", True),
             ("orders_kind_exobiology", True), ("orders_kind_exploration", True), ("orders_kind_travel", True), ("orders_kind_trade", True), ("orders_kind_colonisation", True), ("orders_kind_powerplay", True),
@@ -2716,7 +2718,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             path = str(self.config.get("journal_path") or "")
             if path and os.path.isdir(path):
                 self.watcher.switch_folder(path)
-        if "low_fuel_threshold_pct" in changed:
+        if changed & {"low_fuel_threshold_pct", "pad_lights", "pad_carrier_end"}:
             self.update_hud()
         if changed & {"api_enabled", "api_port", "api_allow_lan", "api_allow_control"}:
             self._api_sync()
@@ -2936,7 +2938,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         ship = getattr(self, "cmdr_ship", None) or {}
         ship_name = ship.get("ship_name") or ship.get("user_ship_name") or ship.get("ship") or "SHIP"
         if getattr(self, "current_docked", False):
-            context = f"DOCKED // {getattr(self, 'current_station_name', None) or 'STATION'}"
+            context = f"DOCKED // {station_name(getattr(self, 'current_station_name', None)) or 'STATION'}"
         elif getattr(self, "current_landed", False):
             context = f"SURFACE // {getattr(self, 'current_body_name', None) or 'PLANETARY BODY'}"
         else:
@@ -4018,6 +4020,10 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                         updates[key] = value
                     elif key == "watcher_listen_mode":
                         updates[key] = "tap" if value == "tap" else "hold"
+                    elif key == "pad_lights":
+                        updates[key] = "left" if value == "left" else "right"
+                    elif key == "pad_carrier_end":
+                        updates[key] = "engines" if value == "engines" else "tower"
                     elif key == "stream_chat_channel":
                         from voidcompass.core.stream_chat import channel_name
                         updates[key] = channel_name(value) or _text(value, 80)

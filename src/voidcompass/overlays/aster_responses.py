@@ -581,8 +581,8 @@ RESTRAINED_EVENTS = {
         "The core has been cracked, Commander. Assess the collection work.",
     ),
     "rhino_full": (
-        "No cargo space remains in the Rhino. Plan a transfer.",
-        "Rhino capacity reached, Commander. Unloading is the next consideration.",
+        "No cargo space remains in the Rhino. Call the ship and transfer it.",
+        "Rhino capacity reached, Commander. The cargo can go over without boarding.",
         "The Rhino cannot take further cargo until space is made.",
     ),
     "hold_full_mining": (

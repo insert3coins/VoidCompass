@@ -34,7 +34,7 @@ def guide_step(facts, keys=None):
     def step(number, title, detail, key="", following=""):
         bound = keys.get(key, "") if key else ""
         if key and not bound and keys:
-            bound = "NO KEY SET · SETTINGS › HOTKEYS"
+            bound = "NO KEY SET · SETTINGS › SHORTCUTS"
         return {"step": number, "total": STEPS, "title": title, "detail": detail, "key": bound, "next": following}
 
     if not facts.get("on_planet"):
@@ -44,13 +44,16 @@ def guide_step(facts, keys=None):
         return step(1, "FIND A MINING LOCATION", detail, following="Deploy the Rhino")
     if not facts.get("in_srv"):
         return step(2, "DEPLOY THE RHINO", "Out of glide, down under 30 m, then deploy", following="Mark the survey centre")
+    if facts.get("hold_full"):
+        # Never aboard with rigs out: the game takes them. The cargo goes over from beside the ship.
+        detail = "Request to board, then move the cargo over" if facts.get("ship_there") else "Call your ship, request to board, then move the cargo over"
+        return step(8, "UNLOAD TO YOUR SHIP", f"{detail}. Don't go aboard: you'd lose your rig{'s' if rigs > 1 else ''}" if rigs else detail,
+                    following="Next rig" if rigs else "Next deposit")
     if facts.get("ready"):
         return step(8, f"COLLECT RIG {facts['ready']}", "It's had its time: drive back to it and collect it",
-                    f"rig_{facts['ready']}", "Next rig, or back to the ship")
-    if facts.get("hold_full"):
-        return step(8, "BACK TO THE SHIP", "The Rhino's hold is full: dock it and move the cargo across", following="Next deposit")
+                    f"rig_{facts['ready']}", "Next rig, or unload to your ship")
     if rigs >= 6:
-        return step(8, "COLLECT THE RIGS", "All six down: collect each when it says READY, in the order they went down",
+        return step(8, "COLLECT THE RIGS", "All six down: collect each when it says READY, the next one first",
                     f"rig_{facts.get('next_rig') or 1}", "Next deposit")
     if rigs:
         slot = int(facts.get("free_slot") or rigs + 1)
@@ -116,7 +119,7 @@ def sections_model(surface, *, keys=None, holds=(), gravity=None, threshold=3.0,
         model["hazard"] = f"HIGH GRAVITY · {gravity:.2f} G"
 
     if options.get("guide"):
-        ready = next((rig["slot"] for rig in rigs if rig.get("ready")), None)
+        ready = next((rig["slot"] for rig in sorted(rigs, key=lambda rig: rig["slot"] != surface.get("next_rig")) if rig.get("ready")), None)
         taken = {rig["slot"] for rig in rigs}
         rhino = next((row for row in holds or () if row.get("name") == "RHINO"), None)
         survey = surface.get("survey") or {}

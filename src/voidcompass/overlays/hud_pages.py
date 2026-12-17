@@ -1,28 +1,29 @@
-"""The Navigation HUD's pages (5.5.17): one overlay for everything.
+"""The Navigation HUD's pages (5.5.17): which one shows, and the Dashboard's panels.
 
-With pages on, the HUD's lower half changes with what you're doing: the
-route and survey while you travel, the next system while the drive charges,
-the planet while you're on it, the rigs in the Rhino, the rock you just
-prospected, your target in a fight, the station you're docked at, and so on.
-The overlays each page covers can stay off while the HUD shows them.
+The HUD follows what you're doing, a page for each part of the game, or stays on the one you picked. Which, and for how
+long, is settled here; what it shows there is overlays/hud_moments.py and dashboard_hud_moments_mixin.py (5.9.2). At its
+tallest it stands in for the overlays in COVERS, which can stay off.
 
-Every page is made of the same few blocks the page draws (hero, stats,
-bars, list, compass, dials, note), built here from the models the separate
-overlays already use, so the HUD reads the same journal facts they do.
+The builders at the end make the Dashboard's panels for what you're doing now (features/bridge), from a few kinds of block
+(hero, stats, bars, list, compass, note) and the models the separate overlays use.
 """
 
 from __future__ import annotations
 
-# NAV first, then A to Z (5.6.1): the tab row and the page key's round.
-PAGES = ("nav", "carrier", "colony", "combat", "expedition", "jump", "mining", "planet", "powerplay", "rhino", "station",
+from voidcompass.core.overlay_registry import OVERLAY_ENABLE_KEYS
+from voidcompass.overlays.hud_moments import hud_size, page_of_state
+
+# The route first, then A to Z (5.6.1) by the names you see: Asteroids, Building, Carrier, Expedition, Fight... The page
+# key goes round in this order, and Overlay Studio and the HUD's row of icons list them in it.
+PAGES = ("nav", "mining", "colony", "carrier", "expedition", "combat", "jump", "planet", "powerplay", "rhino", "station",
          "survey", "trade")
-LABELS = {"nav": "NAV", "jump": "JUMP", "survey": "SURVEY", "planet": "PLANET", "rhino": "RHINO", "mining": "MINING",
-          "combat": "COMBAT", "station": "STATION", "colony": "COLONY", "carrier": "CARRIER", "trade": "TRADE",
+LABELS = {"mining": "MINING", "combat": "COMBAT", "station": "STATION", "colony": "COLONY", "carrier": "CARRIER", "trade": "TRADE",
           "powerplay": "POWER", "expedition": "EXPEDITION"}
-# The overlays each page shows, which can stay off while the HUD does.
+# The overlays each page shows, which can stay off while the HUD does. Each of these is about the moment you're in, so that page
+# is up whenever the overlay would be.
 COVERS = {
     "jump": ("jump_info_hud",),
-    "survey": ("survey_status_hud", "contact_scope_hud"),
+    "survey": ("contact_scope_hud",),
     "planet": ("planet_materials_hud", "gravity_warning_hud", "ground_popup"),
     "rhino": ("rig_tracker_hud",),
     # Not the Cargo overlay (5.6.1): the pages list what's aboard, but only
@@ -30,14 +31,16 @@ COVERS = {
     "mining": ("prospector_hud",),
     "combat": ("contact_scope_hud",),
     "station": ("station_info_hud",),
-    "colony": ("colony_needs_hud",),
-    "carrier": ("carrier_hud",),
-    "trade": ("trade_route_hud",),
-    "expedition": ("expedition_hud",),
-    "powerplay": ("powerplay_hud",),
 }
-# The pages' own text size (5.6.1), on top of the HUD's: the page area grows
-# with it and the HUD sizes itself to fit.
+# Work that goes on while you fly. The HUD's page for it only comes up now and then (an expedition's, with no route plotted), so
+# with its overlay on the HUD leaves it to that, at every size, and gets on with flying (5.9.2).
+OWN_WINDOW = {"survey": "survey_status_hud", "expedition": "expedition_hud", "trade": "trade_route_hud", "colony": "colony_needs_hud",
+              "carrier": "carrier_hud", "powerplay": "powerplay_hud"}
+# The ones a Tall HUD can stand in for. Each can keep its window beside it instead (hud_tall_keep, set on the overlay itself in
+# Overlay Studio), and the HUD then leaves out what that says. These two are only on a Tall one: its lists have them.
+STOOD_IN_FOR = frozenset(attr for attrs in COVERS.values() for attr in attrs)
+TALL_ONLY = frozenset(("contact_scope_hud", "planet_materials_hud"))
+# A Tall HUD's lists have their own text size (5.6.1), on top of the HUD's.
 PAGE_TEXT_SIZES = (85, 100, 115, 130, 150)
 
 
@@ -49,94 +52,120 @@ def page_text_percent(config):
     return value if value in PAGE_TEXT_SIZES else 100
 
 
-# Off: the HUD as it always was. Auto: the page follows what you're doing.
-# Manual: the page hotkey chooses, and it stays put.
-MODES = ("off", "auto", "manual")
+# Auto: the HUD follows what you're doing. Manual: the page key chooses, and it stays put. (5.9.2: there's no "off" any more. It
+# used to be the HUD without its pages; config.py moves that over.)
+MODES = ("auto", "manual")
 # A rock prospected this long ago still keeps the Mining page up.
 PROSPECT_HOLD_S = 45.0
 
-_COMBAT_MOTIONS = {"combat", "heavy_combat", "srv_threat", "interdiction", "interdicted", "capital_contact",
-                   "unknown_contact"}
-_JUMP_MOTIONS = {"fsd_charge", "hyper_charge", "jump", "fsd_lock"}
-_SCAN_MOTIONS = {"scanner", "map", "phenomena", "exploration"}
-_SURFACE_MOTIONS = {"orbital_approach", "glide", "surface_approach", "surface_hold", "landed", "surface_vehicle",
-                    "on_foot", "settlement_area", "surface_departure", "srv_handbrake", "srv_turret",
-                    "srv_drive_assist", "surface_station"}
-_DOCK_MOTIONS = {"docked", "station", "docking_clearance", "docking_assist", "maintenance", "station_services"}
+
+def pages_apart(config):
+    """The pages whose overlay is on (OWN_WINDOW): they aren't the HUD's then."""
+    return {page for page, attr in OWN_WINDOW.items() if bool((config or {}).get(OVERLAY_ENABLE_KEYS[attr], False))}
+
+
+def survey_apart(config):
+    """The survey has a window of its own, the Survey overlay."""
+    return "survey" in pages_apart(config)
 
 
 def pages_options(config):
     config = config or {}
-    mode = str(config.get("hud_pages") or "off").casefold()
+    away = pages_apart(config)
     return {
-        "mode": mode if mode in MODES else "off",
+        "mode": "manual" if str(config.get("hud_pages") or "").casefold() == "manual" else "auto",
         "takeover": bool(config.get("hud_pages_takeover", True)),
-        "enabled": [page for page in PAGES if page == "nav" or bool(config.get(f"hud_page_{page}", True))],
+        "enabled": [page for page in PAGES if page not in away and (page == "nav" or bool(config.get(f"hud_page_{page}", True)))],
     }
 
 
+def held_page(config):
+    """The page you picked, for when it shows only that."""
+    page = str((config or {}).get("hud_page_held") or "nav").casefold()
+    return page if page in PAGES else "nav"
+
+
+def kept_beside_tall(config):
+    """The overlays that keep their window beside a Tall HUD."""
+    keep = (config or {}).get("hud_tall_keep")
+    return STOOD_IN_FOR & {str(attr) for attr in keep} if isinstance(keep, (list, tuple, set)) else frozenset()
+
+
 def covered_overlays(config):
-    """The overlays the HUD shows for you right now (so they stay off)."""
+    """The overlays a Tall HUD shows for you (so they stay off): the other sizes leave out what they'd show."""
     options = pages_options(config)
-    if options["mode"] == "off" or not options["takeover"]:
+    if hud_size(config) != "tall" or not options["takeover"]:
         return set()
-    return {attr for page in options["enabled"] for attr in COVERS.get(page, ())}
+    return {attr for page in options["enabled"] for attr in COVERS.get(page, ())} - kept_beside_tall(config)
+
+
+def on_the_hud(config):
+    """The overlays the HUD shows for you now: the ones a Tall one stands in for, and any that are off but have a page on it."""
+    config = config or {}
+    if not config.get("overlay_enabled", True):
+        return set()
+    pages, tall = pages_options(config)["enabled"], hud_size(config) == "tall"
+    off = {attr for page in pages for attr in (*COVERS.get(page, ()), *((OWN_WINDOW[page],) if page in OWN_WINDOW else ())) if not config.get(OVERLAY_ENABLE_KEYS[attr], False)}
+    return covered_overlays(config) | (off if tall else off - TALL_ONLY)
+
+
+# With a target locked these are part of the fight; without one they're a warning, and change nothing.
+_FIGHTING = {"HEAT CRITICAL", "JET CONE DAMAGE", "SYSTEM REBOOT", "SRV THREAT"}
+
+
+# Down among a world's life, where you'd look for it. Any higher and you're on your way somewhere.
+LOW_M = 3000
+
+
+def after_life(craft, facts, sampling=False, left=False, been_out=False, height=None):
+    """Back in a craft and still after this world's life, so the HUD keeps what it told you on foot (5.9.2): partway through a
+    sample in anything, or with some of it still to find (``left``) in the Nomad or an SRV, or in your own ship once you've
+    ``been_out`` there. The Rhino with its rigs down is for those."""
+    facts = facts or {}
+    if craft not in ("nomad", "srv", "ship") or facts.get("docked") or height is not None and height > LOW_M:
+        return False
+    if sampling:
+        return not (facts.get("in_rhino") and facts.get("rigs_here"))
+    return bool(left and (craft != "ship" or been_out) and not any(facts.get(name) for name in ("in_rhino", "rigs_here", "waypoint")))
 
 
 def pick_page(state, facts, enabled):
-    """The page for this moment. ``state`` is the HUD's own state (motion,
-    category); ``facts`` what else is known (docked, in the Rhino...)."""
-    motion = str((state or {}).get("motion") or "")
-    category = str((state or {}).get("category") or "")
+    """The page for this moment. ``state`` is the HUD's own state (its label); ``facts`` what else is known (docked, in the
+    Rhino...). A state that changes nothing (a panel, a warning) leaves it to the facts."""
+    label = str((state or {}).get("label") or "").upper()
+    wants = page_of_state(label)
     facts = facts or {}
     allowed = set(enabled or ())
 
     def first(*pages):
         return next((page for page in pages if page in allowed and facts.get(f"has_{page}", True)), None)
 
-    if motion in _COMBAT_MOTIONS or category == "alert" and facts.get("target"):
-        page = first("combat")
-        if page:
-            return page
-    if motion in _JUMP_MOTIONS or motion.startswith("carrier_") and motion != "carrier_deck":
-        page = first("carrier") if motion.startswith("carrier_") else first("jump")
-        if page:
-            return page
-    if facts.get("docked") or motion in _DOCK_MOTIONS or motion == "carrier_deck":
-        if facts.get("at_colony"):
-            page = first("colony")
-            if page:
-                return page
-        if facts.get("on_own_carrier") or motion == "carrier_deck":
-            page = first("carrier")
-            if page:
-                return page
-        page = first("station")
-        if page:
-            return page
-    if facts.get("in_rhino") or facts.get("rigs_here"):
-        page = first("rhino")
-        if page:
-            return page
-    # A planet waypoint set for the body below counts from the ship too: the
-    # page shows its compass, and the waypoint overlay it covers stays off.
-    if motion in _SURFACE_MOTIONS or facts.get("on_planet") or facts.get("waypoint"):
-        page = first("planet")
-        if page:
-            return page
-    if facts.get("prospecting") or motion == "asteroid_field":
-        page = first("mining")
-        if page:
-            return page
-    if motion in _SCAN_MOTIONS or category == "scan":
-        page = first("survey")
-        if page:
-            return page
-    if facts.get("trading"):
-        page = first("trade")
-        if page:
-            return page
-    return "nav"
+    def choose():
+        if wants == "combat" or label in _FIGHTING and facts.get("target"):
+            yield first("combat")
+        if wants in ("jump", "carrier"):
+            yield first(wants)
+        if facts.get("docked") or wants == "station":
+            if not facts.get("on_foot"):
+                yield first("colony") if facts.get("at_colony") else None
+                yield first("carrier") if facts.get("on_own_carrier") else None
+            yield first("station")
+        # Sampling beats the rigs filling behind you: they say when they're ready over any page.
+        after = facts.get("after_life") and "planet" in allowed
+        if not after and not (facts.get("on_foot") and facts.get("sampling")) and (facts.get("in_rhino") or facts.get("rigs_here") or wants == "rhino"):
+            yield first("rhino")
+        # A planet waypoint set for the body below counts from the ship too.
+        if after or wants == "planet" or facts.get("on_planet") or facts.get("waypoint"):
+            yield first("planet")
+        if facts.get("prospecting") or wants == "mining":
+            yield first("mining")
+        if wants in ("survey", "powerplay"):
+            yield first(wants)
+        # With a route to fly, the next jump is what you need: a trade run shows once you're there, or before you plot.
+        if facts.get("trading") and not facts.get("following"):
+            yield first("trade")
+
+    return next((page for page in choose() if page), "nav")
 
 
 # When nothing needs the screen, the HUD keeps what you were doing rather
@@ -144,7 +173,7 @@ def pick_page(state, facts, enabled):
 # a mining visit until you're back in supercruise, a system's survey until
 # you jump or it's done. Anything that needs the screen still takes it.
 COMBAT_HOLD_S = 30.0
-_CRUISING = {"supercruise", "supercruise_overcharge", "supercruise_assist", "fsd_charge", "jump", "fsd_lock"}
+_CRUISING = {"SUPERCRUISE", "SCO OVERCHARGE", "SC ASSIST", "FSD CHARGE", "HYPER CHARGE", "HYPERSPACE", "JUMPING"}
 
 
 def remember_page(memory, picked, state, facts, now):
@@ -153,7 +182,7 @@ def remember_page(memory, picked, state, facts, now):
         memory["combat_at"] = now
     if picked == "mining":
         memory["mining_visit"] = True
-    elif str((state or {}).get("motion") or "") in _CRUISING:
+    elif str((state or {}).get("label") or "").upper() in _CRUISING:
         memory["mining_visit"] = False
     if picked == "survey" and facts.get("system"):
         memory["survey_system"] = str(facts["system"])
@@ -163,7 +192,7 @@ def remember_page(memory, picked, state, facts, now):
 def hold_page(picked, memory, facts, now, enabled, survey_left=lambda: True):
     """The page to keep on screen when ``picked`` is NAV, else ``picked``.
     ``survey_left`` says whether this system still has survey work in it.
-    On an expedition (5.6.1) its page stands in for NAV after all of these."""
+    On an expedition (5.6.1) its page stands in for NAV after all of these, while there's no route to fly."""
     if picked != "nav":
         return picked
     allowed = set(enabled or ())
@@ -174,7 +203,7 @@ def hold_page(picked, memory, facts, now, enabled, survey_left=lambda: True):
     system = str(facts.get("system") or "")
     if "survey" in allowed and system and memory.get("survey_system") == system and survey_left():
         return "survey"
-    if "expedition" in allowed and facts.get("expedition"):
+    if "expedition" in allowed and facts.get("expedition") and not facts.get("following"):
         return "expedition"
     return "nav"
 
@@ -205,8 +234,7 @@ def bars(items, columns=1):
         for label, value, ratio, tone in items]}
 
 
-# The HUD grows to fit its page, so a list shows it all, up to this many
-# rows; only past that does it say "+n MORE". ``rows=None`` shows every row.
+# A list shows this many rows, then "+n MORE"; ``rows=None`` shows every row.
 LIST_ROWS = 10
 
 
@@ -224,9 +252,8 @@ def note(text, tone="dim", wrap=False):
 
 
 def hold_list(cargo, title="IN THE HOLD"):
-    """What's in a hold, heaviest first, every item (5.6.1): the HUD grows to
-    fit, so nothing is left off. Mission cargo and stolen goods are marked as
-    the Cargo overlay marks them."""
+    """What's in a hold, heaviest first, every item (5.6.1). Mission cargo and stolen goods are marked as the Cargo
+    overlay marks them."""
     rows = sorted((row for row in (cargo or {}).get("rows") or () if row.get("count")),
                   key=lambda row: (-int(row["count"]), str(row["name"]).casefold()))
     items = [(row["name"], "STOLEN" if row.get("stolen") else "MISSION" if row.get("mission") else "", f"{row['count']:,} T",
@@ -239,48 +266,9 @@ def contents_blocks(contents):
     return [hold_list(cargo, title) for title, cargo in contents or ()]
 
 
-def alert_line(gravity=None, rigs=None):
-    """The one warning that shows over any page (5.6.1), so a pinned or held
-    page can't hide it: heavy gravity coming in to land, then the rigs."""
-    if gravity:
-        body, g = gravity
-        return {"text": f"HEAVY GRAVITY · {float(g):.2f} G{f' · {body}' if body else ''}".upper(), "tone": "red"}
-    if rigs:
-        far = rigs.get("too_far") or ()
-        if far:
-            row = far[0]
-            return {"text": f"RIG {row['slot']} {row['distance'] / 1000:.1f} KM AWAY · LOST AT 5 KM", "tone": "red"}
-        if rigs.get("ready"):
-            return {"text": f"COLLECT RIG {', '.join(str(slot) for slot in rigs['ready'])}", "tone": "accent"}
-    return None
-
-
-def order_line(order):
-    """5.7.7: the crew order that fits this page, as one line:
-    ORDER · LYRA · THE TEAL CERBRUS · 14 LY."""
-    if not order or not order.get("title"):
-        return None
-    parts = ["ORDER", str(order.get("officer") or "").upper(), str(order["title"]).upper()]
-    if order.get("next"):
-        parts.append(str(order["next"]).upper())
-    if order.get("distance"):
-        parts.append(str(order["distance"]).upper())
-    return note(" · ".join(part for part in parts if part), "accent", wrap=True)
-
-
 def _page(page_id, title, *blocks, tone="hud"):
     return {"id": page_id, "label": LABELS.get(page_id, page_id.upper()), "title": title, "tone": tone,
             "blocks": [block for block in blocks if _shown(block)]}
-
-
-def waiting_page(page_id):
-    """A chosen page with nothing on it yet says so."""
-    hints = {"jump": "SHOWS WHILE THE DRIVE CHARGES", "planet": "SHOWS NEAR A PLANET", "rhino": "SHOWS IN THE RHINO OR WITH RIGS OUT",
-             "mining": "PROSPECT A ROCK TO FILL IT", "combat": "TARGET A SHIP TO FILL IT", "station": "SHOWS WHILE DOCKED",
-             "colony": "SHOWS AT A CONSTRUCTION SITE", "carrier": "NEEDS YOUR CARRIER'S DATA",
-             "trade": "PLAN A TRADE ROUTE TO FILL IT", "powerplay": "PLEDGE TO A POWER TO FILL IT",
-             "survey": "SCAN A SYSTEM TO FILL IT", "expedition": "START AN EXPEDITION TO FILL IT"}
-    return _page(page_id, LABELS.get(page_id, page_id.upper()), note(hints.get(page_id, "NOTHING TO SHOW YET"), "dim"), tone="hud")
 
 
 def _shown(block):
@@ -318,198 +306,14 @@ def _credits(value):
     return f"{value:,.0f} CR"
 
 
-def _short(name, system):
-    name, system = str(name or ""), str(system or "")
-    return name[len(system) + 1:].strip() if system and name.casefold().startswith(system.casefold() + " ") else name
-
-
-# -- the pages -------------------------------------------------------------------------
-def jump_page(model):
-    if not model:
-        return None
-    star = model.get("star") or {}
-    route = model.get("route") or {}
-    phase = str(model.get("phase") or "")
-    title = {"charging": "FRAME SHIFT CHARGING", "hyperspace": "IN WITCH SPACE", "arrival": "ARRIVED"}.get(phase, "NEXT JUMP")
-    facts = [(item.get("label"), item.get("value"), line.get("tone") or "text")
-             for line in model.get("lines") or () for item in line.get("items") or ()]
-    return _page(
-        "jump", title,
-        hero(model.get("system"), _ly(route.get("jump_ly")), star.get("label") or "", star.get("tone") or "accent"),
-        stats(("JUMP", f"{route['hop']} / {route['hops']}" if route.get("hops") else "", "text"),
-              ("LEFT", route.get("remaining"), "text"),
-              ("TO GO", _ly(route.get("total_ly")) if route.get("hops") else "", "text"),
-              ("ROUTE ENDS", route.get("destination") if route.get("remaining") else "", "accent")),
-        listing([(label, "", value, tone) for label, value, tone in facts]),
-        tone=star.get("tone") or "accent",
-    )
-
-
-def survey_rank(row):
-    """The one survey order (5.5.18, everywhere since 5.6.1): biology still to
-    do, then geology and mining, then the most valuable."""
-    value = row.get("max_value") or row.get("min_value") or 0
-    work = (0 if row.get("bio_count") and not row.get("bio_complete")
-            else 1 if row.get("geo_count") or row.get("mining_count") or row.get("rhino") else 2)
-    return work, -value
-
-
-def survey_page(model, contacts=None, order=None):
-    if not model and not contacts and not order:
-        return None
-    model = model or {}
-    system = str(model.get("system") or "")
-    scanned, total = int(model.get("scanned") or 0), int(model.get("total") or 0)
-    blocks = []
-    if model.get("mode") == "body":
-        body = model.get("body") or {}
-        lo, hi = model.get("min_value") or 0, model.get("max_value") or 0
-        blocks.append(hero(model.get("body_display") or body.get("name"), _credits(hi or lo),
-                           " · ".join(str(part) for part in (body.get("class_label") or body.get("planet_class"),
-                                                             body.get("atmosphere_label")) if part), "accent"))
-        blocks.append(stats(("BIO", f"{body.get('organic_complete_count') or 0} / {body.get('bio_count')}" if body.get("bio_count") else "", "green"),
-                            ("GEO", body.get("geo_count") or "", "yellow"),
-                            ("GRAVITY", f"{float(body['gravity_g']):.2f} G" if body.get("gravity_g") is not None else "", "text"),
-                            ("MAPPED", "YES" if body.get("dss_complete") else "NO" if body.get("landable") else "", "text")))
-        rows = [(row.get("display_name") or row.get("name"), str(row.get("status") or row.get("kind") or "").upper(),
-                 _credits(row.get("value")) if row.get("value") else "", "green" if row.get("kind") == "complete" else "text")
-                for row in model.get("rows") or ()]
-        blocks.append(listing(rows))
-    else:
-        rows = []
-        for row in model.get("rows") or ():
-            signals = " · ".join(part for part in (
-                f"{row['bio_count']} BIO" if row.get("bio_count") else "", f"{row['geo_count']} GEO" if row.get("geo_count") else "",
-                f"{row['mining_count']} MINE" if row.get("mining_count") else "",
-                f"RHINO {str(row['rhino']).upper()}" if row.get("rhino") else "",
-                "MAP IT" if row.get("needs_dss") and (row.get("bio_count") or row.get("geo_count")) else "") if part)
-            value = row.get("max_value") or row.get("min_value") or 0
-            if not (signals or value >= 300000 or row.get("recent_scan")):
-                continue
-            tone = ("green" if row.get("bio_count") and not row.get("bio_complete") else "yellow" if value >= 1000000
-                    else "hud" if row.get("rhino") or row.get("mining_count") else "text")
-            rows.append((survey_rank(row), (_short(row.get("display_name") or row.get("name"), system), signals,
-                                          _credits(value) if value else "", tone)))
-        rows = [row for _key, row in sorted(rows, key=lambda pair: pair[0])]
-        # The system's name is on the line above: lead with what's in it.
-        found = " · ".join(part for part in (
-            f"{sum(int(row.get('bio_count') or 0) for row in model.get('rows') or ())} BIO",
-            f"{sum(int(row.get('geo_count') or 0) for row in model.get('rows') or ())} GEO") if not part.startswith("0 "))
-        worth = sum(int(row.get("max_value") or 0) for row in model.get("rows") or ())
-        blocks.append(hero(f"{scanned} OF {total} BODIES" if total and model.get("total_known") else f"{scanned} BODIES",
-                           f"UP TO {_credits(worth)}" if worth else "", found or "SCANNING", "accent"))
-        if total and model.get("total_known"):
-            blocks.append(bars([("SCANNED", f"{round(scanned / total * 100)}%", scanned / total, "accent")]))
-        blocks.append(listing(rows, title="WORTH A LOOK"))
-    blocks.append(signal_list(contacts))
-    blocks.append(order_line(order))
-    return _page("survey", "SYSTEM SURVEY", *blocks, tone="accent")
-
-
-def signal_list(contacts, threats_only=False):
-    """The signals heard here by name, as Contact Scope lists them (5.6.1)."""
-    contacts = contacts or {}
-    rows = [row for row in contacts.get("rows") or () if not threats_only or row.get("threat")]
+def threat_list(contacts):
+    """The dangerous signals heard here by name, as Contact Scope lists them (5.6.1)."""
+    rows = [row for row in (contacts or {}).get("rows") or () if row.get("threat")]
     items = [(row.get("name") or row.get("label"),
               " · ".join(part for part in (str(row.get("label") or "").upper(), f"×{row['count']}" if (row.get("count") or 1) > 1 else "")
                          if part),
-              f"THREAT {row['threat']}" if row.get("threat") else "",
-              "red" if (row.get("threat") or 0) >= 3 else "yellow" if row.get("threat") else "text") for row in rows]
-    more = 0 if threats_only else int(contacts.get("more") or 0)
-    return listing(items, more=more, title="THREATS HERE" if threats_only else "SIGNALS HERE", rows=None) if items else None
-
-
-def planet_page(body="", materials=None, target=None, sampling=None, gravity=None, threshold=None, order=None):
-    materials = materials or {}
-    details = materials.get("details") or {}
-    name = materials.get("short_body") or body
-    if not name and not target and not sampling:
-        return None
-    g = gravity if gravity is not None else details.get("gravity")
-    heavy = g is not None and threshold and float(g) >= float(threshold)
-    blocks = [hero(name or "SURFACE", f"{float(g):.2f} G" if g is not None else "",
-                   " · ".join(part for part in (details.get("class"), "HEAVY GRAVITY" if heavy else "") if part),
-                   "red" if heavy else "hud")]
-    if target and target.get("state") == "OK":
-        blocks.append({"type": "compass", "label": str(target.get("label") or "TARGET").upper(),
-                       "distance": _metres(target.get("distance_m")), "relative": target.get("heading_delta"),
-                       "detail": str(target.get("direction") or ""), "tone": "green"})
-    if sampling and sampling.get("species"):
-        progress = int(sampling.get("progress") or 0)
-        clear = bool(sampling.get("clear"))
-        minimum = sampling.get("min_distance_m")
-        blocks.append(stats((str(sampling.get("species")).upper(), f"{progress} / 3", "green"),
-                            ("NEXT SAMPLE", "CLEAR" if clear else _metres(sampling.get("colony_m")) + " AWAY", "green" if clear else "yellow"),
-                            ("NEAREST", _metres(minimum) if minimum is not None else "", "text")))
-    found = [(row.get("name"), "RARE" if row.get("rare") else "", f"{row.get('percent', 0):.1f}%", "yellow" if row.get("rare") else "text")
-             for row in materials.get("materials") or ()]
-    if found:
-        blocks.append(bars([(name, value, min(1.0, float(value.rstrip('%')) / 30.0), tone) for name, _rare, value, tone in found],
-                           columns=2))
-    elif details.get("mining_locations"):
-        blocks.append(note(f"{details['mining_locations']} MINING LOCATIONS ON THIS BODY", "yellow"))
-    # For the Rhino: what this kind of ground tends to hold, best first.
-    best = [row for row in materials.get("best_materials") or () if row.get("material")]
-    if best:
-        sites = details.get("mining_locations")
-        blocks.append(listing([(str(row["material"]), f"{float(row.get('pct') or 0):.0f}% OF SITES",
-                                _credits(row.get("median")) + " / T" if row.get("median") else "", "yellow" if index == 0 else "text")
-                               for index, row in enumerate(best[:3])],
-                              title=f"RHINO GROUND{f' · {sites} MINING SITES' if sites else ''}"))
-    blocks.append(order_line(order))
-    return _page("planet", "ON THE SURFACE", *blocks, tone="red" if heavy else "hud")
-
-
-def rhino_page(rig_model, holds=(), signals=0, spacing_m=78.0, warn_m=3500.0, contents=(), surface=None):
-    if not rig_model:
-        return None
-    from voidcompass.overlays.rig_tracker import rig_advice
-    from voidcompass.overlays.surface_map import rig_words
-    advice = rig_advice(rig_model.get("slots"), spacing_m, warn_m)
-    slots = rig_model.get("slots") or ()
-    order = list(rig_model.get("order") or ())
-    dials = []
-    for row in slots:
-        if not row.get("tracked"):
-            dials.append({"slot": row["slot"], "state": "empty"})
-            continue
-        state = "here" if row.get("here") else "next" if order and row["slot"] == order[0] else "out"
-        dials.append({"slot": row["slot"], "state": state, "distance": _metres(row.get("distance_m")),
-                      "relative": row.get("relative")})
-    tracked = sum(1 for row in slots if row.get("tracked"))
-    nearest = next((row for row in slots if row.get("nearest")), None)
-    blocks = []
-    for row in advice["too_far"]:
-        blocks.append(note(f"RIG {row['slot']} {row['distance'] / 1000:.1f} KM AWAY · LOST AT 5 KM", "red"))
-    words = rig_words(surface) if surface else None
-    if (surface or {}).get("tracing"):
-        blocks.append(note("TRACING THE DEPOSIT · DRIVE BACK TO THE START", "green"))
-    if advice["ready"]:
-        blocks.append(note(f"COLLECT RIG {', '.join(str(slot) for slot in advice['ready'])}: IT'S HAD ITS TIME", "accent"))
-    elif words and words[1] != "red":
-        blocks.append(note(words[0], words[1]))
-    elif advice["too_close"] is not None and tracked < 6:
-        blocks.append(note(f"TOO CLOSE TO RIG {advice['too_close']} FOR ANOTHER · {spacing_m:.0f} M APART", "yellow"))
-    circle = (surface or {}).get("circle")
-    if circle and circle.get("room") is not None and circle["room"] < 0:
-        blocks.append(note(f"OUTSIDE THE PLANNING CIRCLE BY {_metres(-circle['room'])}", "red"))
-    group = next(iter((surface or {}).get("groups") or ()), None)
-    if group:
-        rate = f" · ~{group['cr_per_h'] / 1e6:.1f}M CR/H" if group.get("cr_per_h") else ""
-        blocks.append(note(f"BEST PATCH · {group['rigs']} RIGS{rate} · {_metres(group['distance'])}", "yellow"))
-    blocks.insert(0, {"type": "dials", "items": dials})
-    hold_bars = [(row["name"], f"{row['used']} / {row['capacity']} T", row["used"] / row["capacity"] if row.get("capacity") else 0,
-                  "red" if row.get("free") == 0 else "green") for row in holds or () if row.get("capacity")]
-    if hold_bars:
-        blocks.append(bars(hold_bars, columns=2))
-    blocks.extend(contents_blocks(contents))
-    blocks.append(stats(("RIGS OUT", tracked, "text"),
-                        ("COLLECT NEXT", f"RIG {order[0]}" if order else "", "hud"),
-                        ("NEAREST", f"RIG {nearest['slot']} · {_metres(nearest.get('distance_m'))}" if nearest else "", "text"),
-                        ("MINING SITES", signals or "", "yellow")))
-    if not tracked:
-        blocks.append(note(rig_model.get("hint") or "PRESS THE RIG KEY AS YOU DEPLOY EACH RIG", "dim"))
-    return _page("rhino", "RHINO MINING", *blocks, tone="hud")
+              f"THREAT {row['threat']}", "red" if row["threat"] >= 3 else "yellow") for row in rows]
+    return listing(items, title="THREATS HERE", rows=None) if items else None
 
 
 _CONTENT_WORDS = {"HIGH": "HIGH CONTENT", "MED": "MEDIUM CONTENT", "LOW": "LOW CONTENT"}
@@ -570,9 +374,9 @@ _STAGE_FIELDS = {
 }
 _HOSTILE = ("WANTED", "ENEMY", "HOSTILE", "WARRANT", "HUNTER")
 # A Power's unconfirmed bounty is shown but doesn't make the target fair game: who may act on it isn't known yet.
-_LAW = (("global_bounty", "GLOBAL BOUNTY"), ("unconfirmed_bounty", "UNCONFIRMED BOUNTY"),
-        ("unconfirmed_power_bounty", "UNCONFIRMED POWER BOUNTY"), ("global_fine", "GLOBAL FINE"),
-        ("unconfirmed_fine", "UNCONFIRMED FINE"), ("unconfirmed_power_fine", "UNCONFIRMED POWER FINE"))
+LAW = (("global_bounty", "GLOBAL BOUNTY"), ("unconfirmed_bounty", "UNCONFIRMED BOUNTY"),
+       ("unconfirmed_power_bounty", "UNCONFIRMED POWER BOUNTY"), ("global_fine", "GLOBAL FINE"),
+       ("unconfirmed_fine", "UNCONFIRMED FINE"), ("unconfirmed_power_fine", "UNCONFIRMED POWER FINE"))
 
 
 def target_wanted(target):
@@ -642,7 +446,7 @@ def combat_page(target=None, session=None, contacts=None):
             blocks.append(bars(health, columns=min(3, len(health))))
         if target.get("faction"):
             blocks.append(note(str(target["faction"]).upper(), "dim"))
-        law = [f"{label} {_credits(target[key])}" for key, label in _LAW if (target.get(key) or 0) > 0 and key != shown]
+        law = [f"{label} {_credits(target[key])}" for key, label in LAW if (target.get(key) or 0) > 0 and key != shown]
         if law:
             bounty = any((target.get(key) or 0) > 0 for key in ("global_bounty", "unconfirmed_bounty"))
             blocks.append(note(" · ".join(law), "red" if bounty else "dim", wrap=True))
@@ -651,7 +455,7 @@ def combat_page(target=None, session=None, contacts=None):
                             ("BOUNTIES", _credits(session.get("bounty_cr")) if session.get("bounty_cr") else "", "green"),
                             ("BONDS", _credits(session.get("bond_cr")) if session.get("bond_cr") else "", "green"),
                             ("THARGOIDS", session.get("ax_kills") or "", "red")))
-    blocks.append(signal_list(contacts, threats_only=True))
+    blocks.append(threat_list(contacts))
     return _page("combat", "COMBAT", *blocks, tone="red")
 
 
@@ -730,9 +534,8 @@ def trade_page(step=None, cargo=None, contents=()):
 
 
 def expedition_page(expedition, live):
-    """An expedition (5.6.1): the next stop and how far to go, the data you're
-    carrying, the streak, and anything running low. Built from the Expedition
-    overlay's own model, so it shows everything the overlay does."""
+    """An expedition (5.6.1): the next stop and how far to go, the data you're carrying, the streak, and anything running
+    low, from the Expedition overlay's own model."""
     from voidcompass.overlays.expedition_hud import build_expedition_model
     model = build_expedition_model(expedition, live)
     if not model:

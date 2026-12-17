@@ -1,120 +1,79 @@
-/* Cockpit notifications and achievements (rewritten for 5.5.4). Every
-   size is calc(N * var(--scale)) so the cards grow with the overlay text
-   size, and every line wraps (overlayfix.md). */
+/* Cockpit notifications and achievements (redrawn 5.9.2): the Navigation HUD's plate, type and colours on a small card, with
+   the hologram at its left. Laid out at 400 (420 for achievements) and zoomed to the window; every line wraps, and nothing is
+   under 12px at 100%. */
+@font-face { font-family: "HUD Saira"; font-weight: 400; font-display: swap; src: url("/assets/fonts/SairaSemiCondensed-Regular.ttf") format("truetype"); }
+@font-face { font-family: "HUD Saira"; font-weight: 500; font-display: swap; src: url("/assets/fonts/SairaSemiCondensed-Medium.ttf") format("truetype"); }
+@font-face { font-family: "HUD Saira"; font-weight: 600 700; font-display: swap; src: url("/assets/fonts/SairaSemiCondensed-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "HUD Michroma"; font-weight: 400 700; font-display: swap; src: url("/assets/fonts/Michroma-Regular.ttf") format("truetype"); }
+
 :root {
   color-scheme: dark;
-  --bg: #070b10; --panel: #0d141c; --raised: #16222d;
-  --border: #243746; --soft: #192a36; --accent: #00d1ff;
-  --orange: #ff8a3d; --text: #dcebf3; --muted: #91a8b7;
-  --dim: #607584; --green: #54e39a; --yellow: #f5c76d;
-  --red: #ff6b70; --scale: 1;
+  --bg: #070b10; --panel: #0d141c; --border: #243746; --accent: #00d1ff; --orange: #ff7a18; --text: #dce8ef; --muted: #85939d;
+  --dim: #52616c; --green: #4ee59b; --yellow: #ffd166; --red: #ff6075; --glass: .7;
 }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; overflow: hidden; background: transparent; }
+body { pointer-events: none; user-select: none; }
 
-* { box-sizing: border-box; }
-html, body { width: 100%; margin: 0; overflow: hidden; background: transparent; }
-body { font-family: "Cascadia Mono", "Consolas", monospace; pointer-events: none; user-select: none; }
-#notifications { display: flex; flex-direction: column; gap: calc(8px * var(--scale)); width: 100%; }
+#notifications {
+  --face: var(--skin-text, "HUD Saira", "Bahnschrift SemiCondensed", "Segoe UI", sans-serif);
+  --display: var(--skin-display, "HUD Michroma", "HUD Saira", sans-serif);
+  --plate: color-mix(in srgb, var(--bg) calc(min(1, var(--glass) * 1.2) * 100%), transparent);
+  display: flex; flex-direction: column; gap: 8px; width: 100%; color: var(--text); font-family: var(--face); font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+#notifications[data-face="clear"] { --face: "Segoe UI Variable Text", "Segoe UI", sans-serif; --display: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+#notifications[data-face="terminal"] { --face: "Cascadia Mono", Consolas, monospace; --display: "Cascadia Mono", Consolas, monospace; }
+/* The skins put their text face on everything; a title keeps its own letters. */
+:root #notifications#notifications * { font-family: var(--face) !important; letter-spacing: normal !important; text-transform: none !important; }
+:root #notifications#notifications .title { font-family: var(--display) !important; }
+
+/* Where the hologram is drawn before it's copied onto a card. */
+.deck { position: absolute; left: -2000px; top: 0; width: 100px; height: 76px; visibility: hidden; }
+.deck.medal { width: 112px; height: 104px; } .deck canvas { display: block; width: 100%; height: 100%; }
 
 .card {
-  --tone: var(--accent);
-  position: relative; isolation: isolate; display: grid; min-width: 0;
-  color: var(--text); overflow: hidden;
-  clip-path: polygon(calc(10px * var(--scale)) 0, 100% 0, 100% calc(100% - 10px * var(--scale)),
-    calc(100% - 10px * var(--scale)) 100%, 0 100%, 0 calc(10px * var(--scale)));
-  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border));
-  border-left: calc(3px * var(--scale)) solid var(--tone);
-  background:
-    linear-gradient(100deg, color-mix(in srgb, var(--tone) 12%, transparent), transparent 42%),
-    linear-gradient(180deg, color-mix(in srgb, var(--panel) 97%, transparent), color-mix(in srgb, var(--bg) 97%, transparent));
-  box-shadow: inset 0 0 calc(20px * var(--scale)) rgba(0, 0, 0, .35);
-  animation: card-in .4s cubic-bezier(.18, .8, .25, 1) both;
+  --mood: var(--accent);
+  position: relative; display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; min-width: 0; min-height: 76px; overflow: hidden;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px);
+  background: radial-gradient(ellipse 110px 64px at 50px 50%, color-mix(in srgb, var(--mood) 20%, transparent), transparent 92%), linear-gradient(90deg, color-mix(in srgb, var(--mood) 12%, var(--plate)), var(--plate) 62%);
+  animation: card-in .38s cubic-bezier(.18, .8, .25, 1) both;
 }
-.card-scan {
-  position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .28;
-  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0, 0, 0, .18) 4px);
-}
-.no-crt .card-scan { display: none; }
-.card-life {
-  position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(2px * var(--scale));
-  background: color-mix(in srgb, var(--tone) 16%, var(--soft));
-}
-.card-life::after {
-  content: ""; display: block; height: 100%; transform-origin: left;
-  background: var(--tone); box-shadow: 0 0 7px var(--tone);
-  animation: life-drain var(--life, 6s) linear forwards;
-}
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--mood); }
+.card[data-mood="go"] { --mood: var(--green); } .card[data-mood="act"] { --mood: var(--yellow); } .card[data-mood="stop"] { --mood: var(--red); }
 
-.card-copy { display: grid; gap: calc(3px * var(--scale)); min-width: 0; align-content: center; }
-.card-head { display: flex; align-items: center; gap: calc(7px * var(--scale)); min-width: 0; }
-.card-head b { flex: 0 0 auto; color: var(--tone); font-size: calc(8px * var(--scale)); letter-spacing: .1em; }
-.card-head small { flex: 0 1 auto; min-width: 0; color: var(--dim); font-size: calc(7.5px * var(--scale));
-  font-weight: 700; letter-spacing: .06em; overflow-wrap: anywhere; text-align: right; }
-.card-rule { flex: 1 1 calc(10px * var(--scale)); min-width: 4px; height: 1px;
-  background: color-mix(in srgb, var(--tone) 35%, var(--soft)); }
-.card-title { display: block; min-width: 0; overflow-wrap: break-word; text-transform: uppercase;
-  font: 700 calc(15.5px * var(--scale))/1.1 "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .02em; }
-/* How many times a notice came while it was up (5.8.8): UNDER ATTACK ×4. */
-.card-count { margin-left: .45em; color: var(--tone); font-size: .8em; letter-spacing: .04em; }
-.card-message { margin: 0; min-width: 0; overflow-wrap: break-word; color: var(--muted);
-  font-size: calc(10.5px * var(--scale)); line-height: 1.25; }
+.thing { position: relative; align-self: stretch; min-height: 76px; }
+.thing canvas { position: absolute; left: 0; top: 50%; width: 100px; height: 76px; margin-top: -38px; opacity: 0; transition: opacity .25s; }
+.thing .mark { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 40px; height: 40px; margin: -20px 0 0 -18px; color: var(--mood); font-size: 27px; font-style: normal; line-height: 1; transition: opacity .25s; }
+.mark svg { display: block; width: 32px; height: 32px; }
+.thing.drawn canvas { opacity: 1; } .thing.drawn:not(.blank) .mark { opacity: 0; }
+[data-holo="off"] .thing canvas { display: none; } [data-holo="off"] .thing .mark { opacity: 1; }
 
-/* A notice: its mark, then what happened. */
-.notice { grid-template-columns: calc(40px * var(--scale)) minmax(0, 1fr); gap: calc(9px * var(--scale));
-  padding: calc(8px * var(--scale)) calc(11px * var(--scale)) calc(10px * var(--scale)) calc(9px * var(--scale)); align-items: center; }
-.notice.info { --tone: var(--accent); }
-.notice.warn { --tone: var(--orange); }
-.notice.fail { --tone: var(--red); }
-.notice.success { --tone: var(--green); }
-.notice-mark {
-  width: calc(32px * var(--scale)); height: calc(32px * var(--scale)); justify-self: center;
-  display: grid; place-items: center; color: var(--tone);
-  border: 1px solid color-mix(in srgb, var(--tone) 70%, var(--border));
-  background: color-mix(in srgb, var(--tone) 10%, var(--panel));
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-  font: 700 calc(15px * var(--scale)) "Segoe UI Symbol", "Segoe UI", sans-serif;
-}
-.notice.fail .notice-mark { animation: alert-pulse 1.2s ease-in-out infinite; }
+.said { display: grid; align-content: center; gap: 3px; min-width: 0; padding: 11px 14px 13px 4px; }
+.said .title { min-width: 0; overflow-wrap: break-word; color: var(--mood); font-size: 15px; font-weight: 400; line-height: 1.22; }
+.said p { min-width: 0; overflow-wrap: break-word; font-size: 13.5px; font-weight: 500; }
+/* How many times a notice came while it was up: Under attack ×4. */
+.count { margin-left: .5em; color: var(--text); font-size: .9em; }
+.card[data-mood="stop"] .title { animation: alert-pulse 1.3s ease-in-out infinite; }
 
-/* An achievement: the line across the top, its badge, what you did, the points. */
-.achievement {
-  --tone: var(--yellow);
-  grid-template-columns: calc(54px * var(--scale)) minmax(0, 1fr); column-gap: calc(10px * var(--scale));
-  row-gap: calc(6px * var(--scale)); padding: calc(8px * var(--scale)) calc(12px * var(--scale)) calc(11px * var(--scale)) calc(10px * var(--scale));
-}
-.achievement::after {
-  content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: -40%; width: 30%;
-  transform: skewX(-18deg); pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tone) 16%, transparent), transparent);
-  animation: unlock-sweep 1.1s .15s ease-out both;
-}
-.achievement-head { grid-column: 1 / -1; }
-.achievement-badge {
-  width: calc(48px * var(--scale)); height: calc(48px * var(--scale)); justify-self: center; align-self: center;
-  display: grid; place-items: center; position: relative; color: var(--tone);
-  border: 1px solid var(--tone); border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--tone) 22%, var(--panel)), var(--panel) 72%);
-  box-shadow: 0 0 calc(14px * var(--scale)) color-mix(in srgb, var(--tone) 28%, transparent);
-  font: 700 calc(21px * var(--scale)) "Segoe UI Symbol", "Segoe UI", sans-serif;
-}
-.achievement-badge::before {
-  content: ""; position: absolute; inset: calc(-5px * var(--scale)); border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--tone) 55%, transparent); animation: badge-orbit 12s linear infinite;
-}
-.achievement-points {
-  justify-self: start; margin-top: calc(2px * var(--scale)); padding: calc(2px * var(--scale)) calc(7px * var(--scale));
-  color: var(--bg); background: var(--tone); font: 700 calc(9px * var(--scale)) Consolas, monospace; letter-spacing: .08em;
-}
+/* An achievement: its medal, what it's for across the top, what you did and the points. */
+.achievement { grid-template-columns: 120px minmax(0, 1fr); min-height: 104px; background: radial-gradient(ellipse 128px 84px at 60px 50%, color-mix(in srgb, var(--mood) 22%, transparent), transparent 92%), linear-gradient(90deg, color-mix(in srgb, var(--mood) 12%, var(--plate)), var(--plate) 62%); }
+.achievement .thing { min-height: 104px; } .achievement .thing canvas { left: 6px; width: 112px; height: 104px; margin-top: -52px; } .achievement .mark { margin-left: -18px; font-size: 30px; }
+.achievement .said { padding: 11px 16px 14px 8px; }
+.said small { display: flex; justify-content: space-between; gap: 12px; min-width: 0; font-size: 12px; } .said small b { flex: none; color: var(--mood); font-weight: 600; } .said small span { min-width: 0; overflow-wrap: break-word; color: var(--muted); font-weight: 500; text-align: right; }
+.achievement .title { color: var(--text); font-size: 18px; }
+.points { justify-self: start; margin-top: 3px; color: var(--mood); font-size: 13.5px; font-style: normal; font-weight: 600; }
+.achievement::after { content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: -40%; width: 30%; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mood) 22%, transparent), transparent); animation: unlock-sweep 1.1s .15s ease-out both; }
 
-.reduced-motion .card, .reduced-motion .card::after, .reduced-motion .card *,
-.reduced-motion .card *::before, .reduced-motion .card *::after { animation: none !important; }
-.reduced-motion .card-life { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  .card, .card::after, .card *, .card *::before, .card *::after { animation: none !important; }
-  .card-life { display: none; }
-}
+/* How long it has left: the bar the HUD's holograms stand on, running out. */
+.life { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--mood) 18%, transparent); }
+.life::after { content: ""; display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, var(--mood), color-mix(in srgb, var(--mood) 55%, transparent)); box-shadow: 0 0 12px color-mix(in srgb, var(--mood) 70%, transparent); animation: life-drain var(--life, 6s) linear forwards; }
 
-@keyframes card-in { from { opacity: 0; transform: translateX(calc(18px * var(--scale))); } to { opacity: 1; transform: none; } }
+/* A skin's own corners. */
+:root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .card { clip-path: none; border-radius: 10px; }
+
+.reduced-motion :is(.card, .card::after, .card *, .card *::after) { animation: none !important; transition: none !important; } .reduced-motion :is(.life, .achievement::after) { display: none; }
+
+@keyframes card-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes life-drain { to { transform: scaleX(0); } }
-@keyframes alert-pulse { 50% { opacity: .55; } }
+@keyframes alert-pulse { 50% { opacity: .6; } }
 @keyframes unlock-sweep { to { left: 110%; } }
-@keyframes badge-orbit { to { transform: rotate(360deg); } }

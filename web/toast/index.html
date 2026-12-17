@@ -8,7 +8,8 @@
   <link rel="stylesheet" href="/assets/cursor.css">
 </head>
 <body>
-  <main id="notifications" aria-live="polite" aria-atomic="false"></main>
+  <div id="notifications" role="log" aria-live="polite" aria-atomic="false"></div>
+  <div class="deck" aria-hidden="true"><canvas id="deck"></canvas></div>
   <script src="/assets/frame-cap.js"></script>
   <script src="/assets/overlay-layout.js"></script>
   <script src="/assets/overlay-client.js"></script>

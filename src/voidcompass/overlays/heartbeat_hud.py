@@ -191,6 +191,8 @@ def overlay_directions(config, orb_x, orb_y, size):
         length = (dx * dx + dy * dy) ** .5
         if length > 1:
             directions[spec.attr] = [round(dx / length, 3), round(dy / length, 3)]
+    if "hud" in directions:
+        directions.setdefault("survey_status_hud", directions["hud"])      # off, and the HUD has your surveys
     return directions
 
 

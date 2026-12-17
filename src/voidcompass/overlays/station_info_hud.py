@@ -10,12 +10,12 @@ from voidcompass.core.config import save_config
 from voidcompass.overlays import overlay_chrome
 from voidcompass.core import themes
 from voidcompass.core.companion_features import unsold_bio_value
+from voidcompass.exploration import stations
 _CHROMA = '#ff00ff'
 WIDTH = 520
 _CORE_SERVICES = (('REFUEL', ('refuel',)), ('REPAIR', ('repair',)), ('REARM', ('rearm',)), ('OUTFITTING', ('outfitting',)))
 _EXPLORATION_SERVICES = (('UNIVERSAL CARTOGRAPHICS', ('exploration',)), ('VISTA GENOMICS', ('vistagenomics',)), ('SEARCH & RESCUE', ('searchrescue',)), ('COLONISATION', ('registeringcolonisation', 'colonisationconstruction')))
 _SPECIAL_SERVICES = (('SHIPYARD', ('shipyard',)), ('TECH BROKER', ('techbroker',)), ('MATERIAL TRADER', ('materialtrader',)), ('BLACK MARKET', ('blackmarket',)), ('RECORD CLEANER', ('underworldcontact',)), ('ENGINEER', ('engineer',)))
-_STATION_TYPE_LABELS = {'asteroidbase': 'ASTEROID BASE', 'coriolis': 'CORIOLIS STARPORT', 'fleetcarrier': 'FLEET CARRIER', 'megaship': 'MEGASHIP', 'ocellus': 'OCELLUS STARPORT', 'orbis': 'ORBIS STARPORT', 'outpost': 'OUTPOST', 'planetaryconstructiondepot': 'SURFACE DEPOT', 'spaceconstructiondepot': 'ORBITAL DEPOT', 'surfacestation': 'SURFACE PORT'}
 
 def _truncate(text, max_chars):
     text = str(text or '')
@@ -82,9 +82,7 @@ def _economy_summary(economies, fallback=None):
     return _display_name(fallback)
 
 def _station_type_label(station_type):
-    raw = str(station_type or '').strip()
-    key = raw.casefold().replace(' ', '').replace('_', '')
-    return _STATION_TYPE_LABELS.get(key) or _display_name(raw).upper() or 'STATION'
+    return stations.station_kind(station_type).upper() or 'STATION'
 
 def _same_market_id(left, right):
     if left in (None, '') or right in (None, ''):
@@ -100,7 +98,7 @@ def build_station_model(dash):
     carrier = getattr(getattr(dash, 'carrier_tracker', None), 'carrier_data', None) or {}
     market_id = getattr(dash, 'current_station_market_id', None)
     is_personal_carrier = _same_market_id(market_id, carrier.get('carrier_id'))
-    station_type = _station_type_label(getattr(dash, 'current_station_type', None))
+    station_type = _station_type_label(stations.type_now(dash))
     pads = getattr(dash, 'current_station_landing_pads', None) or {}
     pad_parts = []
     for key, short in (('Large', 'L'), ('Medium', 'M'), ('Small', 'S')):
@@ -125,15 +123,15 @@ def build_station_model(dash):
     bio_samples = max(0, _safe_int(state.get('unsold_bio_samples')))
     data_rows = []
     if exploration_value:
-        data_rows.append({'label': 'EXPLORATION', 'value': _credits(exploration_value), 'available': 'exploration' in service_keys, 'service': 'CARTOGRAPHICS'})
+        data_rows.append({'label': 'EXPLORATION', 'value': _credits(exploration_value), 'cr': exploration_value, 'available': 'exploration' in service_keys, 'service': 'CARTOGRAPHICS'})
     if bio_value:
         value = _credits(bio_value)
-        data_rows.append({'label': f'BIOLOGY · {bio_samples} ANALYSES' if bio_samples else 'BIOLOGY', 'value': value, 'available': 'vistagenomics' in service_keys, 'service': 'VISTA'})
+        data_rows.append({'label': f'BIOLOGY · {bio_samples} ANALYSES' if bio_samples else 'BIOLOGY', 'value': value, 'cr': bio_value, 'available': 'vistagenomics' in service_keys, 'service': 'VISTA'})
     station_state = _display_name(getattr(dash, 'current_station_state', None))
     type_parts = [station_type]
     if station_state and station_state.casefold() not in ('none', 'normal'):
         type_parts.append(station_state.upper())
-    return {'station': getattr(dash, 'current_station_name', None) or 'UNKNOWN STATION', 'system': getattr(dash, 'current_sys', None) or 'UNKNOWN SYSTEM', 'type': ' · '.join(type_parts), 'badge': 'PERSONAL CARRIER' if is_personal_carrier else 'DOCKED', 'is_personal_carrier': is_personal_carrier, 'distance': distance_text, 'pads': ' · '.join(pad_parts), 'core_services': _service_rows(_CORE_SERVICES, service_keys), 'exploration_services': _service_rows(_EXPLORATION_SERVICES, service_keys), 'special_services': [row['label'] for row in _service_rows(_SPECIAL_SERVICES, service_keys) if row['available']], 'data_rows': data_rows, 'economies': _economy_summary(getattr(dash, 'current_station_economies', None), getattr(dash, 'current_station_economy', None)), 'authority': ' · '.join(authority_parts)}
+    return {'station': stations.station_name(getattr(dash, 'current_station_name', None)) or 'UNKNOWN STATION', 'system': getattr(dash, 'current_sys', None) or 'UNKNOWN SYSTEM', 'type': ' · '.join(type_parts), 'badge': 'PERSONAL CARRIER' if is_personal_carrier else 'DOCKED', 'is_personal_carrier': is_personal_carrier, 'distance': distance_text, 'pads': ' · '.join(pad_parts), 'core_services': _service_rows(_CORE_SERVICES, service_keys), 'exploration_services': _service_rows(_EXPLORATION_SERVICES, service_keys), 'special_services': [row['label'] for row in _service_rows(_SPECIAL_SERVICES, service_keys) if row['available']], 'data_rows': data_rows, 'economies': _economy_summary(getattr(dash, 'current_station_economies', None), getattr(dash, 'current_station_economy', None)), 'authority': ' · '.join(authority_parts)}
 
 class StationInfoHUD:
 

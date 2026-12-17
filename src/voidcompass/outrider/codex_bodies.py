@@ -16,7 +16,7 @@ import re
 
 # (entry id, words for the mark's tooltip)
 STARS = {   # main sequence (xx01), giant (xx02), supergiant (xx03)
-    "O": (1100101, None, 1100103), "B": (1100201, 1100202, 1100203), "A": (1100301, 1100302, 1100303),
+    "O": (1100101, 1100102, 1100103), "B": (1100201, 1100202, 1100203), "A": (1100301, 1100302, 1100303),
     "F": (1100401, 1100402, 1100403), "G": (1100501, 1100502, 1100503), "K": (1100601, 1100602, None),
     "M": (1100701, 1100702, 1100703), "L": (1100801, None, None), "T": (1100901, None, None),
     "TTS": (1101001, None, None), "AeBe": (1101101, None, None), "Y": (1101201, None, None),
@@ -95,6 +95,14 @@ SPANSH_PLANET = {"Metal-rich body": "Metal rich body", "High metal content world
                  "Gas giant with ammonia-based life": "Gas giant with ammonia based life",
                  "Helium-rich gas giant": "Helium rich gas giant"}
 NO_ATMOSPHERE = {"", "none", "no atmosphere"}
+
+
+def entry_name(raw):
+    """What a CodexEntry event is for, in words. Elite's own name for a star or a world says little ("Non Terraformable",
+    "Standard gas giant"), so those go by their number: "Rocky ice world, no atmosphere". "" when it has no name at all."""
+    raw = raw if isinstance(raw, dict) else {}
+    words = NAMES.get(raw.get("EntryID"))
+    return words[:1].upper() + words[1:] if words else str(raw.get("Name_Localised") or raw.get("Name") or "").strip()
 
 
 def size_of(luminosity):

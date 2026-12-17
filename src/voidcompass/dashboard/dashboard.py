@@ -23,12 +23,14 @@ from voidcompass.core.config import (
     get_profile_dir, get_profile_file, save_config, save_active_profile_config,
 )
 from voidcompass.core import crimes, engineered_loadout, home_anchor, themes
-from voidcompass.overlays import life_events, overlay_chrome
+from voidcompass.outrider import codex_bodies
+from voidcompass.overlays import life_events, overlay_chrome, toast_subjects
 from voidcompass.core.jump_countdown import COUNTDOWN_S
 from voidcompass.core.theme_state import apply_theme_live
 from voidcompass.core.version import APP_VERSION
-from voidcompass.exploration import bio_values
+from voidcompass.exploration import bio_values, stations
 from voidcompass.overlays.hud import TacticalHUD
+from voidcompass.overlays.survey_hud import SurveyHUD
 from voidcompass.overlays.cargo_hud import CargoHUD, cargo_capacity_for
 from voidcompass.overlays.carrier_hud import CarrierHUD
 from voidcompass.services.edsm_handler import EDSMHandler
@@ -39,13 +41,14 @@ from voidcompass.exploration import route_strip
 from voidcompass.core.journal_watcher import JournalWatcher
 from voidcompass.core.journal_coordinator import JournalCoordinator
 from voidcompass.mining.mining_data import MINING_MATERIALS
+from voidcompass.mining.tonnes import MinedTonnes, refined
 from voidcompass.services.carrier_tracker import CarrierTracker
 from voidcompass.overlays.prospector_hud import ProspectorHUD
 from voidcompass.overlays.planet_materials_hud import PlanetMaterialsHUD
 from voidcompass.overlays.powerplay_hud import PowerplayHUD
 from voidcompass.overlays.gravity_warning_hud import GravityWarningHUD
 from voidcompass.overlays.station_info_hud import StationInfoHUD
-from voidcompass.overlays.survey_status_hud import SurveyStatusHUD
+from voidcompass.exploration.survey_model import body_codex_flag, survey_bodies, survey_body_name
 from voidcompass.overlays.toast_hud import AchievementHUD, ToastHUD
 from voidcompass.overlays.heartbeat_hud import HeartbeatHUD
 from voidcompass.overlays.galnet_ticker_hud import GalnetTickerHUD
@@ -68,27 +71,13 @@ from voidcompass.exploration import bio_variants
 from voidcompass.exploration.notable_bodies import is_green_giant_codex
 from voidcompass.overlays import watcher_mind
 from voidcompass.exploration.codex_index import CodexIndex
-from voidcompass.overlays.html_survey_overlay import attach_html_survey_overlay
+from voidcompass.overlays.hud_page_overlay import attach_hud_page
 from voidcompass.overlays.html_toast_overlay import attach_html_toast_overlay
-from voidcompass.overlays.html_gravity_overlay import attach_html_gravity_overlay
-from voidcompass.overlays.html_ground_overlay import attach_html_ground_overlay
-from voidcompass.overlays.html_station_overlay import attach_html_station_overlay
-from voidcompass.overlays.html_cargo_overlay import attach_html_cargo_overlay
-from voidcompass.overlays.html_carrier_overlay import attach_html_carrier_overlay
-from voidcompass.overlays.html_prospector_overlay import attach_html_prospector_overlay
-from voidcompass.overlays.html_planet_materials_overlay import attach_html_planet_materials_overlay
-from voidcompass.overlays.html_powerplay_overlay import attach_html_powerplay_overlay
 from voidcompass.overlays.html_heartbeat_overlay import attach_html_heartbeat_overlay
 from voidcompass.overlays.html_galnet_ticker_overlay import attach_html_galnet_ticker_overlay
 from voidcompass.overlays.html_music_overlay import attach_html_music_overlay
-from voidcompass.overlays.html_contact_overlay import attach_html_contact_overlay
-from voidcompass.overlays.html_jump_info_overlay import attach_html_jump_info_overlay
-from voidcompass.overlays.html_colony_needs_overlay import attach_html_colony_needs_overlay
-from voidcompass.overlays.html_trade_route_overlay import attach_html_trade_route_overlay
 from voidcompass.overlays.html_orders_overlay import attach_html_orders_overlay
 from voidcompass.overlays.html_stream_chat_overlay import attach_html_stream_chat_overlay
-from voidcompass.overlays.html_expedition_overlay import attach_html_expedition_overlay
-from voidcompass.overlays.html_rig_tracker_overlay import attach_html_rig_tracker_overlay
 from voidcompass.overlays.html_galaxy_minimap_overlay import attach_html_galaxy_minimap_overlay
 from voidcompass.overlays.html_rhino_map_overlay import attach_html_rhino_map_overlay
 from voidcompass.overlays.html_postcard_overlay import attach_html_postcard_overlay
@@ -109,6 +98,9 @@ from voidcompass.dashboard.dashboard_flight_log_mixin import DashboardFlightLogM
 from voidcompass.dashboard.dashboard_journey_mixin import DashboardJourneyMixin
 from voidcompass.dashboard.dashboard_overlay_groups_mixin import DashboardOverlayGroupsMixin
 from voidcompass.dashboard.dashboard_surface_pads_mixin import DashboardSurfacePadsMixin
+from voidcompass.dashboard.dashboard_hud_moments_mixin import DashboardHudMomentsMixin
+from voidcompass.dashboard.dashboard_survey_hud_mixin import DashboardSurveyHudMixin
+from voidcompass.dashboard.dashboard_overlay_moments_mixin import DashboardOverlayMomentsMixin, OVERLAY_MOMENTS
 from voidcompass.dashboard.dashboard_hud_pages_mixin import DashboardHudPagesMixin
 from voidcompass.dashboard.dashboard_watcher_voice_mixin import DashboardWatcherVoiceMixin
 from voidcompass.dashboard.dashboard_watcher_listen_mixin import DashboardWatcherListenMixin
@@ -167,9 +159,6 @@ from voidcompass.core.overlay_registry import (
 
 # How long the Navigation HUD marks a freshly entered Codex region.
 HUD_REGION_CROSSED_S = 45.0
-# Sagittarius A* in Elite's Sol-centred X/Y/Z journal coordinate frame.  The
-# X/Z plane is the galactic disc and Y is height above/below it.
-GALACTIC_CENTRE_XZ = (25.21875, 25899.96875)
 # Startup waits on two browser milestones: its boot frame and the dashboard
 # reveal (about six seconds after the boot ends). A page that cannot deliver
 # them, never loaded or wedged, must not hold the live app and overlays forever.
@@ -184,60 +173,6 @@ def _journal_epoch(value, default=None):
         ).timestamp()
     except (TypeError, ValueError):
         return default
-
-
-def _galactic_vector_context(current_coords, next_coords):
-    """Describe a route leg in galactocentric exploration language."""
-    try:
-        current = tuple(float(value) for value in current_coords[:3])
-        target = tuple(float(value) for value in next_coords[:3])
-    except (TypeError, ValueError, IndexError, KeyError):
-        return {}
-    if len(current) < 3 or len(target) < 3:
-        return {}
-    dx, dy, dz = (
-        target[0] - current[0],
-        target[1] - current[1],
-        target[2] - current[2],
-    )
-    distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-    planar = math.hypot(dx, dz)
-    if distance < 0.01 or planar < 0.01:
-        return {}
-
-    # The radial vector points from Sagittarius A* to the current system.
-    # Clockwise travel viewed from galactic north is spinward; at Sol this is
-    # approximately -X, matching the established explorer-map convention.
-    radial_x = current[0] - GALACTIC_CENTRE_XZ[0]
-    radial_z = current[2] - GALACTIC_CENTRE_XZ[1]
-    radial_length = math.hypot(radial_x, radial_z)
-    if radial_length < 1.0:
-        radial_x, radial_z, radial_length = 0.0, -1.0, 1.0
-    unit_x, unit_z = radial_x / radial_length, radial_z / radial_length
-    coreward = -(dx * unit_x + dz * unit_z)
-    spinward = dx * unit_z - dz * unit_x
-    if abs(coreward) >= abs(spinward):
-        direction = "COREWARD" if coreward >= 0 else "RIMWARD"
-    else:
-        direction = "SPINWARD" if spinward >= 0 else "TRAILING"
-
-    target_height = target[1]
-    if target_height >= 50.0:
-        plane = f"ABOVE {abs(target_height):,.0f} LY"
-    elif target_height <= -50.0:
-        plane = f"BELOW {abs(target_height):,.0f} LY"
-    else:
-        plane = "GALACTIC PLANE"
-    vertical = "ASCENDING" if dy > max(10.0, planar * 0.45) else (
-        "DESCENDING" if dy < -max(10.0, planar * 0.45) else ""
-    )
-    return {
-        "direction": direction,
-        "plane": plane,
-        "vertical": vertical,
-        "distance_ly": distance,
-        "label": " · ".join(part for part in (direction, plane) if part),
-    }
 
 
 def _preserve_unconfirmed_scan_total(startup_replay, event_data, incoming_system,
@@ -315,6 +250,9 @@ class MainDashboard(
     DashboardJourneyMixin,
     DashboardOverlayGroupsMixin,
     DashboardSurfacePadsMixin,
+    DashboardHudMomentsMixin,
+    DashboardSurveyHudMixin,
+    DashboardOverlayMomentsMixin,
     DashboardHudPagesMixin,
     DashboardWatcherVoiceMixin,
     DashboardWatcherListenMixin,
@@ -905,19 +843,6 @@ class MainDashboard(
             return
         self.update_dashboard_ui()
         self._perform_hud_update()
-        if self.survey_status_hud:
-            if self.current_docked:
-                self.survey_status_hud.suppress()
-            else:
-                self.survey_status_hud.update(
-                    self.current_sys, self.scanned, self.total, self.scan_items,
-                    self.body_signals, sampling=self._sampling_snapshot(),
-                    focused_body_id=self.current_body_id,
-                    focused_body_name=self.current_body_name,
-                    total_known=self.scan_total_confirmed,
-                    belt_clusters=list(self.belt_clusters),
-                    dss_stats=self._dss_efficiency_snapshot(),
-                )
         if self.station_info_hud and self.current_docked and self.current_station_name:
             self.station_info_hud.on_docked(self)
         if self.cargo_hud:
@@ -1394,7 +1319,6 @@ class MainDashboard(
         self.last_cargo_event_ts = 0.0
         self.last_edsm_event_ts = 0.0
         self.last_edsm_request_ts = 0.0
-        self._event_rate_ts = deque(maxlen=1200)
 
         self.log_entries = []
         self.event_feed_entries = []
@@ -1499,12 +1423,12 @@ class MainDashboard(
             added = codex.import_journals(journal_path, commander=commander, fid=fid)
             if added and codex is getattr(self, "codex_index", None):
                 self.log(f"Codex record indexed {added:,} biological entries")
-                self._ui_post(self._refresh_survey_status_progress, key="codex-index-survey")
+                self._ui_post(self._survey_changed, key="codex-index-survey")
         except Exception as exc:
             logging.warning("Codex history import skipped: %s", exc)
 
     def _survey_codex_lookup(self, kind, key, body_id=None):
-        """Survey Operations' Codex flags, for the current region and system."""
+        """The survey's Codex flags, for the region and system you're in."""
         index = getattr(self, "codex_index", None)
         if index is None:
             return ""
@@ -1820,6 +1744,22 @@ class MainDashboard(
         if heartbeat is not None and hasattr(heartbeat, "note"):
             heartbeat.note("codex_new", {"body": body})
 
+    def _codex_new_watch(self):
+        """Life still to sample on the world you're at, in a colour you've never logged: your companion and the Mission
+        Directive hear of it, whatever's on screen (5.9.2: only the Survey overlay told them)."""
+        item = (getattr(self, "scan_items_by_id", None) or {}).get(getattr(self, "current_body_id", None))
+        if not item or getattr(self, "current_docked", False) or not self.config.get("survey_codex_flags", True):
+            return
+        item = survey_bodies([item], getattr(self, "body_signals", None))[0]
+        body = survey_body_name(item, getattr(self, "current_sys", None))
+        target = getattr(self, "_codex_new_target", None) or {}
+        told = (target.get("system"), target.get("body")) == (getattr(self, "current_sys", None), body)
+        fresh = body_codex_flag(item, self._survey_codex_lookup, self._survey_codex_variants, left=True) == "new"
+        if fresh and not told:
+            self._watcher_codex_new(body)
+        elif told and not fresh:
+            self._codex_new_target = None
+
     def _survey_codex_variants(self, body_id):
         """The colour variants each predicted species would show on a body."""
         item = (getattr(self, "scan_items_by_id", None) or {}).get(body_id)
@@ -1883,7 +1823,7 @@ class MainDashboard(
         self._seed_navigation_scan_progress()
         self.update_dashboard_ui()
         self.update_hud()
-        self._refresh_survey_status_progress()
+        self._survey_changed()
         self._refresh_exploration_window()
 
     def _schedule_specialist_flush(self):
@@ -1902,18 +1842,12 @@ class MainDashboard(
         except Exception:
             self._specialist_flush_job = None
 
-    def _refresh_survey_status_progress(self):
+    def _survey_changed(self):
+        """Something in this system's survey is new. The overlays that show it ask for themselves, twice a second."""
         if getattr(self, "_startup_restore_active", False):
             self._startup_restore_ui_pending = True
             return
-        if not getattr(self, "survey_status_hud", None):
-            return
-        generation = getattr(self, "_survey_status_refresh_generation", 0)
-        self._ui_post(
-            self._schedule_survey_status_refresh_ui,
-            generation,
-            key="survey-status-progress-schedule",
-        )
+        self._ui_post(self._codex_new_watch, key="codex-new-watch")
 
     def _refresh_contact_scope(self, *, present=True):
         """Publish the system's non-body signals (exploration.contact_scope)."""
@@ -1973,51 +1907,6 @@ class MainDashboard(
             session["probes"] += probes
             session["target"] += target
         return efficient
-
-    def _schedule_survey_status_refresh_ui(self, generation):
-        """Debounce Survey Operations after journal state settles."""
-        if generation != getattr(self, "_survey_status_refresh_generation", 0):
-            return
-        if getattr(self, "_survey_status_refresh_job", None) is not None:
-            return
-
-        def _run():
-            self._survey_status_refresh_job = None
-            if generation != getattr(self, "_survey_status_refresh_generation", 0):
-                return
-            if self.survey_status_hud:
-                if self.current_docked:
-                    self.survey_status_hud.suppress()
-                else:
-                    self.survey_status_hud.update(
-                        self.current_sys, self.scanned, self.total, self.scan_items,
-                        self.body_signals, sampling=self._sampling_snapshot(),
-                        focused_body_id=self.current_body_id,
-                        focused_body_name=self.current_body_name,
-                        total_known=self.scan_total_confirmed,
-                        belt_clusters=list(self.belt_clusters),
-                        dss_stats=self._dss_efficiency_snapshot(),
-                    )
-        try:
-            self._survey_status_refresh_job = self.root.call_later(150, _run)
-        except Exception:
-            self._survey_status_refresh_job = None
-
-    def _hide_survey_status_for_jump(self):
-        """Hide current-system survey data and prevent a queued stale redraw."""
-        job = getattr(self, "_survey_status_refresh_job", None)
-        if job is not None:
-            try:
-                self.root.cancel(job)
-            except Exception:
-                pass
-            self._survey_status_refresh_job = None
-        survey = getattr(self, "survey_status_hud", None)
-        if survey:
-            survey.suppress()
-        self._survey_status_refresh_generation = (
-            getattr(self, "_survey_status_refresh_generation", 0) + 1
-        )
 
     def _apply_location_navigation_state(
             self, raw, data, *, preserve_incomplete_station=False):
@@ -2171,6 +2060,7 @@ class MainDashboard(
                 f"{species} ({progress}) left behind on {body_label}",
                 severity="warn",
                 duration_s=15,
+                about=toast_subjects.life(entry.get("variant") or entry.get("species")),
             )
 
     def _save_engineer_materials(self, materials):
@@ -2203,11 +2093,15 @@ class MainDashboard(
     def _record_odyssey_kit(self, ev, raw):
         """Keep the last suit loadout and backpack with the commander's profile
         (5.5.2.8), so Commander Record shows them after a restart too."""
-        if ev not in ("SuitLoadout", "Backpack") or not isinstance(raw, dict):
+        if ev not in ("SuitLoadout", "Backpack", "BackpackChange") or not isinstance(raw, dict):
             return False
         try:
             if ev == "SuitLoadout":
                 key, summary = "odyssey_loadout", odyssey_kit.loadout_summary(raw)
+            elif ev == "BackpackChange":
+                # 5.9.2: a medkit used or a sample picked up, as it happens.
+                key = "odyssey_backpack"
+                summary = odyssey_kit.inventory_changed((getattr(self, "companion_state", None) or {}).get(key), raw)
             else:
                 key, summary = "odyssey_backpack", odyssey_kit.inventory_summary(raw)
             state = getattr(self, "companion_state", None)
@@ -2707,15 +2601,6 @@ class MainDashboard(
         self.last_cargo_event_ts = 0.0
         self.last_edsm_event_ts = 0.0
         self.last_edsm_request_ts = 0.0
-        self._event_rate_ts = deque(maxlen=1200)
-        # HUD source freshness thresholds (ok_age, warn_age) tuned for real flight cadence.
-        self.hud_source_thresholds = {
-            "J": (4.0, 20.0),    # Journal stream
-            "S": (4.0, 20.0),    # Status.json stream
-            "N": (20.0, 90.0),   # NavRoute.json updates are sparse
-            "C": (25.0, 120.0),  # Cargo.json updates are sparse
-            "E": (45.0, 180.0),  # EDSM network callbacks are slower and bursty
-        }
 
         self.dest_coords = None
         self.current_coords = [0,0,0]
@@ -2765,7 +2650,6 @@ class MainDashboard(
         self.log_filter = "ALL"
         self.log_entries = []
         self.event_feed_entries = []
-        self.event_feed_filter = "ALL"
         self.event_feed_view = []
         self._event_feed_pending = deque()
         self._journal_history_pending = deque()
@@ -2858,7 +2742,8 @@ class MainDashboard(
 
         self._init_game_visibility()
         if self._overlay_enabled("hud"):
-            self.hud = TacticalHUD(self.root, self.config, on_widget_click=self._on_hud_widget_click)
+            self.hud = TacticalHUD(self.root, self.config)
+            self.hud.moment_source = self._hud_moment
             try:
                 hx = int(float(self.config.get("hud_x", 100)))
                 hy = int(float(self.config.get("hud_y", 100)))
@@ -2867,6 +2752,12 @@ class MainDashboard(
                 pass
         else:
             self.hud = None
+
+        if self._overlay_enabled("survey_status_hud"):
+            self.survey_status_hud = SurveyHUD(self.root, self.config)
+            self.survey_status_hud.moment_source = self._survey_moment
+        else:
+            self.survey_status_hud = None
 
         if self._overlay_enabled("cargo_hud"):
             self.cargo_hud = CargoHUD(self.root, self.config)
@@ -2921,15 +2812,6 @@ class MainDashboard(
             self.station_info_hud = StationInfoHUD(self.root, self.config)
         else:
             self.station_info_hud = None
-
-        if self._overlay_enabled("survey_status_hud"):
-            self.survey_status_hud = SurveyStatusHUD(self.root, self.config)
-            self.survey_status_hud.codex_lookup = self._survey_codex_lookup
-            self.survey_status_hud.codex_variants = self._survey_codex_variants
-            self.survey_status_hud.explore_provider = self._survey_overlay_explore
-            self.survey_status_hud.on_codex_new = self._watcher_codex_new
-        else:
-            self.survey_status_hud = None
 
         if self._overlay_enabled("toast_hud"):
             self.toast_hud = ToastHUD(self.root, self.config)
@@ -3105,6 +2987,7 @@ class MainDashboard(
         # The local API (5.5.7) hears the journal too, and starts if it's on.
         self._api_attach()
         self._pocket_sync()
+        self._pocket_window_at_start()
         # 5.8.3: stream chat, if it's switched on.
         self.features.of("stream_chat")._stream_chat_sync()
         # Let the HTML cockpit publish its cached state before journal startup
@@ -3210,7 +3093,7 @@ class MainDashboard(
         self._tick_game_process()
         self._tick_overlay_position_sync()
         self._tick_overlay_hotkey_guard()
-        self._tick_hud_pages()
+        self._tick_hud_moment()
         self._retire_watcher_models()
         # Helm (5.8.6): the day's silent backup of Elite's control files.
         self._helm_start()
@@ -3286,7 +3169,7 @@ class MainDashboard(
         explicit visibility intent.  Event-driven overlays remain governed by
         their own pending/show policies and are deliberately excluded here.
         """
-        persistent = ("hud", "cargo_hud", "carrier_hud", "heartbeat_hud", "galnet_ticker_hud", "music_player_hud",
+        persistent = ("hud", "survey_status_hud", "cargo_hud", "carrier_hud", "heartbeat_hud", "galnet_ticker_hud", "music_player_hud",
                       "galaxy_minimap_hud")
         hidden = set(getattr(self, "_overlay_hotkey_hidden", set()))
         if bool(getattr(self, "_overlay_hotkey_global_hidden", False)):
@@ -3886,6 +3769,9 @@ class MainDashboard(
             return
         if action == "hud_page_next":
             self._hud_page_next()
+            return
+        if action == "hud_size_next":
+            self._hud_size_next()
             return
         if action in {"orders_accept", "orders_decline"}:
             # 5.7.7: answer the waiting order from the cockpit.
@@ -4592,18 +4478,39 @@ class MainDashboard(
         except Exception:
             pass
 
+    def _ship_hull_now(self, percent):
+        """The ship's hull as the game last said it, for every page (the ship card's, the hazards', the API's)."""
+        self.current_hull_percent = percent
+        ship = getattr(self, "cmdr_ship", None)
+        if isinstance(ship, dict) and ship:
+            ship["hull_health"] = percent / 100.0
+
     def _observe_surface_trail_event(self, ev, raw, startup_replay=False):
         raw = raw if isinstance(raw, dict) else {}
         if ev == "HullDamage":
+            # 5.9.2: the ship's own. A fighter's says Fighter, and an SRV's has no Fighter field at all; the SRV's is
+            # kept apart (Pocket Deck's Rhino screen). The ship's record follows, so every page shows the same hull.
             try:
                 health = float(raw.get("Health"))
-                self.current_hull_percent = max(0.0, min(100.0, health * 100 if health <= 1 else health))
+                health = round(max(0.0, min(100.0, health * 100 if health <= 1 else health)), 1)
+                if "Fighter" not in raw and getattr(self, "current_in_srv", False):
+                    self.current_srv_hull_percent = health
+                elif not raw.get("Fighter"):
+                    self._ship_hull_now(health)
             except (TypeError, ValueError):
                 pass
             self._invalidate_exploration_intelligence()
-        elif ev == "RepairAll":
-            self.current_hull_percent = 100.0
+        elif ev == "RepairAll" or (ev == "Repair" and "hull" in {
+                str(item).casefold() for item in (raw.get("Items") or [raw.get("Item")])}):
+            self._ship_hull_now(100.0)
             self._invalidate_exploration_intelligence()
+        elif ev == "Loadout" and raw.get("HullHealth") is not None:
+            try:
+                self._ship_hull_now(max(0.0, min(100.0, float(raw["HullHealth"]) * 100)))
+            except (TypeError, ValueError):
+                pass
+        elif ev == "LaunchSRV":
+            self.current_srv_hull_percent = None
         if startup_replay:
             return
         if ev == "Touchdown":
@@ -4620,6 +4527,15 @@ class MainDashboard(
                     **self.surface_ship_position, "heading": self.current_heading,
                     "label": "Landing site", "timestamp": time.time(),
                 })
+                self._ground_ui_needs_update = True
+        elif ev == "Liftoff":
+            # 5.9.2: off the ground, with you or without, so where it stood isn't where it is.
+            self.surface_ship_position = None
+            self._ground_ui_needs_update = True
+        elif ev == "LaunchSRV" and self.surface_ship_position is None:
+            # 5.9.2: the Rhino's let down from the air and Elite writes no landing, so the way back is to where you came out.
+            if self.current_latitude is not None and self.current_longitude is not None:
+                self.surface_ship_position = {"lat": float(self.current_latitude), "lon": float(self.current_longitude), "kind": "ship"}
                 self._ground_ui_needs_update = True
         elif ev == "ScanOrganic":
             label = raw.get("Species_Localised") or raw.get("Genus_Localised") or raw.get("Species") or "Biological sample"
@@ -4796,6 +4712,7 @@ class MainDashboard(
                         "category": achievement.get("category") or "Exploration",
                         "description": description,
                     },
+                    about=achievement,
                 )
             self._schedule_html_dashboard_publish(immediate=True)
 
@@ -5071,17 +4988,6 @@ class MainDashboard(
             for signals in self.body_signals.values()
         )
 
-    def _site_signal_totals(self):
-        """Human, Guardian, Thargoid and Other signals across the system."""
-        totals = {}
-        for signals in (getattr(self, "body_signals", None) or {}).values():
-            for kind, value in ((signals or {}).get("sites") or {}).items():
-                try:
-                    totals[kind] = totals.get(kind, 0) + max(0, int(value or 0))
-                except (TypeError, ValueError):
-                    pass
-        return {kind: value for kind, value in totals.items() if value}
-
     def _record_belt_cluster(self, body_id, body_name, distance_ls=None,
                              was_discovered=None):
         """Retain a belt contact without adding it to the FSS body count."""
@@ -5223,11 +5129,19 @@ class MainDashboard(
 
         if self._overlay_enabled("hud"):
             if self.hud is None:
-                self.hud = TacticalHUD(self.root, self.config, on_widget_click=self._on_hud_widget_click)
-            self.update_hud()
+                self.hud = TacticalHUD(self.root, self.config)
+                self.hud.moment_source = self._hud_moment
         elif self.hud:
             self.hud.win.destroy()
             self.hud = None
+        if self._overlay_enabled("survey_status_hud"):
+            if getattr(self, "survey_status_hud", None) is None:
+                self.survey_status_hud = SurveyHUD(self.root, self.config)
+                self.survey_status_hud.moment_source = self._survey_moment
+        elif getattr(self, "survey_status_hud", None):
+            self.survey_status_hud.win.destroy()
+            self.survey_status_hud = None
+        self.update_hud()
 
         if self._overlay_enabled("cargo_hud"):
             if self.cargo_hud is None:
@@ -5306,21 +5220,6 @@ class MainDashboard(
             except Exception:
                 pass
             self.station_info_hud = None
-
-        if self._overlay_enabled("survey_status_hud"):
-            if self.survey_status_hud is None:
-                self.survey_status_hud = SurveyStatusHUD(self.root, self.config)
-                self.survey_status_hud.codex_lookup = self._survey_codex_lookup
-                self.survey_status_hud.codex_variants = self._survey_codex_variants
-                self.survey_status_hud.on_codex_new = self._watcher_codex_new
-                if self.current_docked:
-                    self.survey_status_hud.suppress()
-        elif self.survey_status_hud:
-            try:
-                self.survey_status_hud.win.destroy()
-            except Exception:
-                pass
-            self.survey_status_hud = None
 
         if self._overlay_enabled("toast_hud"):
             if self.toast_hud is None:
@@ -5494,45 +5393,12 @@ class MainDashboard(
             if overlay is None:
                 continue
             x_key, y_key = positions[attr]
-            if attr == "ground_popup":
-                attach_html_ground_overlay(
-                    self, overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "cargo_hud":
-                attach_html_cargo_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "carrier_hud":
-                attach_html_carrier_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "prospector_hud":
-                attach_html_prospector_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "planet_materials_hud":
-                attach_html_planet_materials_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "powerplay_hud":
-                attach_html_powerplay_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "survey_status_hud":
-                attach_html_survey_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
+            if attr in OVERLAY_MOMENTS:
+                # Drawn as the Navigation HUD is, each in a window of its own (5.9.2).
+                attach_hud_page(self, attr, overlay)
             elif attr in {"toast_hud", "achievement_hud"}:
+                overlay.subject_of = self._toast_subject
                 attach_html_toast_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "gravity_warning_hud":
-                attach_html_gravity_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                    app=self,
-                )
-            elif attr == "station_info_hud":
-                attach_html_station_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key,
                 )
             elif attr == "heartbeat_hud":
@@ -5547,36 +5413,12 @@ class MainDashboard(
                 attach_html_music_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key, levels=self._watcher_live_levels,
                 )
-            elif attr == "contact_scope_hud":
-                attach_html_contact_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "jump_info_hud":
-                attach_html_jump_info_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "colony_needs_hud":
-                attach_html_colony_needs_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "trade_route_hud":
-                attach_html_trade_route_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
             elif attr == "orders_hud":
                 attach_html_orders_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key,
                 )
             elif attr == "stream_chat_hud":
                 attach_html_stream_chat_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "expedition_hud":
-                attach_html_expedition_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "rig_tracker_hud":
-                attach_html_rig_tracker_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key,
                 )
             elif attr == "galaxy_minimap_hud":
@@ -5600,7 +5442,7 @@ class MainDashboard(
 
     def _apply_html_overlay_renderer(self):
         """Give each enabled overlay exactly one visual renderer."""
-        for attr in ("hud", *self._HTML_OVERLAY_SPECS):
+        for attr in ("hud", "survey_status_hud", *self._HTML_OVERLAY_SPECS):
             overlay = getattr(self, attr, None)
             setter = getattr(overlay, "set_html_renderer", None)
             if callable(setter):
@@ -5895,85 +5737,20 @@ class MainDashboard(
 
     def _perform_hud_update(self):
         t0 = self._perf_start()
-        """Gathers all current state and sends it to the HUD for redrawing."""
-        if not self.hud:
+        """Gathers all current state and sends it to the HUD, and the Survey overlay, for redrawing."""
+        windows = [window for window in (self.hud, getattr(self, "survey_status_hud", None)) if window]
+        if not windows:
             self.update_scan_hud()
             return
 
-        dist = "---"
-        if self.dest_coords:
-            try:
-                d = math.sqrt(sum((a-b)**2 for a,b in zip(self.current_coords, self.dest_coords)))
-                dist = f"{d:,.1f} LY"
-            except Exception:
-                pass
-
-        custom_r_pos = None
-        route_waypoint = None
-        route_counts = None
-
-        if self.waypoint_manager.waypoints:
-            waypoints = self.waypoint_manager.waypoints
-            total_wp = len(waypoints)
-            visited_count = sum(1 for wp in waypoints if wp.get('visited', False))
-            current_wp_index = self.waypoint_manager.get_waypoint_index(self.current_sys)
-            displayed_progress = max(
-                visited_count,
-                current_wp_index + 1 if current_wp_index >= 0 else 0,
-            )
-            route_counts = (min(displayed_progress, total_wp), total_wp)
-            step = min(displayed_progress + 1, total_wp)
-
-            # Calculate remaining distance
-            rem_dist = 0.0
-            rem_dist_known = bool(self.current_coords)
-            idx = -1
-            search_from = current_wp_index + 1 if current_wp_index >= 0 else 0
-            for i, wp in enumerate(waypoints[search_from:], start=search_from):
-                if not wp.get('visited', False):
-                    idx = i
-                    break
-
-            if idx != -1:
-                next_wp = waypoints[idx]
-                route_waypoint = next_wp.get("name")
-                next_coords = next_wp.get('coords')
-                if self.current_coords and next_coords:
-                    rem_dist += self.waypoint_manager.get_distance(self.current_coords, next_coords)
-                else:
-                    rem_dist_known = False
-
-                prev_coords = next_coords
-                for i in range(idx + 1, total_wp):
-                    wp = waypoints[i]
-                    coords = wp.get('coords')
-                    if prev_coords and coords:
-                        rem_dist += self.waypoint_manager.get_distance(prev_coords, coords)
-                    else:
-                        rem_dist_known = False
-                    prev_coords = coords
-
-            custom_r_pos = (
-                step, total_wp,
-                f"{rem_dist:,.0f} LY" if rem_dist_known and idx != -1 else "",
-            )
-
-        game_r_pos = None
-        if self.route_list and self.current_sys in self.route_list:
-            game_r_pos = (self.route_list.index(self.current_sys)+1, len(self.route_list))
-
-        target_hud = self.hud
-        payload = (
-            self.current_sys, self.dest_name, dist,
-            self.scanned, self.total, custom_r_pos, self.system_traffic, game_r_pos,
-            route_waypoint, route_counts, "OK", None, self._build_navigation_hud_context(),
-        )
+        payload = (self.current_sys, self._build_navigation_hud_context())
 
         # _perform_hud_update is already reached through the coalesced Tk
         # scheduler, so another after(0) only lengthens the queue during a
         # journal burst and permits stale frames to overtake newer state.
-        if self.hud is target_hud:
-            target_hud.update(*payload)
+        # The HUD first: the Survey overlay goes by what that's showing.
+        for window in windows:
+            window.update(*payload)
         self.update_scan_hud()
         self._perf_spike("_perform_hud_update", t0, threshold_ms=30.0)
 
@@ -6006,42 +5783,8 @@ class MainDashboard(
             return self.cmdr_balance
         return self._hud_balance_cache.get("balance")
 
-    def _navigation_next_star_intelligence(self, next_name, hops, route_safety):
-        """Describe only route facts Frontier supplies for the immediate leg."""
-        first = next((hop for hop in (hops or ()) if hop.get("name") == next_name), None)
-        if first is None and hops:
-            first = hops[0]
-        first = first or {}
-        raw_star_class = str(first.get("star_class") or "").strip()
-        star_class = raw_star_class.upper()
-        scoopable = first.get("scoopable") if star_class else None
-        dry_run = 0
-        for hop in hops or ():
-            if hop.get("scoopable") is False:
-                dry_run += 1
-            else:
-                break
-        safety = route_safety if isinstance(route_safety, dict) else {}
-        endurance = safety.get("fuel_endurance_jumps")
-        try:
-            fuel_risk = "alert" if endurance is not None and float(endurance) <= 1.0 else (
-                "warn" if endurance is not None and float(endurance) <= 2.0 else "ok"
-            )
-        except (TypeError, ValueError):
-            fuel_risk = "alert" if safety.get("level") == "alert" else "ok"
-        return {
-            "name": next_name or "",
-            "star_class": star_class,
-            "star_label": star_type_label(raw_star_class) if star_class else "",
-            "scoopable": scoopable,
-            "consecutive_unscoopable": dry_run,
-            "fuel_risk": fuel_risk,
-        }
-
     def _build_navigation_hud_context(self):
         current = self.current_sys if self.current_sys and self.current_sys != "---" else "---"
-        previous = getattr(self, "previous_sys", None) or "---"
-        previous_coords = getattr(self, "previous_coords", None)
         next_name = None
         next_coords = None
         route = list(getattr(self, "route_list", None) or [])
@@ -6087,10 +5830,6 @@ class MainDashboard(
                 route_idx = -1
 
         if not manual_next and route:
-            if route_idx > 0:
-                previous = route[route_idx - 1]
-                if route_idx - 1 < len(entries):
-                    previous_coords = entries[route_idx - 1].get("StarPos") or previous_coords
             if route_idx >= 0:
                 route_remaining = max(0, len(route) - route_idx - 1)
                 if route_idx + 1 < len(route):
@@ -6122,10 +5861,6 @@ class MainDashboard(
         hops, hops_truncated = route_strip.build_route_hops(
             self.current_coords, route, entries, current, waypoint_manager=waypoint_manager
         )
-        route_track = route_strip.build_route_track(
-            self.current_coords, route, entries, current,
-            waypoint_manager=waypoint_manager,
-        )
         # 5.7.8: Elite's route to the next stop of a plotted route, then the rest.
         if route and isinstance(route_remaining, int):
             beyond, _end = route_strip._waypoints_beyond(
@@ -6137,62 +5872,13 @@ class MainDashboard(
                 "name": selected_name,
                 "dist": None,
                 "star_class": selected_class,
-                "scoopable": (
-                    selected_class.upper() in route_strip.SCOOPABLE_CLASSES
-                    if selected_class else None
-                ),
+                "scoopable": route_strip.is_scoopable(selected_class),
             }]
 
-        if route:
-            route_mode = "GAME ROUTE"
-        elif waypoint_manager and waypoint_manager.waypoints:
-            route_mode = "WAYPOINT ROUTE"
-        elif selected_name:
-            route_mode = "FSD TARGET"
-        elif self.dest_name:
-            route_mode = "VOID ROUTE"
-        else:
-            route_mode = "NO ROUTE"
-
-        cargo_tons = int(getattr(self, "current_cargo_tons", 0) or 0)
-        if not cargo_tons and getattr(self, "current_cargo_inventory", None):
-            try:
-                cargo_tons = sum(int(item.get("Count", item.get("count", 0)) or 0) for item in self.current_cargo_inventory)
-            except Exception:
-                cargo_tons = 0
-        cargo_cap = self._active_cargo_capacity()
-        geo_signals = sum(
-            int(signals.get("geo", 0) or 0)
-            for signals in (getattr(self, "body_signals", None) or {}).values()
-        )
-        mining_signals = sum(
-            int(signals.get("mining", 0) or 0)
-            for signals in (getattr(self, "body_signals", None) or {}).values()
-        )
-        valuable_count = len(getattr(self, "valuable_bodies", None) or ())
-        badges = []
-        if self.system_undiscovered:
-            badges.append(("UNDISC", "alert"))
-        if valuable_count:
-            badges.append((f"VALUE {valuable_count}", "info"))
-        if self.system_bio_signals > self.organic_count:
-            badges.append((f"BIO {self.organic_count}/{self.system_bio_signals}", "alert"))
-        route_safety = self._route_safety_snapshot()
-        next_star = self._navigation_next_star_intelligence(
-            next_name, hops, route_safety,
-        )
-        surface_vehicle_fuel = self._surface_vehicle_fuel_active()
-        fuel_percent = self._surface_fuel_percent() if surface_vehicle_fuel else self._current_fuel_percent()
-        fuel_reservoir_t = (
-            getattr(self, "current_surface_fuel_reservoir", None)
-            if surface_vehicle_fuel else None
-        )
+        # The star you're jumping to next, as Elite's route has it.
+        leg = next((hop for hop in hops if hop.get("name") == next_name), hops[0] if hops else {})
+        next_star = {"name": next_name or "", "star_class": str(leg.get("star_class") or "").strip().upper()}
         fsd_readiness = self._navigation_fsd_readiness_context()
-        local_target = self._navigation_local_target_context(next_name)
-        galactic_vector = _galactic_vector_context(
-            self.current_coords, next_coords,
-        ) if next_name and next_coords else {}
-        arrival_epoch = getattr(self, "_navigation_system_arrival_epoch", None)
         neutron_boost = {
             "armed": bool(getattr(self, "neutron_boost_armed", False)),
             "value": getattr(self, "neutron_boost_value", None),
@@ -6201,7 +5887,6 @@ class MainDashboard(
             "armed": bool(getattr(self, "fsd_injection_armed", False)),
             "percent": getattr(self, "fsd_injection_percent", None),
         }
-        altitude = getattr(self, "current_altitude_m", None)
         approach_body_known = getattr(self, "current_body_id", None) is not None
         glide_active = bool(getattr(self, "current_glide_mode", False))
         departure_active = bool(
@@ -6241,13 +5926,9 @@ class MainDashboard(
                 and not getattr(self, "current_in_multicrew", False)
             ),
             "phase": approach_phase,
-            "body": getattr(self, "current_body_name", "") or "",
-            "altitude_m": altitude,
             "descent_mps": (
                 0.0 if hold_active else getattr(self, "_surface_descent_mps", 0.0)
             ),
-            "departing": departure_active,
-            "holding": hold_active,
         }
         ship_config = {
             "landing_gear": bool(getattr(self, "current_landing_gear_down", False)),
@@ -6275,35 +5956,14 @@ class MainDashboard(
             "very_hot": bool(getattr(self, "current_suit_very_hot", False)),
         }
 
-        sampling = self._sampling_snapshot() if getattr(self, "bio_sampling", None) else None
-        gravity_g = None
-        body_id = self._normalize_body_id(getattr(self, "current_body_id", None))
-        if body_id is not None:
-            scan_data = (getattr(self, "body_scan_data", None) or {}).get(body_id, {})
-            scan_item = (getattr(self, "scan_items_by_id", None) or {}).get(body_id, {})
-            gravity_g = scan_data.get("gravity_g") or scan_item.get("gravity_g")
-            if gravity_g is None:
-                gravity_g = self._gravity_to_g(
-                    scan_data.get("surface_gravity") or scan_item.get("surface_gravity")
-                )
-
         return {
-            "route_mode": route_mode,
-            "previous": previous,
             "current": current,
             "current_star_class": current_star_class,
             "next": next_name or "---",
-            "prev_distance": self._format_hud_distance(previous_coords, self.current_coords),
             "next_distance": self._format_hud_distance(self.current_coords, next_coords),
             "route_remaining": route_remaining,
             "hops": hops,
-            "hops_truncated": hops_truncated,
-            "route_track": route_track,
-            "system_lines": self._hud_system_lines(),
             "total_distance_text": route_strip.total_distance_text(hops, hops_truncated),
-            "cargo": f"{cargo_tons}/{cargo_cap}T" if cargo_cap else f"{cargo_tons}T",
-            "credits": self._format_hud_credits(self._latest_hud_balance()),
-            "station": self.current_station_name or "",
             "docked": bool(self.current_docked),
             "landed": bool(getattr(self, "current_landed", False)),
             "in_fighter": bool(getattr(self, "current_in_fighter", False)),
@@ -6311,7 +5971,7 @@ class MainDashboard(
             "on_foot": bool(getattr(self, "current_on_foot", False)),
             "on_carrier_deck": bool(self._navigation_on_carrier_deck()),
             # Which kind of station, and where on foot: the scene follows (5.5.17).
-            "station_type": str(getattr(self, "current_station_type", "") or ""),
+            "station_type": stations.type_now(self),
             "status_flags2": int(getattr(self, "current_status_flags2", 0) or 0),
             "in_taxi": bool(getattr(self, "current_in_taxi", False)),
             "in_multicrew": bool(getattr(self, "current_in_multicrew", False)),
@@ -6319,62 +5979,28 @@ class MainDashboard(
             "ship_symbol": str(
                 (getattr(self, "cmdr_ship", {}) or {}).get("ship") or ""
             ),
-            "ship_type": str(
-                (getattr(self, "cmdr_ship", {}) or {}).get("ship_localised")
-                or (getattr(self, "cmdr_ship", {}) or {}).get("ship") or ""
-            ),
-            "ship_name": str(
-                (getattr(self, "cmdr_ship", {}) or {}).get("ship_name") or ""
-            ),
             "in_fss": bool(getattr(self, "in_fss", False)),
             "flight_state": getattr(self, "hud_flight_state", "FLIGHT"),
             "music_mode": getattr(self, "current_music_mode", ""),
             "music_track": getattr(self, "current_music_track", ""),
             "gui_focus": getattr(self, "current_gui_focus", -1),
-            "scan_progress": getattr(self, "navigation_scan_progress", None),
-            "scan_progress_source": getattr(self, "navigation_scan_progress_source", "bodies"),
-            "dss_complete": len(getattr(self, "body_dss_complete", None) or ()),
-            "bio_complete": int(getattr(self, "organic_count", 0) or 0),
-            "bio_signals": int(getattr(self, "system_bio_signals", 0) or 0),
-            "geo_signals": geo_signals,
-            "mining_signals": mining_signals,
-            "site_signals": self._site_signal_totals(),
-            "valuable_count": valuable_count,
-            "undiscovered": bool(getattr(self, "system_undiscovered", False)),
-            "body": getattr(self, "current_body_name", "") or "",
-            "gravity_g": gravity_g,
-            "sampling": sampling,
-            "latitude": getattr(self, "current_latitude", None),
-            "longitude": getattr(self, "current_longitude", None),
-            "fuel_percent": fuel_percent,
-            "fuel_reservoir_t": fuel_reservoir_t,
             "fuel_scooping": bool(getattr(self, "current_scooping_fuel", False)),
             "supercruise_overcharge": bool(
                 getattr(self, "current_supercruise_overcharge", False)
             ),
             "interdicted": bool(getattr(self, "current_interdicted", False)),
-            "route_safety": route_safety,
             "next_star": next_star,
             "surface_approach": surface_approach,
             "ship_config": ship_config,
             "suit_status": suit_status,
             "docking_state": dict(getattr(self, "_navigation_docking_state", None) or {}),
             # 5.6.9: what the scenes draw from the game itself.
-            "landing_pad": (getattr(self, "_navigation_pad", None) or {}).get("pad"),
-            # 5.8.6: the pad you've been given, from clearance to touchdown (the pad finder).
-            "pad_guide": self._pad_panel() if hasattr(self, "_pad_panel") else None,
-            "combat_target": self._navigation_combat_target(),
             "body_form": self._navigation_body_form(),
             "pips": list(getattr(self, "current_pips", None) or []) or None,
             "fsd_readiness": fsd_readiness,
-            "local_target": local_target,
-            "galactic_vector": galactic_vector,
-            "system_arrival_epoch": arrival_epoch,
             "neutron_boost": neutron_boost,
             "fsd_injection": fsd_injection,
-            "region": self._navigation_region_context(),
             "journal_event": self._navigation_hud_event_context(),
-            "badges": badges[:6],
         }
 
     def _navigation_region_context(self):
@@ -6482,12 +6108,7 @@ class MainDashboard(
             self.add_event_feed_entry("MUSIC", f"{mode.title()}: {label}", severity=severity, copy_text=track)
 
     def _record_journal_event(self):
-        now = time.time()
-        self.last_journal_event_ts = now
-        self._event_rate_ts.append(now)
-        cutoff = now - 120
-        while self._event_rate_ts and self._event_rate_ts[0] < cutoff:
-            self._event_rate_ts.popleft()
+        self.last_journal_event_ts = time.time()
 
     def _navigation_vehicle_transition_label(self, event, raw, data):
         """Name a live vehicle hand-off without borrowing a ship-flight state."""
@@ -6549,6 +6170,10 @@ class MainDashboard(
             raw.get("StationType") or data.get("station_type")
             or data.get("StationType") or ""
         ).strip()
+        station_type = stations.true_type(station_type, station, raw.get("MarketID"), getattr(self, "contact_ledger", None))
+        station = stations.station_name(station, raw.get("StationName_Localised"))
+        if station and station_type:
+            self._navigation_station_type = (station, station_type)
         if event == "SupercruiseDestinationDrop" and raw.get("MarketID") is not None:
             destination = str(raw.get("Type") or station or "").strip()
             tracker = getattr(self, "carrier_tracker", None)
@@ -6622,7 +6247,7 @@ class MainDashboard(
                 return False
         if event in {"FSSAllBodiesFound", "ScanOrganic"}:
             # Completion/sample state already has authoritative, persistent
-            # presentation below the top instrument and in Survey Operations.
+            # presentation below the top instrument and in the survey.
             # Do not resurrect the retired green survey channel as a short
             # journal pulse after the state-owned animation takes over.
             return False
@@ -6762,6 +6387,8 @@ class MainDashboard(
                 kind, tone, duration_s, priority = "prospector_core", "green", 2.0, 82
             elif "high" in content or best_proportion >= 45.0:
                 kind, tone, duration_s, priority = "prospector_rich", "yellow", 1.9, 72
+        elif event == "CodexEntry" and not payload.get("IsNewEntry"):
+            kind = "codex_seen"
         uss_threat = 0
         if event == "USSDrop":
             try:
@@ -6808,11 +6435,14 @@ class MainDashboard(
             except (TypeError, ValueError):
                 pass
         elif kind == "honk":
-            body_count = normalised.get("body_count", payload.get("BodyCount"))
-            try:
-                detail["body_count"] = max(0, int(body_count or 0))
-            except (TypeError, ValueError):
-                pass
+            detail["value"] = payload.get("NumBodies") or payload.get("Bodies")
+        elif kind == "codex":
+            # Many a world is only "Non Terraformable" there.
+            name = str(payload.get("Name_Localised") or "")
+            detail["name"] = "" if "terraformable" in name.casefold() else name
+        elif kind == "data_sale":
+            detail["value"] = payload.get("TotalEarnings") or sum(
+                int(row.get("Value") or 0) + int(row.get("Bonus") or 0) for row in payload.get("BioData") or () if isinstance(row, dict))
         elif kind in {"dss_efficiency", "dss_complete"}:
             detail["probes_used"] = probes
             detail["efficiency_target"] = target
@@ -7316,18 +6946,6 @@ class MainDashboard(
             self.update_hud()
         return True
 
-    def _navigation_combat_target(self):
-        """Your locked target, as far as your scanner has got (5.6.9)."""
-        from voidcompass.overlays.hud_pages import target_wanted
-        target = getattr(self, "_hud_target", None) or {}
-        if not target.get("symbol"):
-            return None
-        return {
-            "symbol": str(target["symbol"]), "stage": int(target.get("stage") or 0),
-            "shields": target.get("shields"), "hull": target.get("hull"),
-            "wanted": target_wanted(target),
-        }
-
     def _navigation_body_form(self):
         """The body you're at, as your scan has it: what kind of world, rings,
         an atmosphere, its size (5.6.9). None until it has been scanned."""
@@ -7575,166 +7193,6 @@ class MainDashboard(
             "clock": self._jump_clock_view() if hasattr(self, "_jump_clock_view") else None,
             "cooldown_clock": self._jump_clock_cooldown_view() if hasattr(self, "_jump_clock_cooldown_view") else None,
         }
-
-    def _navigation_local_target_context(self, next_system=None):
-        details = getattr(self, "current_destination_details", None) or {}
-        if not isinstance(details, dict):
-            return None
-        name = self._navigation_destination_label(details.get("Name"))
-        if not name:
-            return None
-        duplicates = {
-            str(value or "").strip().casefold()
-            for value in (next_system, getattr(self, "dest_name", None))
-            if str(value or "").strip()
-        }
-        if name.casefold() in duplicates:
-            return None
-        station = str(getattr(self, "current_station_name", "") or "").strip()
-        if getattr(self, "current_docked", False) and station and name.casefold() == station.casefold():
-            return None
-        current_body = str(getattr(self, "current_body_name", "") or "").strip()
-        return {
-            "name": name,
-            "system": details.get("System"),
-            "body": details.get("Body"),
-            "is_current_body": bool(current_body and name.casefold() == current_body.casefold()),
-        }
-
-    @staticmethod
-    def _source_state_for_age(age_seconds, ok_age, warn_age, unknown_state="FAIL"):
-        if age_seconds is None:
-            return unknown_state
-        if age_seconds <= ok_age:
-            return "OK"
-        if age_seconds <= warn_age:
-            return "WARN"
-        return "FAIL"
-
-    def _build_event_rate_sparkline(self, width=16, bucket_seconds=2):
-        now = time.time()
-        buckets = [0] * width
-        horizon = width * bucket_seconds
-        cutoff = now - horizon
-        for ts in self._event_rate_ts:
-            if ts < cutoff:
-                continue
-            idx = int((now - ts) // bucket_seconds)
-            if 0 <= idx < width:
-                buckets[width - 1 - idx] += 1
-        return buckets
-
-    def _build_hud_health(self):
-        now = time.time()
-        watcher_alive = bool(self.watcher and self.watcher.is_running)
-
-        def _age(ts):
-            return (now - ts) if ts else None
-
-        age_j = _age(self.last_journal_event_ts)
-        age_s = _age(self.last_status_event_ts)
-        age_n = _age(self.last_nav_event_ts)
-        age_c = _age(self.last_cargo_event_ts)
-        age_e = _age(self.last_edsm_event_ts)
-
-        j_ok, j_warn = self.hud_source_thresholds["J"]
-        s_ok, s_warn = self.hud_source_thresholds["S"]
-        n_ok, n_warn = self.hud_source_thresholds["N"]
-        c_ok, c_warn = self.hud_source_thresholds["C"]
-        e_ok, e_warn = self.hud_source_thresholds["E"]
-        source_states = {
-            "J": "FAIL" if not watcher_alive else self._source_state_for_age(age_j, j_ok, j_warn, unknown_state="WARN"),
-            "S": self._source_state_for_age(age_s, s_ok, s_warn, unknown_state="WARN"),
-            # N/C/E can be legitimately idle for long periods; start in WARN until seen.
-            "N": self._source_state_for_age(age_n, n_ok, n_warn, unknown_state="WARN"),
-            "C": self._source_state_for_age(age_c, c_ok, c_warn, unknown_state="WARN"),
-            "E": self._source_state_for_age(age_e, e_ok, e_warn, unknown_state="WARN"),
-        }
-
-        alert_reason = "OK"
-        if not watcher_alive:
-            alert_reason = "FAIL"
-        elif self.system_undiscovered:
-            alert_reason = "DISC"
-        elif self.system_bio_signals > 0:
-            alert_reason = "BIO"
-        elif bool(self.valuable_bodies):
-            alert_reason = "VAL"
-        elif self.fss_summary_active:
-            alert_reason = "FSS"
-        elif source_states["E"] == "FAIL" and self.last_edsm_request_ts > 0 and (now - self.last_edsm_request_ts) > 60.0:
-            alert_reason = "NET"
-
-        # Confidence score (0-100) based on source health and watcher state.
-        score = 100
-        if not watcher_alive:
-            score -= 35
-        for key, weight in (("J", 25), ("S", 15), ("N", 10), ("C", 10), ("E", 15)):
-            state = source_states.get(key, "FAIL")
-            if state == "WARN":
-                score -= int(weight * 0.5)
-            elif state == "FAIL":
-                score -= weight
-        if alert_reason in ("BIO", "VAL", "FSS", "DISC", "NET", "FAIL"):
-            score -= 8
-        confidence = max(0, min(100, score))
-
-        status = "OK"
-        if alert_reason in ("BIO", "VAL", "FSS", "DISC", "NET"):
-            status = "ALERT"
-        if alert_reason == "FAIL":
-            status = "FAIL"
-        if not watcher_alive:
-            status = "FAIL"
-
-        mini_stats = [
-            f"SCAN {self._scan_progress_count_text(compact=True)}",
-            f"BIO {self.organic_count}",
-            f"VAL {len(self.valuable_bodies)}",
-            f"ROUTE {len(self.route_list)}",
-            f"TRAF {self.system_traffic.get('day', 0)}/{self.system_traffic.get('week', 0)}",
-            f"HLTH {confidence}%",
-        ]
-
-        return {
-            "status": status,
-            "reason": alert_reason,
-            "confidence": confidence,
-            "age_journal": age_j,
-            "age_by_source": {
-                "J": age_j,
-                "S": age_s,
-                "N": age_n,
-                "C": age_c,
-                "E": age_e,
-            },
-            "source_states": source_states,
-            "spark": self._build_event_rate_sparkline(),
-            "mini_stats": mini_stats,
-        }
-
-    def _on_hud_widget_click(self, payload):
-        reason = None
-        source = None
-        if isinstance(payload, dict):
-            reason = (payload.get("reason") or "").upper()
-            source = (payload.get("source") or "").upper()
-
-        if source == "E":
-            self.set_event_feed_filter("SYSTEM")
-        elif source == "N":
-            self.set_event_feed_filter("ROUTE")
-        elif source == "C":
-            self.set_event_feed_filter("SYSTEM")
-        elif reason == "VAL":
-            self.set_event_feed_filter("VALUABLE")
-        elif reason in ("BIO", "DISC"):
-            self.set_event_feed_filter("ALERT")
-        elif reason == "FSS":
-            self.set_event_feed_filter("SCAN")
-        else:
-            self.set_event_feed_filter("ALL")
-        self._request_html_dashboard_page("overview")
 
     def _service_log(self, tag, message, severity):
         """EDSM and Inara report here: into the feed, and remembered for the status bar."""
@@ -8224,10 +7682,16 @@ class MainDashboard(
         self.add_event_feed_entry("EXPEDITION", line, severity="INFO")
         return True
 
-    def _push_live_toast(self, title, message="", severity="info", duration_s=10):
+    def _push_live_toast(self, title, message="", severity="info", duration_s=10, about=None):
         toast = getattr(self, "toast_hud", None)
         if toast:
-            toast.push(title, message, severity=severity, duration_s=duration_s)
+            toast.push(title, message, severity=severity, duration_s=duration_s, about=about)
+
+    def _toast_subject(self, toast, about=None):
+        """What a notification or an achievement is about, for its hologram."""
+        if toast.get("kind") == "achievement":
+            return toast_subjects.of_achievement(self, about) if about else None
+        return toast_subjects.of_notice(self, toast.get("title"), about)
 
     def _srv_toast_vehicle_name(self, raw=None, data=None):
         """Resolve Elite's surface-vehicle identity without losing its model."""
@@ -8324,7 +7788,8 @@ class MainDashboard(
                 self._srv_toast_vehicle_name(raw, d)
                 if from_srv else (raw.get("Taxi") and "taxi") or "ship"
             )
-            self._push_live_toast("EMBARKED", str(vehicle), "info")
+            self._push_live_toast("EMBARKED", "SRV" if vehicle == "SRV" else str(vehicle).capitalize(), "info", about=toast_subjects.craft(vehicle) if from_srv else
+                                  toast_subjects.ship(self, symbol="adder" if raw.get("Taxi") else (self.cmdr_ship or {}).get("ship")))
         elif ev == "HeatWarning":
             self._push_live_toast("OVERHEATING", "Ship temperature critical", "warn", 15)
         elif ev == "HeatDamage":
@@ -8378,7 +7843,7 @@ class MainDashboard(
                 "FIGHTER DESTROYED" if ev == "FighterDestroyed"
                 else f"{self._srv_toast_vehicle_name(raw, d)} DESTROYED"
             )
-            self._push_live_toast(title, "", "fail", 15)
+            self._push_live_toast(title, "", "fail", 15, about={**toast_subjects.craft(title), "fx": "hit"})
         elif ev == "Died":
             killer = raw.get("KillerName_Localised") or raw.get("KillerName") or "Commander lost"
             self._push_live_toast("DESTRUCTION", killer, "fail", 20)
@@ -8388,9 +7853,9 @@ class MainDashboard(
             sev = "success" if ev == "MissionCompleted" else ("fail" if ev in ("MissionFailed", "MissionAbandoned") else "info")
             self._push_live_toast(titles[ev], name, sev, 15)
         elif ev == "CodexEntry":
-            name = d.get("name") or raw.get("Name_Localised") or raw.get("Name") or "New Codex entry"
+            name = codex_bodies.entry_name(raw) or d.get("name") or "New Codex entry"
             category = d.get("category") or raw.get("Category_Localised") or "Discovery"
-            self._push_live_toast("CODEX DISCOVERY", f"{category}: {name}", "success", 15)
+            self._push_live_toast("CODEX DISCOVERY", f"{category}: {name}", "success", 15, about=toast_subjects.codex(self, raw))
         elif ev == "CommitCrime":
             # 5.8.9 (Law & Disorder): the crime in words, what it costs and who charges it (its jurisdictions).
             words = life_events.crime_words(raw)
@@ -8398,7 +7863,7 @@ class MainDashboard(
             self._push_live_toast("CRIME REPORTED", " · ".join(part for part in parts if part) or "Legal status changed", "warn", 15)
         elif ev == "Bounty":
             detail = raw.get("Target_Localised") or raw.get("Target") or "Legal status changed"
-            self._push_live_toast("BOUNTY AWARDED", str(detail), "warn", 15)
+            self._push_live_toast("BOUNTY AWARDED", str(detail), "warn", 15, about=toast_subjects.ship(self, "hit", raw.get("Target")))
         elif ev == "CrimeConfirm":
             # 5.8.9 (Law & Disorder): what was unconfirmed is on your record now.
             bounty, fine = crimes.bounty(raw), crimes.fine(raw)
@@ -8461,6 +7926,10 @@ class MainDashboard(
             ev, raw, d,
         )
         startup_replay = bool(data.get("startup_catchup"))
+        mined = self.__dict__.get("_mined_tonnes")
+        if mined is None:
+            mined = self._mined_tonnes = MinedTonnes()
+        mined.note(raw)                 # what came aboard goes on the Cargo event, for everything that shows tonnes
         if ev in {"LoadGame", "Shutdown"}:
             self._observe_game_session(ev, startup_replay=startup_replay)
         if startup_replay:
@@ -8561,6 +8030,7 @@ class MainDashboard(
         if ev == "SAASignalsFound":
             try:
                 self.features.of("mining")._record_mining_ring_signal(raw if isinstance(raw, dict) else d)
+                self.features.of("mining")._rhino_ship_came(raw, quiet=startup_replay)
             except Exception as exc:
                 logging.debug("Mining ring intelligence update skipped: %s", exc)
         if ev == "CargoTransfer" and at_own_carrier and not startup_replay:
@@ -8573,6 +8043,7 @@ class MainDashboard(
         if ev == "CargoTransfer" and not at_own_carrier and not startup_replay:
             try:
                 self._apply_rhino_cargo_transfer(raw)
+                self.features.of("mining")._rhino_ship_beside(raw)
             except Exception as exc:
                 logging.warning("Rhino cargo transfer update failed: %s", exc)
         if specialist_changed and not self.batch_mode:
@@ -8644,10 +8115,12 @@ class MainDashboard(
         self.features.observe(ev, raw if isinstance(raw, dict) else d, replay=startup_replay)
         if ev == "CodexEntry" and isinstance(raw, dict) and is_green_giant_codex(raw):
             self._note_green_giant_codex(raw)
-        if getattr(self, "codex_index", None) and ev == "CodexEntry" and isinstance(raw, dict):
+        if getattr(self, "codex_index", None) and ev in ("CodexEntry", "Scan", "ScanOrganic") and isinstance(raw, dict):
             try:
-                if self.codex_index.observe(raw) and not startup_replay:
-                    self._refresh_survey_status_progress()
+                # A scan or a sample counts for the region you're in (the journals are read for the ones before).
+                live = ev != "CodexEntry" and not startup_replay and raw.get("SystemAddress") == getattr(self, "current_system_address", None)
+                if self.codex_index.observe(raw, self._bio_location_context()[0] if live else None) and not startup_replay:
+                    self._survey_changed()
             except Exception as exc:
                 logging.debug("Codex index event skipped: %s", exc)
         if getattr(self, "travel_history", None):
@@ -8712,7 +8185,7 @@ class MainDashboard(
                 self.captains_log.add_manual_highlight(
                     "OBJECTIVE", f"Expedition objective complete: {summary}",
                 )
-        # Survey Operations owns ScanOrganic progress; keep other journal toasts.
+        # The Navigation HUD has ScanOrganic progress; keep other journal toasts.
         if ev != "ScanOrganic":
             self._handle_live_journal_toast(
                 ev, raw, d, startup_replay=startup_replay,
@@ -8737,8 +8210,8 @@ class MainDashboard(
                 self._publish_expedition_resume_briefing()
         # ScanOrganic owns a strict presentation order: persist the body result
         # in the main reducer first, then advance/clear the sampler card.  Doing
-        # this here used to clear Analyse before Survey Operations could see the
-        # completed body, leaving body focus open without its three sample nodes.
+        # this here used to clear Analyse before the survey could see the
+        # completed body, leaving it without its three sample nodes.
         if ev != "ScanOrganic":
             self._process_companion_event(
                 ev, raw if isinstance(raw, dict) else {}, d,
@@ -8800,7 +8273,6 @@ class MainDashboard(
             self._refresh_html_workspace()
             if ship_changed:
                 self.update_hud()
-                getattr(self, "_maps_follow_ship", lambda: None)()
 
         elif ev in ("ShipyardBuy", "ShipyardNew", "ShipyardSwap", "SetUserShipName"):
             self.cmdr_ship, ship_changed = companion_features.update_active_ship(
@@ -8815,7 +8287,6 @@ class MainDashboard(
             if ship_changed:
                 self._refresh_html_workspace()
                 self.update_hud()
-                getattr(self, "_maps_follow_ship", lambda: None)()
             # Buy is already queued by the shared credit-event path and New is
             # discarded by EDSM. Swap and naming events are accepted fleet
             # updates and must not be silently lost.
@@ -9083,6 +8554,7 @@ class MainDashboard(
             if is_complete and not was_complete:
                 self.organic_count += 1
                 if not startup_replay:
+                    self._hud_note("logged", genus=str(d.get("genus") or species))
                     self.add_event_feed_entry("BIO", f"Organic complete: {species} ({body_label})", severity="INFO", copy_text=species)
             elif is_new_sample and not startup_replay:
                 self.add_event_feed_entry("BIO", f"Organic sample {sample_idx}: {species} ({body_label})", severity="INFO", copy_text=species)
@@ -9106,7 +8578,7 @@ class MainDashboard(
                 self.update_hud()
                 self.schedule_dashboard_refresh()
                 self._refresh_exploration_window()
-                self._refresh_survey_status_progress()
+                self._survey_changed()
 
         elif ev in ("Location", "FSDJump", "StartJump") or carrier_jump_player_location:
             # Do not update HUDs during jump charge; wait for arrival.
@@ -9114,10 +8586,10 @@ class MainDashboard(
                 jump_type = d.get("jump_type") or (raw.get("JumpType") if isinstance(raw, dict) else "")
                 jump_type = str(jump_type or "").lower()
                 if jump_type != "supercruise":
+                    self._jump_star = (str(d.get("star_system") or "").casefold(), str(d.get("star_class") or "").strip())
                     if not startup_replay:
                         self._record_departure_revisit(raw.get("timestamp"))
                     self._save_exploration_checkpoint("departure")
-                    self._hide_survey_status_for_jump()
                     if self.contact_scope_hud:
                         self.contact_scope_hud.hide()
                 self.in_fss = False
@@ -9223,16 +8695,17 @@ class MainDashboard(
                 self.session_systems.add(self.current_sys)
             self.current_system_address = self._normalize_system_address(d.get("system_address"))
             self.current_coords = d.get("star_pos", [0,0,0])
-            # Preserve existing class when an event omits StarClass (common on some transitions).
             next_star_class = d.get("star_class")
             if not next_star_class:
                 next_star_class = raw.get("StarClass") if isinstance(raw, dict) else None
             if next_star_class:
                 self.star_class = next_star_class
-            elif ev == "CarrierJump":
-                # CarrierJump identifies the new system but omits StarClass;
-                # never carry the departed system's primary-star class forward.
-                self.star_class = ""
+            elif ev == "CarrierJump" or incoming_sys != previous_current_sys:
+                # The journal names the star as the jump starts, not as you
+                # arrive. Anywhere else you turn up (a carrier's jump, a
+                # respawn) it's not known yet: never the last system's.
+                there, star = getattr(self, "_jump_star", None) or ("", "")
+                self.star_class = star if ev == "FSDJump" and there == str(incoming_sys or "").casefold() else ""
 
             if is_jump and isinstance(raw, dict):
                 try:
@@ -9367,25 +8840,6 @@ class MainDashboard(
                 self.last_traffic_system = self.current_sys
                 self.fetch_system_traffic(self.current_sys)
 
-            if self.survey_status_hud:
-                if self.current_docked:
-                    self.survey_status_hud.suppress()
-                else:
-                    # The following update carries the arrived system, so do
-                    # not briefly repaint the cached system we just departed.
-                    self.survey_status_hud.resume(refresh=False)
-                if not startup_replay:
-                    self._ui_post(
-                        lambda: self.survey_status_hud.update(
-                            self.current_sys, self.scanned, self.total, self.scan_items,
-                            self.body_signals, sampling=self._sampling_snapshot(),
-                            focused_body_id=self.current_body_id,
-                            focused_body_name=self.current_body_name,
-                            total_known=self.scan_total_confirmed,
-                            belt_clusters=list(self.belt_clusters),
-                            dss_stats=self._dss_efficiency_snapshot()),
-                        key="survey-status",
-                    )
             self._refresh_exploration_window()
 
         elif ev == "Docked":
@@ -9419,8 +8873,6 @@ class MainDashboard(
             self.current_station_services = d.get("StationServices") or []
             self.current_station_dist_ls = d.get("DistFromStarLS")
             self.current_station_landing_pads = d.get("LandingPads")
-            if self.survey_status_hud:
-                self.survey_status_hud.suppress()
             if self.contact_scope_hud:
                 self.contact_scope_hud.suppress()
             label = f"{station} ({stype})" if stype else station
@@ -9444,8 +8896,9 @@ class MainDashboard(
             self.current_in_fighter = False
             self.current_in_srv = False
             self.hud_flight_state = "FLIGHT"
+            station_type = stations.true_type(station_type, station, d.get("MarketID"), getattr(self, "contact_ledger", None))
             self._capture_navigation_local_space({
-                "Body": station,
+                "Body": stations.station_name(station, d.get("StationName_Localised")),
                 "BodyType": self._navigation_dock_vicinity_type(station_type),
             })
             self.current_station_name = None
@@ -9464,9 +8917,7 @@ class MainDashboard(
             self.update_hud()
             if self.station_info_hud:
                 self.station_info_hud.on_undocked()
-            if self.survey_status_hud:
-                self.survey_status_hud.resume()
-                self._refresh_survey_status_progress()
+            self._survey_changed()
             if self.contact_scope_hud:
                 self.contact_scope_hud.resume(refresh=False)
                 self._refresh_contact_scope()
@@ -9755,7 +9206,7 @@ class MainDashboard(
                 self.update_hud()
                 self.schedule_dashboard_refresh()
                 self._refresh_exploration_window()
-                self._refresh_survey_status_progress()
+                self._survey_changed()
                 self._refresh_contact_scope()
 
 
@@ -9769,7 +9220,7 @@ class MainDashboard(
                     self._ui_post(lambda value=scan_text: self._schedule_html_dashboard_publish(), key="scan-progress-label")
                     self.update_hud()
                     self.schedule_dashboard_refresh()
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
 
         elif ev == "NavBeaconScan":
             if not self._matches_current_system_address(d):
@@ -9780,7 +9231,7 @@ class MainDashboard(
                 if not startup_replay:
                     self.add_event_feed_entry("SCAN", f"Nav beacon scan: {count} bodies", severity="INFO", copy_text=self.current_sys)
                 if not self.batch_mode:
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
 
         elif ev == "FSSAllBodiesFound":
             if not self._matches_current_system_address(d):
@@ -9801,7 +9252,7 @@ class MainDashboard(
                 if not startup_replay:
                     self.add_event_feed_entry("ALERT", "FSS complete: all bodies found", severity="WARN", copy_text=self.current_sys)
                 if not self.batch_mode:
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
 
         elif ev == "FSSBodySignals":
             if not self._matches_current_system_address(d):
@@ -9823,7 +9274,8 @@ class MainDashboard(
                         parts.append(f"{geo_count} geological")
                     if mining_count:
                         parts.append(f"{mining_count} mining")
-                    self._push_live_toast("SURFACE SIGNALS", f"{body}: {', '.join(parts)}", "success", 12)
+                    self._push_live_toast("SURFACE SIGNALS", f"{body}: {', '.join(parts)}", "success", 12,
+                                          about={"body": body_id, "marks": (("green", bio_count), ("orange", geo_count), ("gold", mining_count))})
                 self._set_body_signals(
                     body_id, bio_count, geo_count,
                     body_name=d.get("body_name"),
@@ -9850,7 +9302,7 @@ class MainDashboard(
                         self.schedule_dashboard_refresh()
                         self._refresh_exploration_window()
                 if not self.batch_mode:
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
 
         elif ev == "SAASignalsFound":
             if not self._matches_current_system_address(d):
@@ -9870,7 +9322,8 @@ class MainDashboard(
                         parts.append(f"{geo_count} geological")
                     if mining_count:
                         parts.append(f"{mining_count} mining")
-                    self._push_live_toast("DSS SIGNALS", f"{body}: {', '.join(parts)}", "success", 12)
+                    self._push_live_toast("DSS SIGNALS", f"{body}: {', '.join(parts)}", "success", 12,
+                                          about={"body": body_id, "marks": (("green", bio_count), ("orange", geo_count), ("gold", mining_count))})
                 if bio_count or geo_count or mining_count or d.get("sites"):
                     self._set_body_signals(
                         body_id, bio_count, geo_count, genuses=d.get("genuses") or [],
@@ -9897,7 +9350,7 @@ class MainDashboard(
                         self.schedule_dashboard_refresh()
                         self._refresh_exploration_window()
                 if not self.batch_mode:
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
 
         elif ev == "SAAScanComplete":
             if not self._matches_current_system_address(d):
@@ -9936,6 +9389,7 @@ class MainDashboard(
                     self.save_scan_item_to_db(self.current_sys, item)
                     body_label = item.get("name") or f"Body {body_id}"
                     if not startup_replay:
+                        self._hud_note("mapped", body_id=body_id, used=probes_used, allowed=efficiency_target)
                         result = (
                             f"DSS efficient: {body_label} · {probes_used}/{efficiency_target} probes"
                             if efficiency_met else
@@ -9948,9 +9402,9 @@ class MainDashboard(
                     if not self.batch_mode:
                         self.update_hud()
                         self.schedule_dashboard_refresh()
-                        self._refresh_survey_status_progress()
+                        self._survey_changed()
                 elif not self.batch_mode:
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
                 self._record_dss_efficiency(raw, d, startup_replay=startup_replay)
 
         elif ev == "ScanBaryCentre":
@@ -10016,7 +9470,7 @@ class MainDashboard(
                 )
                 self._queue_edsm_upload(raw, startup_replay=startup_replay)
                 if belt_changed and not self.batch_mode:
-                    self._refresh_survey_status_progress()
+                    self._survey_changed()
 
             # Store planet conditions for bio prediction when we have a planet scan
             if d.get("planet_class") and body_id is not None:
@@ -10068,7 +9522,7 @@ class MainDashboard(
                     if not self.batch_mode:
                         self.update_hud()
                         self.schedule_dashboard_refresh()
-                        self._refresh_survey_status_progress()
+                        self._survey_changed()
 
                     body_label = body_name or "Unknown Body"
                     landable_marker = " 🚀" if d.get("landable") else ""
@@ -10104,7 +9558,7 @@ class MainDashboard(
                     if not self.batch_mode:
                         self.update_hud()
                         self.schedule_dashboard_refresh()
-                        self._refresh_survey_status_progress()
+                        self._survey_changed()
 
         # ── ApproachBody / LeaveBody ──────────────────────────────────────────────
         if ev == "ApproachBody":
@@ -10116,7 +9570,7 @@ class MainDashboard(
             self._surface_descent_samples = 0
             if not self.batch_mode:
                 self._refresh_gravity_warning(self.current_body_id, self.current_body_name)
-                self._refresh_survey_status_progress()
+                self._survey_changed()
                 self.update_hud()
         elif ev == "LeaveBody":
             mining = self.features.get("mining")
@@ -10135,7 +9589,7 @@ class MainDashboard(
             if not self.batch_mode:
                 if self.gravity_warning_hud:
                     self.gravity_warning_hud.clear()
-                self._refresh_survey_status_progress()
+                self._survey_changed()
                 self.update_hud()
         elif ev == "Liftoff":
             body_id = self._normalize_body_id(d.get("body_id"))
@@ -10220,6 +9674,8 @@ class MainDashboard(
                 self.update_hud()
 
         self._hud_pages_observe(ev, raw, startup_replay)
+        self._survey_observe(ev, raw)
+        self._pocket_observe(ev, raw, startup_replay)
 
         # ── Prospector overlay — live events only, skip journal replay on startup ──
         # Use startup_replay (not batch_mode) so rapid-fire limpets that land in
@@ -10231,13 +9687,14 @@ class MainDashboard(
                     lambda r=raw: self.prospector_hud.update(r),
                     key="prospector-hud",
                 )
-            elif ev == "MiningRefined" and not getattr(self, "current_in_srv", False):
-                mat = raw.get("Type_Localised") or raw.get("Type") or ""
-                self._ui_post(lambda m=mat: self.prospector_hud.add_refined(m))
+            elif refined(raw):
+                self._ui_post(lambda rows=refined(raw): self.prospector_hud.add_refined(rows))
         if ev == "MiningRefined" and not startup_replay and getattr(self, "current_in_srv", False):
             # Where the Rhino's drill refined, for the Rhino map's deposits.
             if self.features.of("mining")._surface_note_pulse(raw):
                 self._ui_post(self.features.of("mining")._update_rhino_map, key="surface-minimap")
+        if refined(raw) and not startup_replay and self.features.of("mining")._rig_gave(refined(raw)):
+            self._ui_post(self.features.of("mining")._update_rhino_map, key="surface-minimap")
 
         if (
             self.planet_materials_hud and not self.batch_mode
@@ -10283,10 +9740,10 @@ class MainDashboard(
         except Exception:
             self._companion_refresh_job = None
 
-    def _toast_on_main(self, title, message, severity="info", duration=12):
+    def _toast_on_main(self, title, message, severity="info", duration=12, about=None):
         if self.toast_hud:
             self._ui_post(lambda: self.toast_hud.push(
-                title, message, severity=severity, duration_s=duration,
+                title, message, severity=severity, duration_s=duration, about=about,
             ))
 
     def _clear_sold_data_warnings(self):
@@ -10304,6 +9761,12 @@ class MainDashboard(
     def _process_companion_event(self, ev, raw, data, startup_replay=False):
         state = self.companion_state
         changed = False
+
+        if ev in ("LeaveBody", "FSDJump", "CarrierJump", "Died") and not startup_replay and getattr(self, "bio_sampling", None):
+            # A sample you left unfinished ends with the world it's on. A jump straight from there writes no LeaveBody. (The
+            # replay at startup settles its own: _finalize_startup_sampling_replay.)
+            self.bio_sampling, self.bio_sample_points = None, []
+            self._update_sampling_clearance()
 
         if ev == "Loadout":
             # Rows of its own: engineering done later goes into them (5.9.1), never into the event.
@@ -10409,11 +9872,6 @@ class MainDashboard(
                 if raw.get("NewDestinationSettlement"):
                     mission["destination_settlement"] = raw["NewDestinationSettlement"]
                 changed = True
-
-        elif ev == "LeaveBody":
-            self.bio_sampling = None
-            self.bio_sample_points = []
-            self._update_sampling_clearance()
 
         elif ev == "Died" and not startup_replay:
             if (int(state.get("unsold_exploration_cr") or 0)
@@ -10749,15 +10207,6 @@ class MainDashboard(
     def _update_sampling_clearance(self):
         sample = self._sampling_snapshot()
         self._watcher_sample_clear(sample)
-        if self.survey_status_hud:
-            self._ui_post(lambda s=sample: self.survey_status_hud.update(
-                self.current_sys, self.scanned, self.total, self.scan_items, self.body_signals, sampling=s,
-                focused_body_id=self.current_body_id,
-                focused_body_name=self.current_body_name,
-                total_known=self.scan_total_confirmed,
-                belt_clusters=list(self.belt_clusters),
-                dss_stats=self._dss_efficiency_snapshot(),
-            ), key="survey-status")
         if getattr(self, "exploration_window", None) and self.exploration_window.is_open():
             self._ui_post(self.exploration_window._render_sampling, key="exploration-sampling")
 
@@ -11148,14 +10597,13 @@ class MainDashboard(
             self.update_hud()
         # Per-event scan-overlay redraws are suppressed while a batch is
         # active. Refresh once only when that batch actually changed survey
-        # state; unrelated cargo, combat and status events must not churn the
-        # persistent Survey Operations window.
+        # state, never for cargo, combat and status events.
         survey_changed = startup_final or any(
             (event.get("type") or event.get("event")) in self._SURVEY_REFRESH_EVENTS
             for event in events if isinstance(event, dict)
         )
         if survey_changed:
-            self._refresh_survey_status_progress()
+            self._survey_changed()
         if startup_final or batch_event_types.intersection({
             "FSSDiscoveryScan", "FSSSignalDiscovered", "FSDJump",
             "CarrierJump", "Location", "Docked", "Undocked",

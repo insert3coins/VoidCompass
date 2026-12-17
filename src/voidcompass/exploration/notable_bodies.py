@@ -44,7 +44,7 @@ def rarity(item):
 def _is_interesting_body(item, min_value):
     if item.get("is_star"):
         return False
-    # Biology is already a first-class Survey Operations target. Keep the
+    # Biology is already a first-class target in the survey. Keep the
     # notable classification for an independent mapping/value reason so a bio
     # row is not redundantly labelled NOTABLE BODY merely for having signals.
     if item.get("terraformable") or rarity(item)[0]:

@@ -94,6 +94,7 @@ def fresh_runtime_state():
             "settlement": None,
             "on_foot": False,
             "in_taxi": False,
+            "ride": None,
             "in_multicrew": False,
             "crew_captain": None,
             "vehicle_control": "Mothership",
@@ -237,6 +238,9 @@ def observe_event(state, event, raw=None, current_system=None, historical=False)
         changed = True
     elif event in ("BookTaxi", "BookDropship"):
         ground["in_taxi"] = True
+        # 5.9.2: Apex fly an Adder, Frontline's dropship is a Vulture.
+        ground["ride"] = {"ship": "vulture" if event == "BookDropship" else "adder",
+                          "to": _clean(raw.get("DestinationLocation") or raw.get("DestinationSystem"))}
         changed = True
     elif event == "VehicleSwitch":
         ground["vehicle_control"] = _clean(raw.get("To"), "Mothership")
@@ -282,9 +286,10 @@ def observe_status(state, data):
         ground["gravity_g"] = round(_number(data.get("Gravity")), 2)
     if data.get("SelectedWeapon") is not None:
         weapon = data.get("SelectedWeapon")
+        # 5.9.2: Status.json names it in your language beside the token ("Genetic Sampler", not "humanoid sampletool").
         ground["selected_weapon"] = _clean(
             (weapon.get("Name_Localised") or weapon.get("Name"))
-            if isinstance(weapon, dict) else weapon,
+            if isinstance(weapon, dict) else data.get("SelectedWeapon_Localised") or weapon,
             "Weapon",
         )
     return True
