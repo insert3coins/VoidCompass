@@ -10,7 +10,7 @@
  *
  * 5.6.1: the page in the newer pages' style. The route (NavRoute, waypoints and
  * the neutron plotter) lives on the Expeditions page now; a slim next-waypoint
- * line stays in the hero. The board ranks like the Survey overlay (5.9.2: the
+ * line stays in the hero. The board ranks like the Survey overlay (6.0.1: the
  * best paid first, those a long way out last), with a sort switch, and a picked
  * body opens its details in place.
  *
@@ -41,7 +41,7 @@ const VIEW_IDS = VIEWS.map((view) => view.id);
 const FILTERS = [["all", "ALL"], ["todo", "TO DO"], ["bio", "BIOLOGY"], ["done", "DONE"]];
 const FILTER_IDS = FILTERS.map(([id]) => id);
 // How the board ranks the bodies still to survey (5.6.1). WHERE NEXT is the
-// Survey overlay's order, after whatever you've pinned (5.9.2).
+// Survey overlay's order, after whatever you've pinned (6.0.1).
 const SORTS = [["next", "WHERE NEXT"], ["value", "VALUE"], ["distance", "DISTANCE"]];
 const SORT_IDS = SORTS.map(([id]) => id);
 const STATUS = {

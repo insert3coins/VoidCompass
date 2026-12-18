@@ -1,4 +1,4 @@
-"""The tonnes that really came aboard while you mined (5.9.2).
+"""The tonnes that really came aboard while you mined (6.0.1).
 
 Elite writes a MiningRefined each time the refinery turns something out, and writes more of them than it gives tonnes: up to
 1.3 for each one in a ring, about 1.1 to 1.25 in the Rhino. The hold's own count is right (it agrees with the game's

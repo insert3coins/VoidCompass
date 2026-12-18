@@ -1,4 +1,4 @@
-// The ships, our own models (5.9.2): every hull you can fly, shaped from its plans and drawings, light enough for a phone.
+// The ships, our own models (6.0.1): every hull you can fly, shaped from its plans and drawings, light enough for a phone.
 // A file holds half a hull (the other half is its mirror image) in whole numbers, with the lines it's drawn with, its
 // engines' mouths and where its weapons sit. One is fetched the first time it's wanted, and only that one.
 import {M, V} from "./holo.js";

@@ -246,7 +246,7 @@ class RigsPart:
         except (TypeError, ValueError):
             return time.time()
 
-    # -- your ship, while you're out in the Rhino (5.9.2) --------------------------------
+    # -- your ship, while you're out in the Rhino (6.0.1) --------------------------------
     # Going aboard loses the rigs still out, so a full hold is moved over from beside the ship. She stays where she let you down
     # till you're 2 km off, then goes up, and comes when called. Elite writes nothing of it but the world's signals, read again
     # as she arrives (in 209 of 210 a transfer or the dock came next), and not where she lands. Cargo going over says where.
@@ -332,8 +332,27 @@ class RigsPart:
         self._rhino_page_refresh(now=True)
         return self._rhino_aboard
 
+    def _rhino_logged_in(self, when=None, quiet=False):
+        """A login (LoadGame): logging out takes every rig still out, as going aboard does, and so does the game closing or
+        crashing. They're said and forgotten; ``quiet`` while the journals are read at startup. [(system, body, slot)]."""
+        began, store, lost = self._journal_seconds(when), self.rig_store(), []
+        for row in store.everywhere(now=began):
+            for slot, rig in sorted(row["rigs"].items()):
+                if float(rig.get("at") or 0) > began + 1:
+                    continue        # put down since: an old login, read from the journal at startup
+                store.forget(row["system"], row["body"], slot, now=began)
+                lost.append((row["system"], row["body"], slot))
+        if lost and not quiet:
+            slots = [slot for _system, _body, slot in lost]
+            self._rig_say(f"RIG {slots[0]} LOST" if len(slots) == 1 else "RIGS LOST",
+                          "It was still out when you logged out" if len(slots) == 1 else f"{rigs_named(slots).capitalize()} were still out when you logged out", severity="warn")
+            self._rig_tell("rigs_left_behind", body=lost[0][1])
+            self._rig_update_overlay()
+            self._rhino_page_refresh(now=True)
+        return lost
+
     def _rigs_lost_aboard(self, system, body, place, docked):
-        """The rigs still out as you went aboard: the game takes them (5.9.2). [{slot, commodity, distance_m}]."""
+        """The rigs still out as you went aboard: the game takes them (6.0.1). [{slot, commodity, distance_m}]."""
         store, lost = self.rig_store(), []
         for slot, rig in sorted(store.rigs(system, body).items()):
             if float(rig.get("at") or 0) > docked + 1:

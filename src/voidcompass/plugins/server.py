@@ -41,7 +41,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 MAX_BODY_BYTES = 12 * 1024 * 1024     # a file (vc.files, 8 MB) as base64, with room
 # The Galactic Atlas's modules a plugin may load (its page's own app, recorder and boot stay the deck's).
-ATLAS_MODULES = ("scene.js", "camera.js", "regions.js")
+ATLAS_MODULES = ("scene.js", "camera.js", "regions.js", "galaxy-light.js")
 # The crew's displays a plugin may show (web/assets): the Watcher's eye and its housing, and the officers' displays
 # with what they're made of. Nothing else of the deck's.
 CREW_MODULES = ("heartbeat-life.js", "heartbeat-orb.js", "heartbeat-3d.js", "aster-3d.js", "crew-3d.js", "companion-frame.js",

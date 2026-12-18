@@ -1,4 +1,4 @@
-"""What a notification or an achievement is about (5.9.2), so its card can show the thing itself: the world with the signals, the
+"""What a notification or an achievement is about (6.0.1), so its card can show the thing itself: the world with the signals, the
 plant you left behind, your ship as it's hit, the Coriolis an achievement was for. web/toast/things.js draws them.
 
 A subject is ``{"form": ...}`` and whatever else its form needs, or None when there's nothing to show: the card has a symbol then.

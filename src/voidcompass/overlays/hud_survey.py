@@ -1,4 +1,4 @@
-"""The survey as the Survey overlay has it, or the Navigation HUD without that (5.9.2): every world of the system as itself, the
+"""The survey as the Survey overlay has it, or the Navigation HUD without that (6.0.1): every world of the system as itself, the
 life on it with what your Codex still lacks, the one to go to next, and what the system has given you. Facts only:
 exploration/survey_model.py has the sums, web/navigation_hud/survey-says.js the words."""
 from __future__ import annotations
@@ -22,6 +22,7 @@ MAGMA = re.compile(r"(metallic|rocky|silicate) magma", re.I)
 MOLTEN_K = 1200
 MAPPED_SHOWN_S = 15.0   # how long "Mapped" stays up
 LOGGED_SHOWN_S = 8.0    # and a third sample
+TARGET_NEW_S = 60.0     # a world you've just targeted, as itself (Elite never says when a target's let go)
 RARE = ("guardian", "thargoid")
 
 
@@ -133,6 +134,17 @@ def world_life(item, lookup=None, variants=None, flags=True):
     return life, also, survey_model.rows_value_range([*rows, *other], item.get("bio_count"), left=True)
 
 
+def ruled_out(item):
+    """The kinds the scan predicted that your probes then didn't find (6.0.1), by genus: none till they've been. What's
+    predicted is said as that, and this is why one goes from the list once you've mapped the world."""
+    found = {str(survey_model._genus_name(raw) or "").casefold() for raw in item.get("genuses") or ()} - {""}
+    if not found:
+        return []
+    predicted = bio_values.likely_genera([raw for raw in item.get("predicted_genuses") or () if isinstance(raw, dict)])
+    names = [str(survey_model._genus_name(raw) or "") for raw in predicted]
+    return [name for index, name in enumerate(names) if name and name.casefold() not in found and name not in names[:index]]
+
+
 def _could(row, bonus, shown):
     """Every species a kind not scanned yet could be, the dearest first, with the colours it would have here."""
     lines = {line["species"]: line for line in row.get("codex_lines") or ()}
@@ -185,6 +197,7 @@ def world(row, item, system, life=()):
         "value_cr": 0 if told else _whole(row.get("left_high")) if living(row) else 0, "low_cr": 0 if told else _whole(row.get("left_low")) if living(row) else 0,
         "gave": 0 if told else _whole(row.get("value_now")) or (_whole(item.get("dss_reward")) if mapped else _whole(item.get("reward"))) + sum(one["value"] for one in life if one["done"]),
         "rare": body_rare(row), "notes": told_notes(system, designation) if told else [str(note) for note in row.get("notes") or () if note != "Volcanism"], "type_flag": str(row.get("codex_type") or ""), "type_name": str(row.get("codex_type_name") or ""), "life": list(life),
+        "not_there": [] if told else ruled_out(item),
     }
 
 

@@ -6,7 +6,7 @@ The layouts are taken from bgol's LandingPad plugin for EDMC (https://github.com
 the 12 wall sectors and which depth band each of the 45 pads is in), its sector directions, the carriers' pad boxes,
 the station types each layout covers and the colonisation ships' market ids. The words and the drawing code are our own.
 
-Elite never says which way up you are in space, so left and right are always said with something you can see (5.9.2):
+Elite never says which way up you are in space, so left and right are always said with something you can see (6.0.1):
 
 * A starport: the side the slot's green lights are on as you fly in. Go in the other way up and every pad is half a turn
   round, so Settings has which side you keep them on. Checked pad by pad against two other people's maps.

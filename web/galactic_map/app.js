@@ -1,7 +1,8 @@
 // Galactic Atlas: Elite's 42 Codex regions and everywhere the commander has
 // been, from the journal. Python owns the data (a snapshot per change, over
 // an event stream); this page draws it, answers "where is that?", keeps the
-// commander's view and map marks, and replays the journey.
+// commander's view and map marks, and replays the journey. Redrawn in 6.0.1:
+// what's on it said as the Navigation HUD says things.
 import * as THREE from './vendor/three.module.min.js';
 import {createCamera} from './camera.js';
 import {createScene, MARKER_SHAPES} from './scene.js';
@@ -46,24 +47,29 @@ const PLACES = [
   {name: 'Colonia', pos: [-9530.5, -910.28125, 19808.125], note: 'The frontier colony, 22,000 ly from Sol'},
   {name: 'Beagle Point', pos: [-1111.5625, -134.21875, 65269.75], note: 'The far rim, 65,000 ly out'},
   {name: 'Merope', pos: [-78.59375, -149.625, -340.53125], note: 'The Pleiades'},
+  {name: 'Eagle Nebula', pos: [-2046.09375, 104.09375, 6699.1875], note: 'The Pillars of Creation'},
+  {name: 'Shinrarta Dezhra', pos: [55.71875, 17.59375, 27.15625], note: 'The Jameson Memorial'},
 ];
+const SAG_A = PLACES[1].pos;
 
 const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const number = (value, digits = 0) => Number(value || 0).toLocaleString(undefined, {minimumFractionDigits: digits, maximumFractionDigits: digits});
-const ly = (value) => `${number(value, value < 100 ? 1 : 0)} LY`;
+const ly = (value) => `${number(value, value < 100 ? 1 : 0)} ly`;
 const distance3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const validPos = (value) => Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite);
 const posOf = (row) => (validPos(row?.pos) ? row.pos.slice(0, 3) : validPos(row?.position) ? row.position.slice(0, 3) : null);
 const epoch = (value) => { const t = Date.parse(value || ''); return Number.isFinite(t) ? t : 0; };
-const day = (value) => { const t = epoch(value); return t ? new Date(t).toLocaleDateString(undefined, {day: '2-digit', month: 'short', year: 'numeric'}).toUpperCase() : '—'; };
+const day = (value) => { const t = epoch(value); return t ? new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '—'; };
+const shortDay = (value) => { const t = epoch(value); return t ? new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}) : '—'; };
 
 let viewport, scene, cam;
 let theme = {};
 let regions = null;
 let snapshot = null;
+// depth_scale 0 is Auto: true heights close in, taller as the view widens.
 let viewState = {scope: 'All History', layers: Object.fromEntries(LAYERS.map((name) => [name, name !== 'Return'])),
-  depth_scale: 4, grid: true, atmosphere: true, labels: true, camera: null};
+  depth_scale: 0, grid: false, atmosphere: true, labels: true, camera: null};
 let route = [];
 let systems = new Map();
 let markers = [];
@@ -89,6 +95,8 @@ let lastRender = 0;
 let lastFocus = null;
 let saveTimer = 0;
 let width = 1, height = 1;
+// Where this game session's jumps begin along the route (0 to 1): tilted, what came before steps back.
+let tripFrom = 0;
 
 // --- Theme and tones ---------------------------------------------------------------
 const CSS_TOKENS = ['bg', 'panel', 'panel_alt', 'panel_raised', 'header', 'input', 'inset', 'border', 'border_soft',
@@ -114,6 +122,7 @@ function starTone(value) {
   if (/^(M|L|T|Y|C|S)/.test(cls)) return 'red';
   return 'muted';
 }
+const starColour = (value) => tone(starTone(value));
 const markerTone = (row) => (row.layer === 'Annotations' ? MARK_TONES[row.category] || 'text' : LAYER_INFO[row.layer]?.tone || 'text');
 
 function glyph(shape, colour) {
@@ -142,7 +151,7 @@ function scheduleSave() {
     const {x, z, distance, heading, tilt} = cam.state;
     command({action: 'save_view', state: {
       orientation: ORIENTATION, scope: viewState.scope, layers: viewState.layers, depth_scale: viewState.depth_scale,
-      grid: viewState.grid, atmosphere: viewState.atmosphere, labels: viewState.labels, follow: viewState.follow === true,
+      grid: viewState.grid, atmosphere: viewState.atmosphere, labels: viewState.labels, follow: viewState.follow === true, version: 601,
       camera: {target: [x, 0, z], distance, heading, tilt},
     }});
   }, 1200);
@@ -172,6 +181,8 @@ function scopedRoute(data) {
 function derive() {
   const data = snapshot;
   route = scopedRoute(data);
+  const since = Number(data.session?.started_epoch || 0) * 1000, first = since && !tapeRoute ? route.findIndex((row) => epoch(row.timestamp) >= since) : -1;
+  tripFrom = first > 0 && route.length > 1 ? first / (route.length - 1) - 1e-6 : 0;
   systems = new Map();
   for (const row of route) {
     const key = String(row.system || '').toLowerCase();
@@ -194,8 +205,12 @@ function derive() {
   }
   current = validPos(data.current?.position) ? data.current.position.slice(0, 3) : null;
   currentRegion = current && regions ? regions.idAt(current[0], current[2]) : 0;
-  const planned = (data.planned || []).filter((row) => validPos(row.pos) && !row.visited);
-  plannedLine = planned.length ? [...(current ? [{pos: current, system: data.current.system}] : []), ...planned] : [];
+  // The route ahead, counted as the minimap counts it: the game's route from the system you're in (it starts where it was plotted),
+  // or your waypoints when there's none.
+  const plotted = (data.planned || []).filter((row) => validPos(row.pos)), game = plotted.filter((row) => row.source === 'game');
+  const hereName = String(data.current?.system || '').toLowerCase(), at = game.findIndex((row) => String(row.system || '').toLowerCase() === hereName);
+  const ahead = game.length ? game.slice(Math.max(0, at) + 1) : plotted.filter((row) => !row.visited);
+  plannedLine = ahead.length ? [...(current ? [{pos: current, system: data.current.system}] : []), ...ahead] : [];
   const trip = data.expedition || {};
   const legs = (trip.legs || []).filter((row) => validPos(row.pos));
   expeditionLine = legs.length ? [...(validPos(trip.start_pos) ? [{pos: trip.start_pos, system: trip.start_system, reached: true}] : []), ...legs] : [];
@@ -214,9 +229,10 @@ function derive() {
 function journeyTotals() {
   const journey = snapshot.summary?.journey;
   if (viewState.scope === 'All History' && journey?.systems && !tapeRoute) {
-    return {systems: journey.systems, distance: journey.distance_ly};
+    return {systems: journey.systems, distance: journey.distance_ly, furthest: journey.furthest_ly};
   }
-  return {systems: systems.size, distance: route.reduce((sum, row) => sum + Number(row.jump_dist || 0), 0)};
+  return {systems: systems.size, distance: route.reduce((sum, row) => sum + Number(row.jump_dist || 0), 0),
+    furthest: route.reduce((far, row) => Math.max(far, Math.hypot(...row.pos)), 0)};
 }
 
 function pushScene() {
@@ -237,8 +253,8 @@ function pushScene() {
   });
   scene.setSystems([...systems.values()].map((entry) => ({
     t: reached.get(entry.name.toLowerCase()) ?? -1,
-    pos: entry.pos, color: tone(starTone(entry.star)), shape: MARKER_SHAPES.circle,
-    size: entry.visits > 1 ? 6 : 5, state: entry.name.toLowerCase() === chosenSystem ? 1 : 0,
+    pos: entry.pos, color: starColour(entry.star), shape: MARKER_SHAPES.circle,
+    size: entry.visits > 1 ? 4.6 : 3.8, state: entry.name.toLowerCase() === chosenSystem ? 1 : 0,
   })));
   scene.setMarkers(markers.filter((row) => layers[row.layer] && row.layer !== 'Sectors').map((row) => ({
     t: row.system ? reached.get(row.system.toLowerCase()) ?? -1 : -1,
@@ -265,9 +281,9 @@ function replayHead() {
 function pushBeacons() {
   const rows = [];
   const head = replayHead();
-  if (current && !head) rows.push({pos: current, color: tone('accent'), shape: MARKER_SHAPES.target, size: 38, current: true});
-  if (head) rows.push({pos: head.pos, color: tone('accent'), shape: MARKER_SHAPES.target, size: 30, current: true});
-  if (plannedLine.length > 1 && viewState.layers.Planned) rows.push({pos: plannedLine.at(-1).pos, color: tone('orange'), shape: MARKER_SHAPES.star, size: 16});
+  if (current && !head) rows.push({pos: current, color: tone('orange'), shape: MARKER_SHAPES.target, size: 36, current: true});
+  if (head) rows.push({pos: head.pos, color: tone('orange'), shape: MARKER_SHAPES.target, size: 30, current: true});
+  if (plannedLine.length > 1 && viewState.layers.Planned) rows.push({pos: plannedLine.at(-1).pos, color: tone('green'), shape: MARKER_SHAPES.star, size: 14});
   // Each leg of the expedition: reached ones dimmer, the destination a star.
   if (viewState.layers.Expedition) {
     for (const leg of expeditionLine) {
@@ -275,9 +291,16 @@ function pushBeacons() {
         size: leg.kind === 'destination' ? 16 : 11});
     }
   }
-  for (const place of PLACES) rows.push({pos: place.pos, color: tone('muted'), shape: MARKER_SHAPES.ring, size: 10});
+  // The landmarks, and your home: diamonds, as the labels beside them have.
+  const home = homeOf();
+  for (const place of PLACES) rows.push({pos: place.pos, color: tone(place.name === home.name ? 'green' : 'yellow'), shape: MARKER_SHAPES.diamond, size: 9});
+  if (home.custom) rows.push({pos: home.pos, color: tone('green'), shape: MARKER_SHAPES.diamond, size: 10});
   scene.setBeacons(rows, head ? head.pos : current);
+  // Stalks down to the plane from you and from each stop of your route, as the galaxy map draws them.
+  const you = head ? head.pos : current;
+  scene.setStalks([...(you ? [you] : []), ...(viewState.layers.Planned ? plannedLine.slice(1).map((row) => row.pos) : [])]);
 }
+const homeOf = () => snapshot?.home || {name: 'Sol', pos: [0, 0, 0], custom: false};
 
 // --- Applying a snapshot ------------------------------------------------------------------------
 function applySnapshot(data, first = false) {
@@ -290,7 +313,6 @@ function applySnapshot(data, first = false) {
     viewState = {...viewState, ...saved, layers: {...viewState.layers, ...(saved.layers || {})}};
     syncControls();
   }
-  if (scene.depth !== viewState.depth_scale) scene.setDepth(viewState.depth_scale);
   derive();
   if (selection?.kind === 'system') selection = systems.get(selection.name.toLowerCase()) || selection;
   pushScene();
@@ -311,28 +333,37 @@ function applySnapshot(data, first = false) {
   }
 }
 
+// Where you are, as the Navigation HUD says it: the system, its region and star, how far from home, the route, a few facts.
 function renderHeader() {
-  const data = snapshot;
+  const data = snapshot, home = homeOf();
   $('here-system').textContent = data.current?.system || 'Position unknown';
-  const region = data.current?.region;
-  $('here-region').textContent = region?.name ? `REGION ${String(region.id).padStart(2, '0')} · ${region.name.toUpperCase()}` : 'WAITING FOR THE JOURNAL';
+  const region = data.current?.region, star = systems.get(String(data.current?.system || '').toLowerCase())?.star;
+  $('here-region').textContent = current ? [region?.name || 'Outside the charted regions', star ? `${star} star` : ''].filter(Boolean).join(' · ') : 'Waiting for the journal';
   $('commander').textContent = data.profile?.commander ? `CMDR ${data.profile.commander}` : '';
-  const context = data.route_context || {};
+  $('here-label').textContent = home.custom ? `From home, ${home.name}` : 'From Sol';
+  $('here-figure').innerHTML = current ? `${number(distance3(current, home.pos))}<u>ly</u>` : '—';
   if (plannedLine.length > 1) {
-    const destination = plannedLine.at(-1);
-    $('route-state').textContent = `NEXT · ${context.next_system || plannedLine[1]?.system || '—'}`;
-    $('route-detail').textContent = `${number(plannedLine.length - 1)} JUMPS TO ${String(destination.system || 'DESTINATION').toUpperCase()} · ${ly(distance3(plannedLine[0].pos, destination.pos))}`;
+    const destination = plannedLine.at(-1), jumps = plannedLine.length - 1;
+    $('here-call').className = 'call go';
+    $('route-state').textContent = `${number(jumps)} jump${jumps === 1 ? '' : 's'} plotted`;
+    $('route-detail').textContent = `To ${destination.system || 'your destination'}, ${ly(distance3(plannedLine[0].pos, destination.pos))}`;
   } else {
-    $('route-state').textContent = 'NO ROUTE PLOTTED';
-    $('route-detail').textContent = current ? `${ly(distance3([0, 0, 0], current))} FROM SOL` : '';
+    $('here-call').className = 'call';
+    $('route-state').textContent = 'Nothing plotted';
+    $('route-detail').textContent = '';
   }
+  const facts = current ? [[ly(distance3(current, SAG_A)), 'to Sagittarius A*']] : [];
+  facts.push([`${visits.size} of 42`, 'regions']);
+  if (route.length) facts.push([shortDay(route.at(-1).timestamp), 'last jump']);
+  $('here-facts').innerHTML = facts.map(([value, words]) => `<li><b>${escape(value)}</b> ${escape(words)}</li>`).join('');
 }
 
 function renderStats() {
   const totals = journeyTotals();
   $('stat-systems').textContent = number(totals.systems);
-  $('stat-distance').textContent = ly(totals.distance);
-  $('stat-regions').textContent = `${visits.size} / 42`;
+  $('stat-distance').innerHTML = `${number(totals.distance)} <u>ly</u>`;
+  $('stat-far').innerHTML = totals.furthest ? `${number(totals.furthest)} <u>ly</u>` : '—';
+  $('stat-regions').innerHTML = `${visits.size} <u>of 42</u>`;
   $('stat-intel').textContent = number(markers.filter((row) => row.layer !== 'Annotations' && row.layer !== 'Sectors').length);
   $('stat-marks').textContent = number((snapshot.annotations || []).length);
   $('tab-regions-count').textContent = String(visits.size);
@@ -341,12 +372,12 @@ function renderStats() {
 // --- Panels ---------------------------------------------------------------------------------------
 function renderPlaces() {
   const rows = [];
-  if (current) rows.push({key: 'here', icon: '◎', title: snapshot.current.system || 'Your position', sub: 'YOU ARE HERE'});
-  if (plannedLine.length > 1) rows.push({key: 'dest', icon: '★', title: plannedLine.at(-1).system || 'Destination', sub: `ROUTE DESTINATION · ${plannedLine.length - 1} JUMPS`});
-  if (expeditionLine.length > 1) rows.push({key: 'expedition', icon: '⚐', title: snapshot.expedition?.name || 'Your expedition', sub: `EXPEDITION · ${expeditionLine.filter((leg) => !leg.reached).length} LEGS TO GO`});
-  if (route.length > 1) rows.push({key: 'journey', icon: '⤳', title: 'Your journey', sub: `${number(journeyTotals().systems)} SYSTEMS · ${visits.size} REGIONS`});
-  rows.push({key: 'galaxy', icon: '✺', title: 'The whole galaxy', sub: '42 CODEX REGIONS'});
-  PLACES.forEach((place, index) => rows.push({key: `place-${index}`, icon: '◇', title: place.name, sub: place.note.toUpperCase()}));
+  if (current) rows.push({key: 'here', icon: '◎', title: 'You', sub: snapshot.current.system || 'Your position'});
+  if (plannedLine.length > 1) rows.push({key: 'dest', icon: '★', title: plannedLine.at(-1).system || 'Destination', sub: `Where your route ends · ${plannedLine.length - 1} jumps`});
+  if (expeditionLine.length > 1) rows.push({key: 'expedition', icon: '⚐', title: snapshot.expedition?.name || 'Your expedition', sub: `Expedition · ${expeditionLine.filter((leg) => !leg.reached).length} legs to go`});
+  if (route.length > 1) rows.push({key: 'journey', icon: '⤳', title: 'Your whole journey', sub: `${number(journeyTotals().systems)} systems · ${visits.size} regions`});
+  rows.push({key: 'galaxy', icon: '✺', title: 'The whole galaxy', sub: '42 Codex regions'});
+  PLACES.forEach((place, index) => rows.push({key: `place-${index}`, icon: '◇', title: place.name, sub: place.note}));
   $('places').innerHTML = rows.map((row) => `<button type="button" class="row-button" data-place="${row.key}"><i>${row.icon}</i><span><b>${escape(row.title)}</b><small>${escape(row.sub)}</small></span></button>`).join('');
 }
 
@@ -358,7 +389,7 @@ function renderRegionList() {
   $('region-list').innerHTML = regions.labels.map((label) => {
     const entry = visits.get(label.id);
     const here = label.id === currentRegion;
-    const sub = entry ? `${number(entry.systems)} SYSTEM${entry.systems === 1 ? '' : 'S'} · FIRST ${day(entry.first)}` : 'NOT VISITED';
+    const sub = entry ? `${number(entry.systems)} system${entry.systems === 1 ? '' : 's'} · since ${day(entry.first)}` : 'Not visited yet';
     const active = selection?.kind === 'region' && selection.id === label.id;
     return `<button type="button" class="row-button${entry ? ' visited' : ''}${here ? ' here' : ''}${active ? ' active' : ''}" data-region="${label.id}"><i>${String(label.id).padStart(2, '0')}</i><span><b>${escape(label.name)}</b><small>${sub}</small></span>${here ? '<em>HERE</em>' : ''}</button>`;
   }).join('');
@@ -387,7 +418,7 @@ function syncControls() {
   $('toggle-glow').checked = viewState.atmosphere !== false;
   $('toggle-labels').checked = viewState.labels !== false;
   $('depth').value = String(viewState.depth_scale);
-  $('depth-value').textContent = `${viewState.depth_scale}×`;
+  $('depth-value').textContent = viewState.depth_scale ? `${viewState.depth_scale}×` : 'Auto';
   $('follow-me').setAttribute('aria-pressed', String(viewState.follow === true));
 }
 
@@ -413,7 +444,7 @@ function renderReplayLabels() {
   $('replay-start').textContent = route.length ? day(route[0].timestamp) : '—';
   $('replay-end').textContent = route.length ? day(route.at(-1).timestamp) : '—';
   const head = replayHead();
-  $('replay-now').textContent = head ? `${head.row.system || '—'} · ${day(head.row.timestamp)}` : route.length ? 'FULL HISTORY' : 'NO JOURNAL HISTORY YET';
+  $('replay-now').textContent = head ? `${head.row.system || '—'} · ${day(head.row.timestamp)}` : route.length ? 'All of it' : 'No journal history yet';
   $('replay').value = String(Math.round(replay.value * 1000));
   // The button's icon only when it changes: this runs every frame while the
   // journey plays, and an icon swapped under the pointer swallowed the click
@@ -428,6 +459,41 @@ function renderReplayLabels() {
     play.setAttribute('aria-label', label);
   }
   $('replay-stop').hidden = replay.value >= 1;
+  drawWeeks();
+}
+
+// The year at the foot of the map, week by week: every arrival counted (the whole journey's from Python), the weeks
+// up to the replay's place in the theme's accent.
+function weekCounts() {
+  const weeks = snapshot?.summary?.journey?.weeks;
+  if (viewState.scope === 'All History' && !tapeRoute && weeks?.counts?.length) return {start: Date.parse(`${weeks.start}T00:00:00Z`), counts: weeks.counts};
+  const times = route.map((row) => epoch(row.timestamp)).filter(Boolean);
+  if (!times.length) return {start: 0, counts: []};
+  const start = Math.floor(Math.min(...times) / 864e5) * 864e5, counts = new Array(Math.floor((Math.max(...times) - start) / WEEK) + 1).fill(0);
+  for (const time of times) counts[Math.floor((time - start) / WEEK)] += 1;
+  return {start, counts};
+}
+const WEEK = 7 * 864e5;
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+function drawWeeks() {
+  const canvas = $('weeks'), box = canvas.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
+  if (!box.width || !box.height || !snapshot) return;
+  if (canvas.width !== Math.round(box.width * ratio) || canvas.height !== Math.round(box.height * ratio)) { canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio); }
+  const g = canvas.getContext('2d'); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, box.width, box.height);
+  const {start, counts} = weekCounts();
+  if (!counts.length) return;
+  const head = replayHead(), cut = head ? epoch(head.row.timestamp) : Infinity, top = Math.max(...counts), w = box.width / counts.length;
+  counts.forEach((n, k) => {
+    if (!n) return;
+    const h = Math.max(2, Math.sqrt(n / top) * (box.height - 16)), reached = start + k * WEEK <= cut;
+    g.globalAlpha = reached ? .85 : .7; g.fillStyle = reached ? theme.accent || '#00d1ff' : theme.border || '#243746';
+    g.fillRect(k * w + 1, box.height - h, Math.max(1, w - 2), h);
+  });
+  g.globalAlpha = 1; g.fillStyle = theme.muted || '#91a8b7'; g.font = '500 11px "HUD Saira", sans-serif';
+  const end = start + counts.length * WEEK, first = new Date(start);
+  for (let m = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1)); m.getTime() < end; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1))) {
+    if (counts.length * w > 60) g.fillText(MONTHS[m.getUTCMonth()], (m.getTime() - start) / WEEK * w + 2, 10);
+  }
 }
 
 // --- Inspector ---------------------------------------------------------------------------------------
@@ -439,8 +505,8 @@ const coords = (pos) => `${number(pos[0], 1)} / ${number(pos[1], 1)} / ${number(
 function recordRow(row) {
   const info = LAYER_INFO[row.layer] || {};
   const actions = row.layer === 'Annotations'
-    ? `<button type="button" data-edit-mark="${escape(row.annotation_id)}">EDIT</button>`
-    : row.layer !== 'Sectors' ? `<button type="button" data-open-record="${row.index}">OPEN</button>` : '';
+    ? `<button type="button" data-edit-mark="${escape(row.annotation_id)}">Edit</button>`
+    : row.layer !== 'Sectors' ? `<button type="button" data-open-record="${row.index}">Open</button>` : '';
   return `<div class="record">${glyph(info.shape, theme[markerTone(row)] || 'currentColor')}<span><b>${escape(row.subject || row.kind)}</b><small>${escape(row.detail || info.label || '')}</small></span>${actions}</div>`;
 }
 
@@ -451,56 +517,65 @@ function showInspector(item, reveal = true) {
   let records = [];
   const regionId = item.pos && regions ? regions.idAt(item.pos[0], item.pos[2]) : 0;
   const regionName = regionId ? regions.names[regionId] : 'Outside the charted regions';
+  let tint = 'var(--accent)';
   if (item.kind === 'system') {
-    kind.textContent = 'STAR SYSTEM';
+    const here = current && distance3(item.pos, current) < .01;
+    kind.textContent = here ? 'You are here' : 'Star system';
+    tint = here ? 'var(--orange)' : tint;
     title.textContent = item.name;
-    sub.textContent = `REGION ${String(regionId).padStart(2, '0')} · ${regionName.toUpperCase()}`;
-    const starTag = item.star ? `<span class="chip" style="color:${theme[starTone(item.star)] || 'inherit'}">CLASS ${escape(item.star)}</span>` : '—';
-    facts.push(fact('STAR', starTag), fact('VISITS', number(item.visits || 0)));
-    if (item.first) facts.push(fact('FIRST VISIT', day(item.first)), fact('LAST VISIT', day(item.last)));
-    facts.push(fact('FROM SOL', ly(distance3([0, 0, 0], item.pos))), fact('FROM YOU', current ? ly(distance3(current, item.pos)) : '—'));
-    if (item.visits) facts.push(fact('SURVEY', item.fss ? '<span class="chip" style="color:var(--green)">FSS COMPLETE</span>' : 'NOT COMPLETE'));
-    facts.push(fact('GALACTIC X / Y / Z', coords(item.pos), true));
+    sub.textContent = `${regionName} · region ${String(regionId).padStart(2, '0')}`;
+    const starTag = item.star ? `<span class="chip" style="color:${theme[starTone(item.star)] || 'inherit'}">Class ${escape(item.star)}</span>` : '—';
+    facts.push(fact('Star', starTag), fact('Visits', number(item.visits || 0)));
+    if (item.first) facts.push(fact('First visit', day(item.first)), fact('Last visit', day(item.last)));
+    facts.push(fact('From Sol', ly(distance3([0, 0, 0], item.pos))), fact('From you', current ? ly(distance3(current, item.pos)) : '—'));
+    if (item.visits) facts.push(fact('Survey', item.fss ? '<span class="chip" style="color:var(--green)">FSS complete</span>' : 'Not complete'));
+    facts.push(fact('Galactic x / y / z', coords(item.pos), true));
     records = item.records || markers.filter((row) => row.system && row.system.toLowerCase() === String(item.name).toLowerCase());
   } else if (item.kind === 'marker') {
     const info = LAYER_INFO[item.layer] || {};
-    kind.textContent = (item.layer === 'Annotations' ? `YOUR MAP MARK · ${item.category || 'NOTE'}` : info.label || item.layer).toUpperCase();
+    kind.textContent = item.layer === 'Annotations' ? `Your map mark · ${item.category || 'Note'}` : info.label || item.layer;
+    tint = `var(--${markerTone(item)})`;
     title.textContent = item.subject || item.kind;
-    sub.textContent = `${item.system ? `${item.system.toUpperCase()} · ` : ''}${regionName.toUpperCase()}`;
-    if (item.detail) facts.push(fact('DETAIL', escape(item.detail), true));
-    facts.push(fact('FROM SOL', ly(distance3([0, 0, 0], item.pos))), fact('FROM YOU', current ? ly(distance3(current, item.pos)) : '—'));
-    facts.push(fact('GALACTIC X / Y / Z', coords(item.pos), true));
+    sub.textContent = `${item.system ? `${item.system} · ` : ''}${regionName}`;
+    if (item.detail) facts.push(fact('Detail', escape(item.detail), true));
+    facts.push(fact('From Sol', ly(distance3([0, 0, 0], item.pos))), fact('From you', current ? ly(distance3(current, item.pos)) : '—'));
+    facts.push(fact('Galactic x / y / z', coords(item.pos), true));
     records = item.system ? markers.filter((row) => row !== item && row.system && row.system.toLowerCase() === item.system.toLowerCase()) : [];
-    if (item.layer === 'Annotations') actions.push(`<button type="button" data-edit-mark="${escape(item.annotation_id)}">EDIT MARK</button>`);
-    else if (item.layer !== 'Sectors') actions.push(`<button type="button" data-open-record="${item.index}">OPEN IN VOID COMPASS</button>`);
+    if (item.layer === 'Annotations') actions.push(`<button type="button" data-edit-mark="${escape(item.annotation_id)}">Edit mark</button>`);
+    else if (item.layer !== 'Sectors') actions.push(`<button type="button" data-open-record="${item.index}">Open in Void Compass</button>`);
   } else if (item.kind === 'region') {
     const entry = visits.get(item.id);
     const label = regions.labels.find((row) => row.id === item.id);
-    kind.textContent = `CODEX REGION ${String(item.id).padStart(2, '0')}`;
+    kind.textContent = item.id === currentRegion ? 'You are in' : `Codex region ${String(item.id).padStart(2, '0')}`;
+    tint = item.id === currentRegion ? 'var(--orange)' : tint;
     title.textContent = regions.names[item.id];
-    sub.textContent = item.id === currentRegion ? 'YOU ARE IN THIS REGION' : entry ? 'VISITED' : 'NOT VISITED YET';
-    facts.push(fact('YOUR SYSTEMS', entry ? number(entry.systems) : '0'), fact('SIZE', `${number((label?.weight || 0) * Math.pow(8 * regions.scale, 2) / 1e6, 0)} MLY²`));
-    if (entry) facts.push(fact('FIRST ENTERED', day(entry.first)), fact('LAST SEEN', day(entry.last)));
+    sub.textContent = entry ? `${number(entry.systems)} system${entry.systems === 1 ? '' : 's'} visited` : 'Not visited yet';
+    facts.push(fact('Size', `${number((label?.weight || 0) * Math.pow(8 * regions.scale, 2) / 1e6, 0)} million ly²`));
+    if (entry) facts.push(fact('First there', day(entry.first)), fact('Last there', day(entry.last)));
     const anchor = label?.position;
-    if (anchor) facts.push(fact('FROM SOL', ly(Math.hypot(anchor[0], anchor[2]))), fact('FROM YOU', current ? ly(Math.hypot(anchor[0] - current[0], anchor[2] - current[2])) : '—'));
+    if (anchor) facts.push(fact('From Sol', ly(Math.hypot(anchor[0], anchor[2]))), fact('From you', current ? ly(Math.hypot(anchor[0] - current[0], anchor[2] - current[2])) : '—'));
     item.pos = anchor || item.pos;
   } else if (item.kind === 'place') {
-    kind.textContent = 'LANDMARK';
+    kind.textContent = 'Landmark';
+    tint = 'var(--yellow)';
     title.textContent = item.name;
-    sub.textContent = regionName.toUpperCase();
-    facts.push(fact('ABOUT', escape(item.note), true), fact('FROM SOL', ly(distance3([0, 0, 0], item.pos))), fact('FROM YOU', current ? ly(distance3(current, item.pos)) : '—'));
-    facts.push(fact('GALACTIC X / Y / Z', coords(item.pos), true));
+    sub.textContent = regionName;
+    facts.push(fact('About', escape(item.note), true), fact('From Sol', ly(distance3([0, 0, 0], item.pos))), fact('From you', current ? ly(distance3(current, item.pos)) : '—'));
+    facts.push(fact('Galactic x / y / z', coords(item.pos), true));
   } else {
-    kind.textContent = 'POINT IN SPACE';
+    kind.textContent = 'A point in space';
+    tint = 'var(--muted)';
     title.textContent = regionName;
-    sub.textContent = regionId ? `CODEX REGION ${String(regionId).padStart(2, '0')}` : '';
-    facts.push(fact('FROM SOL', ly(distance3([0, 0, 0], item.pos))), fact('FROM YOU', current ? ly(distance3(current, item.pos)) : '—'));
-    facts.push(fact('GALACTIC X / Z', `${number(item.pos[0], 0)} / ${number(item.pos[2], 0)}`, true));
+    sub.textContent = regionId ? `Codex region ${String(regionId).padStart(2, '0')}` : '';
+    facts.push(fact('From Sol', ly(distance3([0, 0, 0], item.pos))), fact('From you', current ? ly(distance3(current, item.pos)) : '—'));
+    facts.push(fact('Galactic x / z', `${number(item.pos[0], 0)} / ${number(item.pos[2], 0)}`, true));
   }
-  if (item.pos) actions.unshift('<button type="button" class="primary" data-act="focus">FOCUS</button>');
-  if (item.pos && item.kind !== 'region') actions.push('<button type="button" data-act="mark">ADD MAP MARK</button>');
+  $('inspector').style.setProperty('--tone', tint);
+  $('inspector').dataset.kind = item.kind;
+  if (item.pos) actions.unshift('<button type="button" class="primary" data-act="focus">Focus</button>');
+  if (item.pos && item.kind !== 'region') actions.push('<button type="button" data-act="mark">Add a map mark</button>');
   $('inspect-facts').innerHTML = facts.join('');
-  $('inspect-records').innerHTML = records.length ? `<p class="section-title">INTEL HERE</p>${records.map(recordRow).join('')}` : '';
+  $('inspect-records').innerHTML = records.length ? `<h3 class="section-title">Intel here</h3>${records.map(recordRow).join('')}` : '';
   $('inspect-actions').innerHTML = actions.join('');
   if (reveal) $('inspector').hidden = false;
   scene.setRegionState({selected: item.kind === 'region' ? item.id : 0});
@@ -521,9 +596,9 @@ function closeInspector() {
 // --- The camera's places ----------------------------------------------------------------------------------
 // The map area the panels leave clear, so a framed place isn't under them.
 function clearArea() {
-  const side = document.querySelector('.side');
-  const left = side && !side.classList.contains('collapsed') && width > 820 ? side.getBoundingClientRect().right + 12 : 12;
-  const right = !$('inspector').hidden && width > 820 ? $('inspector').getBoundingClientRect().left - 12 : width - 12;
+  const side = document.querySelector('.side'), cards = [$('here'), $('inspector'), $('recorder-feed-card')].filter((el) => !el.hidden && el.getClientRects().length);
+  const left = width > 820 && cards.length ? Math.max(...cards.map((el) => el.getBoundingClientRect().right)) + 12 : 12;
+  const right = width > 820 ? side.getBoundingClientRect().left - 12 : width - 12;
   const bar = document.querySelector(recorder?.active ? '.recorder' : '.journey');
   const bottom = bar.getBoundingClientRect().top - 12;
   return {left, right: Math.max(left + 100, right), top: 12, bottom: Math.max(120, bottom)};
@@ -645,11 +720,11 @@ function onHover(event) {
   if (changedItem && item?.kind === 'marker') pushScene();
   viewport.querySelector('canvas').style.cursor = item ? 'pointer' : '';
   if (item) {
-    const where = item.kind === 'marker' ? (LAYER_INFO[item.layer]?.label || item.layer) : item.kind === 'place' ? 'LANDMARK' : `${item.star ? `CLASS ${item.star} · ` : ''}${item.visits} VISIT${item.visits === 1 ? '' : 'S'}`;
-    tooltip(event, `<b>${escape(item.name || item.subject || item.system)}</b><small>${escape(String(where).toUpperCase())}</small>`);
+    const where = item.kind === 'marker' ? (LAYER_INFO[item.layer]?.label || item.layer) : item.kind === 'place' ? item.note : `${item.star ? `Class ${item.star} · ` : ''}${item.visits} visit${item.visits === 1 ? '' : 's'}`;
+    tooltip(event, `<b>${escape(item.name || item.subject || item.system)}</b><small>${escape(where)}</small>`);
   } else if (point) {
     const name = regionId ? regions.names[regionId] : 'Beyond the charted regions';
-    tooltip(event, `<b>${escape(name)}</b><small>X ${number(point.x)} · Z ${number(point.z)} LY${current ? ` · ${ly(Math.hypot(point.x - current[0], point.z - current[2]))} FROM YOU` : ''}</small>`);
+    tooltip(event, `<b>${escape(name)}</b><small>x ${number(point.x)} · z ${number(point.z)} ly${current ? ` · ${ly(Math.hypot(point.x - current[0], point.z - current[2]))} from you` : ''}</small>`);
   } else {
     tooltip(event, '');
   }
@@ -713,10 +788,10 @@ function openMark(values) {
   $('mark-title').value = existing?.title || (mark.system ? mark.system : '');
   $('mark-note').value = existing?.note || '';
   const regionId = regions?.idAt(mark.position[0], mark.position[2]) || 0;
-  $('mark-where').textContent = `${mark.system ? `${mark.system.toUpperCase()} · ` : ''}${regionId ? regions.names[regionId].toUpperCase() : 'DEEP SPACE'} · X ${number(mark.position[0])} Z ${number(mark.position[2])}`;
+  $('mark-where').textContent = `${mark.system ? `${mark.system} · ` : ''}${regionId ? regions.names[regionId] : 'Deep space'} · x ${number(mark.position[0])}, z ${number(mark.position[2])}`;
   const remove = $('mark-delete');
   remove.hidden = !existing;
-  remove.textContent = 'DELETE';
+  remove.textContent = 'Delete';
   remove.dataset.armed = '';
   $('mark-dialog').showModal();
   $('mark-title').focus();
@@ -746,45 +821,81 @@ function labelElement(key, className, html) {
   return el;
 }
 
+// Names on the map: the regions in spaced capitals, then you, your route's end, what you picked and the landmarks.
+// None goes under a card or off the edge; a region's name moves within the region to find room, or waits.
+const SHIFTS = [[0, 0], [-.4, 0], [.4, 0], [0, -1.8], [0, 1.8], [-.4, -1.8], [.4, -1.8], [-.4, 1.8], [.4, 1.8], [-.8, 0], [.8, 0], [0, -3.6], [0, 3.6]];
+const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), groundHit = new THREE.Vector3(), aimAt = new THREE.Vector2();
+function regionUnder(x, y) {
+  aimAt.set(x / width * 2 - 1, -(y / height) * 2 + 1);
+  ray.setFromCamera(aimAt, cam.camera);
+  return ray.ray.intersectPlane(ground, groundHit) ? regions.idAt(groundHit.x, -groundHit.z) : 0;
+}
 function updateLabels() {
   labelsDirty = false;
   const candidates = recorder ? recorder.labels(performance.now()) : [];
   const head = replayHead();
-  if (head) candidates.push({key: 'head', cls: 'head', pos: head.pos, dy: -30, html: `${escape(head.row.system || '')}<small>${day(head.row.timestamp)}</small>`, rank: 120});
-  if (current && !head) candidates.push({key: 'here', cls: 'here', pos: current, dy: -34, html: `${escape(snapshot.current?.system || 'You')}<small>YOU ARE HERE</small>`, rank: 110});
-  if (plannedLine.length > 1 && viewState.layers.Planned) candidates.push({key: 'dest', cls: 'dest', pos: plannedLine.at(-1).pos, dy: -24, html: `${escape(plannedLine.at(-1).system || 'Destination')}<small>DESTINATION</small>`, rank: 100});
+  if (head) candidates.push({key: 'head', cls: 'head', pos: head.pos, dx: 16, dy: -22, start: true, html: `${escape(head.row.system || '')}<small>${day(head.row.timestamp)}</small>`, rank: 120});
+  if (current && !head) candidates.push({key: 'here', cls: 'here', pos: current, dx: 18, dy: -24, start: true, html: `<small>You are here</small>${escape(snapshot.current?.system || 'You')}`, rank: 110});
+  if (plannedLine.length > 1 && viewState.layers.Planned) {
+    const jumps = plannedLine.length - 1;
+    candidates.push({key: 'dest', cls: 'dest', pos: plannedLine.at(-1).pos, dx: 10, start: true, html: `${escape(plannedLine.at(-1).system || 'Destination')}<small>${jumps} jump${jumps === 1 ? '' : 's'}</small>`, rank: 100});
+  }
   const isHere = selection?.kind === 'system' && current && selection.pos && distance3(selection.pos, current) < .01;
   if (selection?.pos && ['system', 'marker', 'place'].includes(selection.kind) && !isHere) {
-    candidates.push({key: 'pick', cls: 'pick', pos: selection.pos, dy: 22, html: escape(selection.name || selection.subject || ''), rank: 105});
+    candidates.push({key: 'pick', cls: 'pick', pos: selection.pos, dx: 12, dy: 18, start: true, html: escape(selection.name || selection.subject || ''), rank: 105});
   }
-  for (const landmark of PLACES) candidates.push({key: `place-${landmark.name}`, cls: 'place', pos: landmark.pos, dx: 0, dy: 14, html: escape(landmark.name), rank: 80});
+  const home = homeOf();
+  for (const landmark of PLACES) {
+    const mine = landmark.name === home.name;
+    candidates.push({key: `place-${landmark.name}`, cls: `place${mine ? ' home' : ''}`, pos: landmark.pos, dx: -5, start: true, html: `${escape(landmark.name)}${mine ? '<small>Home</small>' : ''}`, rank: 80});
+  }
+  if (home.custom) candidates.push({key: 'place-home', cls: 'place home', pos: home.pos, dx: -5, start: true, html: `${escape(home.name)}<small>Home</small>`, rank: 85});
   if (regions && viewState.layers.Regions && viewState.labels !== false) {
     const lyPx = cam.lyPerPixel();
     for (const label of regions.labels) {
-      const entry = visits.get(label.id);
       const size = Math.sqrt(label.weight) * 8 * regions.scale / lyPx;
       if (size < 50) continue;
-      const cls = `region${entry ? ' visited' : ''}${label.id === hoverRegion ? ' hover' : ''}`;
-      const html = `${escape(label.name)}${entry ? `<small>${number(entry.systems)} SYSTEM${entry.systems === 1 ? '' : 'S'}</small>` : ''}`;
-      candidates.push({key: `region-${label.id}`, cls, pos: label.position, html, rank: 10 + Math.min(40, label.weight / 60) + (label.id === hoverRegion ? 30 : 0)});
+      const cls = `region${visits.has(label.id) ? ' visited' : ''}${label.id === currentRegion ? ' here' : ''}${label.id === hoverRegion ? ' hover' : ''}${size > 420 ? ' big' : ''}`;
+      candidates.push({key: `region-${label.id}`, cls, pos: label.position, html: escape(label.name), region: label.id, fade: Math.min(.9, (size - 50) / 60),
+        rank: 10 + Math.min(40, label.weight / 60) + (label.id === hoverRegion ? 30 : 0)});
     }
   }
   candidates.sort((a, b) => b.rank - a.rank);
-  const placed = [];
-  const used = new Set();
+  const cards = [...document.querySelectorAll('#atlas .card')].filter((el) => !el.hidden && el.id !== 'menu' && el.getClientRects().length)
+    .map((el) => { const r = el.getBoundingClientRect(); return {l: r.left - 6, r: r.right + 6, t: r.top - 4, b: r.bottom + 4}; });
+  const placed = [], used = new Set();
+  const clash = (box, also) => [...placed, ...also].some((other) => box.l < other.r && box.r > other.l && box.t < other.b && box.b > other.t);
   for (const candidate of candidates) {
     const screen = scene.project(candidate.pos, width, height);
     if (!screen) continue;
     const el = labelElement(candidate.key, candidate.cls, candidate.html);
     const w = Number(el.dataset.w), h = Number(el.dataset.h);
-    const x = screen.x + (candidate.dx || 0) - w / 2, y = screen.y + (candidate.dy || 0) - h / 2;
-    if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
-    const box = {l: x - 6, r: x + w + 6, t: y - 3, b: y + h + 3};
-    if (placed.some((other) => box.l < other.r && box.r > other.l && box.t < other.b && box.b > other.t)) continue;
+    let x = screen.x + (candidate.dx || 0) - (candidate.start ? 0 : w / 2), y = screen.y + (candidate.dy || 0) - h / 2, box = null;
+    if (candidate.region) {
+      if (screen.x < -width || screen.x > 2 * width || screen.y < -height || screen.y > 2 * height) continue;
+      for (const [mx, my] of SHIFTS) {
+        const bx = Math.min(width - w - 10, Math.max(10, x + mx * w)), by = Math.min(height - h - 8, Math.max(8, y + my * h));
+        const tried = {l: bx - 6, r: bx + w + 6, t: by - 3, b: by + h + 3};
+        if (clash(tried, cards)) continue;
+        if ((mx || my || bx !== x || by !== y) && regionUnder(bx + w / 2, by + h / 2) !== candidate.region) continue;
+        x = bx; y = by; box = tried; break;
+      }
+      if (!box) continue;
+    } else {
+      box = {l: x - 6, r: x + w + 6, t: y - 3, b: y + h + 3};
+      if (candidate.key === 'here') {
+        // You're named on the other side of you when this side is under a card.
+        const left = screen.x - (candidate.dx || 0) - w, other = {l: left - 6, r: left + w + 6, t: box.t, b: box.b}, flip = clash(box, cards) && !clash(other, cards);
+        if (flip) { x = left; box = other; }
+        el.dataset.side = flip ? 'left' : 'right';
+      }
+      const off = x < 4 || y < 4 || x + w > width - 4 || y + h > height - 4;
+      if (candidate.key === 'here' ? x + w < 0 || y + h < 0 || x > width || y > height : off || clash(box, cards)) continue;
+    }
     placed.push(box);
     used.add(candidate.key);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    el.style.opacity = '1';
+    el.style.opacity = String(candidate.fade ?? 1);
   }
   for (const [key, el] of labelPool) {
     if (!used.has(key)) el.style.opacity = '0';
@@ -800,7 +911,7 @@ function updateInstruments() {
   const power = Math.pow(10, Math.floor(Math.log10(target)));
   const step = [1, 2, 5, 10].find((value) => value * power >= target * .55) * power;
   $('scale-bar').style.width = `${Math.round(step / lyPx)}px`;
-  $('scale-label').textContent = step >= 1000 ? `${number(step / 1000)} KLY` : `${number(step)} LY`;
+  $('scale-label').textContent = `${number(step)} ly`;
 }
 
 // Play, pause, and play on from where it paused (from the start once it
@@ -839,12 +950,17 @@ function loop(now) {
   const busy = flying || cam.dragging || replay.playing || recorder?.playing || now - lastInteraction < 800;
   if (!busy && !labelsDirty && (reducedMotion || now - lastRender < 40)) return;
   lastRender = now;
+  const lyPx = cam.lyPerPixel();
+  // Heights: on Auto, true close in and taller as the view widens (up to six times), or the galaxy's thinness hides them.
+  const depth = viewState.depth_scale || Math.min(6, Math.max(1, lyPx / 10));
+  if (Math.abs(depth - scene.depth) > scene.depth * .01) { scene.setDepth(depth); pickDirty = labelsDirty = true; }
+  // Tilted, your journey before this session steps back, so this session and its heights read.
+  scene.setFade(tripFrom, Math.min(1, Math.max(0, (cam.state.tilt - 8) / 30)) * .6);
   if (labelsDirty) updateLabels();
   updateInstruments();
-  const lyPx = cam.lyPerPixel();
   scene.render(now, {lyPerPixel: lyPx, replay: replay.value >= 1 ? 2 : replay.value, motion: !reducedMotion,
-    // While the journey replays, the system dots step back so the line reads.
-    systemAlpha: replay.value < 1 ? .12 : Math.max(.18, Math.min(1, (70 - lyPx) / 50))});
+    // The system dots come out as you close in, and step back while the journey replays so the line reads.
+    systemAlpha: replay.value < 1 ? .12 : Math.max(0, Math.min(1, (60 - lyPx) / 40))});
 }
 
 function resize() {
@@ -900,9 +1016,9 @@ function bind() {
   toggle('toggle-labels', 'labels');
   $('depth').addEventListener('input', (event) => {
     viewState.depth_scale = Number(event.target.value);
-    $('depth-value').textContent = `${viewState.depth_scale}×`;
-    scene.setDepth(viewState.depth_scale);
+    $('depth-value').textContent = viewState.depth_scale ? `${viewState.depth_scale}×` : 'Auto';
     pickDirty = labelsDirty = true;
+    lastInteraction = performance.now();
     scheduleSave();
   });
   $('search').addEventListener('input', runSearch);
@@ -965,7 +1081,7 @@ function bind() {
     const button = event.currentTarget;
     if (!button.dataset.armed) {
       button.dataset.armed = '1';
-      button.textContent = 'CONFIRM DELETE';
+      button.textContent = 'Confirm delete';
       return;
     }
     command({action: 'annotation_delete', id: $('mark-id').value});
@@ -1055,13 +1171,13 @@ function connect() {
   events.addEventListener('revision', async () => {
     try {
       applySnapshot(await fetchSnapshot());
-      setLink('live', 'LIVE JOURNAL LINK');
+      setLink('live', 'Live');
     } catch (_error) {
-      setLink('lost', 'RETRYING');
+      setLink('lost', 'Retrying');
     }
   });
-  events.onopen = () => setLink('live', 'LIVE JOURNAL LINK');
-  events.onerror = () => setLink('lost', 'LINK RETRYING');
+  events.onopen = () => setLink('live', 'Live');
+  events.onerror = () => setLink('lost', 'Retrying');
 }
 
 function fail(message) {

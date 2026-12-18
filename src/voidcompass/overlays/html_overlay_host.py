@@ -636,7 +636,7 @@ def _request_json(url, payload=None, timeout=1.5):
 _DECK_TEMPLATES = {
     "navigation": "/navigation_hud/index.html",
     "heartbeat": "/heartbeat/index.html",
-    # The same page (5.9.2): it tells which overlay it is by the id.
+    # The same page (6.0.1): it tells which overlay it is by the id.
     "survey": "/navigation_hud/index.html",
     "hud_page": "/navigation_hud/index.html",
     "toast": "/toast/index.html",

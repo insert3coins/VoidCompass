@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 from voidcompass.dashboard.dashboard_survey_more_mixin import _sale_time
 from voidcompass.exploration import system_table
+from voidcompass.exploration.travel_history import distance_of
 
 logger = logging.getLogger(__name__)
 EDSM_LOG_FILE = "edsm_flight_log.json"
@@ -128,7 +129,7 @@ class DashboardHistoryMixin:
                                           for scan in (item.get("organic_scans") or {}).values() if isinstance(scan, dict) and scan.get("is_complete"))
             jumps = self._history_window_rows(trip["start"], trip["end"])
             trip["jumps"] = len(jumps)
-            trip["ly"] = round(sum(float(row[6] or 0) for row in jumps), 1)
+            trip["ly"] = round(distance_of(jumps), 1)
             span = max(1.0, (_epoch(trip["end"]) or 0) - (_epoch(trip["start"]) or 0))
             flown = sum(max(0.0, (_epoch(s.get("ended")) or 0) - (_epoch(s.get("started")) or 0))
                         for s in sessions if _in(str(s.get("started") or ""), trip["start"], trip["end"]))

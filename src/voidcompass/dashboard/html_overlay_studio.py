@@ -356,7 +356,7 @@ class HtmlOverlayStudioMixin:
                 "hud_bright_labels": hud_typography(self.config)["bright"],
                 "hud_scene_mode": hud_scene_mode(self.config),
                 "hud_distance_from": "home" if self.config.get("hud_distance_from") == "home" else "sol",
-                # 5.9.2: its size, whether it folds itself away, how solid its background is and what it shows.
+                # 6.0.1: its size, whether it folds itself away, how solid its background is and what it shows.
                 "hud_size": hud_moments.hud_size(self.config), "hud_fold": bool(self.config.get("hud_fold", False)),
                 "hud_glass": hud_moments.hud_glass(self.config), "hud_page_held": hud_pages.held_page(self.config),
                 "hud_pages": hud_pages.pages_options(self.config)["mode"],

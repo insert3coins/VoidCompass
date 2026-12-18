@@ -177,7 +177,7 @@ class RigStore:
                     "timings": list(self.timings), "by_hold": self.by_hold}
 
     def count_again(self, counted):
-        """What rigs gave before 5.9.2, brought to what the hold took (mining/recount.py)."""
+        """What rigs gave before 6.0.1, brought to what the hold took (mining/recount.py)."""
         if self.by_hold:
             return False
         with self.lock:
@@ -395,7 +395,7 @@ class RigStore:
 
 def collect_order(rows):
     """The order to collect them, from the model's rows: as each is ready, the one that's waited longest first. It's the order
-    they went down until you collect from one and it fills again (5.9.2); one you're still collecting from comes last."""
+    they went down until you collect from one and it fills again (6.0.1); one you're still collecting from comes last."""
     return [row["slot"] for row in sorted((row for row in rows or () if row.get("tracked")), key=lambda row: (
         bool(row.get("collecting")), float(row.get("fill_from") or 0) + float(row.get("ready_s") or 0), row["slot"]))]
 

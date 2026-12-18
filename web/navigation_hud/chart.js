@@ -1,4 +1,4 @@
-// The galaxy's regions for the HUD's flat map (Expedition's, 5.9.2), from the same raster as the Galaxy Minimap and the Atlas. Half a
+// The galaxy's regions for the HUD's flat map (Expedition's, 6.0.1), from the same raster as the Galaxy Minimap and the Atlas. Half a
 // megabyte, so it's asked for the first time that map is drawn, and kept.
 import {decodeRegions} from '../galactic_map/regions.js';
 

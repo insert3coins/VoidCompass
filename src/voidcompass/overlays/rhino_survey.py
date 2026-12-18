@@ -346,7 +346,7 @@ class SurveyStore:
             return {"schema": 2, "bodies": json.loads(json.dumps(self.bodies)), "by_hold": self.by_hold}
 
     def count_again(self, counted):
-        """The runs and sites kept before 5.9.2, brought to what the hold took (mining/recount.py)."""
+        """The runs and sites kept before 6.0.1, brought to what the hold took (mining/recount.py)."""
         if self.by_hold:
             return False
         with self.lock:

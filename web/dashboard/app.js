@@ -38,7 +38,8 @@ function installPopOut() {
 }
 import {renderExplorationArchive} from "./archive.js";
 import {createMusicDeck} from "./music.js";
-import {installSetup, renderSetup} from "./setup.js";
+// The boot screen and first-run setup (6.0.1): index.html starts boot.js before this, and this hands it each snapshot.
+import {renderBoot} from "./boot.js";
 import {applyTextSize} from "./text-size.js";
 import {
   handleColonisationChange, handleColonisationClick, handleColonisationSubmit, renderColonisation, resetColonisation,
@@ -103,18 +104,8 @@ let galnetRotationSettingsKey = "";
 let atlasRequested = false;
 let lastClientError = "";
 let bootActive = true;
-let bootHideTimer = 0;
 let bootReleaseStarted = false;
 let bootRecoveryPending = false;
-let bootPresentedRequested = false;
-let bootHandoffRequested = false;
-// Keep the finished deck visible long enough to see the lens and a field note.
-const BOOT_READY_HOLD_MS = 5000;
-let bootReadyAt = 0;
-let bootHoldComplete = false;
-let bootHoldTimer = 0;
-let lastBootStage = "";
-let bootStageTransitionTimer = 0;
 let themeFingerprint = "";
 let pageRequestId = 0;
 let studioSelectedId = "";
@@ -352,54 +343,6 @@ async function command(action, payload = {}) {
     showToast(`Command unavailable: ${error.message}`);
     return false;
   }
-}
-
-function postBootMilestone(action) {
-  fetch(apiUrl("/api/command"), {
-    method: "POST",
-    cache: "no-store",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({action}),
-  }).then(async (response) => {
-    await response.arrayBuffer().catch(() => null);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  }).catch(() => window.setTimeout(() => postBootMilestone(action), 1000));
-}
-
-// A minimized WebView2 stops requestAnimationFrame outright (timers still run,
-// throttled to about once a second). Waiting on frames alone held the whole
-// Python startup, overlays included, until the window was restored. A hidden
-// window has no frame to present, so the timer releases the milestone instead.
-const BOOT_PAINT_FALLBACK_MS = 800;
-
-function afterBootPaint(callback) {
-  let settled = false;
-  const settle = () => {
-    if (settled) return;
-    settled = true;
-    window.clearTimeout(fallback);
-    window.setTimeout(callback, 0);
-  };
-  const fallback = window.setTimeout(settle, BOOT_PAINT_FALLBACK_MS);
-  requestAnimationFrame(() => requestAnimationFrame(settle));
-}
-
-function acknowledgeBootPresented() {
-  if (bootPresentedRequested) return;
-  bootPresentedRequested = true;
-  afterBootPaint(() => {
-    if (!byId("boot").hidden) postBootMilestone("boot_presented");
-  });
-}
-
-function acknowledgeBootHandoff() {
-  if (bootHandoffRequested) return;
-  bootHandoffRequested = true;
-  afterBootPaint(() => {
-    if (byId("boot").hidden && document.body.classList.contains("ready")) {
-      postBootMilestone("boot_handoff_complete");
-    }
-  });
 }
 
 function reportClientError(error, source = "runtime") {
@@ -698,167 +641,8 @@ function applyTheme(theme = {}) {
   }
 }
 
-function renderBoot(state) {
-  if (SOLO_PAGE) {
-    // A popped-out window joins the deck already running: no boot screen.
-    byId("boot").hidden = true;
-    document.body.classList.add("ready");
-    byId("app").setAttribute("aria-hidden", "false");
-    return;
-  }
-  const boot = state.boot || {};
-  const onboarding = state.onboarding || {};
-  const commissioning = Boolean(onboarding.active);
-  const bootRoot = byId("boot");
-  bootRoot.classList.toggle("commissioning-active", commissioning);
-  byId("boot-loader").hidden = commissioning;
-  byId("commissioning").hidden = !commissioning;
-  if (commissioning) {
-    window.clearTimeout(bootHoldTimer);
-    bootHoldTimer = 0;
-    bootReadyAt = 0;
-    bootHoldComplete = false;
-    bootRoot.hidden = false;
-    window.clearTimeout(bootHideTimer);
-    bootHideTimer = 0;
-    document.body.classList.remove("ready");
-    byId("app").setAttribute("aria-hidden", "true");
-    renderCommissioning(onboarding);
-    announceBoot({commissioning: true});
-    return;
-  }
-
-  text("boot-status", boot.status, "INITIALISING FLIGHT COMPUTER");
-  text("boot-detail", boot.detail, "Preparing local state");
-  const progress = Math.max(0, Math.min(1, number(boot.progress)));
-  const progressPercent = Math.round(progress * 100);
-  percentWidth("boot-progress", progressPercent);
-  text("boot-progress-percent", `${String(progressPercent).padStart(2, "0")}%`);
-  byId("boot-track").setAttribute("aria-valuenow", String(progressPercent));
-  const stages = bootStages().map((stage) => ({...stage, ready: progress >= stage.threshold}));
-  const activeIndex = stages.findIndex((stage) => !stage.ready);
-  const activeStage = activeIndex >= 0 ? stages[activeIndex] : {
-    key: "handoff", label: "LIVE HANDOFF",
-  };
-  const loader = byId("boot-loader");
-  loader.style.setProperty("--boot-progress", String(progressPercent));
-  loader.dataset.bootStage = activeStage.key;
-  text("boot-stage-code", activeIndex >= 0
-    ? String(activeIndex + 1).padStart(2, "0") : "05");
-  text("boot-stage-label", activeStage.label);
-  text("boot-stage-footer", `${activeStage.label} // ${progressPercent}%`);
-  if (lastBootStage && activeStage.key !== lastBootStage) {
-    loader.classList.remove("stage-changing");
-    void loader.offsetWidth;
-    loader.classList.add("stage-changing");
-    window.clearTimeout(bootStageTransitionTimer);
-    bootStageTransitionTimer = window.setTimeout(() => {
-      loader.classList.remove("stage-changing");
-      bootStageTransitionTimer = 0;
-    }, 720);
-  }
-  lastBootStage = activeStage.key;
-  for (const [index, stage] of stages.entries()) {
-    const reported = boot.systems?.[stage.key];
-    const systemState = reported || (stage.ready ? "ready" : index === activeIndex ? "working" : "waiting");
-    const active = systemState === "working";
-    stage.node.dataset.state = systemState;
-    stage.node.classList.toggle("ready", systemState === "ready");
-    stage.node.classList.toggle("active", active);
-    const badge = stage.node.querySelector(":scope > b");
-    if (badge) badge.textContent = ({ready: "READY", working: "ACTIVE", waiting: "WAIT", background: "BACKGROUND", cached: "CACHED", off: "OFF"})[systemState] || "WAIT";
-  }
-  const announcement = {
-    active: Boolean(boot.active),
-    status: String(boot.status || ""),
-    detail: String(boot.detail || ""),
-    progress,
-    events: number(boot.events),
-    eventsKnown: Number.isFinite(boot.events),
-    commander: String(state.profile?.commander || boot.commander || ""),
-    system: String(state.flight?.system || ""),
-    ship: String(state.flight?.ship || ""),
-    journalState: boot.systems?.journal || (boot.status === "JOURNAL LINK OFFLINE" ? "cached" : boot.journal_live ? "ready" : "working"),
-    overlaysReady: number(boot.overlays_ready),
-    overlaysTotal: number(boot.overlays_total),
-    eye: boot.eye === "hal" ? "hal" : "theme",
-    companion: boot.companion && typeof boot.companion === "object" ? boot.companion : {identity: "watcher"},
-    update: state.update || {},
-    stage: activeStage.key,
-    version: String(state.app?.version || ""),
-  };
-  if (!boot.active) {
-    if (!bootReadyAt && !bootHoldComplete) bootReadyAt = performance.now();
-    const remaining = bootHoldComplete ? 0 : BOOT_READY_HOLD_MS - (performance.now() - bootReadyAt);
-    if (remaining > 0) {
-      bootRoot.hidden = false;
-      document.body.classList.remove("ready");
-      byId("app").setAttribute("aria-hidden", "true");
-      text("boot-status", "FLIGHT DECK READY");
-      text("boot-detail", "Stand by for live handoff");
-      // The boot scene counts down to this moment and jumps into the deck.
-      announceBoot({...announcement, handoffAt: performance.now() + remaining});
-      if (!bootHoldTimer) {
-        bootHoldTimer = window.setTimeout(() => {
-          bootHoldTimer = 0;
-          renderBoot(model);
-        }, Math.ceil(remaining));
-      }
-      return;
-    }
-    bootReadyAt = 0;
-    bootHoldComplete = true;
-    announceBoot({...announcement, handoffAt: performance.now()});
-    document.body.classList.add("ready");
-    byId("app").setAttribute("aria-hidden", "false");
-    if (!bootRoot.hidden && !bootHideTimer) {
-      bootHideTimer = window.setTimeout(() => {
-        bootHideTimer = 0;
-        if (!model.boot?.active && !model.onboarding?.active) {
-          bootRoot.hidden = true;
-          acknowledgeBootHandoff();
-        }
-      }, 720);
-    }
-    if (bootRoot.hidden) acknowledgeBootHandoff();
-  } else {
-    window.clearTimeout(bootHoldTimer);
-    bootHoldTimer = 0;
-    bootReadyAt = 0;
-    bootHoldComplete = false;
-    bootRoot.hidden = false;
-    window.clearTimeout(bootHideTimer);
-    bootHideTimer = 0;
-    document.body.classList.remove("ready");
-    byId("app").setAttribute("aria-hidden", "true");
-    acknowledgeBootPresented();
-    announceBoot(announcement);
-  }
-}
-
-// The startup systems and the progress each one completes at live in the
-// boot markup, so the progress ring's markers and this code agree.
-function bootStages() {
-  return [...document.querySelectorAll(".boot-sequence > [data-boot-stage]")].map((node) => ({
-    node,
-    key: node.dataset.bootStage,
-    label: node.dataset.bootLabel || node.dataset.bootStage.toUpperCase(),
-    threshold: number(node.dataset.bootThreshold),
-  }));
-}
-
-// boot-scene.js draws the watcher, sky, log and countdown from these.
-function announceBoot(detail) {
-  window.dispatchEvent(new CustomEvent("voidcompass:boot", {detail}));
-}
-
-// First commissioning lives in setup.js.
 const THEME_UI = {command: (...args) => command(...args), showToast: (...args) => showToast(...args),
   refreshTheme: () => applyTheme(model.theme || {})};
-const SETUP_UI = {command: (...args) => command(...args), showToast: (...args) => showToast(...args), applyTheme: (...args) => applyTheme(...args)};
-function renderCommissioning(onboarding) {
-  renderSetup(onboarding, SETUP_UI);
-}
 
 function renderHeader(state) {
   const flight = state.flight || {};
@@ -1901,73 +1685,140 @@ function galnetArticles(state = model) {
   return Array.isArray(state.galnet?.articles) ? state.galnet.articles : [];
 }
 
-function galnetTimestamp(value, fallback = "UNKNOWN") {
-  if (!value) return fallback;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return String(value).toUpperCase();
-  return `${parsed.toLocaleString(undefined, {
-    timeZone: "UTC", day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit", hour12: false,
-  }).toUpperCase()} UTC`;
+// ---- GalNet (redrawn 6.0.1): the news, to read --------------------------------------------------------------------
+// Frontier's stories, newest first: the list on the left by the day GalNet gave them, the one you're reading beside it. Which
+// you've read is kept on this PC; the first time, everything there already is counts as read, so only what comes after is new.
+const GALNET_READ_KEY = "voidcompass.galnet.read", GALNET_KEEP = 200, GAME_YEARS = 1286;
+const GALNET_MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+let galnetRead = null, galnetFind = "";
+function galnetReadSet() {
+  if (galnetRead) return galnetRead;
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(GALNET_READ_KEY) || "null"); } catch { kept = null; }
+  if (Array.isArray(kept)) return (galnetRead = new Set(kept));
+  const articles = galnetArticles();
+  if (!articles.length) return new Set();
+  galnetRead = new Set(articles.map((row) => row.id));
+  saveGalnetRead();
+  return galnetRead;
+}
+function saveGalnetRead() {
+  try { localStorage.setItem(GALNET_READ_KEY, JSON.stringify([...galnetRead].slice(-GALNET_KEEP))); } catch { /* nowhere to keep it: nothing's new next time */ }
+}
+const galnetUnread = (articles = galnetArticles()) => articles.filter((row) => row.id && !galnetReadSet().has(row.id));
+function markGalnetRead(id) {
+  if (!id || galnetReadSet().has(id)) return;
+  galnetRead.add(id);
+  saveGalnetRead();
+}
+
+// The game's date as GalNet gives it ("17 DEC 3312"), and the same day in ours.
+function galnetDates(row) {
+  const when = new Date(row?.published || ""), stamp = String(row?.stamp || "").toUpperCase();
+  if (Number.isNaN(when.getTime())) return {game: stamp, real: ""};
+  const year = when.getUTCFullYear(), game = year > 3000 ? year : year + GAME_YEARS;
+  if (year > 3000) when.setUTCFullYear(year - GAME_YEARS);
+  return {game: `${String(when.getUTCDate()).padStart(2, "0")} ${GALNET_MONTHS[when.getUTCMonth()]} ${game}`,
+    real: when.toLocaleDateString(undefined, {timeZone: "UTC", day: "numeric", month: "long", year: "numeric"})};
+}
+function galnetAgo(value) {
+  const at = Date.parse(value || "");
+  if (!Number.isFinite(at)) return "";
+  const seconds = Math.max(0, (Date.now() - at) / 1000);
+  if (seconds < 90) return "just now";
+  if (seconds < 3600) return `${Math.round(seconds / 60)} minutes ago`;
+  if (seconds < 86400) { const hours = Math.round(seconds / 3600); return hours === 1 ? "an hour ago" : `${hours} hours ago`; }
+  const days = Math.round(seconds / 86400);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+// Where the stories came from, and when.
+function galnetSaid(feed, state) {
+  const when = galnetAgo(feed.updated_at);
+  if (state === "refreshing") return "Fetching the latest stories…";
+  if (state === "live") return when ? `Updated ${when}` : "Up to date";
+  if (state === "cached") return /offline/i.test(feed.detail || "") ? `Couldn’t reach GalNet${when ? `, these are from ${when}` : ""}` : when ? `Fetched ${when}` : "The stories saved here";
+  if (state === "error") return "Couldn’t reach GalNet";
+  return "Not fetched yet";
+}
+const galnetLead = (body) => String(body || "").split("\n").map((line) => line.trim()).find(Boolean) || "";
+const galnetWords = (body) => String(body || "").split(/\s+/).filter(Boolean).length;
+// The stories the find box leaves, newest first.
+function galnetShown(articles = galnetArticles()) {
+  const find = galnetFind.trim().toLowerCase();
+  return find ? articles.filter((row) => `${row.title || ""}\n${row.body || ""}`.toLowerCase().includes(find)) : articles;
+}
+
+function renderGalnetList(shown, selected) {
+  const archive = byId("galnet-headlines"), read = galnetReadSet();
+  const key = JSON.stringify([selected?.id, shown.map((row) => [row.id, row.title, row.stamp, row.published, read.has(row.id)])]);
+  if (archive.dataset.renderKey === key) return;
+  archive.dataset.renderKey = key;
+  let day = "";
+  const nodes = [];
+  for (const row of shown) {
+    const {game} = galnetDates(row);
+    if (game && game !== day) {
+      day = game;
+      const head = document.createElement("h3");
+      head.className = "gn-day";
+      head.textContent = game;
+      nodes.push(head);
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `galnet-headline-row${row.id === selected?.id ? " active" : ""}${read.has(row.id) ? "" : " fresh"}`;
+    button.dataset.galnetSelect = row.id || "";
+    if (row.id === selected?.id) button.setAttribute("aria-current", "true");
+    const title = document.createElement("strong");
+    title.textContent = row.title || "Untitled";
+    const lead = document.createElement("span");
+    lead.textContent = galnetLead(row.body);
+    button.append(title, lead);
+    nodes.push(button);
+  }
+  archive.replaceChildren(...nodes);
+}
+
+// The story, a paragraph at a time; one that's only a quotation is set as one.
+function renderGalnetStory(row) {
+  const paragraphs = String(row?.body || "").split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  byId("galnet-article-body").replaceChildren(...paragraphs.map((line, index) => {
+    const node = document.createElement(/^["“].*["”]$/.test(line) ? "blockquote" : "p");
+    node.textContent = line;
+    if (!index && node.tagName === "P") node.className = "gn-lead";
+    return node;
+  }));
 }
 
 function renderGalnetReader(state = model) {
-  const articles = galnetArticles(state);
-  if (!articles.some((row) => row.id === galnetSelectedId)) {
-    galnetSelectedId = articles[Math.min(galnetTickerIndex, Math.max(0, articles.length - 1))]?.id || "";
-  }
-  const selected = articles.find((row) => row.id === galnetSelectedId) || articles[0];
-  const selectedIndex = articles.findIndex((row) => row.id === selected?.id);
-  const selectedOrdinal = selectedIndex >= 0 ? selectedIndex + 1 : 0;
-  const archive = byId("galnet-headlines");
-  const archiveKey = `${galnetSelectedId}:${articles.map((row) => `${row.id}:${row.stamp}:${row.title}`).join("|")}`;
-  if (archive.dataset.renderKey !== archiveKey) {
-    archive.dataset.renderKey = archiveKey;
-    archive.replaceChildren(...articles.map((row, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = `galnet-headline-row${row.id === selected?.id ? " active" : ""}`;
-      button.dataset.galnetSelect = row.id || "";
-      if (row.id === selected?.id) button.setAttribute("aria-current", "true");
-      const indexNode = document.createElement("span");
-      indexNode.className = "galnet-headline-index";
-      indexNode.textContent = String(index + 1).padStart(2, "0");
-      const copy = document.createElement("span");
-      copy.className = "galnet-headline-copy";
-      const stamp = document.createElement("small"); stamp.textContent = row.stamp || "GALNET";
-      const title = document.createElement("strong"); title.textContent = row.title || "UNTITLED DISPATCH";
-      copy.append(stamp, title);
-      const chevron = document.createElement("i");
-      chevron.className = "galnet-headline-chevron";
-      chevron.setAttribute("aria-hidden", "true");
-      button.append(indexNode, copy, chevron);
-      return button;
-    }));
-  }
-  const feed = state.galnet || {};
-  const relayState = feed.busy ? "refreshing" : String(feed.status || "waiting").toLowerCase();
+  const articles = galnetArticles(state), shown = galnetShown(articles);
+  if (!shown.some((row) => row.id === galnetSelectedId)) galnetSelectedId = shown[0]?.id || "";
+  const selected = shown.find((row) => row.id === galnetSelectedId) || null, index = shown.indexOf(selected);
+  const feed = state.galnet || {}, relayState = feed.busy ? "refreshing" : String(feed.status || "waiting").toLowerCase();
   byId("galnet-reader-shell").dataset.relayState = relayState;
-  text("galnet-reader-status", feed.detail || "Galnet relay");
-  text("galnet-reader-count", String(articles.length).padStart(2, "0"));
-  text("galnet-archive-count", `${String(articles.length).padStart(2, "0")} RECORDS`);
-  text("galnet-reader-updated", galnetTimestamp(feed.updated_at, "NOT SYNCED"));
-  text("galnet-reader-source", feed.source || "FRONTIER GALNET");
-  text("galnet-article-stamp", selected?.stamp || "NO DISPATCH SELECTED");
-  text("galnet-article-title", selected?.title || "GALNET RELAY");
-  text("galnet-article-number", `DISPATCH ${String(selectedOrdinal).padStart(2, "0")}`);
-  text("galnet-article-published", galnetTimestamp(selected?.published, selected?.stamp || "UNKNOWN"));
-  text("galnet-article-integrity", relayState === "live" ? "VERIFIED LIVE" : relayState === "cached" ? "CACHED COPY" : relayState === "refreshing" ? "RECEIVING" : relayState === "error" ? "SIGNAL ERROR" : "LOCAL COPY");
-  text("galnet-article-position", `${String(selectedOrdinal).padStart(2, "0")} // ${String(articles.length).padStart(2, "0")}`);
-  text("galnet-reader-link", relayState === "live" ? "RELAY LINK ESTABLISHED" : relayState === "cached" ? "LOCAL ARCHIVE LINK" : relayState === "refreshing" ? "RECEIVING TRANSMISSIONS" : relayState === "error" ? "RELAY LINK DEGRADED" : "RELAY STANDING BY");
-  const articleBody = byId("galnet-article-body");
-  const articleChanged = articleBody.dataset.articleId !== (selected?.id || "");
-  if (articleChanged) {
-    articleBody.dataset.articleId = selected?.id || "";
-    text("galnet-article-body", selected?.body || "No Galnet dispatch is available yet.");
-    articleBody.scrollTop = 0;
+  text("galnet-reader-status", `${galnetSaid(feed, relayState)}${articles.length ? ` · ${articles.length} ${articles.length === 1 ? "story" : "stories"}` : ""}`);
+  const refresh = byId("galnet-reader-refresh");
+  refresh.disabled = relayState === "refreshing";
+  text("galnet-reader-refresh", relayState === "refreshing" ? "Fetching…" : "Fetch now");
+  byId("galnet-none").hidden = Boolean(shown.length) || !articles.length;
+  renderGalnetList(shown, selected);
+  const scroll = byId("galnet-article-scroll"), story = selected?.id || (articles.length ? "none" : "empty");
+  if (scroll.dataset.story !== story) {
+    scroll.dataset.story = story;
+    const {game, real} = galnetDates(selected), words = galnetWords(selected?.body);
+    text("galnet-article-stamp", selected ? game : "");
+    text("galnet-article-real", selected ? real : "");
+    text("galnet-article-length", words ? `About ${Math.max(1, Math.round(words / 220))} min to read` : "");
+    text("galnet-article-title", selected ? selected.title || "Untitled" : articles.length ? "No story has that in it" : "No stories yet");
+    if (selected) renderGalnetStory(selected);
+    else byId("galnet-article-body").replaceChildren(Object.assign(document.createElement("p"), {
+      textContent: articles.length ? "Try other words, or clear the box to see them all." : feed.detail && relayState === "error" ? feed.detail : "GalNet's stories turn up here once they've been fetched."}));
+    scroll.scrollTop = 0;
   }
-  byId("galnet-previous").disabled = selectedIndex <= 0;
-  byId("galnet-next").disabled = selectedIndex < 0 || selectedIndex >= articles.length - 1;
+  if (selected && !byId("galnet-reader").hidden) markGalnetRead(selected.id);
+  text("galnet-article-position", selected ? `${index + 1} of ${shown.length}` : "");
+  byId("galnet-previous").disabled = index <= 0;
+  byId("galnet-next").disabled = index < 0 || index >= shown.length - 1;
 }
 
 function renderGalnet(state, force = false) {
@@ -1992,9 +1843,10 @@ function renderGalnet(state, force = false) {
   const enabled = feed.enabled !== false;
   ticker.hidden = !enabled;
   if (!enabled && !byId("galnet-reader").hidden) byId("galnet-reader").hidden = true;
-  ticker.className = `status-galnet ${status}`;
+  const fresh = galnetUnread(articles).length;
+  ticker.className = `status-galnet ${status}${fresh ? " fresh" : ""}`;
   ticker.title = row ? `${row.stamp || "GALNET"} · ${row.title || ""}` : (feed.detail || "Galnet relay");
-  text("footer-galnet-state", status === "refreshing" ? "RX" : (articles.length ? `${galnetTickerIndex + 1}/${articles.length}` : status.toUpperCase()));
+  text("footer-galnet-state", status === "refreshing" ? "RX" : fresh ? `${fresh} NEW` : (articles.length ? `${galnetTickerIndex + 1}/${articles.length}` : status.toUpperCase()));
   configureGalnetRotation(feed, articles);
   if (enabled && !byId("galnet-reader").hidden) renderGalnetReader(state);
 }
@@ -2278,7 +2130,7 @@ function selectStudioOverlay(id, follow = false) {
   text("studio-selected-size", `${selected.width} × ${selected.height}`);
   text("studio-selected-display", monitor.label);
   text("studio-selected-renderer", selected.html_ready ? "HTML READY" : selected.enabled ? "LINKING" : "STANDBY");
-  // On the Navigation HUD or in a window of its own (5.9.2): yours to pick, for each one the HUD can show.
+  // On the Navigation HUD or in a window of its own (6.0.1): yours to pick, for each one the HUD can show.
   text("studio-selected-what", selected.hud_can ? "In a window of its own" : "Enabled");
   text("studio-selected-visibility", selected.shown ? "On screen now"
     : selected.enabled ? selected.in_hud ? "Your Tall HUD shows it now, so this hides" : "Shows when it has something to report"
@@ -2332,7 +2184,7 @@ function selectStudioOverlay(id, follow = false) {
   });
   const none = document.querySelector('[data-studio-settings="none"]');
   if (none) none.hidden = own;
-  // Drawn as the Navigation HUD is (5.9.2), so how it looks is set there.
+  // Drawn as the Navigation HUD is (6.0.1), so how it looks is set there.
   byId("studio-hud-look").hidden = !document.querySelector(`[data-studio-settings="${id}"][data-hud-look]`);
   renderStudioMoveDisplay(selected, monitor);
 }
@@ -3498,43 +3350,23 @@ function settingNote(textValue, id = "") {
   return `<p class="setting-note"${id ? ` id="${escapeHtml(id)}"` : ""}>${escapeHtml(textValue)}</p>`;
 }
 
-// Settings › Pocket Deck (5.9.1, redone 5.9.2): its window on this PC; on your tablet, phone or another computer, by its
-// address alone (or its QR code), with a code for new devices only where that's switched on; and who may press its buttons.
+// Settings › Pocket Deck (5.9.1, redone 6.0.1): its window on this PC; on your tablet, phone or another computer, by its
+// address alone (or its QR code), with nothing to pair; and who may press its buttons.
 function pocketSettings(value, pocket) {
   const running = Boolean(pocket.running);
   const urls = Array.isArray(pocket.urls) ? pocket.urls : [];
-  const asks = value.pocket_code === true;
   const status = running ? {tone: "good", text: `LISTENING ON PORT ${pocket.port}`} : pocket.error ? {tone: "bad", text: pocket.error} : null;
   const picture = (svg) => String(svg || "").startsWith("<svg") ? svg : "";
-  const address = !running ? "" : urls.length ? `<div class="pocket-pairing" data-search="${settingSearchText("pocket deck address open browser qr phone tablet")}">
+  const address = !running ? "" : urls.length ? `<div class="pocket-open" data-search="${settingSearchText("pocket deck address open browser qr phone tablet")}">
         <div class="pocket-qr" aria-label="QR code for its address">${picture(pocket.qr)}</div>
         <div class="pocket-code"><small>OPEN THIS ON YOUR TABLET</small><b class="pocket-address">${escapeHtml(urls[0])}</b>
-          <span>Type it into the browser on any device on your home network, or point the device's camera at the QR code. ${asks ? "New devices are asked for a code." : "That's all: there's no code."}${urls.length > 1 ? ` If it doesn't open, try ${urls.slice(1).map(escapeHtml).join(" or ")}.` : ""}</span></div></div>`
+          <span>Type it into the browser on any device on your home network, or point the device's camera at the QR code. That's all.${urls.length > 1 ? ` If it doesn't open, try ${urls.slice(1).map(escapeHtml).join(" or ")}.` : ""}</span></div></div>`
     : settingNote("This PC isn't on a home network just now, so other devices can't reach it.");
-  const pairing = asks ? pocket.pairing : null;
-  const minutes = pairing ? Math.max(1, Math.ceil((Number(pairing.until) - Date.now() / 1000) / 60)) : 0;
-  const pair = !running ? "" : pairing
-    ? `<div class="pocket-pairing" data-search="${settingSearchText("pocket deck pair code qr phone tablet")}">
-        <div class="pocket-qr" aria-label="QR code for the pairing link">${picture(pairing.qr)}</div>
-        <div class="pocket-code"><small>PAIRING CODE</small><b>${escapeHtml(pairing.code)}</b>
-          <span>Scan the QR code with the device's camera, or open ${escapeHtml(urls[0] || "the address above")} in its browser and type the code. It works once, for ${minutes} more minute${minutes === 1 ? "" : "s"}.</span>
-          <button type="button" data-ws-page="settings" data-ws-op="pocket_pair_stop">STOP</button></div></div>`
-    : settingActions('<button type="button" data-ws-page="settings" data-ws-op="pocket_pair">PAIR A DEVICE</button>', "pocket deck pair a device phone tablet");
-  const devices = Array.isArray(pocket.devices) ? pocket.devices : [];
-  const seen = (at) => {
-    const minutes = Math.round((Date.now() / 1000 - Number(at || 0)) / 60);
-    return !at ? "never" : minutes < 2 ? "just now" : minutes < 90 ? `${minutes} min ago` : minutes < 2880 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
-  };
-  const list = devices.length ? `<ul class="pocket-devices">${devices.map((row) => `<li><span><b>${escapeHtml(row.name)}</b><small>Last seen ${escapeHtml(seen(row.last_seen))}${row.address ? ` · ${escapeHtml(row.address)}` : ""}</small></span>
-      <button type="button" data-pocket-forget="${escapeHtml(row.id)}">FORGET</button></li>`).join("")}</ul>` : "";
-  const none = devices.length ? "" : settingNote(running ? "No devices paired yet." : "Switch it on above, then pair your tablet, phone or other computer here.");
   return settingGroup("ON THIS PC", settingActions('<button type="button" data-pocket-window>OPEN POCKET DECK</button>', "pocket deck second monitor window open this pc")
       + settingNote("A screen for what you're doing, made for a second monitor: on foot, in the Rhino, among asteroids and flying, with your companion beside it. It changes by itself as you step out, drive, mine, fight or dock. F11 fills the screen.")
       + settingSwitch({key: "pocket_window_at_start", label: "Open it with Void Compass", detail: "It comes back where you last put it.", checked: value.pocket_window_at_start === true}))
     + settingGroup("ON YOUR TABLET", settingSwitch({key: "pocket_enabled", label: "Open it on other devices", detail: "The same on your tablet, phone or another computer: open its address in the device's browser. Anyone on your home network can then see it and talk to your companion. Windows may ask to let Void Compass through its firewall: allow it on private networks.", checked: value.pocket_enabled === true}) + address
-      + settingText({key: "pocket_port", id: "setting-pocket-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7390 unless another program uses it.", value: String(value.pocket_port ?? 7390), status})
-      + settingSwitch({key: "pocket_code", label: "Ask new devices for a code", detail: "For a network you share with people you don't know. Each device then pairs once, with a code from here.", checked: asks}))
-    + (asks ? settingGroup("YOUR DEVICES", pair + list + none) : "")
+      + settingText({key: "pocket_port", id: "setting-pocket-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7390 unless another program uses it.", value: String(value.pocket_port ?? 7390), status}))
     + settingGroup("ITS BUTTONS", settingActions('<button type="button" data-page="settings" data-settings-section="controls" data-helm-tab="pocket">CHOOSE THEM IN HELM</button>', "pocket deck buttons keys helm landing gear lights pips press elite controls")
       + settingNote(`A row under each screen: landing gear, lights, shield, medkit, the maps and more, and the power pips. They press Elite's own controls, so the buttons, their keys and who may press them are all in Helm. ${({all: "Now: on this PC and your other devices.", off: "Now: off."})[value.pocket_buttons] || "Now: on this PC only."}`));
 }
@@ -3561,7 +3393,6 @@ function settingsSummaries(data) {
   const galnet = data.galnet || {};
   const bound = (data.hotkeys || []).filter((row) => row.value).length;
   const buttonsBound = Object.keys(data.controllers?.buttons || {}).length;
-  const pocketDevices = (data.pocket?.devices || []).length;
   return {
     journal: journal.exists ? `JOURNAL LINKED · ${numeric(journal.logs)} LOGS` : "JOURNAL FOLDER NOT FOUND",
     appearance: String(data.theme_editor?.name || "Void Cyan").toUpperCase(),
@@ -3572,8 +3403,7 @@ function settingsSummaries(data) {
     integrations: [value.edsm_upload_enabled ? "EDSM ON" : "EDSM OFF", value.inara_upload_enabled ? "INARA ON" : "INARA OFF", value.eddn_market_upload_enabled ? "EDDN ON" : "EDDN OFF", value.api_enabled ? "API ON" : "API OFF", value.stream_chat_enabled ? "CHAT ON" : ""].filter(Boolean).join(" · "),
     diagnostics: String(data.health?.level || "NOMINAL").toUpperCase(),
     updates: "NEW RELEASES FROM GITHUB",
-    pocket: !value.pocket_enabled ? "ON THIS PC" : !data.pocket?.running ? "NOT LISTENING"
-      : value.pocket_code !== true ? "ON · OTHER DEVICES TOO" : `ON · ${numeric(pocketDevices)} DEVICE${pocketDevices === 1 ? "" : "S"} PAIRED`,
+    pocket: !value.pocket_enabled ? "ON THIS PC" : !data.pocket?.running ? "NOT LISTENING" : "ON · OTHER DEVICES TOO",
   };
 }
 
@@ -4299,10 +4129,8 @@ function settingsFingerprint(data = {}) {
     profile: data.profile, paths: data.paths, editor: [data.theme_editor?.name, data.theme_editor?.custom],
     galnet: [data.galnet?.status, data.galnet?.detail, (data.galnet?.articles || []).length, data.galnet?.updated_at],
     eddn: data.eddn, controllers: data.controllers, voice: data.voice, backups: data.backups,
-    // Pocket Deck: its server coming up, a pairing code, a device paired or forgotten. Not a device's last-seen
-    // time, which moves each time it asks for news.
-    pocket: [pocket.running, pocket.port, pocket.error, pocket.urls, pocket.code, pocket.pairing?.code, pocket.pairing?.until,
-      (pocket.devices || []).map((row) => [row.id, row.name, row.address])],
+    // Pocket Deck: its server coming up, or where it's heard.
+    pocket: [pocket.running, pocket.port, pocket.error, pocket.urls],
   });
 }
 
@@ -5597,12 +5425,16 @@ byId("save-deck-layout").addEventListener("click", async () => {
   }
 });
 
+// It opens on the newest story you haven't read, else the one in the news bar.
 function openGalnetReader() {
   const articles = galnetArticles();
-  if (!articles.length) return showToast(model.galnet?.detail || "No Galnet dispatches are available");
-  galnetSelectedId = articles[galnetTickerIndex]?.id || articles[0].id;
-  renderGalnetReader();
+  if (!articles.length) return showToast(model.galnet?.detail || "No GalNet stories yet");
+  galnetFind = "";
+  byId("galnet-find").value = "";
+  galnetSelectedId = galnetUnread(articles)[0]?.id || articles[galnetTickerIndex]?.id || articles[0].id;
   byId("galnet-reader").hidden = false;
+  renderGalnetReader();
+  renderGalnet(model, true);
   byId("galnet-close").focus();
 }
 
@@ -5611,14 +5443,16 @@ function closeGalnetReader() {
   byId("status-galnet").focus();
 }
 
+// Newer (-1) or older (+1), among the stories the find box leaves.
 function moveGalnetSelection(offset) {
-  const articles = galnetArticles();
-  if (!articles.length) return;
-  const current = Math.max(0, articles.findIndex((row) => row.id === galnetSelectedId));
-  const next = Math.max(0, Math.min(articles.length - 1, current + offset));
+  const shown = galnetShown();
+  if (!shown.length) return;
+  const current = Math.max(0, shown.findIndex((row) => row.id === galnetSelectedId));
+  const next = Math.max(0, Math.min(shown.length - 1, current + offset));
   if (next === current) return;
-  galnetSelectedId = articles[next].id || "";
+  galnetSelectedId = shown[next].id || "";
   renderGalnetReader();
+  renderGalnet(model, true);
   byId("galnet-headlines").querySelector(".galnet-headline-row.active")?.scrollIntoView({block: "nearest"});
 }
 
@@ -5632,13 +5466,26 @@ byId("galnet-reader").addEventListener("click", (event) => {
   if (!headline) return;
   galnetSelectedId = headline.dataset.galnetSelect || "";
   renderGalnetReader();
+  renderGalnet(model, true);
+});
+byId("galnet-find").addEventListener("input", (event) => {
+  galnetFind = event.target.value || "";
+  renderGalnetReader();
+});
+// ← and → for newer and older, anywhere but the find box.
+byId("galnet-reader").addEventListener("keydown", (event) => {
+  if (event.target.closest?.("input") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    moveGalnetSelection(event.key === "ArrowLeft" ? -1 : 1);
+  }
 });
 
 async function refreshGalnet(button) {
   button.disabled = true;
   const accepted = await command("refresh_galnet");
   button.disabled = false;
-  if (accepted) showToast("Galnet refresh requested");
+  if (!accepted) showToast("GalNet couldn’t be asked just now");
 }
 byId("galnet-reader-refresh").addEventListener("click", () => refreshGalnet(byId("galnet-reader-refresh")));
 
@@ -5864,30 +5711,18 @@ byId("studio-delete-preset").addEventListener("click", async () => {
   if (await command("overlay_studio", {operation: "delete_preset", name})) showToast(`Deleted ${name}`);
 });
 
-installSetup(SETUP_UI);
 // A popped-out page is the page alone: no header, so no face drawing behind it.
 if (!SOLO_PAGE) {
   startFaces([byId("console-core-face")], apiUrl);
   startPulse(document.querySelector(".console-pulse"));
 }
 startSounds(apiUrl);
-// 5.9.2: Pocket Deck in a window of its own on this PC (Settings, and the Dashboard's button).
+// 6.0.1: Pocket Deck in a window of its own on this PC (Settings, and the Dashboard's button).
 document.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("[data-pocket-window]") : null;
   if (!button) return;
   button.blur();  // (keeping the focus would hold Settings' redraws back)
   window.pywebview?.api?.pop_out?.("pocket-deck", model?.popout_geometry?.["pocket-deck"] || null);
-});
-// Settings › Pocket Deck: forget one paired device.
-document.addEventListener("click", async (event) => {
-  const button = event.target instanceof Element ? event.target.closest("[data-pocket-forget]") : null;
-  if (!button) return;
-  if (!window.confirm("Forget this device? It would need a new code to pair again.")) return;
-  button.disabled = true;
-  const forgotten = await command("workspace", {page: "settings", operation: "pocket_forget", id: button.dataset.pocketForget});
-  showToast(forgotten ? "Device forgotten" : "It couldn't be forgotten");
-  if (!forgotten) button.disabled = false;
-  letSettingsRedraw(button);
 });
 // Settings › Appearance › SOUNDS: hear one at the volume chosen (saved or not).
 document.addEventListener("click", (event) => {

@@ -193,7 +193,7 @@ SETTINGS_FIELDS = {
     "achievement_notifications_enabled": bool,
     "adaptive_command_enabled": bool,
     "api_enabled": bool, "api_port": int,
-    "pocket_enabled": bool, "pocket_port": int, "pocket_window_at_start": bool, "pocket_code": bool,
+    "pocket_enabled": bool, "pocket_port": int, "pocket_window_at_start": bool,
     "api_allow_lan": bool, "api_allow_control": bool,
     "stream_chat_enabled": bool, "stream_chat_channel": str, "stream_chat_voice": bool,
     "stream_chat_welcomes": bool, "stream_chat_naming": bool,
@@ -2474,7 +2474,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "home_system", "start_page", "target_remarks", "crew_warnings", "pad_location", "pad_lights", "pad_carrier_end", "mining_recap",
             "canonn_reports", "leave_behind_cr", "rhino_commodities_hidden",
             "api_enabled", "api_port", "api_allow_lan", "api_allow_control", "pocket_enabled", "pocket_port",
-            "pocket_window_at_start", "pocket_buttons", "pocket_code",
+            "pocket_window_at_start", "pocket_buttons",
             "stream_chat_enabled", "stream_chat_channel", "stream_chat_voice", "stream_chat_welcomes", "stream_chat_naming", "stream_chat_where", "stream_chat_cooldown_s", "stream_chat_game_gap_min", "stream_chat_blocked",
             "materials_wanted_toast", "materials_ready_toast", "materials_hide_unused", "materials_locker_sort", "materials_roll",
         ):
@@ -3872,25 +3872,6 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             if operation == "capture_end":
                 self._resume_overlay_hotkeys_after_capture()
                 return True
-            # 5.9.1: Pocket Deck: a pairing code (and its QR code) for five minutes, and forgetting a device.
-            if operation in ("pocket_pair", "pocket_pair_stop", "pocket_forget"):
-                if not hasattr(self, "_pocket_server"):
-                    return False
-                pocket = self._pocket_server()
-                if operation == "pocket_pair":
-                    done = pocket.running and pocket.pair_start() is not None
-                    if done:
-                        # Published again as the code runs out, so Settings drops it with nothing else happening.
-                        from voidcompass.services.pocket_deck import PAIR_S
-                        self.root.call_later(int(PAIR_S * 1000) + 500, self._schedule_html_dashboard_publish)
-                elif operation == "pocket_pair_stop":
-                    pocket.pair_stop()
-                    done = True
-                else:
-                    done = pocket.forget(str(payload.get("id") or "") or None) if payload.get("id") else bool(
-                        [pocket.forget(row["id"]) for row in pocket.devices()])
-                self._schedule_html_dashboard_publish(immediate=True)
-                return bool(done)
             if operation == "api_open_docs":
                 import webbrowser
 

@@ -5,7 +5,7 @@ severity, icon) to show a short-lived popup. The dedicated HTML renderer gives
 ordinary alerts and commander achievements distinct visual treatments while
 this class retains the hidden native state proxy and authoritative expiry queue.
 
-Each card shows a small hologram of the thing itself (5.9.2): ``subject_of``,
+Each card shows a small hologram of the thing itself (6.0.1): ``subject_of``,
 the deck's, says what a notice is about (toast_subjects.py).
 """
 from voidcompass.core.application_runtime import OverlayWindowState

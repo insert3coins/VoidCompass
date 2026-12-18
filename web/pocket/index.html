@@ -15,17 +15,11 @@
   <script type="module" src="assets/crew-companion.js"></script>
 </head>
 <body>
-  <!-- Pairing: the code from Void Compass's Settings (in the link when the QR code was scanned). -->
-  <main id="pair" class="pair" hidden>
-    <section class="card pair-card">
-      <header><span>Pocket Deck</span><b>Link this device</b></header>
-      <p>In Void Compass on your PC: Settings › Pocket Deck › <b>PAIR A DEVICE</b>. Then type the code it shows, or scan its QR code.</p>
-      <form id="pair-form" autocomplete="off">
-        <label><span>Pairing code</span><input id="pair-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
-        <label><span>This device</span><input id="pair-name" maxlength="40" placeholder="My tablet"></label>
-        <button type="submit" class="primary">Pair</button>
-      </form>
-      <p id="pair-status" class="pair-status" role="status"></p>
+  <!-- The window on this PC, from before Void Compass was last started: its token went with it. -->
+  <main id="stale" class="stale" hidden>
+    <section class="card stale-card">
+      <header><span>Pocket Deck</span><b>Open it again</b></header>
+      <p role="status">Open Pocket Deck again from Void Compass: this window's from before it was last started.</p>
     </section>
   </main>
 
@@ -58,7 +52,6 @@
       <label class="option"><input type="checkbox" id="opt-holograms"><span><b>Holograms</b><small>The suit, the Rhino, the rocks, the route and the rest, drawn live. Off is easier on an old phone's battery.</small></span></label>
       <div class="menu-actions">
         <button type="button" id="full-screen" class="plain">Full screen</button>
-        <button type="button" id="unpair" class="plain danger">Forget this device</button>
       </div>
     </section>
 

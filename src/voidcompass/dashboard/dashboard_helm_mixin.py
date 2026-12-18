@@ -379,7 +379,7 @@ class DashboardHelmMixin:
             rows.append(row)
         return rows
 
-    # -- Pocket Deck's buttons (5.9.2) ----------------------------------------------------
+    # -- Pocket Deck's buttons (6.0.1) ----------------------------------------------------
     def _helm_waiting(self, action):
         """Helm has a key for it that isn't in the game's files yet."""
         return any(row["waiting"] for row in self._helm_pocket_rows({action}).values())

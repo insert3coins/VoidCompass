@@ -238,7 +238,7 @@ def observe_event(state, event, raw=None, current_system=None, historical=False)
         changed = True
     elif event in ("BookTaxi", "BookDropship"):
         ground["in_taxi"] = True
-        # 5.9.2: Apex fly an Adder, Frontline's dropship is a Vulture.
+        # 6.0.1: Apex fly an Adder, Frontline's dropship is a Vulture.
         ground["ride"] = {"ship": "vulture" if event == "BookDropship" else "adder",
                           "to": _clean(raw.get("DestinationLocation") or raw.get("DestinationSystem"))}
         changed = True
@@ -286,7 +286,7 @@ def observe_status(state, data):
         ground["gravity_g"] = round(_number(data.get("Gravity")), 2)
     if data.get("SelectedWeapon") is not None:
         weapon = data.get("SelectedWeapon")
-        # 5.9.2: Status.json names it in your language beside the token ("Genetic Sampler", not "humanoid sampletool").
+        # 6.0.1: Status.json names it in your language beside the token ("Genetic Sampler", not "humanoid sampletool").
         ground["selected_weapon"] = _clean(
             (weapon.get("Name_Localised") or weapon.get("Name"))
             if isinstance(weapon, dict) else data.get("SelectedWeapon_Localised") or weapon,

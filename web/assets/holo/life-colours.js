@@ -1,4 +1,4 @@
-// How a kind of life is marked wherever it's named (5.9.2): the colour it comes in, and whether your Codex has it yet. Apart
+// How a kind of life is marked wherever it's named (6.0.1): the colour it comes in, and whether your Codex has it yet. Apart
 // from life-models.js, so a list of names never waits for every plant to load.
 // The colours, as the Codex names them.
 export const COLOURS = {

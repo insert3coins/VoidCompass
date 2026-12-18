@@ -2,9 +2,12 @@
 // shader plane, the commander's travels as a line that fades with age, the
 // plotted route, every visited system, intel markers and the "you are here"
 // beacon. Everything is in Elite light years (see toScene in camera.js);
-// colours come from the commander's theme.
+// colours come from the commander's theme. The galaxy's light is the regions'
+// own glow and stars (galaxy-light.js, shared with the flat maps); heights are
+// drawn by the graphics card, so they can grow as the view widens.
 import * as THREE from './vendor/three.module.min.js';
 import {toScene} from './camera.js';
+import {GALAXY_LIGHT, glowOf, themeLight} from './galaxy-light.js';
 
 const MARKER_SHAPES = {circle: 0, diamond: 1, square: 2, triangle: 3, star: 4, hexagon: 5, ring: 6, cross: 7, target: 8};
 
@@ -20,12 +23,11 @@ void main() {
 }`;
 
 const GALAXY_FRAGMENT = `
+${GALAXY_LIGHT}
 uniform sampler2D uIds;
-uniform sampler2D uGlow;
 uniform sampler2D uVisited;
 uniform vec2 uOrigin;
 uniform float uExtent;
-uniform vec2 uCentre;
 uniform float uHover;
 uniform float uSelected;
 uniform float uCurrent;
@@ -39,31 +41,6 @@ float regionAt(vec2 uv) {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return 0.0;
   return floor(texture2D(uIds, uv).r * 255.0 + 0.5);
 }
-float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
-
-// One star per cell of \`cell\` light years, drawn a pixel or so wide at any
-// zoom, and hidden once cells shrink below a few pixels (it would only shimmer).
-float stars(vec2 p, float cell, float lyPx, float seed) {
-  vec2 c = floor(p / cell);
-  vec2 star = (c + 0.15 + 0.7 * hash22(c + seed)) * cell;
-  float pick = hash12(c + seed * 1.7);
-  float d = length(p - star) / lyPx;
-  float lit = smoothstep(1.5, 0.0, d) * step(0.45, pick) * (0.35 + 0.65 * pick);
-  return lit * smoothstep(3.0, 9.0, cell / lyPx);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p) {
-  float value = 0.0, amplitude = 0.5;
-  for (int i = 0; i < 4; i++) { value += amplitude * noise(p); p = p * 2.03 + 17.1; amplitude *= 0.5; }
-  return value;
-}
-
 float gridAt(vec2 p, float spacing, float lyPx) {
   vec2 g = abs(fract(p / spacing - 0.5) - 0.5) * spacing / lyPx;
   return 1.0 - smoothstep(0.0, 1.1, min(g.x, g.y));
@@ -74,59 +51,40 @@ void main() {
   vec2 duv = fwidth(uv);
   float lyPx = max(fwidth(vElite).x, fwidth(vElite).y);
   float id = regionAt(uv);
+  float density, cover;
+  vec3 light = galaxyLight(uv, vElite, lyPx, density, cover);
+  light = closeIn(vElite, lyPx, density, light);
+  vec3 colour = uBg * 0.35 + light * uGlowOn;
 
-  // The galaxy: an exponential disc with a bulge at Sagittarius A*, lit
-  // along the regions Universal Cartographics calls arms and streams.
-  float r = length(vElite - uCentre);
-  float disc = exp(-r / 16000.0) * (1.0 - smoothstep(42000.0, 56000.0, r));
-  float bulge = exp(-(r * r) / (2.0 * 3300.0 * 3300.0));
-  float structure = texture2D(uGlow, clamp(uv, 0.0, 1.0)).r;
-  // Dust: slow noise across a few thousand light years breaks the arms up.
-  float dust = fbm(vElite / 2400.0);
-  float light = disc * mix(0.05, 1.15, pow(structure, 2.4)) * mix(0.5, 1.3, dust) + bulge * 1.35;
-  vec3 starlight = mix(mix(uAccent, uText, 0.55), mix(uOrange, uText, 0.2), clamp(bulge * 1.5 + exp(-r / 5600.0) * 0.55, 0.0, 1.0));
-  vec3 colour = uBg + starlight * pow(light, 0.8) * 0.5 * uGlowOn;
-  float field = stars(vElite, 380.0, lyPx, 1.0) * (0.15 + 2.2 * disc * structure)
-              + stars(vElite, 2600.0, lyPx, 7.0) * (0.35 + 1.6 * disc)
-              + stars(vElite, 45.0, lyPx, 3.0) * disc * structure * 1.4;
-  colour += mix(uText, starlight, 0.35) * field * 0.8 * uGlowOn;
-
-  // Regions: those the commander has flown through glow faintly; the one
-  // they are in, the one under the cursor and the selected one more so.
   if (uRegions > 0.5 && id > 0.5) {
     float visited = texture2D(uVisited, vec2((id + 0.5) / 64.0, 0.5)).r;
-    colour += uAccent * visited * 0.035;
-    colour += uGreen * (abs(id - uCurrent) < 0.5 ? 0.05 : 0.0);
+    colour += uAccent * visited * 0.025;
+    colour += uOrange * (abs(id - uCurrent) < 0.5 ? 0.035 : 0.0);
     colour += uAccent * (abs(id - uHover) < 0.5 ? 0.06 : 0.0);
-    colour += uAccent * (abs(id - uSelected) < 0.5 ? 0.09 : 0.0);
+    colour += uAccent * (abs(id - uSelected) < 0.5 ? 0.08 : 0.0);
   }
-
-  // Borders straight from the raster: a pixel is on a border when a
-  // neighbouring pixel lies in another region.
+  // Borders straight from the raster, fine as the Codex draws them; the one you're in, the one under the cursor and the chosen one brighter.
   if (uRegions > 0.5) {
-    float edges = 0.0;
-    float strong = 0.0;
+    float edges = 0.0, strong = 0.0, mine = 0.0;
     for (int i = 0; i < 4; i++) {
       vec2 offset = i == 0 ? vec2(duv.x, 0.0) : i == 1 ? vec2(-duv.x, 0.0) : i == 2 ? vec2(0.0, duv.y) : vec2(0.0, -duv.y);
       float other = regionAt(uv + offset);
-      if (abs(other - id) > 0.5) {
+      if (abs(other - id) > 0.5 && other > 0.5 && id > 0.5) {
         edges += 0.25;
-        float mine = max(id, other);
         if (abs(id - uHover) < 0.5 || abs(other - uHover) < 0.5 || abs(id - uSelected) < 0.5 || abs(other - uSelected) < 0.5) strong = 1.0;
+        if (abs(id - uCurrent) < 0.5 || abs(other - uCurrent) < 0.5) mine = 1.0;
       }
     }
     float line = min(1.0, edges * 2.0);
-    colour = mix(colour, mix(uBorder, uAccent, 0.3 + strong * 0.6), line * (0.45 + strong * 0.5));
+    vec3 ink = mix(mix(uText, uAccent, 0.45), uOrange, mine * (1.0 - strong));
+    colour = mix(colour, mix(ink, uAccent, strong * 0.7), line * (0.26 + mine * 0.3 + strong * 0.5));
   }
-
-  // The galactic grid in light years: lines every power of ten, fading in
-  // and out as the view zooms so there are always a few across the screen.
   if (uGrid > 0.5) {
     float level = log(lyPx * 70.0) / log(10.0);
     float base = pow(10.0, floor(level));
     float fine = gridAt(vElite, base, lyPx) * (1.0 - fract(level));
     float coarse = gridAt(vElite, base * 10.0, lyPx);
-    colour = mix(colour, uBorder, max(fine * 0.35, coarse * 0.6) * 0.5);
+    colour = mix(colour, uBorder, max(fine * 0.3, coarse * 0.5) * 0.45);
   }
   gl_FragColor = vec4(colour, 1.0);
 }`;
@@ -141,12 +99,13 @@ attribute vec2 aT;
 attribute vec2 aD;
 uniform vec2 uResolution;
 uniform float uWidth;
+uniform float uDepth;
 varying float vT;
 varying float vD;
 varying float vSide;
 void main() {
-  vec4 a = projectionMatrix * modelViewMatrix * vec4(aA, 1.0);
-  vec4 b = projectionMatrix * modelViewMatrix * vec4(aB, 1.0);
+  vec4 a = projectionMatrix * modelViewMatrix * vec4(aA.x, aA.y * uDepth, aA.z, 1.0);
+  vec4 b = projectionMatrix * modelViewMatrix * vec4(aB.x, aB.y * uDepth, aB.z, 1.0);
   a.w = max(a.w, 0.0001);
   b.w = max(b.w, 0.0001);
   vec2 sa = a.xy / a.w * uResolution * 0.5;
@@ -171,6 +130,8 @@ uniform float uCut;
 uniform float uDash;
 uniform float uPhase;
 uniform float uSoft;
+uniform float uFrom;
+uniform float uFade;
 varying float vT;
 varying float vD;
 varying float vSide;
@@ -180,8 +141,10 @@ void main() {
   float body = uSoft > 0.5 ? pow(1.0 - across, 2.2) : 1.0 - smoothstep(0.5, 1.0, across);
   float dash = uDash > 0.0 ? step(0.42, fract(vD / uDash - uPhase)) : 1.0;
   float age = mix(0.35, 1.0, smoothstep(0.0, 1.0, vT));
+  // Tilted, everything before this trip steps back, so the trip and its heights read.
+  float keep = vT >= uFrom ? 1.0 : 1.0 - uFade;
   vec3 colour = mix(uOld, uNew, smoothstep(0.0, 1.0, vT));
-  gl_FragColor = vec4(colour, uOpacity * body * dash * age);
+  gl_FragColor = vec4(colour, uOpacity * body * dash * age * keep);
 }`;
 
 function lineMesh(options) {
@@ -195,7 +158,7 @@ function lineMesh(options) {
     uniforms: {
       uResolution: {value: new THREE.Vector2(1, 1)}, uWidth: {value: options.width},
       uOld: {value: new THREE.Color()}, uNew: {value: new THREE.Color()}, uOpacity: {value: options.opacity},
-      uCut: {value: 2}, uDash: {value: 0}, uPhase: {value: 0}, uSoft: {value: options.soft ? 1 : 0},
+      uCut: {value: 2}, uDash: {value: 0}, uPhase: {value: 0}, uSoft: {value: options.soft ? 1 : 0}, uDepth: {value: 1}, uFrom: {value: 0}, uFade: {value: 0},
     },
   });
   const mesh = new THREE.Mesh(geometry, material);
@@ -204,13 +167,13 @@ function lineMesh(options) {
   return mesh;
 }
 
-function setLinePoints(mesh, points, depth) {
+function setLinePoints(mesh, points) {
   const count = Math.max(0, points.length - 1);
   const a = new Float32Array(count * 3), b = new Float32Array(count * 3);
   const t = new Float32Array(count * 2), d = new Float32Array(count * 2);
   let travelled = 0;
   for (let index = 0; index < count; index += 1) {
-    const from = toScene(...points[index].pos, depth), to = toScene(...points[index + 1].pos, depth);
+    const from = toScene(...points[index].pos, 1), to = toScene(...points[index + 1].pos, 1);
     a.set([from.x, from.y, from.z], index * 3);
     b.set([to.x, to.y, to.z], index * 3);
     const span = Math.hypot(points[index + 1].pos[0] - points[index].pos[0], points[index + 1].pos[2] - points[index].pos[2]);
@@ -236,6 +199,7 @@ attribute float aT;
 uniform float uScale;
 uniform float uTime;
 uniform float uCut;
+uniform float uDepth;
 varying vec3 vColor;
 varying float vShape;
 varying float vState;
@@ -244,7 +208,7 @@ void main() {
   vColor = aColor;
   vShape = aShape;
   vState = aState;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, position.y * uDepth, position.z, 1.0);
   // Not reached yet in a replay: put it outside the clip volume.
   if (aT > uCut) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   gl_PointSize = aSize * uScale * (1.0 + aState * 0.35);
@@ -308,7 +272,7 @@ function pointCloud(order) {
   const geometry = new THREE.BufferGeometry();
   const material = new THREE.ShaderMaterial({
     vertexShader: POINT_VERTEX, fragmentShader: POINT_FRAGMENT, transparent: true, depthWrite: false, depthTest: false,
-    uniforms: {uScale: {value: 1}, uOpacity: {value: 1}, uTime: {value: 0}, uCut: {value: 2}, uOutline: {value: new THREE.Color()}},
+    uniforms: {uScale: {value: 1}, uOpacity: {value: 1}, uTime: {value: 0}, uCut: {value: 2}, uDepth: {value: 1}, uOutline: {value: new THREE.Color()}},
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -316,12 +280,12 @@ function pointCloud(order) {
   return points;
 }
 
-function setPoints(points, rows, depth) {
+function setPoints(points, rows) {
   const count = rows.length;
   const position = new Float32Array(count * 3), colours = new Float32Array(count * 3);
   const shape = new Float32Array(count), size = new Float32Array(count), state = new Float32Array(count), when = new Float32Array(count);
   rows.forEach((row, index) => {
-    const at = toScene(...row.pos, depth);
+    const at = toScene(...row.pos, 1);
     position.set([at.x, at.y, at.z], index * 3);
     colours.set([row.color.r, row.color.g, row.color.b], index * 3);
     shape[index] = row.shape;
@@ -346,7 +310,7 @@ export function createScene(container) {
   container.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const theme = {};
-  let depth = 4;
+  let depth = 1;
   let regions = null;
 
   // The galaxy plane: four times the region raster, so its edge (where the
@@ -354,7 +318,8 @@ export function createScene(container) {
   const galaxyMaterial = new THREE.ShaderMaterial({
     vertexShader: GALAXY_VERTEX, fragmentShader: GALAXY_FRAGMENT, depthWrite: false, depthTest: false,
     uniforms: {
-      uIds: {value: null}, uGlow: {value: null}, uVisited: {value: null},
+      uIds: {value: null}, uGlowMap: {value: null}, uVisited: {value: null},
+      uInk: {value: new THREE.Color()}, uArm: {value: new THREE.Color()}, uCore: {value: new THREE.Color()},
       uOrigin: {value: new THREE.Vector2()}, uExtent: {value: 1}, uCentre: {value: new THREE.Vector2(25, 25900)},
       uHover: {value: 0}, uSelected: {value: 0}, uCurrent: {value: 0},
       uRegions: {value: 1}, uGrid: {value: 1}, uGlowOn: {value: 1},
@@ -374,13 +339,14 @@ export function createScene(container) {
   const sectors = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: .7, depthTest: false}));
   sectors.renderOrder = 0;
   sectors.frustumCulled = false;
-  const travelGlow = lineMesh({width: 9, opacity: .22, additive: true, soft: true, order: 1});
-  const travel = lineMesh({width: 2.2, opacity: .95, order: 2});
+  const travelGlow = lineMesh({width: 7, opacity: .12, additive: true, soft: true, order: 1});
+  const travel = lineMesh({width: 1.5, opacity: .9, order: 2});
   const retrace = lineMesh({width: 2, opacity: .9, order: 2});
   const planned = lineMesh({width: 2.6, opacity: 1, order: 3});
   const trip = lineMesh({width: 2.4, opacity: .95, order: 3});
-  const stalk = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({dashSize: 1, gapSize: 1, transparent: true, opacity: .6, depthTest: false}));
+  const stalk = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({dashSize: 1, gapSize: 1, transparent: true, opacity: .55, depthTest: false}));
   stalk.frustumCulled = false;
+  let stalkFeet = [];
   const systems = pointCloud(4);
   const markers = pointCloud(5);
   const beacons = pointCloud(6);
@@ -400,10 +366,11 @@ export function createScene(container) {
     u.uOrange.value = color(values.orange, '#ff8a3d');
     u.uGreen.value = color(values.green, '#54e39a');
     u.uBorder.value = color(values.border, '#243746');
-    renderer.setClearColor(u.uBg.value);
+    renderer.setClearColor(u.uBg.value.clone().multiplyScalar(.35));
+    const lit = themeLight(values, color); u.uInk.value = lit.ink; u.uArm.value = lit.arm; u.uCore.value = lit.core;
     const muted = color(values.muted, '#91a8b7');
-    travel.material.uniforms.uOld.value = muted.clone().lerp(u.uBg.value, .35);
-    travel.material.uniforms.uNew.value = u.uAccent.value.clone();
+    travel.material.uniforms.uOld.value = muted.clone().lerp(u.uBg.value, .5);
+    travel.material.uniforms.uNew.value = u.uAccent.value.clone().lerp(u.uText.value, .15);
     travelGlow.material.uniforms.uOld.value = u.uAccent.value.clone().multiplyScalar(.35);
     travelGlow.material.uniforms.uNew.value = u.uAccent.value.clone();
     retrace.material.uniforms.uOld.value = u.uGreen.value.clone();
@@ -412,7 +379,7 @@ export function createScene(container) {
     planned.material.uniforms.uNew.value = u.uOrange.value.clone();
     trip.material.uniforms.uOld.value = u.uGreen.value.clone();
     trip.material.uniforms.uNew.value = u.uGreen.value.clone();
-    stalk.material.color = u.uAccent.value.clone();
+    stalk.material.color = u.uText.value.clone().lerp(u.uAccent.value, .4);
     for (const cloud of [systems, markers, beacons]) cloud.material.uniforms.uOutline.value = u.uBg.value.clone();
   }
 
@@ -421,12 +388,12 @@ export function createScene(container) {
     const ids = new THREE.DataTexture(value.ids, value.size, value.size, THREE.RedFormat);
     ids.magFilter = ids.minFilter = THREE.NearestFilter;
     ids.needsUpdate = true;
-    const glow = new THREE.DataTexture(value.glow.data, value.glow.size, value.glow.size, THREE.RedFormat);
-    glow.magFilter = glow.minFilter = THREE.LinearFilter;
-    glow.needsUpdate = true;
+    const glow = glowOf(value), light = new THREE.DataTexture(glow.data, glow.size, glow.size, THREE.RedFormat);
+    light.magFilter = light.minFilter = THREE.LinearFilter;
+    light.needsUpdate = true;
     const u = galaxyMaterial.uniforms;
     u.uIds.value = ids;
-    u.uGlow.value = glow;
+    u.uGlowMap.value = light;
     u.uOrigin.value.set(value.x0, value.z0);
     u.uExtent.value = value.extent;
     u.uCentre.value.set(value.centre[0], value.centre[2]);
@@ -443,40 +410,46 @@ export function createScene(container) {
 
   function setRoute(route) {
     lastRoute = route;
-    setLinePoints(travel, route, depth);
-    setLinePoints(travelGlow, route, depth);
+    setLinePoints(travel, route);
+    setLinePoints(travelGlow, route);
   }
   function setRetrace(route) {
     lastRetrace = route;
-    setLinePoints(retrace, route, depth);
+    setLinePoints(retrace, route);
   }
   function setPlanned(route) {
     lastPlanned = route;
-    setLinePoints(planned, route, depth);
+    setLinePoints(planned, route);
   }
   function setExpedition(route) {
     lastTrip = route;
-    setLinePoints(trip, route, depth);
+    setLinePoints(trip, route);
   }
   function setSystems(rows) {
     systemRows = rows;
-    setPoints(systems, rows, depth);
+    setPoints(systems, rows);
   }
   function setMarkers(rows) {
     markerRows = rows;
-    setPoints(markers, rows, depth);
+    setPoints(markers, rows);
   }
   function setBeacons(rows, current) {
     beaconRows = rows;
-    setPoints(beacons, rows, depth);
-    if (current) {
-      const top = toScene(...current, depth), ground = toScene(current[0], 0, current[2]);
-      stalk.geometry.setFromPoints([top, ground]);
-      stalk.computeLineDistances();
-      stalk.visible = Math.abs(current[1] * depth) > 1;
-    } else {
-      stalk.visible = false;
-    }
+    setPoints(beacons, rows);
+    if (current && !stalkFeet.length) setStalks([current]);
+  }
+  let stalkKey = '';
+  function setStalks(points) {
+    stalkFeet = points;
+    const key = `${depth}:${points.map((pos) => pos.join(',')).join(';')}`;
+    if (key === stalkKey) return;
+    stalkKey = key;
+    const ends = [];
+    for (const pos of points) if (Math.abs(pos[1] * depth) > 1) ends.push(toScene(...pos, depth), toScene(pos[0], 0, pos[2]));
+    stalk.geometry.dispose();
+    stalk.geometry = new THREE.BufferGeometry().setFromPoints(ends);
+    stalk.computeLineDistances();
+    stalk.visible = ends.length > 0;
   }
   function setSectors(cells) {
     const vertices = [], colours = [];
@@ -498,14 +471,13 @@ export function createScene(container) {
 
   function setDepth(value) {
     depth = value;
-    setRoute(lastRoute);
-    setRetrace(lastRetrace);
-    setPlanned(lastPlanned);
-    setExpedition(lastTrip);
-    setSystems(systemRows);
-    setMarkers(markerRows);
-    const current = beaconRows.find((row) => row.current);
-    setBeacons(beaconRows, current?.pos);
+    for (const mesh of lines) mesh.material.uniforms.uDepth.value = value;
+    for (const cloud of [systems, markers, beacons]) cloud.material.uniforms.uDepth.value = value;
+    setStalks(stalkFeet);
+  }
+  // Tilted: what came before \`from\` (0 to 1 along the journey) fades by \`amount\`.
+  function setFade(from, amount) {
+    for (const mesh of [travel, travelGlow]) { mesh.material.uniforms.uFrom.value = from; mesh.material.uniforms.uFade.value = amount; }
   }
 
   function setVisibility(layers) {
@@ -555,7 +527,7 @@ export function createScene(container) {
 
   return {
     renderer, useCamera(value) { camera = value; }, setTheme, setRegions, setVisitedRegions, setRoute, setRetrace, setPlanned, setExpedition, setSystems,
-    setMarkers, setBeacons, setSectors, setDepth, setVisibility, resize, project, render,
+    setMarkers, setBeacons, setStalks, setSectors, setDepth, setFade, setVisibility, resize, project, render,
     setRegionState(values) {
       const u = galaxyMaterial.uniforms;
       if ('hover' in values) u.uHover.value = values.hover || 0;

@@ -1,4 +1,4 @@
-// The life you can sample, a model for each species (5.9.2): our own, shaped by eye after the Codex's pictures, in the same
+// The life you can sample, a model for each species (6.0.1): our own, shaped by eye after the Codex's pictures, in the same
 // hologram as the ships. Each stands on y = 0, at most 1.7 high and 1 out from the middle, and comes out the same every
 // time. `warm` is for what's another colour than the rest of it: flowers, fruit, what glows inside.
 import {M, V, TAU} from './holo.js';

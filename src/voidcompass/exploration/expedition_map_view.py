@@ -19,6 +19,7 @@ from voidcompass.exploration.galactic_map_server import GalacticMapServer
 from voidcompass.exploration.expedition_manager import PLACE_KINDS
 from voidcompass.exploration.galactic_regions import find_region, region_labels, region_raster
 from voidcompass.core.theme_state import THEME
+from voidcompass.core import home_anchor
 from voidcompass.core.paths import resource_path
 ANNOTATION_TYPES = ('Note', 'Danger', 'Region of Interest', 'Survey Target', 'Waypoint')
 LAYER_NAMES = ('Regions', 'Travel', 'Planned', 'Expedition', 'Return', 'Sectors', 'Valuable', 'Biology', 'Codex', 'Photos', 'Recon', 'Revisit', 'Bookmarks', 'Orders', 'Plugins', 'Annotations')
@@ -30,6 +31,8 @@ GALAXY_RADIUS_LY = 51500.0
 MAP_ORIENTATION = 'galactic-north-up-east-right-v3'
 CAMERA_DISTANCE_LY = (20.0, 400000.0)
 CAMERA_TILT_DEG = (0.0, 72.0)
+# A view saved by the 6.0.1 Atlas or later (heights on Auto and no grid were new defaults then).
+VIEW_VERSION = 601
 # The journey the atlas draws: all of it up to this many jumps; beyond that,
 # every recent jump and an even spread of the older ones.
 MAX_ROUTE_POINTS = 8000
@@ -81,6 +84,23 @@ def _journey_rows(rows, limit=MAX_ROUTE_POINTS, recent=RECENT_ROUTE_POINTS):
     if len(rows) <= limit:
         return rows
     return _sample_rows(rows[:-recent], limit - recent) + rows[-recent:]
+
+def _weeks(rows):
+    """Arrivals week by week from the first (6.0.1): the Atlas's year at the foot of the map, counted over every jump."""
+    days = []
+    for row in rows:
+        try:
+            days.append(datetime.fromisoformat(str(row.get('timestamp') or '').replace('Z', '+00:00')).date())
+        except ValueError:
+            continue
+    if not days:
+        return {'start': '', 'counts': []}
+    start = min(days)
+    counts = [0] * ((max(days) - start).days // 7 + 1)
+    for day in days:
+        counts[(day - start).days // 7] += 1
+    return {'start': start.isoformat(), 'counts': counts}
+
 
 def _theme_payload():
     return {key: str(getattr(THEME, key)) for key in ('bg', 'panel', 'panel_alt', 'panel_raised', 'header', 'input', 'inset', 'border', 'border_soft', 'selection', 'accent', 'orange', 'text', 'muted', 'dim', 'green', 'yellow', 'red')}
@@ -154,13 +174,16 @@ class ExpeditionMapView:
                     saved_camera = {'target': list(target), 'distance': distance, 'heading': heading, 'tilt': tilt}
             except (TypeError, ValueError):
                 saved_camera = None
+        # 6.0.1: heights on Auto (0: true close in, taller as the view widens) and no grid, unless chosen since. A view saved
+        # before then (no version; the first 6.0.1 builds marked theirs with a look) had 4 and the grid as the old defaults.
+        since = 'look' in state or state.get('version') == VIEW_VERSION
         try:
-            depth_scale = max(1.0, min(20.0, float(state.get('depth_scale', 4.0))))
+            depth_scale = max(0.0, min(20.0, float(state.get('depth_scale', 0.0)))) if since else 0.0
         except (TypeError, ValueError):
-            depth_scale = 4.0
-        return {'renderer': 'webgl', 'orientation': MAP_ORIENTATION, 'scope': scope, 'layers': layers, 'camera': saved_camera, 'depth_scale': depth_scale, 'grid': state.get('grid') is not False, 'atmosphere': state.get('atmosphere') is not False, 'labels': state.get('labels') is not False,
+            depth_scale = 0.0
+        return {'renderer': 'webgl', 'orientation': MAP_ORIENTATION, 'scope': scope, 'layers': layers, 'camera': saved_camera, 'depth_scale': depth_scale, 'grid': state.get('grid') is True if since else False, 'atmosphere': state.get('atmosphere') is not False, 'labels': state.get('labels') is not False,
                 # 5.7.4: FOLLOW ME keeps the commander centred as they travel.
-                'follow': state.get('follow') is True}
+                'follow': state.get('follow') is True, 'version': VIEW_VERSION}
 
     def apply_view_state(self, state):
         self._view_state = self._normalise_view_state(state)
@@ -302,7 +325,10 @@ class ExpeditionMapView:
         commander = _bounded_text(self.config.get('active_commander_name') or getattr(self.app, 'cmdr_name', ''), 120)
         ship = getattr(self.app, 'cmdr_ship', None)
         ship = ship if isinstance(ship, dict) else {}
-        return {'schema': 1, 'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'), 'profile': {'id': profile, 'commander': commander}, 'theme': _theme_payload(), 'reduced_motion': bool(self.config.get('reduced_motion_enabled', False)), 'view_state': self._view_state, 'current': {'system': current_system, 'position': list(current_position) if current_position else None, 'region': {'id': int(region[0]), 'name': str(region[1])} if region else None, 'ship': _bounded_text(ship.get('ship_name') or ship.get('ship_localised') or ship.get('ship'), 100)}, 'summary': {'systems': unique_systems, 'distance_ly': round(total_ly, 1), 'markers': len(markers), 'annotations': len(self._annotations), 'regions': 42, 'journey': journey}, 'session': {'started_epoch': float(getattr(self.app, 'session_start_ts', 0.0) or 0.0)}, 'expedition': {'id': (active or {}).get('id'), 'name': (active or {}).get('name'), 'started': (active or {}).get('started'), 'start_system': (active or {}).get('start_system'), 'systems': active_systems, 'legs': legs, 'start_pos': list(start_pos) if start_pos else None} if active else None, 'route': route, 'planned': planned, 'route_context': {key: planned_context.get(key) for key in ('on_route', 'off_route', 'nearest_system', 'nearest_distance_ly', 'next_system', 'remaining')}, 'markers': markers, 'annotations': self._annotations, 'focus_request': self._focus_request, 'recorder_request': getattr(self.app, '_recorder_request', None)}
+        home = home_anchor.home(self.config)
+        return {'schema': 1, 'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'), 'profile': {'id': profile, 'commander': commander}, 'theme': _theme_payload(), 'reduced_motion': bool(self.config.get('reduced_motion_enabled', False)), 'view_state': self._view_state,
+                # 6.0.1: where "from home" is measured from, as the minimap measures it.
+                'home': {'name': _bounded_text(home['name'], 120), 'pos': [float(v) for v in home['pos']], 'custom': bool(home.get('custom'))}, 'current': {'system': current_system, 'position': list(current_position) if current_position else None, 'region': {'id': int(region[0]), 'name': str(region[1])} if region else None, 'ship': _bounded_text(ship.get('ship_name') or ship.get('ship_localised') or ship.get('ship'), 100)}, 'summary': {'systems': unique_systems, 'distance_ly': round(total_ly, 1), 'markers': len(markers), 'annotations': len(self._annotations), 'regions': 42, 'journey': journey}, 'session': {'started_epoch': float(getattr(self.app, 'session_start_ts', 0.0) or 0.0)}, 'expedition': {'id': (active or {}).get('id'), 'name': (active or {}).get('name'), 'started': (active or {}).get('started'), 'start_system': (active or {}).get('start_system'), 'systems': active_systems, 'legs': legs, 'start_pos': list(start_pos) if start_pos else None} if active else None, 'route': route, 'planned': planned, 'route_context': {key: planned_context.get(key) for key in ('on_route', 'off_route', 'nearest_system', 'nearest_distance_ly', 'next_system', 'remaining')}, 'markers': markers, 'annotations': self._annotations, 'focus_request': self._focus_request, 'recorder_request': getattr(self.app, '_recorder_request', None)}
 
     def _journey(self, survey_route):
         """The whole journey from the travel history, as the atlas draws it.
@@ -334,13 +360,14 @@ class ExpeditionMapView:
             source = list(survey_route)
         systems = set()
         regions = {}
-        distance = 0.0
+        distance = furthest = 0.0
         for row in source:
             name = str(row.get('system') or '')
             position = _position(row.get('pos'))
             distance += float(row.get('jump_dist') or 0.0)
             if not name or position is None:
                 continue
+            furthest = max(furthest, math.hypot(*position))
             key_name = name.casefold()
             first_here = key_name not in systems
             systems.add(key_name)
@@ -358,9 +385,9 @@ class ExpeditionMapView:
             if stamp > entry['last']:
                 entry['last'] = stamp
         route = [light for row in _journey_rows(source) if (light := self._light_route_row(row)) is not None]
-        journey = {'jumps': len(source), 'systems': len(systems), 'distance_ly': round(distance, 1),
+        journey = {'jumps': len(source), 'systems': len(systems), 'distance_ly': round(distance, 1), 'furthest_ly': round(furthest, 1),
                    'first': _bounded_text((source[0] if source else {}).get('timestamp'), 80),
-                   'regions': regions, 'drawn': len(route)}
+                   'regions': regions, 'drawn': len(route), 'weeks': _weeks(source)}
         self._journey_cache = (key, route, journey)
         return route, journey
 

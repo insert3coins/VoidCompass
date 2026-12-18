@@ -1,4 +1,4 @@
-"""Pocket Deck's screens (5.9.2): what each of them shows, from the builders the Dashboard, the Navigation HUD, Planetary
+"""Pocket Deck's screens (6.0.1): what each of them shows, from the builders the Dashboard, the Navigation HUD, Planetary
 Operations and the Mining page already use, so every page says the same. Facts only: the page does the words, the sums
 that move with the clock, and the drawing. A reading Elite hasn't given is None, never a guess.
 

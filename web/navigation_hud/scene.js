@@ -1,4 +1,4 @@
-// Runs the Navigation HUD's hologram (redrawn 5.9.2): which scene is on, the change from one to the next, and when to draw.
+// Runs the Navigation HUD's hologram (redrawn 6.0.1): which scene is on, the change from one to the next, and when to draw.
 // app.js says which scene (moments.js has them) and gives its readings; nothing is worked out here.
 //
 // One 30 fps clock draws it. It stops while the overlay is hidden or the page is in the background, and with reduced motion

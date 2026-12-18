@@ -1,5 +1,5 @@
-// The galaxy drawn flat, as the Galaxy Minimap has it (a module of its own since 5.9.2): the Codex region map with its arms, stars
-// and borders, and what lies on it. The minimap draws itself with this, and so does the small one on Expedition (the Navigation
+// The galaxy drawn flat, as the Galaxy Minimap has it (a module of its own since 6.0.1): what lies on it, and the views of it. The
+// galaxy itself is galaxy-paint.js. The minimap draws itself with these, and so does the small one on Expedition (the Navigation
 // HUD's page and the overlay): one map, whatever size it's shown at. North is up; everything's in light years, x and z.
 export const CORE = {x: 25.2, z: 25900};
 export const GALAXY_HALF = 46000;
@@ -30,89 +30,6 @@ export function around(points) {
   const xs = points.map((point) => number(point[0])), zs = points.map((point) => number(point[1]));
   const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
   return {centre: {x: (minX + maxX) / 2, z: (minZ + maxZ) / 2}, across: maxX - minX, down: maxZ - minZ};
-}
-
-// A star's worth of sparkle per world cell, the same every redraw.
-function hash(x, z) {
-  let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-// The galaxy: each region's glow (bright arms, dark gaps), a sparkle of stars where it is bright, the borders between regions,
-// and the region you're in picked out. `size` is the canvas in its own pixels with its ratio to the page's. What comes back is
-// where to name each region: its share of the map and the middle of what's in view.
-export function paintGalaxy(canvas, size, view, {regions, palette, hereId = 0, stars = 1}) {
-  const context = canvas.getContext("2d");
-  context.clearRect(0, 0, size.width, size.height);
-  if (!regions) return [];
-  const {text: light, accent, hud, yellow: warm} = inks(palette);
-  const image = context.createImageData(size.width, size.height);
-  const pixels = image.data;
-  const step = view.span / size.width;
-  const glow = regions.glow;
-  const glowScale = glow.size / regions.extent;
-  const ids = new Uint8Array((size.width + 1) * (size.height + 1));
-  for (let py = 0; py <= size.height; py += 1) {
-    const z = view.top - (py + .5) * step;
-    for (let px = 0; px <= size.width; px += 1) ids[py * (size.width + 1) + px] = regions.idAt(view.left + (px + .5) * step, z);
-  }
-  for (let py = 0; py < size.height; py += 1) {
-    const z = view.top - (py + .5) * step;
-    const gz = Math.floor((z - regions.z0) * glowScale);
-    for (let px = 0; px < size.width; px += 1) {
-      const id = ids[py * (size.width + 1) + px];
-      if (!id) continue;
-      const x = view.left + (px + .5) * step;
-      const gx = Math.floor((x - regions.x0) * glowScale);
-      const g = gz >= 0 && gz < glow.size && gx >= 0 && gx < glow.size ? glow.data[gz * glow.size + gx] / 255 : 0;
-      // Dark between the arms; the light gathers along them, fading out
-      // from the core, with a warm bulge at the centre.
-      const fromCore = Math.hypot(x - CORE.x, z - CORE.z);
-      const disc = Math.exp(-Math.pow(fromCore / 26000, 1.7));
-      const bulge = Math.exp(-Math.pow(fromCore / 5200, 2));
-      const level = Math.min(1, Math.pow(g, 1.6) * (.3 + .7 * disc) + .5 * bulge);
-      const mix = .15 + .7 * level;
-      let r = light[0] * mix + accent[0] * (1 - mix);
-      let gg = light[1] * mix + accent[1] * (1 - mix);
-      let b = light[2] * mix + accent[2] * (1 - mix);
-      if (bulge > .02) { r = r + (warm[0] - r) * bulge * .6; gg = gg + (warm[1] - gg) * bulge * .6; b = b + (warm[2] - b) * bulge * .6; }
-      let a = .02 + .36 * level;
-      // Stars, one pixel each, anchored to the galaxy (not the window), so
-      // they hold still as you move; more of them in the bright arms.
-      const cell = hash(Math.floor(x / step), Math.floor(z / step));
-      if (cell < (.006 + .055 * level) * stars) {
-        const shine = .35 + .6 * hash(Math.floor(z / step), Math.floor(x / step));
-        r = r + (255 - r) * shine; gg = gg + (255 - gg) * shine; b = b + (255 - b) * shine;
-        a = Math.min(1, a + .5 * shine);
-      }
-      if (id === hereId) { r = r * .88 + hud[0] * .12; gg = gg * .88 + hud[1] * .12; b = b * .88 + hud[2] * .12; a += .05; }
-      const right = ids[py * (size.width + 1) + px + 1], below = ids[(py + 1) * (size.width + 1) + px];
-      if (right !== id || below !== id) {
-        const mine = id === hereId || right === hereId || below === hereId;
-        const border = mine ? hud : accent;
-        r = border[0]; gg = border[1]; b = border[2]; a = Math.max(a, mine ? .6 : .22);
-      }
-      const at = (py * size.width + px) * 4;
-      pixels[at] = r; pixels[at + 1] = gg; pixels[at + 2] = b; pixels[at + 3] = Math.round(Math.min(1, a) * 255);
-    }
-  }
-  context.putImageData(image, 0, 0);
-  const sums = new Map();
-  const stride = Math.max(1, Math.round(size.ratio * 2));
-  for (let py = 0; py < size.height; py += stride) {
-    for (let px = 0; px < size.width; px += stride) {
-      const id = ids[py * (size.width + 1) + px];
-      if (!id) continue;
-      const sum = sums.get(id) || [0, 0, 0];
-      sum[0] += px; sum[1] += py; sum[2] += 1;
-      sums.set(id, sum);
-    }
-  }
-  const cells = (size.width / stride) * (size.height / stride);
-  return [...sums.entries()]
-    .map(([id, sum]) => ({id, name: regions.names[id] || "", share: sum[2] / cells, x: sum[0] / sum[2] / size.ratio, y: sum[1] / sum[2] / size.ratio}))
-    .sort((a, b) => b.share - a.share);
 }
 
 // ---- What lies on it, each a piece of its own. `map` is {context, view, width, height, inks}, in the page's pixels. ----------------

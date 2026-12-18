@@ -1,4 +1,4 @@
-"""The overlays drawn as the Navigation HUD is (5.9.2), each in a window of its own: Expedition, Station Information, Prospector,
+"""The overlays drawn as the Navigation HUD is (6.0.1), each in a window of its own: Expedition, Station Information, Prospector,
 Cargo and the rest (core/overlay_registry.SIZE_KEYS).
 
 When one is up, and for how long, is still its own class's to say (station_info_hud.py, prospector_hud.py...). What's in it is

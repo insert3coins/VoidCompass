@@ -174,7 +174,7 @@ class HtmlPlanetaryMixin:
         lookup, variants = self._planetary_codex()
         here = None
         if body_name:
-            # 5.9.2: by its number where you are, since the scans keep its short name ("7", not "Far 7").
+            # 6.0.1: by its number where you are, since the scans keep its short name ("7", not "Far 7").
             at = str(getattr(self, "current_body_name", "") or "").casefold() == body_name.casefold()
             model = build_survey_model(system, items, focused_body_id=getattr(self, "current_body_id", None) if at else None,
                                        focused_body_name=body_name, sampling=sampling, body_signals=signals)

@@ -23,6 +23,14 @@ def _dispatch():
     from voidcompass.core.display_scale import enable_per_monitor_dpi
 
     enable_per_monitor_dpi()
+    # 6.0.1: the splash a double-click puts up belongs to the app's own first
+    # process; the deck's and the overlays' (more copies of this exe) have none.
+    from voidcompass.core import splash
+
+    if any(flag in sys.argv for flag in ("--html-overlay-host", "--html-dashboard-host")):
+        splash.close()
+    else:
+        splash.quiet_children()
     if "--html-overlay-host" in sys.argv:
         from voidcompass.overlays.html_overlay_host import main
 

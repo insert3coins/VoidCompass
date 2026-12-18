@@ -1,4 +1,4 @@
-"""What the Survey overlay shows (5.9.2): the system you're surveying, in a window of its own beside the Navigation HUD.
+"""What the Survey overlay shows (6.0.1): the system you're surveying, in a window of its own beside the Navigation HUD.
 
 The facts are the HUD's (_hud_system, in dashboard_hud_moments_mixin.py), so the two always agree. Settled here: when it's up,
 and what else its line goes by, that you're on the ground and what you're sampling.

@@ -1,4 +1,4 @@
-// The Navigation HUD's stage (redrawn 5.9.2): Three.js, our own hologram models (web/assets/holo) and the pieces a scene is
+// The Navigation HUD's stage (redrawn 6.0.1): Three.js, our own hologram models (web/assets/holo) and the pieces a scene is
 // put together from. moments.js has the scenes. Everything's in the colour of the moment, drawn the way the cockpit draws
 // its own holograms: shaded solids, bright edges and a scan band passing through them.
 import * as THREE from '../galactic_map/vendor/three.module.min.js';

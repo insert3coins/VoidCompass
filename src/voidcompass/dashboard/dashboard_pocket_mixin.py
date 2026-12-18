@@ -1,5 +1,5 @@
-"""Pocket Deck on the deck's side (5.9.1, redone 5.9.2): the server's settings, the companion, the buttons and the
-window on this PC (services/pocket_deck.py serves them, to paired devices and to that window; what each screen shows is
+"""Pocket Deck on the deck's side (5.9.1, redone 6.0.1): the server's settings, the companion, the buttons and the
+window on this PC (services/pocket_deck.py serves them, to any device on your home network and to that window; what each screen shows is
 dashboard_pocket_screens_mixin.py)."""
 from __future__ import annotations
 
@@ -29,9 +29,8 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
     def _pocket_server(self):
         pocket = getattr(self, "_pocket", None)
         if pocket is None:
-            pocket = self._pocket = PocketDeck(self._api_server(), lambda: self.config, self._persist_config,
-                                               resource_path("web"), version=APP_VERSION, changed=self._pocket_changed)
-            # 5.9.2: the deck's own server has it too, behind the deck's token, for its window on this PC.
+            pocket = self._pocket = PocketDeck(self._api_server(), resource_path("web"), version=APP_VERSION)
+            # 6.0.1: the deck's own server has it too, behind the deck's token, for its window on this PC.
             server = self._pocket_deck_server()
             if server is not None:
                 server.pocket = pocket
@@ -40,14 +39,9 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
     def _pocket_deck_server(self):
         return getattr(getattr(getattr(self, "root", None), "_voidcompass_html_dashboard_runtime", None), "server", None)
 
-    def _pocket_changed(self):
-        # A device paired or forgotten (the server's thread): Settings is published again on the app's.
-        self._ui_post(self._schedule_html_dashboard_publish, immediate=True, key="pocket-changed")
-
     def _pocket_sync(self):
         config = self.config
         try:
-            self._pocket_server().settle_code()
             self._pocket_server().configure(enabled=bool(config.get("pocket_enabled")),
                                             port=config.get("pocket_port", DEFAULT_PORT))
         except Exception:
@@ -60,8 +54,7 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
 
     def _pocket_state(self):
         pocket = getattr(self, "_pocket", None)
-        return pocket.state() if pocket is not None else {"running": False, "urls": [], "devices": [], "pairing": None,
-                                                          "error": "", "port": self.config.get("pocket_port", DEFAULT_PORT)}
+        return pocket.state() if pocket is not None else {"running": False, "urls": [], "error": "", "port": self.config.get("pocket_port", DEFAULT_PORT)}
 
     # -- its views (each on the app's thread; the screens are dashboard_pocket_screens_mixin's) ------------
     def _pocket_region(self):
@@ -84,7 +77,7 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
         # The jump, timed as the game counts it (jump_clock.py), for the plate's countdown.
         view = getattr(self, "_jump_clock_view", None)
         answer["jump_clock"] = view() if callable(view) else None
-        # 5.9.2: where it's going, and the drive cooling after it (Flight's own countdowns).
+        # 6.0.1: where it's going, and the drive cooling after it (Flight's own countdowns).
         cool = getattr(self, "_jump_clock_cooldown_view", None)
         answer["jump_cool"] = cool() if callable(cool) else None
         answer["jump_to"] = str(getattr(self, "_navigation_jump_target", "") or "")
@@ -106,7 +99,7 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
         finally:
             self._pocket_talk_only = False
 
-    # -- its window on this PC (5.9.2) ----------------------------------------------------------------------
+    # -- its window on this PC (6.0.1) ----------------------------------------------------------------------
     def _pocket_window_at_start(self):
         """Open it with the app, for a second monitor (Settings › Pocket Deck): the deck's window process does, once
         the deck itself is up."""
@@ -114,7 +107,7 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
         if server is not None and self.config.get("pocket_window_at_start"):
             server.set_host_value("pocket_window", dict((self.config.get("popout_geometry") or {}).get("pocket-deck") or {}))
 
-    # -- the buttons (5.9.2): Settings › Helm › POCKET DECK has them, their keys and who may press them ("pc", this PC's window
+    # -- the buttons (6.0.1): Settings › Helm › POCKET DECK has them, their keys and who may press them ("pc", this PC's window
     # alone; "all"; "off") -------
     def _pocket_may_press(self, here):
         who = self.config.get("pocket_buttons")

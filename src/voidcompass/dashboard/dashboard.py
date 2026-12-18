@@ -1746,7 +1746,7 @@ class MainDashboard(
 
     def _codex_new_watch(self):
         """Life still to sample on the world you're at, in a colour you've never logged: your companion and the Mission
-        Directive hear of it, whatever's on screen (5.9.2: only the Survey overlay told them)."""
+        Directive hear of it, whatever's on screen (6.0.1: only the Survey overlay told them)."""
         item = (getattr(self, "scan_items_by_id", None) or {}).get(getattr(self, "current_body_id", None))
         if not item or getattr(self, "current_docked", False) or not self.config.get("survey_codex_flags", True):
             return
@@ -2099,7 +2099,7 @@ class MainDashboard(
             if ev == "SuitLoadout":
                 key, summary = "odyssey_loadout", odyssey_kit.loadout_summary(raw)
             elif ev == "BackpackChange":
-                # 5.9.2: a medkit used or a sample picked up, as it happens.
+                # 6.0.1: a medkit used or a sample picked up, as it happens.
                 key = "odyssey_backpack"
                 summary = odyssey_kit.inventory_changed((getattr(self, "companion_state", None) or {}).get(key), raw)
             else:
@@ -4488,7 +4488,7 @@ class MainDashboard(
     def _observe_surface_trail_event(self, ev, raw, startup_replay=False):
         raw = raw if isinstance(raw, dict) else {}
         if ev == "HullDamage":
-            # 5.9.2: the ship's own. A fighter's says Fighter, and an SRV's has no Fighter field at all; the SRV's is
+            # 6.0.1: the ship's own. A fighter's says Fighter, and an SRV's has no Fighter field at all; the SRV's is
             # kept apart (Pocket Deck's Rhino screen). The ship's record follows, so every page shows the same hull.
             try:
                 health = float(raw.get("Health"))
@@ -4529,11 +4529,11 @@ class MainDashboard(
                 })
                 self._ground_ui_needs_update = True
         elif ev == "Liftoff":
-            # 5.9.2: off the ground, with you or without, so where it stood isn't where it is.
+            # 6.0.1: off the ground, with you or without, so where it stood isn't where it is.
             self.surface_ship_position = None
             self._ground_ui_needs_update = True
         elif ev == "LaunchSRV" and self.surface_ship_position is None:
-            # 5.9.2: the Rhino's let down from the air and Elite writes no landing, so the way back is to where you came out.
+            # 6.0.1: the Rhino's let down from the air and Elite writes no landing, so the way back is to where you came out.
             if self.current_latitude is not None and self.current_longitude is not None:
                 self.surface_ship_position = {"lat": float(self.current_latitude), "lon": float(self.current_longitude), "kind": "ship"}
                 self._ground_ui_needs_update = True
@@ -5394,7 +5394,7 @@ class MainDashboard(
                 continue
             x_key, y_key = positions[attr]
             if attr in OVERLAY_MOMENTS:
-                # Drawn as the Navigation HUD is, each in a window of its own (5.9.2).
+                # Drawn as the Navigation HUD is, each in a window of its own (6.0.1).
                 attach_hud_page(self, attr, overlay)
             elif attr in {"toast_hud", "achievement_hud"}:
                 overlay.subject_of = self._toast_subject
@@ -5620,8 +5620,9 @@ class MainDashboard(
 
     def _apply_system_traffic_context(self, system_name, traffic_data):
         """Share HUD traffic and resolve delayed discovery wording."""
-        self._system_traffic_resolved = True
         if isinstance(traffic_data, dict):
+            # Only an answer resolves it: a failed ask would show nobody through.
+            self._system_traffic_resolved = True
             self.last_edsm_event_ts = time.time()
             self.system_traffic = self._normalize_system_traffic(traffic_data)
 
@@ -8208,6 +8209,12 @@ class MainDashboard(
         if ev == "LoadGame":
             if not startup_replay:
                 self._publish_expedition_resume_briefing()
+            # Logging out took any rigs still out (6.0.1).
+            try:
+                self.features.of("mining")._rhino_logged_in((raw or {}).get("timestamp") if isinstance(raw, dict) else None,
+                                                            quiet=bool(startup_replay or self.batch_mode))
+            except Exception as exc:
+                logging.debug("Rigs at login skipped: %s", exc)
         # ScanOrganic owns a strict presentation order: persist the body result
         # in the main reducer first, then advance/clear the sampler card.  Doing
         # this here used to clear Analyse before the survey could see the

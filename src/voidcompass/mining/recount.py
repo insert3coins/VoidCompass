@@ -1,6 +1,6 @@
-"""Counting again, once (5.9.2).
+"""Counting again, once (6.0.1).
 
-Before 5.9.2 a tonne was one of Elite's MiningRefined events, which run 10 to 30% over what comes aboard, and a Rhino run added
+Before 6.0.1 a tonne was one of Elite's MiningRefined events, which run 10 to 30% over what comes aboard, and a Rhino run added
 every wobble of its hold as well. What was saved that way is put right from the journals, once for each record (each keeps a
 ``by_hold`` mark). What the journals no longer cover is brought down by what they show on the whole, or left when they show
 nothing.

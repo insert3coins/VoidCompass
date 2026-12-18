@@ -16,7 +16,9 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
-from voidcompass.core.static_assets import asset_type, read_asset
+from voidcompass.core.loopback import bind_loopback
+from voidcompass.core.static_assets import asset_tag, asset_type, read_asset, unchanged
+from voidcompass.exploration.galactic_regions import regions_file
 
 
 # Engineering build exports can carry a complete outfitting document.  Keep a
@@ -33,6 +35,16 @@ _RANGE = re.compile(r"bytes=(\d*)-(\d*)")
 _SKIN_FONT = re.compile(r"/assets/fonts/[A-Za-z0-9-]+\.ttf")
 # Nova's face (5.8.6): her sprite sheets and their index.
 _NOVA_ART = re.compile(r"/assets/(?:nova|parallax-cat|rivet-dog)/[a-z-]+\.(?:webp|json)")
+# The galaxy the boot screen opens on (6.0.1): the painter, the light it draws in and the region map it draws from.
+_GALAXY_FILES = frozenset({"/galactic_map/galaxy-paint.js", "/galactic_map/galaxy-light.js", "/galactic_map/flat-map.js",
+                           "/galactic_map/regions.js",
+                           # Explore's System Map draws its worlds with the Navigation HUD's (6.0.1).
+                           "/assets/holo/worlds.js", "/assets/holo/world-looks.js"})
+_REGIONS_PATH = "/galactic_map/regions.json"
+# The theme's colours, put on the page's root as it's sent, so the first frame is already in them.
+_THEME_KEYS = ("bg", "panel", "panel_alt", "panel_raised", "header", "input", "inset", "border", "border_soft", "selection",
+               "accent", "orange", "text", "muted", "dim", "green", "yellow", "red")
+_HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 _SANDBOXED_MODULES = frozenset({
     "/assets/heartbeat-3d.js",
     "/assets/aster-companion.js",
@@ -48,6 +60,20 @@ _SANDBOXED_MODULES = frozenset({
     "/galactic_map/vendor/three.module.min.js",
     "/galactic_map/vendor/three.core.min.js",
 })
+
+
+def _first_paint(snapshot):
+    """The attributes index.html's root is sent with: the theme's colours, its skin, and stillness when asked for."""
+    theme = snapshot.get("theme") if isinstance(snapshot, dict) else None
+    palette = (theme or {}).get("palette") if isinstance(theme, dict) else None
+    palette = palette if isinstance(palette, dict) else {}
+    style = ";".join(f"--{key.replace('_', '-')}:{palette[key]}" for key in _THEME_KEYS
+                     if isinstance(palette.get(key), str) and _HEX.fullmatch(palette[key]))
+    skin = str((theme or {}).get("skin") or "") if isinstance(theme, dict) else ""
+    ui = snapshot.get("ui") if isinstance(snapshot, dict) else None
+    still = isinstance(ui, dict) and bool(ui.get("reduced_motion"))
+    return (f' style="{style}"' if style else "") + (f' data-skin="{skin}"' if re.fullmatch(r"[a-z]+", skin) else "") \
+        + (' data-still=""' if still else "")
 
 
 def _feature_assets():
@@ -110,7 +136,7 @@ class HtmlDashboardServer:
     """Serve bundled dashboard assets and one revisioned application state."""
 
     def __init__(self, static_root, *, image_root=None, command_callback=None,
-                 host_state=None, on_asset_error=None, games_root=None, gamecard_root=None):
+                 host_state=None, on_asset_error=None, games_root=None, gamecard_root=None, port=0):
         self.static_root = Path(static_root).resolve()
         self.image_root = Path(image_root).resolve() if image_root else None
         # The Games page (5.6.3): each game's own files under /games/<id>/,
@@ -122,6 +148,7 @@ class HtmlDashboardServer:
         self.token = secrets.token_urlsafe(32)
         self._condition = threading.Condition()
         self._snapshot_json = "{}"
+        self._root_attrs = ""
         self._revision = 0
         self._last_client_seen = 0.0
         # Only the page's own client calls snapshot/events (the native host
@@ -143,13 +170,15 @@ class HtmlDashboardServer:
         # Answers the deck asks for by name (5.5.10): /api/data/<name>, given
         # to data_provider(name, query) -> (content type, bytes) or None.
         self.data_provider = None
-        # Pocket Deck (services/pocket_deck.PocketDeck, 5.9.2): its page under /pocket/, for a window on this PC.
+        # Pocket Deck (services/pocket_deck.PocketDeck, 6.0.1): its page under /pocket/, for a window on this PC.
         self.pocket = None
         # The atlas receives a random loopback port after the journal backend
         # is constructed. The parent still supplies the exact private URL and
         # the atlas independently restricts its frame ancestor to this deck.
         self._frame_sources = {"http://127.0.0.1:*"}
-        self._server = _DashboardHTTPServer(("127.0.0.1", 0), self._handler_type())
+        # The port it had last time, when that's free (core/loopback): the page keeps its origin, and with it the
+        # browser's copies of its files.
+        self._server = bind_loopback(_DashboardHTTPServer, self._handler_type(), port)
         self.port = int(self._server.server_address[1])
         self._thread = threading.Thread(
             target=self._server.serve_forever,
@@ -195,6 +224,7 @@ class HtmlDashboardServer:
             if encoded == self._snapshot_json:
                 return self._revision
             self._snapshot_json = encoded
+            self._root_attrs = _first_paint(snapshot)
             self._revision += 1
             self._condition.notify_all()
             return self._revision
@@ -310,7 +340,10 @@ class HtmlDashboardServer:
 
     def _send_bytes(self, handler, payload, content_type, status=200,
                     cache="no-store", game=False, cors=False):
-        handler.send_response(status)
+        # A file the page may keep carries its tag; asked again with it, "unchanged" is all that's sent.
+        tag = asset_tag(payload) if status == 200 and cache != "no-store" else ""
+        same = bool(tag) and unchanged(handler, tag)
+        handler.send_response(304 if same else status)
         if game:
             self._game_headers(handler)
         else:
@@ -321,10 +354,15 @@ class HtmlDashboardServer:
         if cors:
             handler.send_header("Access-Control-Allow-Origin", "*")
         handler.send_header("Cache-Control", cache)
-        handler.send_header("Content-Type", content_type)
-        handler.send_header("Content-Length", str(len(payload)))
+        if tag:
+            handler.send_header("ETag", tag)
+        if not same:
+            handler.send_header("Content-Type", content_type)
+            handler.send_header("Content-Length", str(len(payload)))
         handler.send_header("Connection", "close" if handler.close_connection else "keep-alive")
         handler.end_headers()
+        if same:
+            return
         try:
             handler.wfile.write(payload)
         except (BrokenPipeError, ConnectionResetError, OSError):
@@ -378,7 +416,7 @@ class HtmlDashboardServer:
                             "/assets/companion-caption.js",
                             "/assets/pad-map.js", "/galactic_map/vendor/three.module.min.js",
                             "/galactic_map/vendor/three.core.min.js", "/assets/skins/deck-skins.css"} \
-                or request_path in _feature_assets() \
+                or request_path in _feature_assets() or request_path in _GALAXY_FILES \
                 or _SKIN_FONT.fullmatch(request_path) or _NOVA_ART.fullmatch(request_path):
             candidate = (self.static_root.parent / request_path.lstrip("/")).resolve()
             try:
@@ -397,7 +435,7 @@ class HtmlDashboardServer:
         return candidate
 
     def _pocket_request(self, handler, parsed, method):
-        """Pocket Deck's window on this PC (5.9.2): its files, and its answers for the deck's token."""
+        """Pocket Deck's window on this PC (6.0.1): its files, and its answers for the deck's token."""
         pocket = self.pocket
         if pocket is None:
             self._send_json(handler, {"error": "not found"}, 404)
@@ -418,7 +456,9 @@ class HtmlDashboardServer:
                 self._send_json(handler, {"error": "unauthorised"}, 403)
                 return
             self._last_client_seen = time.monotonic()
-            if path in {"/api/snapshot", "/api/events"}:
+            # The deck's own client (app.js) started: what the host waits for before it stops reloading a page that
+            # never did. The boot screen asks for the same before app.js is up, and says so (from=boot).
+            if path in {"/api/snapshot", "/api/events"} and "boot" not in parse_qs(parsed.query).get("from", ()):
                 with self._condition:
                     self._page_requests += 1
             if path == "/api/snapshot":
@@ -464,6 +504,11 @@ class HtmlDashboardServer:
             self._serve_game_file(handler, path)
             return
 
+        if path == _REGIONS_PATH:
+            payload, content_type = regions_file()
+            self._send_bytes(handler, payload, content_type, cache="no-cache")
+            return
+
         candidate = self._static_path(path)
         if candidate is None or not candidate.is_file():
             self._report_asset_error(path, "not found")
@@ -476,6 +521,11 @@ class HtmlDashboardServer:
             self._send_json(handler, {"error": "asset unavailable"}, 404)
             return
         content_type = asset_type(candidate)
+        if candidate.name == "index.html" and candidate.parent == self.static_root:
+            with self._condition:
+                root = self._root_attrs
+            if root:
+                payload = payload.replace(b'<html lang="en">', f'<html lang="en"{root}>'.encode("utf-8"), 1)
         self._send_bytes(
             handler,
             payload,

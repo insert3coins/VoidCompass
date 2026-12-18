@@ -1,7 +1,7 @@
-// The Navigation HUD's layout (5.9.2): a moment in (says.js), the HUD drawn. Nothing is worked out here but how big things
+// The Navigation HUD's layout (6.0.1): a moment in (says.js), the HUD drawn. Nothing is worked out here but how big things
 // can be. No inline styles in any markup: the page's policy allows none, so a size or colour that comes from the data is
 // carried in a data attribute and set through the style object (see put).
-import {WORLD, esc, starTint} from '../assets/holo/words.js';
+import {WORLD, esc, num, starTint} from '../assets/holo/words.js';
 import {LOOKS} from '../assets/holo/world-looks.js';
 import {colourOf, flag} from '../assets/holo/life-colours.js';
 import {waypoints} from './line.js';
@@ -76,7 +76,7 @@ const listed = (l) => l.text ? `<h3>${esc(l.title)}</h3><p>${named(l.text)}</p>`
 // drawn once, and styles.css sets them tighter (data-tight) until it all fits: see lay().
 const marked = (list) => list.map((x) => `<span>${flag(x.flag)}${esc(x.name)}</span>`).join('<i> · </i>'), may = (list, name = '') => `<span class="may${list.length > 3 ? ' long' : ''}">${name}${marked(list)}</span>`;
 const kin = (k) => `<li class="kin ${k.dot.how}">${kind(k.dot)}${flag(k.flag) || '<s></s>'}<p><strong>${esc(k.name)}</strong>${k.hue ? ` <small>${esc(k.hue)}</small>` : ''}${k.colours.length ? ` ${may(k.colours)}` : ''}</p> <b>${esc(k.words)}</b><em>${esc(k.note)}</em>${k.species.length ? `<div> ${k.species.map((x) => x.colours.length ? may(x.colours, `${esc(x.name)}: `) : may([x])).join(' ')}</div>` : ''}</li>`;
-const kins = ({kinds, also}) => kinds.length || also ? `<ul>${kinds.map(kin).join(' ')}${also ? ` <li class="also">${esc(also)}</li>` : ''}</ul>` : '';
+const kins = ({kinds, said, also}) => kinds.length || also ? `<ul>${said ? `<li class="guess">${esc(said)}</li> ` : ''}${kinds.map(kin).join(' ')}${also ? ` <li class="also">${esc(also)}</li>` : ''}</ul>` : '';
 const noted = (x) => x.notes.map((one) => `<small class="note">${esc(one)}</small>`).join('');
 const worldly = (w) => `<li class="${[w.on && 'on', w.orb.seen === false && 'told', !w.kinds.length && !w.also && 'bare', w.rare && 'rare'].filter(Boolean).join(' ')}"><div>${orb(w.orb, 12)}<p><strong>${esc(w.id)}</strong> ${flag(w.flag)}<u>${esc(w.name)}</u>${w.times ? `<q>×${w.times}</q>` : ''}${w.map ? '<i class="gem"></i>' : ''}${w.extra.length ? `<small>${esc(w.extra.join(' · '))}</small>` : ''}${noted(w)}</p><b>${w.upTo ? '<i>up to </i>' : ''}${esc(w.pay)}</b><em class="${w.far ? 'far' : ''}">${esc(w.note)}</em></div>${kins(w)}</li>`;
 const chipped = (x) => `<li class="${[x.on && 'on', x.orb.seen === false && 'told', (x.extra.length || x.notes.length || x.odd) && 'has', x.rare && 'rare', x.odd && 'odd'].filter(Boolean).join(' ')}">${orb(x.orb, 10)}${x.did ? '<i class="ok"></i>' : ''}<strong>${esc(x.id)}</strong>${flag(x.flag)}<span>${esc(x.name)}</span>${x.extra.length ? `<small>${esc(x.extra.join(' · '))}</small>` : ''}${noted(x)}</li>`;
@@ -149,12 +149,14 @@ export class Hud {
     if (changed) { this.enter('.figure'); this.enter('.top'); }
     if (this.put('.state b', esc(m.state))) this.corner = null; if (this.put('.where b', esc(m.where || ''))) this.corner = null;
     if (this.put('.where span', `${m.star ? `<i data-star="${starTint(m.star)}"></i>` : ''}<em class="${about?.tone || ''}">${esc(about?.text || '')}</em>`)) { this.mark('star', Boolean(m.star)); this.corner = null; }
+    // EDSM's ships through it, today, this week and ever, as the old HUD had them: none is a reading too.
+    const t = m.ships, traffic = this.put('.where small', t ? `Traffic <strong>${num(t.day)} / ${num(t.week)} / ${num(t.total)}</strong>` : ''); if (traffic) this.corner = null;
     const labelled = this.put('.figure small', `${esc(this.label(m.label))}${m.aside ? `<em>, ${esc(m.aside)}</em>` : ''}`);   // the aside: only at Slim, which has no room for `sub`
     const figured = this.put('.figure strong', `${esc(m.figure ?? '')}${m.unit ? `<u>${esc(m.unit)}</u>` : ''}`); if (figured) {
       this.host.style.setProperty('--figure-size', `${this.figureSize(m)}px`);
       if (m.big === 'huge' && !this.calm) { const f = this.$('.figure strong'); f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); }
     }
-    const under = this.put('.figure p', `${flag(m.flag)}${esc(m.sub || '')}`), facts = this.put('.figure ul', m.facts.map(([words, tone]) => `<li class="${tone || ''}">${words}</li>`).join('')); if (labelled || figured || under || facts) this.clear();
+    const under = this.put('.figure p', `${flag(m.flag)}${esc(m.sub || '')}`), facts = this.put('.figure ul', m.facts.map(([words, tone]) => `<li class="${tone || ''}">${words}</li>`).join('')); if (labelled || figured || under || facts || traffic) this.clear();
     this.say(call);
     const go = m.strips.find(([kind]) => kind === 'line')?.[1].go ?? null;
     if (this.put('.strips', m.strips.map(([kind, value]) => `<div class="strip${kind === 'line' ? ' wide' : ''}">${kind === 'line' ? waypoints(value, {clip: (text, room) => this.clip(text, room), width: (text) => wide(text, `600 12.5px ${this.faces.text}`), go: go === null ? null : 0}) : ROWS[kind](value)}</div>`).join(''))) { this.$('.strips').classList.remove('packed'); for (const row of this.host.querySelectorAll('.strip > p')) if (row.matches('.snug')) snug(row); else fits(row, [...row.querySelectorAll('span')]); }
@@ -166,7 +168,7 @@ export class Hud {
   // The figure grows upward, so with large letters its last facts give way to the system's name; which species it could be never does.
   clear() {
     const box = this.$('.figure'), facts = [...box.querySelectorAll('li')], spare = facts.filter((one) => !one.matches('.names')); for (const one of facts) one.hidden = false; if (this.host.dataset.size === 'slim' || this.host.dataset.holo === 'off') return;
-    while (spare.length && box.offsetTop < 46) spare.pop().hidden = true;
+    const named = this.$('.top').offsetTop + this.$('.where').offsetHeight; while (spare.length && box.offsetTop < named) spare.pop().hidden = true;
   }
   // ---- Its lists ------------------------------------------------------------------------------------------------------------
   // In the page's own pixels: how tall something is, the HUD without its list, and the window it wants. That's for the whole list
@@ -240,7 +242,7 @@ export class Hud {
   // would land on each other, the lower rank stays (the first in the list, when they're the same).
   labels(list, room = 500) {
     const host = this.$('.labels'), taken = [], half = (text) => { if (!this.halves.has(text)) { if (this.halves.size > 300) this.halves.clear(); this.halves.set(text, wide(text, `600 12.5px ${this.faces.text}`) / 2); } return this.halves.get(text); };
-    if (!this.corner) { const lines = [...this.$('.where').querySelectorAll('b, em, i')].map((node) => { if (node.matches('i')) return node.getBoundingClientRect(); const said = document.createRange(); said.selectNodeContents(node); return said.getBoundingClientRect(); }).filter((one) => one.width), at = this.host.getBoundingClientRect(), said = this.$('.state').getBoundingClientRect(); this.corner = {left: (Math.min(room * this.zoom, ...lines.map((one) => one.left - at.left))) / this.zoom, bottom: Math.max(0, ...lines.map((one) => one.bottom - at.top)) / this.zoom, state: {right: (said.right - at.left) / this.zoom, bottom: (said.bottom - at.top) / this.zoom}}; }
+    if (!this.corner) { const lines = [...this.$('.where').querySelectorAll('b, em, i, small')].map((node) => { if (node.matches('i')) return node.getBoundingClientRect(); const said = document.createRange(); said.selectNodeContents(node); return said.getBoundingClientRect(); }).filter((one) => one.width), at = this.host.getBoundingClientRect(), said = this.$('.state').getBoundingClientRect(); this.corner = {left: (Math.min(room * this.zoom, ...lines.map((one) => one.left - at.left))) / this.zoom, bottom: Math.max(0, ...lines.map((one) => one.bottom - at.top)) / this.zoom, state: {right: (said.right - at.left) / this.zoom, bottom: (said.bottom - at.top) / this.zoom}}; }
     // Clear of the lines in both top corners, and never over the top edge.
     const placed = list.map((l, i) => { const h = half(l.text), x = Math.max(h + 8, Math.min(room - h - 8, l.x)); return {...l, i, h, x, y: l.y < this.corner.bottom + 7 && x + h > this.corner.left - 6 ? this.corner.bottom + 8 : Math.max(l.y, x - h < this.corner.state.right + 8 ? this.corner.state.bottom + 8 : 11)}; }).sort((a, b) => (a.rank || 0) - (b.rank || 0) || a.i - b.i);
     for (const one of placed) { one.gone = taken.some((t) => Math.abs(t.x - one.x) < t.h + one.h + 3 && Math.abs(t.y - one.y) < 12); if (!one.gone) taken.push(one); }

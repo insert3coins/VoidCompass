@@ -105,7 +105,7 @@ class ShipLedger:
 
     def __init__(self, state=None, firsts=our_first, ground=new_ground):
         self.state = state if isinstance(state, dict) and "ships" in state else fresh_state()
-        self.state.setdefault("by_hold", not self.state["ships"])       # before 5.9.2 mined tonnes were Elite's refining events
+        self.state.setdefault("by_hold", not self.state["ships"])       # before 6.0.1 mined tonnes were Elite's refining events
         for key, value in fresh_state().items():
             self.state.setdefault(key, value)
         # A hull the name table didn't know when she was first seen (the Copperhead was "mediumsmuggler01")

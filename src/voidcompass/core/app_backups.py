@@ -39,8 +39,9 @@ RESTORE_MARKER = ".app_restore.json"
 RESTORE_RESULT = "last_restore.json"
 NAME = re.compile(r"^VoidCompass-(\d{8}-\d{6})(?:-\d+)?\.zip$")
 # Beside the exe but not backed up: made or fetched again, or too big to keep ten of.
+# _internal is the app itself (6.0.1, the folder build): Python and its files, never yours.
 SKIP_TOP = frozenset({"backups", "updates", "logs", "cache", "webview", "models", "voice", "postcards", "wrapped",
-                      "__pycache__"})
+                      "__pycache__", "_internal"})
 SKIP_PATHS = frozenset({"music/art"})
 SKIP_SUFFIXES = (".tmp", ".partial", "-wal", "-shm", "-journal")
 SKIP_NAMES = frozenset({"session.active", RESTORE_MARKER, ".profile_restore.json"})

@@ -36,6 +36,7 @@ import threading
 import time
 import zipfile
 
+from voidcompass.core import splash
 from voidcompass.core.platform_support import application_dir
 
 ASSET_PATTERN = re.compile(r"^VoidCompass-v[0-9][0-9A-Za-z.\-]*-Windows-x64\.zip$")
@@ -223,9 +224,9 @@ def stage_release(archive, staging, version):
 
 
 def _quiet_env():
-    """A new onefile exe started from this one must unpack its own copy, not
-    reuse ours (PyInstaller 6.9+)."""
-    env = dict(os.environ)
+    """A new exe started from this one must start afresh, not reuse our unpacked files (PyInstaller 6.9+, the
+    one-file build), and is the app starting again: it puts its own splash up (6.0.1)."""
+    env = splash.shown_by(os.environ)
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     return env
 
@@ -355,7 +356,8 @@ def install_files(staged_root, target, from_version, wait_s=90.0):
     staged_root, target = Path(staged_root), Path(target)
     new = json.loads((staged_root / MANIFEST_NAME).read_text(encoding="utf-8"))
     version = str(new.get("version") or "")
-    names = [name for name in new.get("files") or {} if _safe_relative(name)] + [MANIFEST_NAME]
+    listed = new.get("files") or {}
+    names = [name for name in listed if _safe_relative(name)] + [MANIFEST_NAME]
     old_names = []
     try:
         old_names = list((json.loads((target / MANIFEST_NAME).read_text(encoding="utf-8")).get("files") or {}))
@@ -367,8 +369,20 @@ def install_files(staged_root, target, from_version, wait_s=90.0):
     replaced, created = [], []
     deadline = time.monotonic() + wait_s
     result = {"ok": False, "from": str(from_version), "to": version, "ts": time.time(), "error": ""}
+    def unchanged(name, current):
+        # 6.0.1: the app is a folder of ~900 files, most the same from one release to the next: those stay put.
+        info = listed.get(name) or {}
+        try:
+            return (current.is_file() and current.stat().st_size == int(info.get("bytes", -1))
+                    and _sha256_file(current) == str(info.get("sha256") or "").lower())
+        except (OSError, TypeError, ValueError):
+            return False
+
     try:
+        kept = {name for name in names if unchanged(name, target.joinpath(*_safe_relative(name).parts))}
         for name in names + gone:
+            if name in kept:
+                continue
             relative = _safe_relative(name)
             current = target.joinpath(*relative.parts)
             if current.is_file():
@@ -377,6 +391,8 @@ def install_files(staged_root, target, from_version, wait_s=90.0):
                 _copy_with_retry(current, saved, deadline)
                 replaced.append((current, saved))
         for name in names:
+            if name in kept:
+                continue
             relative = _safe_relative(name)
             current = target.joinpath(*relative.parts)
             existed = current.exists()
@@ -428,6 +444,8 @@ def finish_update(argv) -> int:
         logging.exception("Could not look for Void Compass processes still running")
     result = install_files(staged_root, target, args.get("--from-version") or "")
     logging.info("Result: %s", result)
+    # Our splash has shown through the swap; the app starting again puts up its own.
+    splash.close()
     try:
         _spawn(target / EXE_NAME, cwd=target)
     except OSError:

@@ -1,4 +1,4 @@
-// The smaller craft and ports (5.9.2), in the same hologram as the Rhino, shaped by eye after the game's own screenshots:
+// The smaller craft and ports (6.0.1), in the same hologram as the Rhino, shaped by eye after the game's own screenshots:
 // the Scarab, the Scorpion, the Nomad, the Condor fighter, an outpost and a planet's port. Metres near enough for the
 // craft; z is forward, y up, and what drives stands on y = 0.
 import {M, V, TAU} from './holo.js';

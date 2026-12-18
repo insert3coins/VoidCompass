@@ -1,4 +1,4 @@
-// The Navigation HUD's page (redrawn 5.9.2), and every overlay's that's drawn the same way in a window of its own: the Survey,
+// The Navigation HUD's page (redrawn 6.0.1), and every overlay's that's drawn the same way in a window of its own: the Survey,
 // Station Information, Cargo and the rest (the overlay's id says which). The deck sends what's happening (overlays/hud.py) with the
 // facts of the moment you're in (dashboard_hud_moments_mixin.py, dashboard_overlay_moments_mixin.py); says.js and own-says.js put
 // them into words, hud.js draws them, scene.js plays the hologram. This joins them: the clock they count by, what cuts in, the

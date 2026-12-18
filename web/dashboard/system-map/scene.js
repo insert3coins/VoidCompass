@@ -1,7 +1,10 @@
 import * as THREE from "/galactic_map/vendor/three.module.min.js";
 import {orbitFrames,relPos} from "./orbits.js";
-import {starColor,starKind,starMaterial,promMaterial,addJets,coronaTex,flatTex,palette,
-  bodyMaterial,atmRecipe,atmMaterial,ringStrip,ringMaterial,STAR_T,SurfaceBaker} from "./materials.js";
+import {starColor,starKind,starMaterial,promMaterial,addJets,coronaTex,STAR_T} from "./materials.js";
+// 6.0.1: the worlds as the Navigation HUD draws them, their kind's look, rings and air: solid once you've scanned them
+// yourself, an outline of their kind until then. The stars stay the map's own (materials.js).
+import {placed} from "/assets/holo/worlds.js";
+import {lookOf} from "/assets/holo/world-looks.js";
 import {SystemModel,radiusMm,cruiseSeconds} from "./astro.js";
 
 const DEG=Math.PI/180;
@@ -14,8 +17,8 @@ const circleCover=(sun,occ,sep)=>{
     +o*Math.acos(Math.max(-1,Math.min(1,(d+o-s)/(2*sep*occ))))
     -.5*Math.sqrt(Math.max(0,(-sep+sun+occ)*(sep+sun-occ)*(sep-sun+occ)*(sep+sun+occ))))/(Math.PI*s);
 };
-// Quality: pixel ratio cap, surface texture size (and for the selected world), bake budget per frame.
-export const QUALITY={low:{pr:1,tex:256,sel:512,budget:131072},standard:{pr:1.5,tex:512,sel:1024,budget:524288},high:{pr:2,tex:1024,sel:2048,budget:1048576}};
+// Quality: the pixel ratio it's drawn at.
+export const QUALITY={low:{pr:1},standard:{pr:1.5},high:{pr:2}};
 // The survey layer's filters: what a body must have to stay lit.
 export const SURVEY_FILTERS={
   all:()=>true,
@@ -45,7 +48,7 @@ export class SystemMapScene {
     stage.prepend(this.renderer.domElement);
     this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(45,1,.00001,1e12);
     this.geometry=new THREE.SphereGeometry(1,80,48);this.ray=new THREE.Raycaster();this.pointer=new THREE.Vector2();
-    this.baker=new SurfaceBaker(this.renderer);this.baker.maxBudget=this.quality.budget;
+    this.px={value:this.renderer.getPixelRatio()};
     this.renderTarget=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
     this.output=new THREE.Scene();this.outputCamera=new THREE.Camera();
     this.outputMaterial=new THREE.ShaderMaterial({uniforms:{map:{value:this.renderTarget.texture}},depthTest:false,depthWrite:false,
@@ -80,8 +83,7 @@ export class SystemMapScene {
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.setActive(false);this.onState?.({error:'Graphics connection interrupted. Reopen the System Map to restore it.'});},{signal});
   }
   resize(){const w=this.stage.clientWidth,h=this.stage.clientHeight;if(w<1||h<1)return;this.width=w;this.height=h;this.renderer.setSize(w,h,false);this.renderTarget.setSize(Math.round(w*this.renderer.getPixelRatio()),Math.round(h*this.renderer.getPixelRatio()));this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.wake();}
-  setQuality(name){const q=QUALITY[name];if(!q)return;this.quality=q;this.qualityName=name;this.renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr));this.baker.maxBudget=q.budget;this.resize();
-    for(const node of this.nodes.values())if(node.data.type!=='Star')this.baker.request(node.data,node.material,node.data.bodyId===this.selected?q.sel:q.tex);this.wake();}
+  setQuality(name){const q=QUALITY[name];if(!q)return;this.quality=q;this.qualityName=name;this.renderer.setPixelRatio(Math.min(devicePixelRatio,q.pr));this.px.value=this.renderer.getPixelRatio();this.resize();this.wake();}
   // Compile the scene's shaders ahead of the first frame (into the same target the frames use).
   warmUp(){if(this.warmed||!this.system||this.disposed)return;this.warmed=true;const previous=this.renderer.getRenderTarget();this.renderer.setRenderTarget(this.renderTarget);
     const compiled=this.renderer.compileAsync(this.scene,this.camera);this.renderer.setRenderTarget(previous);compiled.catch(()=>{});}
@@ -98,7 +100,7 @@ export class SystemMapScene {
       const signature=JSON.stringify([b.type,b.subType,b.radius,b.solarRadius,b.spectralClass,b.rings,b.atmosphereType,b.surfaceTemperature,b.atmosphereComposition,b.solidComposition,b.surfacePressure]);
       let node=this.nodes.get(b.bodyId);
       if(node?.signature!==signature){if(node)this.removeNode(node);node=this.createNode(b);node.signature=signature;this.nodes.set(b.bodyId,node);}
-      node.data=b;node.approx=!!b._approx;
+      node.data=b;node.approx=!!b._approx;if(node.world)node.world.solid.value=b._survey?.scanned?1:0;
       this.surveyLabel(node);
       node.label.classList.toggle('scanned',!!b._survey?.scanned);node.label.title=b._resolved?`${b.name} · ${b._source}`:b._approx?`${b.name} · orbital phase unknown, placed approximately`:`${b.name} · orbital position unavailable`;
     }
@@ -112,32 +114,38 @@ export class SystemMapScene {
     const star=b.type==='Star',solar=b.solarRadius>0?b.solarRadius:.5,planet=b.radius>0?b.radius:1000;
     const radius=star?solar*695.7:planet/1000;
     const size=star?1.7+Math.log10(1+solar*5)*.7:.32+Math.log10(1+planet/1000)*.32;
-    const K=star?starKind(b):null,material=star?(K.kind===3?new THREE.MeshBasicMaterial({color:0x020205}):starMaterial(b,new THREE.Color(starColor(b)),K)):bodyMaterial(flatTex);
-    const mesh=new THREE.Mesh(this.geometry,material);mesh.scale.setScalar(radius);mesh.userData.bodyId=b.bodyId;tilt.add(mesh);
-    const radiusKnown=star?valid(b.solarRadius)&&b.solarRadius>0:valid(b.radius)&&b.radius>0;
-    const node={group,tilt,mesh,material,radius,size,radiusKnown,data:b,mats:[material],rings:[]};
+    const radiusKnown=star?valid(b.solarRadius)&&b.solarRadius>0:valid(b.radius)&&b.radius>0,K=star?starKind(b):null;let node;
+    if(star){const material=K.kind===3?new THREE.MeshBasicMaterial({color:0x020205}):starMaterial(b,new THREE.Color(starColor(b)),K);
+      const mesh=new THREE.Mesh(this.geometry,material);mesh.scale.setScalar(radius);mesh.userData.bodyId=b.bodyId;tilt.add(mesh);
+      node={group,tilt,mesh,body:mesh,material,radius,size,radiusKnown,data:b,rings:[]};}
+    else node=this.holo(b,group,tilt,radius,size,radiusKnown);
     if(star&&K.halo){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:coronaTex(K.halo),color:starColor(b),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.36}));halo.scale.setScalar(radius*K.halo);tilt.add(halo);}
     if(star&&[0,4].includes(K.kind)){const prom=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.8),promMaterial(new THREE.Color(starColor(b))));prom.scale.setScalar(radius);tilt.add(prom);node.prom=prom;}
     if(star&&K.kind===2)addJets(tilt,radius,new THREE.Color(starColor(b)));
-    if(!star){material.uniforms.uTint.value.setRGB(...palette(b)[0].map(v=>v/255));material.uniforms.uKind.value=/giant/i.test(b.subType||'')?0:1;
-      this.baker.request(b,material,this.quality.tex);
-      const recipe=atmRecipe(b);if(recipe){const atmosphere=new THREE.Mesh(this.geometry,atmMaterial(recipe));atmosphere.scale.setScalar(radius*(1+recipe.hf));atmosphere.renderOrder=2;tilt.add(atmosphere);node.mats.push(atmosphere.material);node.atmosphere=atmosphere;}
-      if(b.rings?.length){const strip=ringStrip(b);node.strip=strip;for(const r of b.rings){const ring=new THREE.Mesh(new THREE.RingGeometry(r.innerRadius/1e6,r.outerRadius/1e6,192),ringMaterial(b,strip));ring.rotation.x=-Math.PI/2;tilt.add(ring);node.mats.push(ring.material);node.rings.push(ring);}
-        material.uniforms.uRing.value.set(strip.rin,strip.rout,.92,1);material.uniforms.uRingTex.value=strip.tex;}
-    }
     // The survey layer's halo: a ring round the body in its category's colour.
     node.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:this.textures.ring,transparent:true,depthWrite:false,opacity:.9}));node.halo.visible=false;group.add(node.halo);
     const label=document.createElement('button');label.type='button';label.className='sm-label';label.dataset.bodyId=b.bodyId;label.onclick=()=>this.select(b.bodyId);label.textContent=this.short(b);this.stage.append(label);node.label=label;
     return node;
   }
-  removeNode(node){this.baker.cancel(node.material);node.label.remove();node.group.removeFromParent();if(node.line){node.line.removeFromParent();node.line.geometry.dispose();node.line.material.dispose();}node.strip?.tex.dispose();node.group.traverse(o=>{if(o.geometry&&o.geometry!==this.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});}
+  // A world, as the Navigation HUD draws it (assets/holo/worlds.js): its rings where they really are, round its equator,
+  // and its air. It turns as the map's frames say; the pattern on it is only there to look at.
+  holo(b,group,tilt,radius,size,radiusKnown){
+    const span=(b.rings||[]).filter(r=>r.innerRadius>0&&r.outerRadius>r.innerRadius),inner=span.length?Math.min(...span.map(r=>r.innerRadius))/1e6:0,outer=span.length?Math.max(...span.map(r=>r.outerRadius))/1e6:0;
+    // Its own parent, not the stage's root: the map scales it to be seen, and the rings' shading must know that.
+    const stage={root:null,animations:[],geometries:[],px:this.px,track:m=>m};
+    const world=placed(stage,{look:lookOf(b.subType),name:b.name,rings:span.map(r=>r.type),air:b.atmosphereType||'',lava:/magma/i.test(b.volcanismType||'')?1:0,known:!!b._survey?.scanned},
+      [0,0,0],radius,{parent:tilt,lean:0,spin:0,ringTilt:0,rings:span.length?[inner/radius,outer/radius]:null,linear:true});
+    world.surface.userData.bodyId=b.bodyId;
+    return {group,tilt,mesh:world.surface,body:world.root,world,stage,material:world.surface.material,radius,size,radiusKnown,data:b,rings:world.band?[world.band]:[],ringOut:outer};
+  }
+  removeNode(node){node.label.remove();node.group.removeFromParent();if(node.line){node.line.removeFromParent();node.line.geometry.dispose();node.line.material.dispose();}node.strip?.tex.dispose();node.group.traverse(o=>{if(o.geometry&&o.geometry!==this.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});}
   // Overview: true directions, but each family placed outside its inner neighbours' reach, so moons,
   // rings and neighbouring planets never overlap however compressed the distances are.
   layoutOverview(){
     const kids=new Map(),axis=id=>{const b=this.byId.get(id);return b?.semiMajorAxis||(b?.distanceToArrival||0)/499;};
     for(const [child,parent]of this.parentOf){if(!kids.has(parent))kids.set(parent,[]);kids.get(parent).push(child);}
     for(const list of kids.values())list.sort((a,b)=>axis(a)-axis(b));
-    const own=id=>{const n=this.nodes.get(id);if(!n)return 0;return Math.max(n.size,n.strip?n.strip.rout*n.size/n.radius:0);};
+    const own=id=>{const n=this.nodes.get(id);if(!n)return 0;return Math.max(n.size,n.ringOut?n.ringOut*n.size/n.radius:0);};
     const stellar=id=>{const b=this.byId.get(id);return !b||b.type==='Star'||(b.type==='Barycentre'&&(kids.get(id)||[]).some(c=>this.byId.get(c)?.type==='Star'));};
     // Each body keeps its compressed true distance unless its family would overlap the one inside it.
     const logRadius=(id,parent)=>{const len=(this.byId.get(id)?.semiMajorAxis||0)*149597.8707;return stellar(parent)?5+Math.log10(1+len)*6.5:1.7+Math.log10(1+len)*.9;};
@@ -179,7 +187,7 @@ export class SystemMapScene {
     for(const [id,node]of this.nodes){node.group.visible=!this.view.trueScale||(node.known&&node.radiusKnown);node.group.position.copy(P.get(id)||new THREE.Vector3()).sub(this.origin);const scale=this.view.trueScale?1:node.size/node.radius;node.tilt.scale.setScalar(scale);
       const F=node.data._F;if(F){const R=[[F[0][0],F[0][2],-F[0][1]],[F[2][0],F[2][2],-F[2][1]],[-F[1][0],-F[1][2],F[1][1]]];node.tilt.setRotationFromMatrix(new THREE.Matrix4().set(...R[0],0,...R[1],0,...R[2],0,0,0,0,1));}
       if(node.line){node.line.visible=this.view.orbits&&node.known&&!this.surface;node.line.position.copy(P.get(this.parentOf.get(id))||new THREE.Vector3()).sub(this.origin);}
-      const reachDisplay=this.view.trueScale?Math.max(node.radius,node.strip?.rout||0):Math.max(node.size,(node.strip?.rout||0)*node.size/node.radius);node.reach=reachDisplay;
+      const reachDisplay=this.view.trueScale?Math.max(node.radius,node.ringOut||0):Math.max(node.size,(node.ringOut||0)*node.size/node.radius);node.reach=reachDisplay;
       const match=this.survey.on&&node.data.type!=='Star'&&this.survey.filter!=='all'&&SURVEY_FILTERS[this.survey.filter]?.(node.data);
       const tint=match?SURVEY_TINT[this.survey.filter]:this.survey.on?this.surveyTint(node.data):null;
       node.halo.visible=Boolean(tint)&&node.group.visible&&!this.surface;if(node.halo.visible){node.halo.material.color.setHex(tint);node.halo.scale.setScalar(reachDisplay*3.1);}
@@ -216,7 +224,7 @@ export class SystemMapScene {
     for(const [node,list]of perBody)list.forEach((entry,i)=>{const a=i*.9+.4;const m=this.marker(entry.kind,{texture:'diamond',color:entry.kind==='station'?0x7fd8ff:entry.kind==='carrier'?0xf0a04a:0x52e08a,size:.022,parent:node.group,text:`${entry.kind==='station'?'◇':'⛴'} ${entry.name}`,title:`${entry.name} · ${entry.type}${entry.alt?` · near ${this.short(node.data)} or ${entry.alt}`:''}`,bodyId:node.data.bodyId,priority:2});
       m.offset=[Math.cos(a),.35+.12*i,Math.sin(a)];m.node=node;m.station=true;});
     // Surface pins: public settlements and ports, your saved sites, expedition stops, you.
-    const pin=(node,lat,lon,kind,color,text)=>{if(!node||!valid(lat)||!valid(lon))return;const m=this.marker('pin',{texture:'pin',color,size:.016,parent:node.mesh,position:this.surfacePoint(lat,lon),text,bodyId:node.data.bodyId,priority:kind==='you'?5:1});m.pinKind=kind;m.node=node;};
+    const pin=(node,lat,lon,kind,color,text)=>{if(!node||!valid(lat)||!valid(lon))return;const m=this.marker('pin',{texture:'pin',color,size:.016,parent:node.body,position:this.surfacePoint(lat,lon),text,bodyId:node.data.bodyId,priority:kind==='you'?5:1});m.pinKind=kind;m.node=node;};
     for(const node of this.nodes.values())for(const st of node.data.surfaceStations||[])pin(node,st.latitude,st.longitude,'settlement',0xdfe8ef,`⌂ ${st.name}`);
     for(const place of sys.places||[]){const node=this.nodeFor(null,place.body);if(!node)continue;if(valid(place.lat)&&valid(place.lon))pin(node,place.lat,place.lon,place.kind,place.kind==='site'?0x52e08a:0xf0a04a,`${place.kind==='site'?'✚':'⚐'} ${place.label}`);
       else{const m=this.marker('stop',{texture:'dash',color:0xf0a04a,size:.05,parent:node.group,text:`⚐ ${place.label}`,bodyId:node.data.bodyId,priority:3});m.node=node;m.halo=true;}}
@@ -258,22 +266,19 @@ export class SystemMapScene {
     for(const [id,n]of this.nodes){if(id===body.bodyId||id===star.bodyId||!n.known||n.approx||!n.radiusKnown||n.data.type==='Star')continue;const occ=this.world.get(id).clone().sub(wb),distance=occ.length();if(!distance||distance>=d||occ.dot(light)<=0)continue;const sep=occ.angleTo(light),cover=circleCover(a,Math.asin(Math.min(.999,n.radius/distance)),sep);if(cover>1-fraction){fraction=1-cover;by=n.data.name;}}
     return {fraction,by};
   }
-  lighting(){const stars=[...this.nodes.values()].filter(n=>n.data.type==='Star'&&n.known).slice(0,4),nrm=new THREE.Vector3();
+  // Each world is lit by the star that lights it most (the nearest, size for size), as much of it as isn't eclipsed; its
+  // air glows on the side toward it.
+  lighting(){const stars=[...this.nodes.values()].filter(n=>n.data.type==='Star'&&n.known).slice(0,4),view=this.camera.matrixWorldInverse,a=new THREE.Vector3(),b=new THREE.Vector3(),way=new THREE.Vector3();
     const measure=this.lightTime===null||this.lightTime===undefined||Math.abs(this.time-this.lightTime)>1000;if(measure)this.lightTime=this.time;
     for(const node of this.nodes.values()){if(node.data.type==='Star')continue;const eclipses=!node.eclipse||measure?stars.map(s=>this.visibility(node.data,s.data)):node.eclipse;node.eclipse=eclipses;
-      nrm.set(0,1,0).applyQuaternion(node.tilt.quaternion);
-      for(const material of node.mats){const u=material.uniforms;if(!u?.uNStars)continue;u.uNStars.value=stars.length;u.uNight.value=.018;
-        for(let i=0;i<stars.length;i++){const s=stars[i];u.uStars.value[i].set(s.group.position.x,s.group.position.y,s.group.position.z,s.radius*(this.view.trueScale?1:s.size/s.radius));u.uStarCol.value[i].set(starColor(s.data));u.uEcl.value[i]=eclipses[i].fraction??1;}
-        if(measure||!node.occluders)node.occluders=[...this.nodes.values()].filter(n=>n!==node&&n.known&&!n.approx&&n.data.type!=='Star').sort((a,b)=>a.group.position.distanceToSquared(node.group.position)-b.group.position.distanceToSquared(node.group.position)).slice(0,11);
-        const occ=this.view.trueScale?[...node.occluders]:[];
-        if(node.rings.some(r=>r.material===material))occ.unshift(node);u.uNOcc.value=occ.length;
-        occ.forEach((n,i)=>u.uOcc.value[i].set(n.group.position.x,n.group.position.y,n.group.position.z,n.radius));
-        u.uRingN?.value.copy(nrm);u.uRN?.value.copy(nrm);u.uRingC?.value.copy(node.group.position);
-      }
+      let best=-1,pick=-1;stars.forEach((s,i)=>{const d=Math.max(1e-12,s.group.position.distanceToSquared(node.group.position)),shown=this.view.trueScale?s.radius:s.size,w=shown*shown/d;if(w>best){best=w;pick=i;}});
+      if(pick<0||!node.world)continue;way.copy(stars[pick].group.position).sub(node.group.position);if(way.lengthSq()<1e-18)continue;way.normalize();
+      node.world.sun.value.copy(way);node.world.lit.value=eclipses[pick]?.fraction??1;
+      a.copy(node.group.position).applyMatrix4(view);b.copy(node.group.position).add(way).applyMatrix4(view);node.world.toward.value.set(b.x-a.x,b.y-a.y);if(node.world.toward.value.lengthSq()>1e-12)node.world.toward.value.normalize();
     }
   }
   select(id,{fly=true,notify=true}={}){id=Number(id);const node=this.nodes.get(id);if(!node)return;if(this.surface&&this.surface.id!==id)this.exitSurface(false);this.selected=id;
-    if(fly){if(node.data.type!=='Star'){this.baker.request(node.data,node.material,this.quality.sel);this.baker.prioritize(node.material);}if(this.view.trueScale&&(!node.known||!node.radiusKnown))this.setScale(false);this.focus=id;const r=this.view.trueScale?Math.max(node.radius,node.strip?.rout||0):Math.max(node.size,(node.strip?.rout||0)*node.size/node.radius);this.view.distance=Math.max(.0001,r*3.7);
+    if(fly){if(this.view.trueScale&&(!node.known||!node.radiusKnown))this.setScale(false);this.focus=id;const r=this.view.trueScale?Math.max(node.radius,node.ringOut||0):Math.max(node.size,(node.ringOut||0)*node.size/node.radius);this.view.distance=Math.max(.0001,r*3.7);
       const star=[...this.nodes.values()].find(n=>n.data.type==='Star'&&n!==node&&n.known);if(star){const direction=star.group.position.clone().sub(node.group.position).normalize();if(node.rings.length){const normal=new THREE.Vector3(0,1,0).applyQuaternion(node.tilt.quaternion);if(normal.dot(direction)<0)normal.negate();direction.multiplyScalar(.8).addScaledVector(normal,.9).normalize();}this.view.yaw=Math.atan2(direction.x,direction.z)+.25;this.view.pitch=node.rings.length?Math.asin(direction.y):.45;}}
     for(const [key,n]of this.nodes)n.label.classList.toggle('selected',key===id);for(const m of this.markers)if(m.kind==='hotspot')m.object.visible=this.survey.on||m.bodyId===id;if(notify)this.onSelect?.(id);this.wake();}
   reset(instant=false){if(this.surface)this.exitSurface(false);this.focus=null;this.positions();const P=this.view.trueScale?this.world:this.display;let extent=8;for(const [id,n]of this.nodes)if(n.known){extent=Math.max(extent,(P.get(id)?.length()||0)+(this.view.trueScale?n.radius:n.size)*2);
@@ -290,9 +295,9 @@ export class SystemMapScene {
     const parent=this.byId.get(this.parentOf.get(id)),pick=(parent&&parent.type!=='Barycentre'&&list.find(x=>x.id===parent.bodyId))||list.find(x=>x.type!=='Star')||list[0];
     this.surface={id,target:pick.id,el:20,az:0,fov:60,look:{yaw:0,pitch:0},trueScale:this.view.trueScale};
     if(!this.view.trueScale){this.view.trueScale=true;for(const n of this.nodes.values())this.orbitLine(n);}
-    if(node.atmosphere)node.atmosphere.visible=false;node.label.hidden=true;this.focus=id;this.selected=id;this.wake();return {targets:list,target:pick.id};}
+    node.label.hidden=true;this.focus=id;this.selected=id;this.wake();return {targets:list,target:pick.id};}
   setSurface(changes){if(!this.surface)return;Object.assign(this.surface,changes);if('target' in changes)this.surface.look={yaw:0,pitch:0};this.wake();}
-  exitSurface(fly=true){const s=this.surface;if(!s)return;this.surface=null;const node=this.nodes.get(s.id);if(node?.atmosphere)node.atmosphere.visible=true;this.camera.fov=45;this.camera.up.set(0,1,0);this.camera.updateProjectionMatrix();
+  exitSurface(fly=true){const s=this.surface;if(!s)return;this.surface=null;const node=this.nodes.get(s.id);this.camera.fov=45;this.camera.up.set(0,1,0);this.camera.updateProjectionMatrix();
     if(!s.trueScale){this.view.trueScale=false;for(const n of this.nodes.values())this.orbitLine(n);}if(fly&&node)this.select(s.id,{notify:false});this.wake();}
   surfacePose(){const s=this.surface,node=this.nodes.get(s.id),aim=this.nodes.get(s.target);if(!node||!aim){this.exitSurface(false);return false;}
     const pb=node.group.position,pt=aim.group.position,t=pt.clone().sub(pb).normalize(),n=new THREE.Vector3(0,1,0).applyQuaternion(node.tilt.quaternion);
@@ -309,14 +314,17 @@ export class SystemMapScene {
       const {yaw,pitch,distance}=this.pose;this.camera.position.set(Math.sin(yaw)*Math.cos(pitch)*distance,Math.sin(pitch)*distance,Math.cos(yaw)*Math.cos(pitch)*distance);this.camera.up.set(0,1,0);this.camera.lookAt(0,0,0);this.camera.updateMatrixWorld();}
     this.sky.position.copy(this.camera.position);
     for(const node of this.nodes.values())if(node.prom)node.prom.lookAt(this.camera.position);
-    this.placeMarkers(now);this.lighting();this.baker.tick();this.renderer.setRenderTarget(this.renderTarget);this.renderer.render(this.scene,this.camera);this.renderer.setRenderTarget(null);this.renderer.render(this.output,this.outputCamera);this.frames++;
+    // The worlds' own motion (clouds, storms), and their air hidden when you stand on one.
+    const clock=this.motion.matches?0:now/1000;for(const node of this.nodes.values())for(const step of node.stage?.animations||[])step({clock});
+    const standing=this.surface&&this.nodes.get(this.surface.id);if(standing?.world?.halo)standing.world.halo.visible=false;
+    this.placeMarkers(now);this.lighting();this.renderer.setRenderTarget(this.renderTarget);this.renderer.render(this.scene,this.camera);this.renderer.setRenderTarget(null);this.renderer.render(this.output,this.outputCamera);this.frames++;
     if(now-(this.labelTime||0)>120){this.labelTime=now;this.labels();const node=this.nodes.get(this.selected);this.onState?.({time:this.time,live:this.live,speed:this.speed,trueScale:this.view.trueScale,selected:this.selected,eclipse:node?.eclipse||[],frames:this.frames,surface:Boolean(this.surface)});}
     this.wake();
   }
   // Markers beside a body sit just outside it; halos pulse; everything scales with the body's drawn size.
   placeMarkers(now){for(const m of this.markers){if(m.kind==='hotspot')continue;
     if(m.kind==='pin'){m.object.visible=!this.surface&&m.node.group.visible&&(m.pinKind==='you'||m.node.data.bodyId===this.selected||(this.view.stations&&m.pinKind==='settlement'&&this.view.trueScale));
-      if(m.object.visible)m.object.scale.setScalar(m.size/Math.max(1e-9,m.node.mesh.scale.x*m.node.tilt.scale.x));continue;}
+      if(m.object.visible)m.object.scale.setScalar(m.size/Math.max(1e-9,m.node.body.scale.x*m.node.tilt.scale.x));continue;}
     const node=m.node;if(!node)continue;const r=node.reach||node.size;
     if(m.station){m.object.visible=this.view.stations&&node.group.visible&&!this.surface;m.object.position.set(m.offset[0]*r*2.4,m.offset[1]*r*2.4,m.offset[2]*r*2.4);}
     else if(m.halo){m.object.visible=node.group.visible&&!this.surface;const k=m.pulse&&!this.motion.matches?1+.06*Math.sin(now/260):1;m.object.scale.setScalar(r*(m.kind==='you'?2.7:2.45)*k);m.object.material.opacity=m.kind==='you'?.85:.7;}}}
@@ -330,8 +338,8 @@ export class SystemMapScene {
         const box=[x,y+14,x+w,y+36];if(show&&entry.priority<9&&occupied.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))show=false;
         if(show){el.style.transform=`translate(${Math.round(x)}px,${Math.round(y+14)}px)`;occupied.push(box);}}
       el.hidden=!show;}}
-  state(){return {renderer:'three',system:this.system?.name,bodies:this.nodes.size,frames:this.frames,active:this.active,selected:this.selected,trueScale:this.view.trueScale,camera:{...this.view},bakes:this.baker.queue.length,
+  state(){return {renderer:'three',system:this.system?.name,bodies:this.nodes.size,frames:this.frames,active:this.active,selected:this.selected,trueScale:this.view.trueScale,camera:{...this.view},
     quality:this.qualityName,surface:Boolean(this.surface),you:this.youNode?.data.bodyId??null,target:this.targetNode?.data.bodyId??null,markers:this.markers.length,survey:{...this.survey},
     layout:Object.fromEntries([...this.layout].map(([id,r])=>[id,+r.toFixed(3)])),placed:(this.placed||[]).map(p=>({name:p.name,kind:p.kind,body:p.body}))};}
-  dispose(){this.disposed=true;this.setActive(false);this.abort.abort();this.resizeObserver.disconnect();this.clearMarkers();for(const n of this.nodes.values())this.removeNode(n);this.nodes.clear();this.baker.dispose();this.geometry.dispose();this.sky.geometry.dispose();this.sky.material.dispose();for(const t of Object.values(this.textures))t.dispose();this.renderTarget.dispose();this.output.children[0].geometry.dispose();this.outputMaterial.dispose();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();}
+  dispose(){this.disposed=true;this.setActive(false);this.abort.abort();this.resizeObserver.disconnect();this.clearMarkers();for(const n of this.nodes.values())this.removeNode(n);this.nodes.clear();this.geometry.dispose();this.sky.geometry.dispose();this.sky.material.dispose();for(const t of Object.values(this.textures))t.dispose();this.renderTarget.dispose();this.output.children[0].geometry.dispose();this.outputMaterial.dispose();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();}
 }

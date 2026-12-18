@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import mimetypes
 from pathlib import Path
 import secrets
 import sys
 import threading
 import time
 from urllib.parse import parse_qs, urlparse
+
+from voidcompass.core.static_assets import asset_type
 
 
 MAX_COMMAND_BYTES = 96 * 1024
@@ -196,7 +197,10 @@ class GalacticMapServer:
         self._send_bytes(handler, encoded, "application/json; charset=utf-8", status)
 
     def _static_path(self, request_path):
-        if request_path in {"/assets/cursor.css", "/assets/void-compass-cursor.png"}:
+        # The deck's cursor, and (6.0.1) the Navigation HUD's faces, which the Atlas now speaks in.
+        if request_path in {"/assets/cursor.css", "/assets/void-compass-cursor.png", "/assets/fonts/Michroma-Regular.ttf",
+                            "/assets/fonts/SairaSemiCondensed-Regular.ttf", "/assets/fonts/SairaSemiCondensed-Medium.ttf",
+                            "/assets/fonts/SairaSemiCondensed-SemiBold.ttf"}:
             candidate = (self.static_root.parent / request_path.lstrip("/")).resolve()
             try:
                 candidate.relative_to(self.static_root.parent)
@@ -213,6 +217,8 @@ class GalacticMapServer:
             "/scene.js": "scene.js",
             "/recorder.js": "recorder.js",
             "/styles.css": "styles.css",
+            # 6.0.1: the light the galaxy's drawn in, shared with the flat maps.
+            "/galaxy-light.js": "galaxy-light.js",
             "/vendor/three.module.min.js": "vendor/three.module.min.js",
             "/vendor/three.core.min.js": "vendor/three.core.min.js",
         }
@@ -288,7 +294,7 @@ class GalacticMapServer:
         except OSError:
             self._send_json(handler, {"error": "asset unavailable"}, 404)
             return
-        content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+        content_type = asset_type(candidate)
         self._send_bytes(
             handler, payload, content_type,
             cache="public, max-age=86400" if path != "/" else "no-store",

@@ -42,7 +42,7 @@ def habits(memory):
     """The commander's habits, made up to date (older memories have none)."""
     row = memory.setdefault("habits", {})
     if not row.get("mined_by_hold"):
-        # Before 5.9.2 these counted Elite's refining events, which run about a seventh over the tonnes.
+        # Before 6.0.1 these counted Elite's refining events, which run about a seventh over the tonnes.
         row["mined"] = {name: round(count * 0.86) for name, count in (row.get("mined") or {}).items()}
         row["mined_by_hold"] = True
     for key, value in _blank().items():

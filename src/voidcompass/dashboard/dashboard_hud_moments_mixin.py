@@ -1,4 +1,4 @@
-"""The Navigation HUD's moments (5.9.2): which one is showing, and its facts.
+"""The Navigation HUD's moments (6.0.1): which one is showing, and its facts.
 
 The HUD asks as it gets a new state, and twice a second besides (you move, rigs fill). Only the moment that's showing is
 gathered, from the builders Pocket Deck's screens and the separate overlays use, so every page says the same. Facts only:
@@ -14,7 +14,7 @@ from voidcompass.core import companion_features
 from voidcompass.core.ship_names import ship_name
 from voidcompass.exploration import stations, survey_model
 from voidcompass.outrider import pads
-from voidcompass.overlays import hud_moments, hud_pages, hud_survey
+from voidcompass.overlays import galaxy_minimap_hud, hud_moments, hud_pages, hud_survey
 from voidcompass.overlays.hud_pages import pages_options
 
 TICK_MS = 500
@@ -22,6 +22,7 @@ LIST_ROWS = 16               # the signals a Tall HUD lists; the rest go over wh
 CARRIER_COOL_S = 290         # her drive's rest after a jump, as the Carrier overlay counts it
 POWER_SYSTEMS = 60           # on the Powerplay map
 TREK_S, WORLD_S = 1.0, 3.0   # how long the slower facts are kept: an expedition's, a world's materials
+TRAIL_S, TRAIL_POINTS = 2.0, 400   # this session's jumps, for the galaxy the HUD draws with Elite's galaxy map open
 
 
 def _text(value):
@@ -56,7 +57,7 @@ class DashboardHudMomentsMixin:
         page = hud_pages.held_page(config) if manual else auto
         page = page if page in enabled else "nav"
         available = set(self._hud_pages_available(facts))
-        moment = hud_moments.moment_of(page, state, facts)
+        moment = hud_moments.moment_of(page, state, facts, held=manual)
         if manual and page not in available:
             moment = "waiting"
         size = hud_moments.hud_size(config)
@@ -142,7 +143,8 @@ class DashboardHudMomentsMixin:
             "from": facts.get("from"), "standing": facts.get("standing"),
             "arrived": getattr(self, "_navigation_system_arrival_epoch", None),
             "found_by": _text(traffic.get("discovered_by")), "found_at": found,
-            "traffic": {key: int(traffic.get(key) or 0) for key in ("day", "week")} if traffic.get("total") else None,
+            # Once EDSM has answered, none at all is a reading too.
+            "traffic": {key: int(traffic.get(key) or 0) for key in ("day", "week", "total")} if getattr(self, "_system_traffic_resolved", False) else None,
         }
 
     def _hud_moment_alerts(self, page):
@@ -256,6 +258,15 @@ class DashboardHudMomentsMixin:
 
     _hud_facts_route = _hud_facts_cruise
 
+    def _hud_facts_galaxy(self, tall=False):
+        """Elite's galaxy map is open (6.0.1): the way ahead as the route has it, and this session's jumps, for the galaxy the HUD
+        draws them on."""
+        history = getattr(self, "travel_history", None)
+        rows = self._hud_kept("session", TRAIL_S, history.session_rows) if history is not None and hasattr(history, "session_rows") else []
+        # The same count as the Galaxy Minimap's.
+        return {**self._hud_facts_cruise(tall), "trail": galaxy_minimap_hud.session_trail(rows, TRAIL_POINTS), "session_jumps": max(0, len(rows) - 1)}
+
+
     def _hud_ride(self):
         """The taxi or dropship you're in: {ship, to}; None when you aren't in one."""
         if not getattr(self, "current_in_taxi", False):
@@ -338,6 +349,9 @@ class DashboardHudMomentsMixin:
         mapped = self._hud_news("mapped", hud_survey.MAPPED_SHOWN_S)
         survey = hud_survey.as_it_stands(kept[1]["survey"], self._hud_target_body(), mapped and {name: mapped[name] for name in ("body_id", "used", "allowed")},
                                          getattr(self, "current_body_id", None), _text((getattr(self, "current_destination_details", None) or {}).get("Name")))
+        # A world you've targeted is shown as itself for a minute, then as part of its system: Elite never says you've let it go.
+        since = getattr(self, "_destination_since", None)
+        survey["target_new"] = survey["target"] is not None and since is not None and time.monotonic() - since < hud_survey.TARGET_NEW_S
         return {**kept[1], "survey": survey}
 
     def _hud_survey_key(self):
@@ -391,6 +405,15 @@ class DashboardHudMomentsMixin:
         return {**system, "signals": self._hud_signals() if tall else None, "way": hud_moments.thinned(self._hud_way()) if system["survey"]["gave"] else None,
                 "carrying": int(unsold.get("unsold_exploration_cr") or 0) + companion_features.unsold_bio_value(unsold)}
 
+    def _hud_facts_system(self, tall=False):
+        """Elite's system map or orrery is open (6.0.1): the system as the survey has it, and the world you've targeted there.
+        Beside the Survey overlay, which has every world and what it pays, what the quiet moment has: the system, your tank and
+        where you're heading in it."""
+        if "survey" in self._overlays_up():
+            survey = self._hud_system()["survey"]
+            return {**self._hud_facts_quiet(tall), "target": survey.get("target"), "next": survey.get("next")}
+        return self._hud_facts_survey(tall)
+
     # A world.
     def _hud_ground(self):
         """What this world is made of, and what the Rhino's ground is likely to hold (the list's, on a Tall HUD)."""
@@ -419,7 +442,7 @@ class DashboardHudMomentsMixin:
         life, also, left = hud_survey.world_life(item, getattr(self, "_survey_codex_lookup", None), getattr(self, "_survey_codex_variants", None),
                                            bool((getattr(self, "config", None) or {}).get("survey_codex_flags", True)))
         return {"signals": int(item["bio_count"]), "logged": sum(1 for one in life if one["done"]), "best": left[1],
-                "life": life, "also": also}
+                "life": life, "also": also, "not_there": hud_survey.ruled_out(item)}
 
     def _hud_facts_world(self, tall=False):
         answer = {"world": self._pocket_world(), "place": self._pocket_place(), "craft": self._hud_craft()}
@@ -441,7 +464,7 @@ class DashboardHudMomentsMixin:
         here = None if foot["inside"] else self._hud_life()
         if here:
             just = self._hud_news("logged", hud_survey.LOGGED_SHOWN_S)
-            foot.update(signals=here["signals"], logged=here["logged"], life=here["life"], also=here["also"],
+            foot.update(signals=here["signals"], logged=here["logged"], life=here["life"], also=here["also"], not_there=here["not_there"],
                         just=next((one for one in here["life"] if just and one["done"] and one["genus"] == just["genus"]), None))
         return answer
 

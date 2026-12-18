@@ -103,7 +103,7 @@ class YearLedger:
 
     def __init__(self, state=None, firsts=our_first, ground=new_ground):
         self.state = state if isinstance(state, dict) and "years" in state else fresh_state()
-        self.state.setdefault("by_hold", not self.state["years"])       # before 5.9.2 mined tonnes were Elite's refining events
+        self.state.setdefault("by_hold", not self.state["years"])       # before 6.0.1 mined tonnes were Elite's refining events
         for key, value in fresh_state().items():
             self.state.setdefault(key, value)
         # Live play may ask more of a first (EDSM, your walked bodies); the history goes by the journal's tags.

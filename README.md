@@ -1,6 +1,6 @@
 # Void Compass
 
-**Current version: 5.9.2**
+**Current version: 6.0.1**
 
 Void Compass is a companion app for *Elite Dangerous*. It reads the journal and status files the game already writes, and turns them into a command deck on your desktop and a set of overlays in your cockpit. Everything runs and stays on your own PC: there's no account and no cloud service.
 
@@ -108,7 +108,7 @@ Your own tools can work with Void Compass too. Its **Local API** (off until you 
 
 ## Installing
 
-Grab the latest zip from the [releases page](https://github.com/insert3coins/VoidCompass/releases), unzip it wherever you like, and run `VoidCompass.exe`. That's it: no installer, and you don't need Python. It's for Windows x64, and it needs Microsoft Edge WebView2, which most Windows 10 and 11 PCs already have.
+Grab the latest zip from the [releases page](https://github.com/insert3coins/VoidCompass/releases), unzip it wherever you like, and run `VoidCompass.exe`. That's it: no installer, and you don't need Python. Keep the `_internal` folder beside `VoidCompass.exe`: it's the app's own files. It's for Windows x64, and it needs Microsoft Edge WebView2, which most Windows 10 and 11 PCs already have.
 
 The first time you run it, a short setup asks where your journals are. It usually finds them by itself, and shows your commander, ship and last system so you know it's reading the right folder. The usual place is:
 

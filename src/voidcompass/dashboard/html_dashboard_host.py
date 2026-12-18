@@ -199,7 +199,7 @@ class DashboardHost:
         self.relaunch_requested = False
         self.renderer_reloads = 0
         self._renderer_reload_at = -_RENDERER_RELOAD_GAP_S
-        # Pocket Deck's window on this PC (5.9.2), one at a time, and whether it's been opened with the app.
+        # Pocket Deck's window on this PC (6.0.1), one at a time, and whether it's been opened with the app.
         self.pocket = None
         self.pocket_started = False
 
@@ -317,7 +317,7 @@ class DashboardHost:
                 self.post("window_closed")
         finally:
             self.closed_done.set()
-            # Its window goes with the deck's: while one is open this process stays up (5.9.2).
+            # Its window goes with the deck's: while one is open this process stays up (6.0.1).
             pocket, self.pocket = self.pocket, None
             if pocket is not None:
                 try:
@@ -549,7 +549,7 @@ class DashboardHost:
                     self._service_boot_release(
                         boot_active, onboarding_active, time.monotonic(),
                     )
-                # 5.9.2: Pocket Deck's window comes back with the app, once the deck itself is up.
+                # 6.0.1: Pocket Deck's window comes back with the app, once the deck itself is up.
                 if state.get("pocket_window") is not None and self.page_started and not boot_active and not onboarding_active \
                         and not self.pocket_started:
                     self.pocket_started = True
@@ -588,7 +588,7 @@ class DashboardHost:
 
 
 class PocketWindowApi:
-    """What Pocket Deck's window on this PC may ask of it (5.9.2): the whole screen, and back."""
+    """What Pocket Deck's window on this PC may ask of it (6.0.1): the whole screen, and back."""
 
     __slots__ = ("_window",)
 

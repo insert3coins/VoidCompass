@@ -1449,7 +1449,7 @@ class ExpeditionsFeature(Feature):
 
     # -- the Nav HUD --------------------------------------------------------------------------------------
     def hud_facts(self):
-        """The Navigation HUD's Expedition moment (5.9.2): the overlay's own model, the whole trip as places for the map, and
+        """The Navigation HUD's Expedition moment (6.0.1): the overlay's own model, the whole trip as places for the map, and
         which day of it this is. None with no expedition under way."""
         from voidcompass.overlays.expedition_hud import build_expedition_model, leg_name
         manager = self.core.expeditions()
@@ -1480,7 +1480,7 @@ class ExpeditionsFeature(Feature):
                 "day": int((time.time() - began) // 86400) + 1 if began else None, **self._expedition_chart(began, here)}
 
     def _expedition_chart(self, began, here):
-        """What its map draws (5.9.2, as the Galaxy Minimap does): the way you've really flown since it began, and the route
+        """What its map draws (6.0.1, as the Galaxy Minimap does): the way you've really flown since it began, and the route
         plotted in game."""
         from voidcompass.overlays.galaxy_minimap_hud import plotted_route, session_trail, thinned
         history = self.core.travel_history()

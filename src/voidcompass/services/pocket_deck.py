@@ -1,15 +1,11 @@
-"""Pocket Deck (5.9.1, redone 5.9.2): Void Compass on any device on your home network: a phone, a tablet, a laptop or
+"""Pocket Deck (5.9.1, redone 6.0.1): Void Compass on any device on your home network: a phone, a tablet, a laptop or
 another computer's browser, at http://<this PC>:<port>. The same page in a window on this PC, for a second monitor, comes
 from the deck's own server instead (``local``), and this server needn't be on.
 
-Off until switched on (Settings › Pocket Deck). Then a device only needs the address (5.9.2, the user's wish: no code, no
-fuss). What keeps it at home: an address out on the internet is refused; so is a Host that isn't this PC's address or a
-home name (a website can't point its own name here and read it), and a POST from another site's page. Browsers keep other
+Off until switched on (Settings › Pocket Deck). Then a device only needs the address: no code, nothing to pair (6.0.1, the
+user's wish). What keeps it at home: an address out on the internet is refused; so is a Host that isn't this PC's address or
+a home name (a website can't point its own name here and read it), and a POST from another site's page. Browsers keep other
 sites' pages from reading the answers.
-
-With ``pocket_code`` on (a network you share with strangers), only paired devices see anything: Settings shows a six-digit
-code (and a QR code holding the link with it) for five minutes; the device sends it once and gets a token of its own, kept
-on the device. Wrong codes lock pairing for a minute after a few tries. A device can be forgotten from Settings.
 
 It reads (a screen for what you're doing: on foot, in the Rhino, among asteroids, flying; and the system), shows your
 companion's face as the deck's header has it, and talks to them. Its buttons press Elite's keys: from this PC's window, and
@@ -19,15 +15,12 @@ app's thread through the Local API's call (run whether or not the API is switche
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import ipaddress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 from pathlib import Path
 import re
-import secrets
 import socket
 import sys
 import threading
@@ -38,12 +31,7 @@ from voidcompass.core.static_assets import asset_type, read_asset
 from voidcompass.services import qr
 
 DEFAULT_PORT = 7390
-PAIR_S = 300                 # a pairing code lasts this long
-TRIES = 5                    # wrong codes before pairing locks
-LOCK_S = 60
 BODY_MAX = 8 * 1024
-SEEN_SAVE_S = 300            # how often a device's "last seen" is saved
-DEVICES_MAX = 12
 # Names a home network gives its computers: none of these endings can be bought, so no website can have one.
 HOME_NAMES = (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
 
@@ -57,13 +45,14 @@ STATIC = {
     "screens.js": "pocket/screens.js",
     "survey.js": "pocket/survey.js",
 }
-# 5.9.2: the words its screens say and the holograms on them (our own renderer and models), shared with the Navigation
+# 6.0.1: the words its screens say and the holograms on them (our own renderer and models), shared with the Navigation
 # HUD: at the same paths under /pocket/ as under the deck's root, so their imports of each other resolve.
 HOLO_FILES = tuple(f"assets/holo/{name}.js" for name in ("words", "holo", "ships", "suits", "mining-models", "flight-models",
                                                             "craft-models", "built-models", "station-models", "life-colours", "life-models", "world-looks", "worlds"))
 # The Survey screen has the Survey overlay's own words and holograms, and the HUD's engine to draw them.
 HUD_FILES = (*(f"navigation_hud/{name}.js" for name in ("says", "survey-says", "own-says", "scene", "scene-three", "kit-three", "moments", "suns",
-                                                          "survey-scenes", "own-scenes", "chart")), "galactic_map/flat-map.js", "galactic_map/regions.js")
+                                                          "survey-scenes", "own-scenes", "chart")), "galactic_map/flat-map.js", "galactic_map/regions.js",
+             "galactic_map/galaxy-paint.js", "galactic_map/galaxy-light.js")
 # Your companion's face: the deck header's own (console-face.js) and the displays it draws, the same way.
 FACE_FILES = (
     "dashboard/console-face.js", "dashboard/companion-ui.js", "assets/companion-colours.js",
@@ -77,7 +66,7 @@ STATIC.update({name: name for name in HOLO_FILES + HUD_FILES + FACE_FILES})
 # The sprite companions' sheets (Nova, Parallax, Rivet): a sheet or its index, by a plain name, in their own folders.
 SPRITE_FOLDERS = ("assets/nova", "assets/parallax-cat", "assets/rivet-dog")
 SPRITE_NAME = re.compile(r"^[a-z0-9-]{1,40}\.(?:webp|json)$")
-# 5.9.2: the skins' fonts (the page wears the deck's theme), and a ship's model and picture by its symbol.
+# 6.0.1: the skins' fonts (the page wears the deck's theme), and a ship's model and picture by its symbol.
 FONT_NAME = re.compile(r"^fonts/[A-Za-z0-9-]{1,60}\.ttf$")
 SHIP_ART = re.compile(r"^ship-art/[a-z0-9_]{1,40}\.webp$")
 SHIP_MODEL = re.compile(r"^assets/holo/ships/[a-z0-9_]{1,40}\.bin$")
@@ -92,10 +81,6 @@ class PocketError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
-
-
-def _digest(token):
-    return hashlib.sha256(str(token).encode("utf-8")).hexdigest()
 
 
 def lan_addresses():
@@ -154,43 +139,23 @@ class _Server(ThreadingHTTPServer):
 
 
 class PocketDeck:
-    """The server. ``api`` is the deck's LocalApi (its ``_call`` runs a deck method on the app's thread);
-    ``settings()`` gives the app's settings, ``save()`` keeps them; ``web`` is the app's web folder.
-    ``changed()`` is told when a device pairs or is forgotten, from the server's thread too, so Settings shows it."""
+    """The server. ``api`` is the deck's LocalApi (its ``_call`` runs a deck method on the app's thread); ``web`` is the
+    app's web folder."""
 
-    def __init__(self, api, settings, save, web, version="", changed=None):
+    def __init__(self, api, web, version=""):
         self.api = api
-        self.settings = settings
-        self.save = save
-        self.changed = changed
         self.web = Path(web)
         self.version = str(version or "")
         self.port = DEFAULT_PORT
         self.error = ""
-        self.pairing = None
-        self.failures = 0
-        self.locked_until = 0.0
-        self.lock = threading.RLock()
         self._server = None
         self._thread = None
-        self._seen_saved = 0.0
         self._qr = ("", "")
-        self.clock = time.time
 
     # -- lifecycle -----------------------------------------------------------
     @property
     def running(self):
         return self._server is not None
-
-    @property
-    def asks_code(self):
-        return self.settings().get("pocket_code") is True
-
-    def settle_code(self):
-        """Once, coming from 5.9.1, where every device was paired: whoever had paired one keeps the code; else it's off."""
-        if not isinstance(self.settings().get("pocket_code"), bool):
-            self.settings()["pocket_code"] = bool(self._devices())
-            self.save()
 
     def configure(self, *, enabled, port=DEFAULT_PORT):
         try:
@@ -200,7 +165,6 @@ class PocketDeck:
         if not enabled:
             self.stop()
             self.error = ""
-            self.pairing = None
             return True
         if self.running and port != self.port:
             self.stop()
@@ -232,115 +196,17 @@ class PocketDeck:
             server.server_close()
         except Exception:
             pass
-        self._save_seen(force=True)
 
-    # -- devices --------------------------------------------------------------
-    def _devices(self):
-        devices = self.settings().get("pocket_devices")
-        if not isinstance(devices, list):
-            devices = []
-            self.settings()["pocket_devices"] = devices
-        return devices
-
-    def devices(self):
-        with self.lock:
-            return [{key: row.get(key) for key in ("id", "name", "paired_at", "last_seen", "address")}
-                    for row in self._devices() if isinstance(row, dict)]
-
+    # -- where it is ----------------------------------------------------------
     def urls(self):
         return [f"http://{address}:{self.port}" for address in lan_addresses()]
 
-    def pair_start(self):
-        """A fresh code for five minutes, and the link a device opens with it (as a QR code too)."""
-        with self.lock:
-            self.pairing = {"code": f"{secrets.randbelow(1_000_000):06d}", "until": self.clock() + PAIR_S}
-            self.failures, self.locked_until = 0, 0.0
-        return self.pairing_state()
-
-    def pair_stop(self):
-        with self.lock:
-            self.pairing = None
-
-    def pairing_state(self):
-        with self.lock:
-            pairing = self.pairing
-            if pairing is None or self.clock() > pairing["until"]:
-                self.pairing = None
-                return None
-            urls = self.urls()
-            link = f"{urls[0]}/pocket/#pair={pairing['code']}" if urls else ""
-            return {"code": pairing["code"], "until": pairing["until"], "link": link, "qr": qr.svg(link) if link else ""}
-
-    def forget(self, device_id=None):
-        """Forget one device (by its id), or every device."""
-        with self.lock:
-            devices = self._devices()
-            kept = [row for row in devices if device_id is not None and isinstance(row, dict) and row.get("id") != device_id]
-            if len(kept) == len(devices):
-                return False
-            devices[:] = kept
-        self.save()
-        self._tell()
-        return True
-
-    def _tell(self):
-        if self.changed is not None:
-            try:
-                self.changed()
-            except Exception:
-                logging.debug("Pocket Deck change not passed on", exc_info=True)
-
-    def _pair(self, code, name, address):
-        now = self.clock()
-        with self.lock:
-            if now < self.locked_until:
-                raise PocketError(429, "Too many wrong codes: wait a minute, then try again")
-            pairing = self.pairing
-            if pairing is None or now > pairing["until"]:
-                raise PocketError(403, "No pairing code is waiting: press PAIR A DEVICE in Void Compass's Settings › Pocket Deck")
-            if not hmac.compare_digest(str(code or "").strip(), pairing["code"]):
-                self.failures += 1
-                if self.failures >= TRIES:
-                    self.locked_until, self.failures = now + LOCK_S, 0
-                raise PocketError(403, "That code isn't right")
-            self.pairing = None
-            token = secrets.token_urlsafe(32)
-            device = {"id": secrets.token_hex(6), "name": " ".join(str(name or "").split())[:40] or "A device",
-                      "hash": _digest(token), "paired_at": round(now), "last_seen": round(now), "address": address}
-            devices = self._devices()
-            devices.append(device)
-            del devices[:-DEVICES_MAX]
-        self.save()
-        self._tell()
-        return {"token": token, "device": {"id": device["id"], "name": device["name"]}}
-
-    def _device(self, token):
-        if not token:
-            return None
-        digest = _digest(token)
-        with self.lock:
-            for row in self._devices():
-                if isinstance(row, dict) and hmac.compare_digest(str(row.get("hash") or ""), digest):
-                    row["last_seen"] = round(self.clock())
-                    self._save_seen()
-                    return row
-        return None
-
-    def _save_seen(self, force=False):
-        if force or self.clock() - self._seen_saved > SEEN_SAVE_S:
-            self._seen_saved = self.clock()
-            try:
-                self.save()
-            except Exception:
-                logging.debug("Pocket Deck devices not saved", exc_info=True)
-
     def state(self):
-        """For Settings: listening where, or why not (and its address as a QR code); the devices paired; a code waiting."""
+        """For Settings: listening where, or why not, and its address as a QR code."""
         urls = self.urls() if self.running else []
         if urls and self._qr[0] != urls[0]:
             self._qr = (urls[0], qr.svg(urls[0]))
-        return {"running": self.running, "port": self.port, "error": self.error, "urls": urls, "qr": self._qr[1] if urls else "",
-                "code": self.asks_code, "devices": self.devices(), "pairing": self.pairing_state() if self.running else None}
+        return {"running": self.running, "port": self.port, "error": self.error, "urls": urls, "qr": self._qr[1] if urls else ""}
 
     # -- answers -------------------------------------------------------------
     def _static(self, name):
@@ -407,7 +273,7 @@ class PocketDeck:
         return Handler
 
     def local(self, handler, method, allowed):
-        """A request that came to the deck's own server, for the window on this PC (5.9.2): ``allowed`` when it carried
+        """A request that came to the deck's own server, for the window on this PC (6.0.1): ``allowed`` when it carried
         the deck's token. The deck's token opens nothing here from the network: only the deck's server calls this."""
         self._answer(handler, method, local=bool(allowed))
 
@@ -447,35 +313,16 @@ class PocketDeck:
             self._json(handler, status, {"error": message})
 
     def _api(self, handler, method, name, query, local=None):
-        address = handler.client_address[0] if handler.client_address else ""
-        if local is not None:
-            if not local:
-                raise PocketError(401, "Open Pocket Deck from Void Compass")
-            device = {"name": "This PC"}
-        else:
-            if name == "pair" and method == "POST":
-                body = self._body(handler)
-                return self._json(handler, 200, self._pair(body.get("code"), body.get("name"), address))
-            token = handler.headers.get("X-Pocket-Token") or (query.get("t") or [""])[0]
-            device = self._device(token)
-            if device is not None:
-                device["address"] = address
-            elif self.asks_code:
-                raise PocketError(401, "This device isn't paired: pair it in Void Compass's Settings › Pocket Deck")
-            else:
-                device = {"name": ""}
+        if local is not None and not local:
+            raise PocketError(401, "Open Pocket Deck from Void Compass")
         here = local is not None
-        if name == "unpair" and method == "POST" and not here:
-            if device.get("id"):
-                self.forget(device["id"])
-            return self._json(handler, 200, {"ok": True})
         if name == "talk" and method == "POST":
             text = " ".join(str(self._body(handler).get("text") or "").split())[:300]
             if not text:
                 raise PocketError(400, "Say something")
             return self._json(handler, 200, {"ok": bool(self.api._call("_pocket_talk", text, here))})
         if name == "press" and method == "POST":
-            # 5.9.2: one of its buttons. The deck refuses it where they're switched off.
+            # 6.0.1: one of its buttons. The deck refuses it where they're switched off.
             body = self._body(handler)
             pips = body.get("pips") if isinstance(body.get("pips"), list) else None
             return self._json(handler, 200, self.api._call("_pocket_press", str(body.get("id") or "")[:40], pips, here))
@@ -485,7 +332,7 @@ class PocketDeck:
             kind, body = self._sound(query)
             return self._send(handler, 200, body, kind)
         # server_ms: the PC's time, so a device counts the jump on the PC's clock, not its own.
-        return self._json(handler, 200, {"version": self.version, "device": device.get("name"), "server_ms": int(time.time() * 1000),
+        return self._json(handler, 200, {"version": self.version, "server_ms": int(time.time() * 1000),
                                          **(self._view(name, query, here) or {})})
 
     def _body(self, handler):

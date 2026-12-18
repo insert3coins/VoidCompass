@@ -98,7 +98,7 @@ class _Over(YearLedger):
 
 
 def count_again(ledger, journal_path, commander=None, fid=None, should_stop=None):
-    """Once (5.9.2): the mined tonnes kept before, less what the journals show they ran over by."""
+    """Once (6.0.1): the mined tonnes kept before, less what the journals show they ran over by."""
     over = _Over(ledger.state["mark"][0])
     import_journals(over, journal_path, commander, fid, should_stop=should_stop)
     if should_stop and should_stop():

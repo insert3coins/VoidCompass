@@ -245,7 +245,7 @@ class TacticalHUD(HudPage):
 
     def __init__(self, root, config):
         self.config = config
-        # 5.9.2: what it shows now (overlays/hud_moments.py), asked of the deck with each new state. ``moment_source`` takes
+        # 6.0.1: what it shows now (overlays/hud_moments.py), asked of the deck with each new state. ``moment_source`` takes
         # the state and gives the moment; without one (a HUD on its own) there's only the state.
         self.moment = None
         self.moment_source = None

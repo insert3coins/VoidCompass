@@ -1,4 +1,4 @@
-"""What a system's survey comes to (5.9.2, from the old Survey overlay's own code): its worlds, the life on them and what it
+"""What a system's survey comes to (6.0.1, from the old Survey overlay's own code): its worlds, the life on them and what it
 could pay, what the Codex still lacks, and which world to go to next. The Survey overlay, the Navigation HUD, Explore & Survey,
 Planetary Operations, Pocket Deck and the Local API all read it here, so they say the same."""
 from voidcompass.exploration import bio_values
@@ -407,7 +407,7 @@ def _base_value_range(item, left=False):
 
 def rows_value_range(rows, signals, left=False):
     """What a world's life is worth, lowest and highest: what you've sampled there, and for each signal still unnamed the
-    least or the best it could be. A world has only one of each kind, so none counts twice (5.9.2); the kinds the probes
+    least or the best it could be. A world has only one of each kind, so none counts twice (6.0.1); the kinds the probes
     named come first, then the likely ones, then whatever else could be. ``left``: only what you haven't finished."""
     found = [row for row in rows if row['kind'] in ('complete', 'sample')]
     low = high = sum(_safe_int(row.get('value')) for row in found if not (left and row['kind'] == 'complete'))
@@ -447,7 +447,7 @@ def _base_detail_rows(item):
     others = [raw for raw in predicted if raw not in likely]
     signals = _safe_int(item.get('bio_count'))
     for source, kind in ((item.get('genuses') or [], 'detected'), (likely, 'predicted')):
-        # Every signal here has a name, by your probes or your samples, so nothing else could be here (5.9.2).
+        # Every signal here has a name, by your probes or your samples, so nothing else could be here (6.0.1).
         if kind == 'predicted' and signals and len(represented) >= signals:
             return rows
         for raw in source:
@@ -465,7 +465,7 @@ def _base_detail_rows(item):
             species = list(raw.get('species') or ()) if isinstance(raw, dict) else []
             # Within a likely genus, its likely species (5.7.8: Starling's rules add possibles).
             species = [entry for entry in species if entry.get('likely', True)] or species
-            # A kind the probes named is worth what it can be on this world, as it's listed (5.9.2), not its family's best.
+            # A kind the probes named is worth what it can be on this world, as it's listed (6.0.1), not its family's best.
             fits = species or [entry for entry in predicted_species.get(key) or () if isinstance(entry, dict)]
             fits = [entry for entry in fits if entry.get('likely', True)] or fits
             values = [_safe_int(entry.get('value')) for entry in fits if entry.get('value')]
@@ -691,7 +691,7 @@ def worth_of(row):
 
 
 def next_key(far_ls, worth):
-    """The one order to see worlds in (5.9.2, everywhere): the best paid first, the nearest of two that pay the same, and those
+    """The one order to see worlds in (6.0.1, everywhere): the best paid first, the nearest of two that pay the same, and those
     a long way out after the rest."""
     return _safe_int(far_ls) >= FAR_LS, -_safe_int(worth), _safe_int(far_ls)
 

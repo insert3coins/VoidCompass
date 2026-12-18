@@ -23,13 +23,13 @@ export const LOOKS = {
   helium: {name: 'Helium gas giant', tint: '#e0d6b4', paint: ['#95885f', '#c4b88f', '#e9e0c0', '#ffffff'], air: '#f2ead0', bands: .4, storm: .15},
 };
 // By Elite's PlanetClass. A class we've never met is drawn as plain rock.
-const BY_CLASS = [[/^metal rich/i, 'metal'], [/^high metal/i, 'hmc'], [/^rocky ice/i, 'rockice'], [/^rocky/i, 'rock'], [/^icy/i, 'ice'], [/^earth/i, 'earth'], [/^water giant/i, 'watergiant'], [/^water/i, 'water'], [/^ammonia/i, 'ammonia'],
+const BY_CLASS = [[/^metal.rich/i, 'metal'], [/^high metal/i, 'hmc'], [/^rocky ice/i, 'rockice'], [/^rocky/i, 'rock'], [/^icy/i, 'ice'], [/^earth/i, 'earth'], [/^water giant/i, 'watergiant'], [/^water/i, 'water'], [/^ammonia/i, 'ammonia'],
   [/water.based life/i, 'gaswater'], [/ammonia.based life/i, 'gasammonia'], [/helium/i, 'helium'], [/class v\b/i, 'gas5'], [/class iv\b/i, 'gas4'], [/class iii\b/i, 'gas3'], [/class ii\b/i, 'gas2'], [/giant/i, 'gas1']];
 export const lookOf = (planetClass) => BY_CLASS.find(([words]) => words.test(String(planetClass || '')))?.[1] || 'rock';
 export const isGiant = (look) => Boolean(LOOKS[look]?.bands);
 // The colour a thin atmosphere gives the edge of a world you can land on.
 const AIR = [[/carbon dioxide/i, '#e6c7a2'], [/sulphur dioxide/i, '#dfc765'], [/ammonia/i, '#d3b777'], [/methane/i, '#8fcbe0'], [/neon/i, '#f0a06f'], [/argon/i, '#b793e6'], [/oxygen/i, '#8bbcff'], [/nitrogen/i, '#93b4ff'], [/water/i, '#aedaff'], [/helium/i, '#e6dcff'], [/silicate/i, '#ffb98a']];
-export const airOf = (words) => words ? AIR.find(([which]) => which.test(words))?.[1] || '#c9d6e0' : '';
+export const airOf = (words) => words && !/^\s*(no(ne| atmosphere)?)?\s*$/i.test(words) ? AIR.find(([which]) => which.test(words))?.[1] || '#c9d6e0' : '';
 // A world's own pattern, the same every time you see it.
 export const seedOf = (name) => { let n = 7; for (const c of String(name || '')) n = (n * 31 + c.charCodeAt(0)) % 9973; return n / 9973 * 40; };
 // A ring, by its class.

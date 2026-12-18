@@ -79,6 +79,5 @@ body { font-family: var(--font-hud); pointer-events: none; user-select: none; }
   border: 1px solid var(--hud-faint); color: var(--muted); font: normal 700 7px/1.2 var(--font-wide);
   letter-spacing: .14em; white-space: nowrap;
 }
-.map #galaxy { will-change: transform; }
 
 #facts .warn { color: var(--red); }

@@ -1,4 +1,4 @@
-// What the overlays with a window of their own say (5.9.2), each about one thing: the trip, the station, the star ahead, the rock,
+// What the overlays with a window of their own say (6.0.1), each about one thing: the trip, the station, the star ahead, the rock,
 // the hold. Work that goes on while you fly (a trip, a trade run, a site, your carrier, Powerplay) says what it would on the HUD,
 // with its own foot; the rest is here. The facts are dashboard_overlay_moments_mixin.py's, and a reading Elite hasn't given is left
 // out. Their lists are whole: nothing's counted instead of shown (hud.js sets a long one tighter). The HUD beside one of these
@@ -6,7 +6,7 @@
 import * as W from '../assets/holo/words.js';
 import {airWords, clock, credits, esc, known, metres, num, plural, scoopWords, sentence, soon, three, turnWords, warmth} from '../assets/holo/words.js';
 import {lookOf} from '../assets/holo/world-looks.js';
-import {b, build, carrier, cr, dontBoard, dot, joined, listed, low, power, rhino, rock, rockForm, sale, services, starWords, suitKind, titled, trade, trek} from './says.js';
+import {b, build, carrier, cr, dontBoard, dot, joined, listed, low, power, rhino, rock, rockForm, sale, services, ships, starWords, suitKind, titled, trade, trek} from './says.js';
 
 const parts = (...all) => all.filter(Boolean), row = (name, words, note = '', tone = '') => ({name, words, note, tone}), clamp = (v, a = 0, z = 1) => Math.max(a, Math.min(z, v));
 // One with room for its list under it.
@@ -47,7 +47,7 @@ function ahead(c) {
     strips: [f.alone && way ? ['line', way] : ['words', {name: 'Who found it', words: k?.found_by ? [b(`Cmdr ${k.found_by}`), k.found_at ? esc(titled(k.found_at)) : ''].filter(Boolean).join(dot) : k && !k.logged ? 'Nobody yet' : 'Not known'}], ['words', {name: 'Places to dock', parts: ports.length ? ports.map(([key, one]) => esc(plural(k.ports[key], one))) : [k ? 'None known' : 'Not known']}]],
     foot: parts(k?.updated ? {name: 'Last heard of', words: titled(k.updated)} : {name: 'From', words: 'EDSM'}, f.alone && on && way.jumps > 1 ? {name: 'After this', words: plural(way.jumps - way.stops[1].jumps, 'jump')} : null), chips: [],
     list: {title: `About ${name}`, rows: parts(to.star ? row('Star', starWords(to.star), f.alone ? to.scoop ? 'Scoop' : to.scoop === false ? 'No scoop' : '' : '', to.scoop ? 'go' : '') : null, k && !k.logged ? row('EDSM', 'Nobody’s logged it', '', 'go') : k?.found_by ? row('First found by', `Cmdr ${k.found_by}`, k.found_at ? titled(k.found_at) : '') : null,
-      traffic.total ? row('Ships', `${num(traffic.week)} this week`, `${num(traffic.day)} today`) : null, k?.criminal ? row('Criminal system', k.faction || '', '', 'warm') : k?.security ? row('Security', sentence(k.security.toLowerCase()), k.government) : k?.government ? row('Government', k.government) : null, !k?.criminal && k?.faction ? row('Run by', k.faction, k.allegiance) : k?.allegiance ? row('Allegiance', k.allegiance) : null,
+      k?.logged ? ships(k.traffic) : null, k?.criminal ? row('Criminal system', k.faction || '', '', 'warm') : k?.security ? row('Security', sentence(k.security.toLowerCase()), k.government) : k?.government ? row('Government', k.government) : null, !k?.criminal && k?.faction ? row('Run by', k.faction, k.allegiance) : k?.allegiance ? row('Allegiance', k.allegiance) : null,
       ...ports.map(([key, one]) => row(sentence(`${one}s`), num(k.ports[key]))), f.region ? row(there ? 'You’re in' : 'You’ll be in', f.region, '', 'go') : null, ...(f.notes || []).map(noted))},
     scene: {stage: 'star', target: to.star, form: `${to.star}|${!k || k.logged}`, fresh: Boolean(k && !k.logged), ports: ports.reduce((sum, [key]) => sum + k.ports[key], 0)}};
 }

@@ -14,116 +14,126 @@
     <div id="viewport" aria-label="Galactic Atlas: the 42 Codex regions and everywhere you have been"></div>
     <div id="labels" class="labels" aria-hidden="true"></div>
 
-    <header class="brand card">
-      <p class="eyebrow">UNIVERSAL CARTOGRAPHICS</p>
-      <h1>Galactic Atlas</h1>
-      <div class="brand-here">
-        <i class="here-dot" aria-hidden="true"></i>
-        <div><strong id="here-system">Position unknown</strong><small id="here-region">Waiting for the journal</small></div>
-      </div>
-      <p class="link"><i id="link-dot" class="link-dot"></i><span id="link-state">CONNECTING</span><span id="commander"></span></p>
-    </header>
+    <!-- The left: where you are, then what you've picked or what the Flight Recorder is showing. -->
+    <div class="column">
+    <!-- Where you are, as the Navigation HUD says it: where, the number that matters, the route, a few facts. -->
+    <section class="card here" id="here" aria-live="polite">
+      <i class="tick" aria-hidden="true"></i><svg class="cut" viewBox="0 0 22 22" aria-hidden="true"><path d="M1 21V9L9 1H21"/></svg>
+      <div class="top"><div class="state"><i></i><b>You are here</b></div><p class="link"><i id="link-dot" class="link-dot"></i><span id="link-state">Connecting</span><span id="commander"></span></p></div>
+      <div class="name"><b id="here-system">Position unknown</b><span id="here-region">Waiting for the journal</span></div>
+      <div class="figure"><small id="here-label">From Sol</small><strong id="here-figure">—</strong></div>
+      <div class="call" id="here-call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13M12 6l6 6-6 6"/></svg><div><strong id="route-state">Nothing plotted</strong><span id="route-detail"></span></div></div>
+      <ul class="facts" id="here-facts"></ul>
+    </section>
 
-    <section class="side card" aria-label="Atlas panels">
+    <!-- What you've picked: a region, a system, a mark, a landmark, or a point in space. -->
+    <aside id="inspector" class="card inspector" hidden aria-live="polite">
+      <i class="tick" aria-hidden="true"></i>
+      <div class="top"><div class="state"><i></i><b id="inspect-kind"></b></div><button type="button" id="inspector-close" class="close" aria-label="Close">×</button></div>
+      <h2 id="inspect-title"></h2>
+      <p id="inspect-sub" class="sub"></p>
+      <dl id="inspect-facts" class="pairs"></dl>
+      <div id="inspect-records" class="records"></div>
+      <div id="inspect-actions" class="actions"></div>
+    </aside>
+
+    <aside id="recorder-feed-card" class="recorder-feed card" aria-live="polite">
+      <i class="tick" aria-hidden="true"></i>
+      <div class="top"><div class="state"><i></i><b>Flight Recorder</b></div></div>
+      <strong id="recorder-here">—</strong>
+      <div id="recorder-tally" class="recorder-tally"></div>
+      <p id="recorder-tune" class="recorder-tune" hidden></p>
+      <ol id="recorder-feed" class="recorder-moments"></ol>
+    </aside>
+    </div>
+
+    <!-- Find, the regions, what's drawn, and the Flight Recorder. -->
+    <section class="card side" aria-label="Atlas panels">
+      <i class="tick" aria-hidden="true"></i>
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="find" class="active">FIND</button>
-        <button type="button" role="tab" data-tab="regions">REGIONS <b id="tab-regions-count">0</b></button>
-        <button type="button" role="tab" data-tab="layers">LAYERS</button>
-        <button type="button" role="tab" data-tab="recorder" title="The Flight Recorder: any session, played again">REC</button>
-        <button type="button" id="side-collapse" class="collapse" title="Hide panel" aria-label="Hide panel">‹</button>
+        <button type="button" role="tab" data-tab="find" class="active">Find</button>
+        <button type="button" role="tab" data-tab="regions">Regions <b id="tab-regions-count">0</b></button>
+        <button type="button" role="tab" data-tab="layers">Layers</button>
+        <button type="button" role="tab" data-tab="recorder" title="The Flight Recorder: any session, played again">Recorder</button>
+        <button type="button" id="side-collapse" class="collapse" title="Hide panel" aria-label="Hide panel">›</button>
       </nav>
       <div class="side-body">
         <div data-panel="find">
-          <label class="search"><input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="System, region or map mark…"></label>
+          <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/></svg><input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="A system, a region or a map mark"></label>
           <div id="search-results" class="results" hidden></div>
-          <p class="section-title">JUMP TO</p>
+          <h3 class="section-title">Go to</h3>
           <div id="places" class="places"></div>
           <p class="hint">Drag to pan · wheel to zoom · right-drag to turn and tilt · double-click to focus · right-click to mark</p>
         </div>
         <div data-panel="regions" hidden>
-          <div class="regions-head"><strong id="regions-visited">0</strong><span>OF 42 CODEX REGIONS VISITED</span></div>
+          <div class="regions-head"><strong id="regions-visited">0</strong><span>of 42 Codex regions visited</span></div>
           <i class="meter"><b id="regions-meter"></b></i>
           <div id="region-list" class="region-list"></div>
         </div>
         <div data-panel="layers" hidden>
-          <label class="field">HISTORY<select id="scope"><option>All History</option><option>Current Session</option><option>Active Expedition</option></select></label>
+          <label class="field">History<select id="scope"><option>All History</option><option>Current Session</option><option>Active Expedition</option></select></label>
           <div id="layer-list" class="layer-list"></div>
-          <p class="section-title">DISPLAY</p>
+          <h3 class="section-title">The galaxy</h3>
           <div class="toggles">
             <label><input type="checkbox" id="toggle-glow" checked><span>Galaxy glow</span></label>
-            <label><input type="checkbox" id="toggle-grid" checked><span>Light-year grid</span></label>
+            <label><input type="checkbox" id="toggle-grid"><span>Light-year grid</span></label>
             <label><input type="checkbox" id="toggle-labels" checked><span>Region names</span></label>
           </div>
-          <label class="field depth">HEIGHT ABOVE THE PLANE <output id="depth-value">4×</output><input id="depth" type="range" min="1" max="20" step="1" value="4"></label>
-          <p class="hint">The galaxy is thin: heights are exaggerated so they show when the map is tilted.</p>
+          <label class="field depth">Height above the plane <output id="depth-value">Auto</output><input id="depth" type="range" min="0" max="20" step="1" value="0"></label>
+          <p class="hint">Auto: true heights close in. The galaxy is thin, so as the view widens they're drawn taller, up to six times, or they'd vanish when you tilt it.</p>
         </div>
         <div data-panel="recorder" hidden>
-          <div class="recorder-intro"><p class="section-title">FLIGHT RECORDER</p>
+          <div class="recorder-intro"><h3 class="section-title">Flight Recorder</h3>
             <p class="hint">Choose a session and watch it again: the trail drawn jump by jump, every find where it happened, at any speed.</p>
-            <button type="button" id="recorder-refresh" class="link-button">REFRESH</button></div>
+            <button type="button" id="recorder-refresh" class="link-button">Refresh</button></div>
           <p id="recorder-status" class="hint"></p>
           <div id="recorder-sessions" class="places recorder-sessions"></div>
         </div>
       </div>
     </section>
 
-    <aside id="inspector" class="inspector card" hidden aria-live="polite">
-      <button type="button" id="inspector-close" class="close" aria-label="Close">×</button>
-      <p id="inspect-kind" class="eyebrow"></p>
-      <h2 id="inspect-title"></h2>
-      <p id="inspect-sub" class="sub"></p>
-      <dl id="inspect-facts" class="facts"></dl>
-      <div id="inspect-records" class="records"></div>
-      <div id="inspect-actions" class="actions"></div>
-    </aside>
-
+    <!-- The way about: north, zoom, tilt, follow, and the scale. -->
     <div class="instruments">
       <button type="button" id="compass" class="compass card" title="North up (N)" aria-label="Turn north up">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><g id="compass-needle"><path class="north" d="M32 8 L38 32 L32 29 L26 32 Z"/><path class="south" d="M32 56 L26 32 L32 35 L38 32 Z"/><text x="32" y="6">N</text></g></svg>
-      </button>
-      <button type="button" id="follow-me" class="follow card" aria-pressed="false"
-        data-tip="FOLLOW ME|Keeps you (YOU ARE HERE) centred on the map and follows you as you jump. Your zoom stays as it is. Drag the map to stop following."
-        aria-label="Follow me: keep your position centred on the map as you travel">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg><span>FOLLOW ME</span>
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><g id="compass-needle"><path class="north" d="M32 9 L38 32 L32 29 L26 32 Z"/><path class="south" d="M32 55 L26 32 L32 35 L38 32 Z"/></g></svg>
       </button>
       <div class="zoom card">
         <button type="button" id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
         <button type="button" id="zoom-out" title="Zoom out (−)" aria-label="Zoom out">−</button>
         <button type="button" id="tilt" title="Tilt into 3D" aria-label="Tilt">3D</button>
       </div>
+      <button type="button" id="follow-me" class="follow card" aria-pressed="false"
+        data-tip="FOLLOW ME|Keeps you (YOU ARE HERE) centred on the map and follows you as you jump. Your zoom stays as it is. Drag the map to stop following."
+        aria-label="Follow me: keep your position centred on the map as you travel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg><span>Follow me</span>
+      </button>
       <div class="scale card"><i id="scale-bar"></i><span id="scale-label">—</span></div>
     </div>
 
-    <footer class="journey card">
+    <!-- Your whole journey: what it comes to, the year week by week, and playing it back. -->
+    <footer class="card journey" id="journey">
+      <i class="tick" aria-hidden="true"></i>
       <div class="stats">
-        <div><span>SYSTEMS</span><b id="stat-systems">0</b></div>
-        <div><span>TRAVELLED</span><b id="stat-distance">0 LY</b></div>
-        <div><span>REGIONS</span><b id="stat-regions">0 / 42</b></div>
-        <div><span>INTEL</span><b id="stat-intel">0</b></div>
-        <div><span>MARKS</span><b id="stat-marks">0</b></div>
+        <div><span>Systems</span><b id="stat-systems">0</b></div>
+        <div><span>Travelled</span><b id="stat-distance">0 LY</b></div>
+        <div><span>Furthest out</span><b id="stat-far">—</b></div>
+        <div><span>Regions</span><b id="stat-regions">0 of 42</b></div>
+        <div><span>Intel</span><b id="stat-intel">0</b></div>
+        <div><span>Marks</span><b id="stat-marks">0</b></div>
       </div>
-      <div class="replay">
-        <div class="replay-buttons">
-          <button type="button" id="replay-play" class="play" title="Replay the journey (Space)" aria-label="Replay the journey"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
-          <button type="button" id="replay-stop" class="play stop" title="Stop: the whole journey again" aria-label="Stop the replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg></button>
-        </div>
-        <div class="replay-track">
-          <input id="replay" type="range" min="0" max="1000" value="1000" aria-label="Journey position">
-          <div class="replay-labels"><span id="replay-start">—</span><strong id="replay-now">FULL HISTORY</strong><span id="replay-end">—</span></div>
-        </div>
+      <div class="replay-buttons">
+        <button type="button" id="replay-play" class="play" title="Replay the journey (Space)" aria-label="Replay the journey"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+        <button type="button" id="replay-stop" class="play stop" title="Stop: the whole journey again" aria-label="Stop the replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg></button>
       </div>
-      <div class="route-state"><span id="route-state">NO ROUTE PLOTTED</span><small id="route-detail"></small></div>
+      <div class="year">
+        <canvas id="weeks" aria-hidden="true"></canvas>
+        <input id="replay" type="range" min="0" max="1000" value="1000" aria-label="Journey position">
+        <div class="replay-labels"><span id="replay-start">—</span><strong id="replay-now">All of it</strong><span id="replay-end">—</span></div>
+      </div>
     </footer>
 
-    <aside id="recorder-feed-card" class="recorder-feed card" aria-live="polite">
-      <p class="eyebrow">FLIGHT RECORDER</p>
-      <strong id="recorder-here">—</strong>
-      <div id="recorder-tally" class="recorder-tally"></div>
-      <p id="recorder-tune" class="recorder-tune" hidden></p>
-      <ol id="recorder-feed" class="recorder-moments"></ol>
-    </aside>
-
     <footer id="recorder" class="recorder card" hidden>
+      <i class="tick" aria-hidden="true"></i>
       <div class="recorder-top">
         <div class="replay-buttons">
           <button type="button" id="recorder-step-back" class="play stop" title="The moment before" aria-label="The moment before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
@@ -134,9 +144,9 @@
         <b id="recorder-clock" class="recorder-clock">—</b>
         <div class="recorder-options">
           <select id="recorder-speed" aria-label="Playback speed"></select>
-          <button type="button" id="recorder-quiet" class="toggle" aria-pressed="true" title="Skip the long quiet stretches">SKIP QUIET</button>
-          <button type="button" id="recorder-follow" class="toggle" aria-pressed="true" title="Keep the ship in view">FOLLOW</button>
-          <button type="button" id="recorder-music" class="toggle" aria-pressed="false">♪ MUSIC</button>
+          <button type="button" id="recorder-quiet" class="toggle" aria-pressed="true" title="Skip the long quiet stretches">Skip quiet</button>
+          <button type="button" id="recorder-follow" class="toggle" aria-pressed="true" title="Keep the ship in view">Follow</button>
+          <button type="button" id="recorder-music" class="toggle" aria-pressed="false">♪ Music</button>
           <button type="button" id="recorder-close" class="close-recorder" title="Back to your whole journey" aria-label="Close the recorder">×</button>
         </div>
       </div>
@@ -153,25 +163,25 @@
 
     <dialog id="mark-dialog" class="mark-dialog card">
       <form id="mark-form" method="dialog">
-        <p class="eyebrow">YOUR MAP MARK</p>
+        <div class="top"><div class="state"><i></i><b>Your map mark</b></div></div>
         <h2 id="mark-heading">New map mark</h2>
         <p id="mark-where" class="sub"></p>
         <input id="mark-id" type="hidden"><input id="mark-position" type="hidden"><input id="mark-system" type="hidden">
-        <label class="field">TYPE<select id="mark-category"><option>Note</option><option>Danger</option><option>Region of Interest</option><option>Survey Target</option><option>Waypoint</option></select></label>
-        <label class="field">TITLE<input id="mark-title" maxlength="120" required></label>
-        <label class="field">NOTES<textarea id="mark-note" maxlength="2000" rows="5"></textarea></label>
+        <label class="field">Type<select id="mark-category"><option>Note</option><option>Danger</option><option>Region of Interest</option><option>Survey Target</option><option>Waypoint</option></select></label>
+        <label class="field">Title<input id="mark-title" maxlength="120" required></label>
+        <label class="field">Notes<textarea id="mark-note" maxlength="2000" rows="5"></textarea></label>
         <div class="dialog-actions">
           <button type="button" id="mark-delete" class="danger" hidden>DELETE</button>
           <span></span>
-          <button type="button" id="mark-cancel">CANCEL</button>
-          <button type="submit" class="primary">SAVE MARK</button>
+          <button type="button" id="mark-cancel">Cancel</button>
+          <button type="submit" class="primary">Save mark</button>
         </div>
       </form>
     </dialog>
 
     <div id="loading" class="loading">
       <div class="loading-disc" aria-hidden="true"><i></i><i></i><i></i></div>
-      <p class="eyebrow">UNIVERSAL CARTOGRAPHICS</p>
+      <p class="eyebrow">Universal Cartographics</p>
       <h2>Charting the galaxy</h2>
       <p id="loading-status">Connecting to your commander record…</p>
     </div>

@@ -19,7 +19,7 @@ from voidcompass.dashboard.html_dashboard_server import HtmlDashboardServer
 from voidcompass.core.diagnostic_logs import (
     LOG_ARCHIVE_LIMIT, application_base_dir, log_clock, prepare_log, resolve_log_path,
 )
-from voidcompass.core import earlier_install, onboarding, themes
+from voidcompass.core import earlier_install, loopback, onboarding, splash, themes
 from voidcompass.core.platform_support import application_dir
 from voidcompass.core.paths import resource_path, source_launcher_path
 
@@ -58,6 +58,9 @@ def _geometry_payload(value, physical=False):
             except ValueError:
                 pass
     return payload
+
+
+SPLASH_LIMIT_MS = 30000
 
 
 class StartupPresentation:
@@ -123,6 +126,7 @@ class HtmlDashboardRuntime:
             "background": "#070b10",
         }
         self.window_geometry = geometry
+        browser_data = application_base_dir() / "webview"
         self.server = HtmlDashboardServer(
             _resource_path(Path("web") / "dashboard"),
             image_root=_resource_path(Path("assets") / "images"),
@@ -131,9 +135,16 @@ class HtmlDashboardRuntime:
             command_callback=self._receive_command,
             host_state=host_state,
             on_asset_error=self._write_host_log,
+            port=loopback.remembered_port(browser_data, "dashboard"),
         )
+        loopback.remember_port(browser_data, "dashboard", self.server.port)
         self._open_host_log()
         self.splash = StartupPresentation(self)
+        # Should the deck never draw, the splash goes anyway.
+        try:
+            self.root.call_later(SPLASH_LIMIT_MS, splash.close)
+        except Exception:
+            pass
         self._publish()
         self._launch()
         self._schedule_host_watchdog()
@@ -424,6 +435,8 @@ class HtmlDashboardRuntime:
             # 5.7.4: the boot screen presents the commander's selected companion.
             "companion": self._boot_companion(config),
             "journal_live": journal_live,
+            # Where you last were, for the painted galaxy behind it (6.0.1); none until the journal says.
+            "at": self._boot_position(app),
             "overlays_ready": ready,
             "overlays_total": len(surfaces),
             "systems": {
@@ -433,6 +446,15 @@ class HtmlDashboardRuntime:
                 "cockpit": ("ready" if ready == len(surfaces) else "working") if surfaces else "off" if app else "waiting",
             },
         }
+
+    @staticmethod
+    def _boot_position(app):
+        coords = getattr(app, "current_coords", None)
+        try:
+            x, y, z = (float(value) for value in coords)
+        except (TypeError, ValueError):
+            return None
+        return [round(x, 2), round(y, 2), round(z, 2)]
 
     @staticmethod
     def _boot_companion(config):
@@ -662,6 +684,8 @@ class HtmlDashboardRuntime:
                 try:
                     if action == "boot_presented":
                         self._ready_emitted = True
+                        # The boot screen (or setup) is up: the splash a double-click put up goes.
+                        splash.close()
                         self._write_host_log("Browser boot frame presented")
                         if app is not None:
                             app._maybe_complete_startup_presentation()

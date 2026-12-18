@@ -20,9 +20,11 @@ GENUS_COLONY_M = {
 # pinned catalogue has a placeholder for Concha Biconcavis (16,777,215, the
 # largest 24-bit number) and calls Radicoida Unica "Unicus". The Thargoid
 # coral is newer than the catalogue. Every price your own journals have sold
-# matches these.
+# matches these. 6.0.1: Croceum Anemone is what Starling's testers were really
+# paid for one (the Codex's 1,499,900 is its old reward, not Vista Genomics').
 PRICE_CORRECTIONS = {
     "Concha Biconcavis": 19010800,
+    "Croceum Anemone": 3399800,
     "Radicoida Unica": 119037,
     "Thargoid Coral Root": 1924600,
     "Thargoid Coral Tree": 1896800,

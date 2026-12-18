@@ -1,4 +1,4 @@
-// The survey, in words (5.9.2), for the Survey overlay or the Navigation HUD without that: where next, and is it worth it? Every number is what Elite's given, or the
+// The survey, in words (6.0.1), for the Survey overlay or the Navigation HUD without that: where next, and is it worth it? Every number is what Elite's given, or the
 // app's own sum of it, and says which: "up to" is the best of what could be there, one of each kind, as many as were counted.
 // What's likely and what's certain never look the same: an open dot and a full one, here and in the hologram. And nothing's
 // counted instead of shown: every world with life or worth mapping is in the list with every kind on it, the rest under them.
@@ -39,11 +39,19 @@ const pays = (one) => one.value ? one.sure === 'species' || one.done || one.low 
 const oneColour = (could) => { const first = could[0]?.colours?.[0]?.name; return first && could.every((one) => one.colours?.length === 1 && one.colours[0].name === first) ? first : ''; };
 const species = (one) => { const could = one.could || [], hue = oneColour(could); return could.length < 2 ? [] : could.map((x) => hue || !x.colours?.length ? {name: x.name, flag: x.flag, colours: []} : {name: x.name, flag: '', colours: x.colours}); };
 // One kind for a list: what it is, or each it could be, and what that pays.
-export function kindRow(one, maybe = false, told = false) {
+export function kindRow(one, told = false) {
   const could = one.could || [], only = could.length === 1 ? could[0] : null;
   return {dot: dot(one, told), flag: one.flag, name: could.length > 1 ? one.genus : one.name || one.genus, hue: oneColour(could) || (could.some((x) => x.colours?.length) ? '' : one.colour), colours: only?.colours?.length > 1 ? only.colours : [], species: species(one),
-    words: one.progress && !one.done ? `${num(one.progress)} of 3` : pays(one), note: told ? '' : one.done ? 'Logged' : one.sure ? 'Here' : maybe ? 'Maybe' : 'Likely'};
+    words: one.progress && !one.done ? `${num(one.progress)} of 3` : pays(one), note: told ? '' : one.done ? 'Logged' : one.sure ? 'Found' : 'Predicted'};
 }
+// Over a world's kinds when its scan predicts more than it has signals for: that only so many of them are there.
+export function lifeSaid(x, signals = x?.bio_signals ?? x?.signals) {
+  const left = lifeLeft(x || {}), n = Math.max(0, (signals || 0) - (x?.life || []).filter((one) => one.done).length);
+  return x?.seen === false || !n || n >= left.length || left.some((one) => one.sure) ? '' : `Predicted from its scan: ${num(n)} of these ${num(left.length)}`;
+}
+// Under them: the kinds your probes ruled out, once they've been; else those that are possible but not likely.
+const and = (names) => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '';
+export const alsoOf = (x, signals) => [x?.not_there?.length ? `Your probes ruled out ${and(x.not_there)}` : '', maybes(x, signals)].filter(Boolean).join('. ');
 // Kinds that are possible there but not likely. With more signals than there are likely kinds, some of these are there as well.
 export function maybes(x, signals = x?.signals) {
   const also = x?.also || [], n = (signals || 0) - (x?.life || []).length; if (!also.length) return '';
@@ -54,6 +62,9 @@ const flaggedName = (x) => `${flag(x.flag)}${esc(x.name)}`, spelled = (x) => `<s
 const NEW = {new: 'New to you', region: 'New in region'};
 const newTo = (how, n = 1) => how === 'new' && n > 1 ? [`${flag('new')}${b(num(n))} new to you`, 'new'] : NEW[how] ? [`${flag(how)}${NEW[how]}`, 'new'] : null;
 // For the second row, every kind with its flag.
+// What your probes have just found there, and the kinds its scan predicted that they didn't, struck through.
+const probed = (x) => ['life', {name: 'Your probes found', items: [...lifeLeft(x).map((one) => ({dot: dot(one), flag: one.flag, full: one.could?.length > 1 ? one.genus : one.name || one.genus, short: one.genus || one.name, words: one.value ? credits(one.value) : ''})),
+  ...(x.not_there || []).map((name) => ({dot: {name, colour: '', how: 'gone'}, flag: '', full: name, short: name, words: ''}))]}];
 const lifeStrip = (x, all = false) => ['life', {name: x.seen === false ? 'Others report' : some(x), items: (all ? x.life : lifeLeft(x)).map((one) => ({dot: dot(one, x.seen === false), flag: one.flag, full: one.could?.length > 1 ? one.genus : one.name || one.genus, short: one.genus || one.name, words: one.value ? credits(one.value) : ''}))}];
 // A Tall one has them in its list, so its second row has something else to say; with no room for a list, it's these again. (Not
 // the HUD beside the Survey overlay, which has the list then: `apart`.)
@@ -63,7 +74,8 @@ const listed = (c) => c.data.size === 'tall' && !c.m.apart && (c.data.window?.mo
 const finished = (x) => !todo(x) && Boolean(x.mapped || x.bio_done);
 export function stepOf(c) {
   const v = c.f.survey || {}, worlds = v.bodies || [], on = (id) => worlds.find((x) => known(id) && x.body_id === id) || null, next = on(v.next) || worlds.find((x) => x.seen !== false && todo(x)) || null, here = on(v.here), aim = on(v.target);
-  if (/SYSTEM MAP|ORRERY/.test(c.label)) return {step: 'map', x: next}; if (c.label === 'FSS') return {step: 'found', x: on(v.latest)};
+  // In Elite's system map, the world you've targeted there, or else the next.
+  if (/SYSTEM MAP|ORRERY/.test(c.label)) return {step: 'map', x: aim || next}; if (c.label === 'FSS') return {step: 'found', x: on(v.latest)};
   if (on(v.mapped?.body_id)) return {step: 'mapped', x: on(v.mapped.body_id), next}; if (c.label === 'DSS') return {step: 'mapping', x: here || aim || next};
   // The world you're at, while there's something left on it; flying, one you've targeted since comes first. One that's finished
   // with isn't where you're going, targeted or not.
@@ -79,7 +91,7 @@ const rare = (x) => sites(x).some(([, name]) => /^[GT]/.test(name));
 function worldRow(x, on) {
   const pay = x.seen === false ? 0 : worth(x), all = x.life || [], did = all.filter((one) => one.done).length;
   return {orb: orb(x), id: x.designation, name: briefly(x), flag: x.type_flag, on, times: living(x) && x.footfall ? 5 : 0, map: x.worth_mapping, rare: rare(x), extra: [...tally([[x.bio_signals && did ? `${num(did)} of ${num(x.bio_signals)}` : x.bio_signals, 'biology'], ...things(x)]), x.rhino && !all.length ? `Rhino: ${low(x.rhino)}` : '', x.seen === false ? 'reported' : ''].filter(Boolean),
-    notes: x.notes || [], pay: pay ? round(pay) : '', upTo: Boolean(pay && !(settled(x) && !x.worth_mapping)), note: out(x), far: x.ls >= FAR, kinds: all.map((one) => kindRow(one, doubtful(x), x.seen === false)), also: maybes(x, x.bio_signals)};
+    notes: x.notes || [], pay: pay ? round(pay) : '', upTo: Boolean(pay && !(settled(x) && !x.worth_mapping)), note: out(x), far: x.ls >= FAR, kinds: all.map((one) => kindRow(one, x.seen === false)), said: lifeSaid(x), also: alsoOf(x, x.bio_signals)};
 }
 const chip = (x, on) => ({orb: orb(x), id: x.designation, name: briefly(x), odd: Boolean(x.rare), notes: x.notes || [], flag: x.type_flag, on, did: x.seen !== false && Boolean(x.mapped || x.bio_done), rare: rare(x), extra: [...tally(things(x)), x.rhino ? `Rhino: ${low(x.rhino)}` : ''].filter(Boolean)});
 const signalsHere = (c) => { const here = heard(c, 'Signals here'); return here?.more ? {...here, more: 0, rows: [...here.rows, {name: 'Others', words: num(here.more)}]} : here; };
@@ -106,8 +118,14 @@ export function survey(c) {
   const f = c.f, v = f.survey || {}, n = v.scanned || 0, total = v.total || 0, left = total ? Math.max(0, total - n) : null, {step, x, next} = stepOf(c), {list, also} = lists(c, x), count = total ? `${num(Math.min(n, total))} of ${num(total)}` : n ? `${num(n)} scanned` : 'Nothing scanned yet';
   const m = {key: 'survey', tone: 'accent', state: stateWords(c.label, c.d, 'Surveying'), where: c.system, star: c.star, about: about_(c), foot: [fuel(c), f.carrying ? {name: 'Carrying', words: `${cr(f.carrying)} of data`} : null], chips: switches(c), list, also, whole: true, facts: [], soon: [x, next, ...(v.bodies || []).filter((one) => todo(one)).slice(0, 2)].filter(Boolean).flatMap((one) => alive(one).slice(0, 5).map(({name}) => name)),
     row: ['system', {...(f.row || {worlds: [], left: 0}), worlds: (f.row?.worlds || []).map((w) => ({...w, now: !x && w.now, on: Boolean(x && w.id === x.body_id)})), star: c.star, words: count}]};
-  if (step === 'map') return {...m, ...(x ? {label: `Next: ${short(x)}, up to`, figure: credits(worth(x)), unit: 'cr', sub: kindOf(x), flag: x.type_flag, facts: facts(x)} : {label: 'Bodies found', figure: num(n), unit: total ? `of ${num(total)}` : '', sub: left ? `${num(left)} to find` : ''}), call: x ? x.ls >= FAR ? longWay(x) : {icon: 'turn', mood: 'plain', words: what(x), note: sentence(joined(short(x), out(x)))} : call(W.surveySays(v)), strips: [m.row, x ? there(c, x) : signals(v)],
-    scene: {stage: 'orbits', target: c.star, row: m.row[1], form: JSON.stringify(m.row[1].worlds)}};
+  if (step === 'map') {
+    // A world you've targeted is said by its name, and one with nothing to do on it says so.
+    const aimed = Boolean(x && x.body_id === v.target), pay = x && x.seen !== false ? worth(x) : 0;
+    return {...m, ...(x ? pay ? {label: `${aimed ? sentence(short(x)) : `Next: ${short(x)}`}, up to`, figure: credits(pay), unit: 'cr', sub: kindOf(x), flag: x.type_flag, facts: facts(x)} : {label: sentence(short(x)), figure: x.seen === false ? 'Not scanned' : c.data.size === 'slim' ? briefly(x) : kindOf(x), big: 'words', sub: '', facts: facts(x)}
+      : {label: 'Bodies found', figure: num(n), unit: total ? `of ${num(total)}` : '', sub: left ? `${num(left)} to find` : ''}),
+      call: !x ? call(W.surveySays(v)) : !todo(x) ? {icon: 'wait', mood: 'plain', words: 'Nothing to map or sample', note: sentence(joined(short(x), out(x)))} : x.ls >= FAR ? longWay(x) : {icon: 'turn', mood: 'plain', words: what(x), note: sentence(joined(short(x), out(x)))}, strips: [m.row, x ? there(c, x) : signals(v)],
+      scene: orbits(c, m)};
+  }
   if (step === 'found') {
     const good = x && todo(x), built = x && W.siteList(x.sites).length;
     return {...m, label: 'Bodies found', figure: num(n), unit: total ? `of ${num(total)}` : '', sub: left ? `${num(left)} to find` : total ? 'That’s all of them' : 'Honk to count them', figureMood: total && !left ? 'go' : '', facts: [f.life ? [`${b(num(f.life))} with life`, 'go'] : null, f.worth ? [`${b(num(f.worth))} worth mapping`, 'warm'] : null],
@@ -120,7 +138,7 @@ export function survey(c) {
       call: {icon: 'yes', mood: 'go', words: 'All done here', note: way ? `Next: ${way.name}${known(way.ly) ? `, ${num(way.ly, 1)} ly` : ''}` : 'Nothing left to do', brief: way ? `Next: ${way.name}` : ''}, strips: [m.row, parts.length ? ['words', {name: 'It gave you', parts}] : signals(v, 'No signals')],
       list: did.length ? {title: 'What it gave you', side: cr(g.total || 0), worlds: did.map((one) => ({...worldRow(one, false), extra: tally(things(one)), times: one.walked ? 5 : 0, map: false, pay: one.gave ? round(one.gave) : '', upTo: false, note: one.mapped ? 'Mapped' : '', far: false, kinds: (one.life || []).map((y) => kindRow(y))}))} : null, also: [rest.length ? {title: 'Also here', chips: rest.map((one) => chip(one, false))} : null, signalsHere(c)],
       // Nothing mapped or sampled: the system itself.
-      scene: !did.length ? {stage: 'orbits', target: c.star, row: m.row[1], form: JSON.stringify(m.row[1].worlds)} : {stage: 'done', target: c.star, worlds: did.map(shown), life: did.flatMap((one) => alive(one, true).filter((y) => y.done)), form: `done|${did.map((one) => one.body).join()}`}};
+      scene: !did.length ? orbits(c, m) : {stage: 'done', target: c.star, worlds: did.map(shown), life: did.flatMap((one) => alive(one, true).filter((y) => y.done)), form: `done|${did.map((one) => one.body).join()}`}};
   }
   const after = (v.bodies || []).filter((one) => one.seen !== false && todo(one) && one.body_id !== x?.body_id)[0];
   const x_ = x || {}, has = living(x_), far = x_.ls >= FAR, unseen = x_.seen === false, pay = unseen ? 0 : worth(x_), scene = {stage: {mapping: 'mapping', mapped: 'mapped'}[step] || 'next', target: c.star, world: shown(x_), life: has ? alive(x_) : [], naming: has ? naming(x_) : '', sites: W.siteList(x_.sites).length, aimed: step === 'target', form: formed(x_, step === 'here' ? 'next' : step)};
@@ -129,7 +147,7 @@ export function survey(c) {
   if (step === 'mapped') {
     const low_ = x_.low_cr, p = v.mapped;
     return {...m, state: 'Surface scan', ...(has ? {label: `${sentence(short(x_))}, now ${settled(x_) ? 'worth' : 'up to'}`, figure: credits(pay), unit: 'cr', sub: low_ && low_ < pay ? `At least ${credits(low_)}` : kindOf(x_), facts: facts(x_)} : {label: `${sentence(short(x_))} pays`, figure: credits(x_.gave || x_.map_value_cr || 0), unit: 'cr', figureMood: 'go', sub: kindOf(x_), facts: facts(x_)}),
-      call: {icon: 'yes', mood: 'go', words: 'Mapped', note: p.used ? `${plural(p.used, 'probe')}, ${p.used <= p.allowed ? `${num(p.allowed)} allowed` : `over the ${num(p.allowed)} allowed`}` : '', brief: has ? 'Land and sample' : ''}, strips: rows, scene};
+      call: {icon: 'yes', mood: 'go', words: 'Mapped', note: p.used ? `${plural(p.used, 'probe')}, ${p.used <= p.allowed ? `${num(p.allowed)} allowed` : `over the ${num(p.allowed)} allowed`}` : '', brief: has ? 'Land and sample' : ''}, strips: has ? [m.row, probed(x_)] : rows, scene};
   }
   if (step === 'here') return {...m, state: 'You’re here', label: `${sentence(short(x_))}, ${settled(x_) && !x_.worth_mapping ? 'worth' : 'up to'}`, figure: credits(pay), unit: 'cr', sub: kindOf(x_), flag: x_.type_flag, facts: facts(x_, true),
     call: {note: after ? `Then ${upTo(after)}` : 'The last one here', brief: after ? `Then ${short(after)}` : '', ...doing(c, x_)}, strips: rows, scene};
@@ -137,10 +155,15 @@ export function survey(c) {
   if (step === 'target') {
     const other = next && next.body_id !== x_.body_id, better = other ? `${sentence(short(next))} pays up to ${credits(worth(next))}` : '', there_ = other ? sentence(upTo(next)) : '', here = W.siteList(x_.sites);
     return {...m, state: stateWords('BODY TARGET'), ...number, call: unseen ? {icon: 'wait', mood: 'plain', words: x_.bio_signals ? 'Scan it first' : 'Not scanned yet', note: better || 'Then it’s in your list', brief: out(x_)} : !todo(x_) && here.length ? {icon: 'aim', mood: 'plain', words: /guardian|thargoid/i.test(here[0][0]) ? `${here[0][0]} signals` : 'Something’s there', note: better, brief: there_}
-      : !todo(x_) ? {icon: 'no', mood: 'plain', words: x_.mapped || x_.bio_done ? 'You’ve finished there' : 'Nothing for you there', note: better, brief: there_} : far ? longWay(x_) : {icon: 'yes', mood: 'go', words: 'Worth the trip', note: better && worth(next) > pay ? better : what(x_), brief: joined(what(x_), out(x_))}, strips: rows, scene};
+      : !todo(x_) ? {icon: 'no', mood: 'plain', words: x_.mapped || x_.bio_done ? 'You’ve finished there' : 'Nothing for you there', note: better, brief: there_} : far ? longWay(x_) : {icon: 'yes', mood: 'go', words: 'Worth the trip', note: better && worth(next) > pay ? better : what(x_), brief: joined(what(x_), out(x_))}, strips: rows,
+      // Targeted a minute ago or more (Elite never says you've let it go): the system again, with it picked out.
+      scene: v.target_new === false ? orbits(c, m) : scene};
   }
-  return {...m, ...number, call: far ? longWay(x_) : {icon: 'turn', mood: 'plain', words: what(x_), note: after ? `Then ${upTo(after)}` : 'The only one here', brief: joined(out(x_), has ? `${num(x_.bio_signals)} biology` : low(what(x_)))}, strips: rows, scene};
+  // The one to go to next is only a suggestion: until you target a world, the system as it lies, with that one picked out.
+  return {...m, ...number, call: far ? longWay(x_) : {icon: 'turn', mood: 'plain', words: what(x_), note: after ? `Then ${upTo(after)}` : 'The only one here', brief: joined(out(x_), has ? `${num(x_.bio_signals)} biology` : low(what(x_)))}, strips: rows, scene: orbits(c, m)};
 }
+// The system from above: its star and every world where it lies, the one you're asked about picked out.
+const orbits = (c, m) => ({stage: 'orbits', target: c.star, row: m.row[1], form: JSON.stringify(m.row[1].worlds)});
 const said = (c, x) => listed(c) ? [] : (x.notes || []).map(esc);
 // The second row for the world you're asked about: its life by name; what it's like, where a list has that already; or what it pays.
 function there(c, x) {
@@ -157,7 +180,7 @@ const signals = (v, none = 'No signals yet') => { const sum = (key) => (v.bodies
 const counted = (done, of, words) => of <= 6 ? ['steps', {name: 'Life here', done, of, words}] : ['words', {name: 'Life here', words: `${b(num(done))} of ${b(num(of))} logged`}];
 const NONE = (seen) => ['words', {name: 'Life here', words: seen ? 'None found' : 'Not scanned yet'}];
 export const worldLife = (c, w) => { const x = w.survey; return !x?.signals ? NONE((w.facts || {}).class) : x.life?.length && !listed(c) ? lifeStrip({...x, bio_signals: x.signals}, true) : counted(x.logged, x.signals, x.best ? `up to ${b(credits(x.best))} cr` : `${b(num(x.logged))} of ${b(num(x.signals))}`); };
-export const lifeList = (x) => (x?.life || []).map((one) => kindRow(one, doubtful({life: x.life, bio_signals: x.signals ?? x.life.length})));
+export const lifeList = (x) => (x?.life || []).map((one) => kindRow(one));
 
 // ---- On foot --------------------------------------------------------------------------------------------------------------------------
 // And back in a craft while you're still after the life here (`d.craft`): the same page, for something you land or stop instead of
@@ -183,7 +206,7 @@ export function foot(c) {
   // craft, what it's like down there.
   const strip = !d.signals && !life.length ? NONE(d.body?.class) : craft && c.up.has('survey') ? ['words', {name: 'Down there', words: [known(d.body?.temperature_k) ? b(`${warmth(d.body.temperature_k)}°C`) : '', esc(airWords({body: d.body || {}}))].filter(Boolean).join(point) || 'Not scanned yet'}] : c.up.has('survey') ? ['words', home && going ? far ? {name: `To ${d.home.name}`, words: `${b(`${home.m} ${home.u}`)} &nbsp;${esc(low(home.words))}`} : {name: d.home.name, words: 'Right beside you'} : {name: 'In your hand', words: d.hand ? b(d.hand) : 'Nothing'}] : life.length && !listed(c) ? lifeStrip({life, bio_signals: d.signals}, true) : counted(d.logged || 0, d.signals || life.length, worthLeft ? `up to ${b(credits(worthLeft))} cr` : `${b(num(d.logged || 0))} of ${b(num(d.signals || life.length))} logged`);
   const m = {key: 'foot', tone: 'accent', state: stateWords(c.label, c.d, craft ? craft.name : 'On foot'), where: c.f.place?.body || c.system, about: about(c, joined(d.body?.class, low(airWords({body: d.body || {}}))), inSystem(c, c.f.place?.body)), foot: craft ? craftFoot(c, craft, d.body) : suitFoot(d), chips: switches(c), figureMood: '', facts: [], strips: [strip, craft ? whereabouts(c, craft, home) : body(d)], whole: true,
-    list: c.m.apart ? null : {title: 'Life on this world', side: d.signals ? `${num(d.logged)} of ${num(d.signals)} logged` : '', first: t ? [towards(t)] : [], kinds: lifeList(d), also: maybes(d)}, scene: {you, heading, home: d.home?.at, target: s ? null : t?.at, goal: t?.label, suit: suitKind(d.suit), riding: craft && {type: craft.type, up: craft.up, height: craft.height_m}, left: d.home && !d.home.ship ? d.home.name : '', colony: s?.colony_m || 0, samples: (s?.taken || []).map((x) => x.at), out: null}};
+    list: c.m.apart ? null : {title: 'Life on this world', side: d.signals ? `${num(d.logged)} of ${num(d.signals)} logged` : '', first: t ? [towards(t)] : [], kinds: lifeList(d), said: lifeSaid(d), also: alsoOf(d)}, scene: {you, heading, home: d.home?.at, target: s ? null : t?.at, goal: t?.label, suit: suitKind(d.suit), riding: craft && {type: craft.type, up: craft.up, height: craft.height_m}, left: d.home && !d.home.ship ? d.home.name : '', colony: s?.colony_m || 0, samples: (s?.taken || []).map((x) => x.at), out: null}};
   const form = (name) => [name, craft?.type || '', m.scene.left].join('|'), map = (extra = {}) => ({...m.scene, stage: you ? 'foot' : '', ...extra, form: form(extra.form)});
   if (d.just) {   // the third sample, just taken
     const one = d.just, after = best ? {icon: 'turn', mood: 'go', words: `Next: ${best.genus}`, note: joined(best.value ? `Up to ${credits(best.value)}` : '', best.colony_m ? `${num(best.colony_m)} m apart` : '')} : {icon: 'yes', mood: 'go', words: 'All logged here', note: away};

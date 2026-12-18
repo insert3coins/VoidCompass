@@ -1,4 +1,4 @@
-"""What each overlay with a window of its own shows (5.9.2): Expedition, Station Information, Cargo and the rest, drawn as the
+"""What each overlay with a window of its own shows (6.0.1): Expedition, Station Information, Cargo and the rest, drawn as the
 Navigation HUD is (overlays/hud_page_overlay.py has the windows).
 
 Each is about one thing: the station, the star ahead, the rock, the rigs. The facts come from the builders the HUD's moments use

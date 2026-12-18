@@ -1,4 +1,4 @@
-"""What the Navigation HUD shows (5.9.2): the moment you're in, and the sums behind its facts.
+"""What the Navigation HUD shows (6.0.1): the moment you're in, and the sums behind its facts.
 
 One HUD, one moment at a time: a hologram, one big number, one line that says what to do and two rows of facts. Which page
 you're on is hud_pages' choice (follow the game, or the one you picked); the moment is that page as things stand now:
@@ -30,7 +30,7 @@ LINE_STOPS = 150                 # stops of a route sent whole; a longer one is 
 PAGE_OF = {"cruise": "nav", "quiet": "nav", "route": "nav", "arrival": "nav", "jump": "jump", "survey": "survey",
            "world": "planet", "landed": "planet", "foot": "planet", "port": "station", "docking": "station", "docked": "station",
            "rhino": "rhino", "rock": "mining", "pulled": "combat", "fight": "combat", "carrier": "carrier", "build": "colony",
-           "trade": "trade", "trek": "expedition", "power": "powerplay", "waiting": ""}
+           "trade": "trade", "trek": "expedition", "power": "powerplay", "galaxy": "nav", "system": "nav", "waiting": ""}
 MOMENTS = tuple(PAGE_OF)
 
 # Every state the HUD knows (TacticalHUD._state_text), by the page that has it. A word ending in a space starts a label
@@ -59,6 +59,7 @@ CUTS_IN = ("HEAT CRITICAL", "JET CONE DAMAGE", "SYSTEM REBOOT", "AFMU REPAIR", "
 NO_CHANGE = ("LEFT PANEL", "RIGHT PANEL", "ROLE PANEL", "COMMS")
 ARRIVING = ("ARRIVAL",)          # out of witch space; dropping out of supercruise is flying, as it was
 MAPS = ("GALAXY MAP", "MAP")
+SYSTEM_MAPS = ("SYSTEM MAP", "ORRERY")
 
 
 def _fits(label, word):
@@ -95,11 +96,16 @@ def hud_glass(config):
     return max(GLASS[0], min(GLASS[1], value))
 
 
-def moment_of(page, state, facts):
+def moment_of(page, state, facts, held=False):
     """The page as things stand now. ``state`` is the HUD's own (label, motion); ``facts`` what hud_pages chose by, and
-    ``route`` (there's one to follow), ``plotted`` (just now, or you asked to see it), ``scooping``, ``on_foot``, ``after_life``."""
+    ``route`` (there's one to follow), ``plotted`` (just now, or you asked to see it), ``scooping``, ``on_foot``, ``after_life``.
+    Elite's galaxy map and its system map (or orrery) have moments of their own, whatever the page, unless you've ``held`` one."""
     label = str((state or {}).get("label") or "").upper()
     facts = facts or {}
+    if not held and label in MAPS:
+        return "galaxy"
+    if not held and label in SYSTEM_MAPS:
+        return "system"
     if page == "combat":
         return "pulled" if label == "INTERDICTION" else "fight"
     if page == "planet":

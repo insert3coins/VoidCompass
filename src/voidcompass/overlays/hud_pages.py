@@ -1,7 +1,7 @@
 """The Navigation HUD's pages (5.5.17): which one shows, and the Dashboard's panels.
 
 The HUD follows what you're doing, a page for each part of the game, or stays on the one you picked. Which, and for how
-long, is settled here; what it shows there is overlays/hud_moments.py and dashboard_hud_moments_mixin.py (5.9.2). At its
+long, is settled here; what it shows there is overlays/hud_moments.py and dashboard_hud_moments_mixin.py (6.0.1). At its
 tallest it stands in for the overlays in COVERS, which can stay off.
 
 The builders at the end make the Dashboard's panels for what you're doing now (features/bridge), from a few kinds of block
@@ -33,7 +33,7 @@ COVERS = {
     "station": ("station_info_hud",),
 }
 # Work that goes on while you fly. The HUD's page for it only comes up now and then (an expedition's, with no route plotted), so
-# with its overlay on the HUD leaves it to that, at every size, and gets on with flying (5.9.2).
+# with its overlay on the HUD leaves it to that, at every size, and gets on with flying (6.0.1).
 OWN_WINDOW = {"survey": "survey_status_hud", "expedition": "expedition_hud", "trade": "trade_route_hud", "colony": "colony_needs_hud",
               "carrier": "carrier_hud", "powerplay": "powerplay_hud"}
 # The ones a Tall HUD can stand in for. Each can keep its window beside it instead (hud_tall_keep, set on the overlay itself in
@@ -52,7 +52,7 @@ def page_text_percent(config):
     return value if value in PAGE_TEXT_SIZES else 100
 
 
-# Auto: the HUD follows what you're doing. Manual: the page key chooses, and it stays put. (5.9.2: there's no "off" any more. It
+# Auto: the HUD follows what you're doing. Manual: the page key chooses, and it stays put. (6.0.1: there's no "off" any more. It
 # used to be the HUD without its pages; config.py moves that over.)
 MODES = ("auto", "manual")
 # A rock prospected this long ago still keeps the Mining page up.
@@ -118,7 +118,7 @@ LOW_M = 3000
 
 
 def after_life(craft, facts, sampling=False, left=False, been_out=False, height=None):
-    """Back in a craft and still after this world's life, so the HUD keeps what it told you on foot (5.9.2): partway through a
+    """Back in a craft and still after this world's life, so the HUD keeps what it told you on foot (6.0.1): partway through a
     sample in anything, or with some of it still to find (``left``) in the Nomad or an SRV, or in your own ship once you've
     ``been_out`` there. The Rhino with its rigs down is for those."""
     facts = facts or {}

@@ -1,4 +1,4 @@
-// What the readings say, in words (5.9.2): the numbers, the sums that move with the clock and the one line that says what
+// What the readings say, in words (6.0.1): the numbers, the sums that move with the clock and the one line that says what
 // to do. Pocket Deck's screens and the Navigation HUD both use it, so they always say the same. Nothing here touches the
 // page, and a reading Elite hasn't given is left out, never guessed.
 
@@ -119,14 +119,16 @@ export function footGoing(t) {
 // "rig 2", "rigs 2 and 4", by their numbers.
 export const rigNames = (n) => n.length > 1 ? `rigs ${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : `rig ${n[0]}`;
 // The rigs in the order to collect them, and the sums the answer below and both screens need. `d.ship`: whether your ship's
-// down near you, and when it came if it was just now. Going aboard loses the rigs still out.
+// down near you, and when it came if it was just now. Going aboard or logging out loses the rigs still out.
 export function rigRound(d, now = Date.now()) {
   const holds = d.holds || {}, own = holds.RHINO || {}, mother = holds.SHIP || {}, rigs = d.rigs || [], you = d.you?.at, heading = d.you?.heading;
   const order = (d.order || []).map((n) => rigs.find((rig) => rig.n === n)).filter(Boolean), ready = order.filter((rig) => rig.ready), next = ready[0] || order[0];
   return {own, rigs, you, heading, order, ready, next, full: Boolean(own.capacity && own.used >= own.capacity), home: d.home && you ? way(you, heading, d.home.at) : null,
     to: next && you ? way(you, heading, next.at) : null, spot: d.spot, spotWay: d.spot && you && !d.spot.here ? way(you, heading, d.spot.at) : null, free: own.capacity ? own.capacity - own.used : null,
     left: next?.ready_s && !next.collecting ? next.ready_s - next.fill_s : null, busy: rigs.find((rig) => rig.collecting),
-    there: Boolean(d.ship?.there), came: known(d.ship?.came) && now / 1000 - d.ship.came < 180, loses: rigs.length ? `Going aboard loses ${rigNames(rigs.map((rig) => rig.n))}` : "",
+    there: Boolean(d.ship?.there), came: known(d.ship?.came) && now / 1000 - d.ship.came < 180, loses: rigs.length ? `Going aboard or logging out loses ${rigNames(rigs.map((rig) => rig.n))}` : "",
+    // The same, short enough for a row that has other things in it.
+    stay: rigs.length ? "Rigs out: don't go aboard or log out" : "",
     // The room left in the ship; null when Elite has only told us what went in on this trip.
     room: mother.capacity && known(mother.used) && !mother.partial ? Math.max(0, mother.capacity - mother.used) : null};
 }

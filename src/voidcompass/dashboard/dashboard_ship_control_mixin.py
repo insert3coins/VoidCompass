@@ -170,7 +170,7 @@ class DashboardShipControlMixin:
         if power is None and asked is None:
             return None
         if getattr(self, "_pocket_talk_only", False):
-            # 5.9.2: asked from a device on the network that may not press Elite's keys (Settings › Pocket Deck).
+            # 6.0.1: asked from a device on the network that may not press Elite's keys (Settings › Pocket Deck).
             return "I can't press Elite's keys from that device. You can let me on your PC: Settings, Helm, Pocket Deck."
         if self._ship_recording():
             return "Finish recording your sequence before asking me to press Elite's keys."
@@ -186,7 +186,7 @@ class DashboardShipControlMixin:
 
     def _ship_ask(self, command, op, rng=None):
         """Have one command pressed, with every check there is: (whether its keys were queued, what to say). What was
-        said or typed and Pocket Deck's buttons (5.9.2) both come through here."""
+        said or typed and Pocket Deck's buttons (6.0.1) both come through here."""
         flags, where, focus = self._ship_live_status()
         said = lambda outcome, **fields: (False, watcher_ship.reply(outcome, rng, **fields))
         fields = watcher_ship.fields(command)

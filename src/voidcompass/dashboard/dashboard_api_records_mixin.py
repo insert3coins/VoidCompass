@@ -87,7 +87,7 @@ class ApiRecordsMixin:
 
     def api_exploration_survey(self):
         """This system's worlds in the order the Survey overlay has them: the best paid first, those a long way out last,
-        then the rest (5.9.2)."""
+        then the rest (6.0.1)."""
         survey = self._hud_system()["survey"]
         return _plain({
             **{key: survey[key] for key in ("system", "scanned", "total", "total_known", "next")},

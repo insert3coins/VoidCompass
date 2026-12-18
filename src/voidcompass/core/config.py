@@ -75,8 +75,8 @@ RETIRED_HATCHLING_CONFIG_KEYS = (
     "hatchling_text_scale_percent", "hatchling_look", "hatchling_pet_size", "hatchling_roam",
     "hatchling_needs", "hatchling_chatter", "hatchling_speech", "hatchling_glow", "hatchling_sounds",
 )
-# 5.9.2: how the Survey overlay drew itself before it was made new (its switch, place and text size are still its own).
-# Where each overlay started before 5.9.2.
+# 6.0.1: how the Survey overlay drew itself before it was made new (its switch, place and text size are still its own).
+# Where each overlay started before 6.0.1.
 _ONCE_PLACED = {(f"{name}_x", f"{name}_y"): spot for name, spot in {
     "prospector_hud": (30, 600), "planet_materials_hud": (820, 80), "powerplay_hud": (820, 490), "cargo_hud": (800, 400), "carrier_hud": (30, 180), "station_info_hud": (30, 380),
     "contact_scope_hud": (1180, 250), "jump_info_hud": (680, 64), "colony_needs_hud": (1520, 120), "trade_route_hud": (1520, 480), "expedition_hud": (40, 560), "orders_hud": (1520, 640),
@@ -181,6 +181,8 @@ DEPRECATED_CONFIG_KEYS = (
     'rig_tracker_targets', 'rig_tracker_status',
     # 5.8.3: HERE is a fixed 25 m (it's where a collection ends, too).
     'rig_tracker_here_m',
+    # 6.0.1: Pocket Deck has no pairing: any device on your home network opens it by its address.
+    'pocket_code', 'pocket_devices',
 ) + RETIRED_COMPASS_CONFIG_KEYS + RETIRED_SYSTEM_INFO_CONFIG_KEYS + RETIRED_HATCHLING_CONFIG_KEYS
 # Overlay/HUD colors are seeded from the active theme at startup; the live
 # theme bridge rebinds these module constants and repaints open overlays.
@@ -201,9 +203,9 @@ PROFILE_TEXT_SETTINGS = (
     "start_page",
     # 5.7.8: what's said as you target a system: "crew", "tone" (a toast) or "off".
     "target_remarks",
-    # 5.9.2: the side a starport's green lights are on as you fly in: "right" or "left".
+    # 6.0.1: the side a starport's green lights are on as you fly in: "right" or "left".
     "pad_lights",
-    # 5.9.2: the end of a carrier that's nearest as you come in to land: "tower" or "engines".
+    # 6.0.1: the end of a carrier that's nearest as you come in to land: "tower" or "engines".
     "pad_carrier_end",
     # 5.8.1: Rhino surface commodities you never mine, comma separated (Settings).
     "rhino_commodities_hidden",
@@ -260,7 +262,7 @@ PROFILE_TEXT_SETTINGS = (
     "hud_scene_mode",
     "hud_size",
     "hud_page_held",
-    *SIZE_DEFAULTS,          # each overlay's own size, for those drawn as the HUD is (5.9.2)
+    *SIZE_DEFAULTS,          # each overlay's own size, for those drawn as the HUD is (6.0.1)
     "hud_distance_from",
     "hud_font_face",
     "hud_label_size",
@@ -737,7 +739,7 @@ PROFILE_VALUE_SETTINGS = (
     "overlay_frame_rate",
     "overlay_map_keep_visible",
     "overlay_menu_hide",
-    # 5.9.2: the overlays that keep their window beside a Tall Navigation HUD.
+    # 6.0.1: the overlays that keep their window beside a Tall Navigation HUD.
     "hud_tall_keep",
     # 5.8.1: overlay groups and which are on.
     "overlay_groups",
@@ -801,15 +803,13 @@ GLOBAL_ONLY_KEYS = (
     "api_port",
     "api_allow_lan",
     "api_allow_control",
-    # 5.9.1: Pocket Deck is one server on this PC, and the devices paired with it are this PC's.
+    # 5.9.1: Pocket Deck is one server on this PC.
     "pocket_enabled",
     "pocket_port",
-    "pocket_devices",
-    # 5.9.2: its window on this PC, opened with the app; and its buttons, which press Elite's keys.
+    # 6.0.1: its window on this PC, opened with the app; and its buttons, which press Elite's keys.
     "pocket_window_at_start",
     "pocket_buttons",
     "pocket_button_rows",
-    "pocket_code",
     # 5.8.7: plugins are installed on this PC (beside the exe), so which are on, and what each was
     # allowed, is this PC's too; each plugin's own data and settings are kept per commander.
     "plugins_enabled",
@@ -926,7 +926,7 @@ def get_active_profile(config):
 
 
 def _survey_comes_back(profile):
-    """A build between 5.9.1 and 5.9.2 had the survey in the Navigation HUD and dropped the overlay's own settings. It's back:
+    """A build between 5.9.1 and 6.0.1 had the survey in the Navigation HUD and dropped the overlay's own settings. It's back:
     on, and on the other side of the HUD's screen, as low as the HUD or as high as its longest list needs."""
     from voidcompass.core import display_scale
     from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR
@@ -1022,7 +1022,7 @@ def apply_profile_config(config, profile_key=None):
     if codex_flags_version < 1:
         profile["survey_codex_flags"] = True
         profile["survey_codex_flags_version"] = 1
-    # v5.9.2 redrew the Navigation HUD: it shows what you're doing for everyone. Once: a profile that had its pages on keeps
+    # v6.0.1 redrew the Navigation HUD: it shows what you're doing for everyone. Once: a profile that had its pages on keeps
     # them in place of the other overlays, which is now its tallest size; one that had them off gets the standard size, with
     # its other overlays left on beside it. A page held, or switched off, only ever stopped the old HUD's lower half: the
     # rest went on following you. Now it would keep all of it on the route, so everyone starts out following, with each
@@ -1641,11 +1641,9 @@ def load_config():
         'api_allow_control': True,
         'pocket_enabled': False,
         'pocket_port': 7390,
-        'pocket_devices': [],
         'pocket_window_at_start': False,
         'pocket_buttons': 'pc',         # 'pc' (its window on this PC), 'all' (other devices too) or 'off'
         'pocket_button_rows': {},       # what you've taken off a row or put on it (core/pocket_buttons.py)
-        'pocket_code': None,            # ask new devices for a code; None: not settled yet (PocketDeck.settle_code)
         'plugins_enabled': [],
         'plugins_granted': {},
         'plugins_declined': {},
@@ -1763,7 +1761,7 @@ def load_config():
         'station_info_auto_hide_enabled': False,
         'station_info_timeout_s': 30,
         'station_info_timeout_semantics_version': 1,
-        **SIZE_DEFAULTS,                 # each overlay's own size, for those drawn as the HUD is (5.9.2)
+        **SIZE_DEFAULTS,                 # each overlay's own size, for those drawn as the HUD is (6.0.1)
         'survey_text_scale_percent': 0,
         'survey_codex_flags': True,
         'survey_spansh_bodies': True,
@@ -1789,7 +1787,7 @@ def load_config():
         'hud_bright_labels': False,
         # Navigation HUD hologram: full, still (low-end PCs) or off (5.5.3).
         'hud_scene_mode': 'full',
-        # 5.9.2: one row (slim), as designed (standard), or with the moment's list, in place of other overlays (tall); folding
+        # 6.0.1: one row (slim), as designed (standard), or with the moment's list, in place of other overlays (tall); folding
         # to one row by itself when nothing's going on; and how solid what's behind its words is, in percent.
         'hud_size': 'standard',
         'hud_page_held': 'nav',

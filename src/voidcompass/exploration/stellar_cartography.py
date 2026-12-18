@@ -621,7 +621,7 @@ def build_planetary_resources(items):
 
 def build_survey_queue(items, state=None, target=None, trip=None):
     """Combine the conservative survey plan with commander queue choices. ``trip``: {body number: its place} in the order the
-    Survey overlay has them (5.9.2); the rest follow by score."""
+    Survey overlay has them (6.0.1); the rest follow by score."""
     trip = trip or {}
     state = state if isinstance(state, dict) else {}
     pinned = {str(value) for value in state.get("pinned") or ()}

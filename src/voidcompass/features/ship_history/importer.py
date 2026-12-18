@@ -113,7 +113,7 @@ class _Over(ShipLedger):
 
 
 def count_again(ledger, journal_path, commander=None, fid=None, should_stop=None):
-    """Once (5.9.2): the mined tonnes kept before, less what the journals show they ran over by; and the hours aboard, which
+    """Once (6.0.1): the mined tonnes kept before, less what the journals show they ran over by; and the hours aboard, which
     had the time between two logins in them when the first had no Shutdown."""
     over = _Over(ledger.state["mark"][0])
     import_journals(over, journal_path, commander, fid, should_stop=should_stop)

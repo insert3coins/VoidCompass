@@ -1,4 +1,4 @@
-// A small hologram renderer (5.9.2): solid models lit in the theme's colour, with bright outlines and
+// A small hologram renderer (6.0.1): solid models lit in the theme's colour, with bright outlines and
 // panel lines. Plain WebGL2, no library, so a phone has little to load. Models are built from surfaces (lofts), armour
 // plates that follow them, bevelled boxes, cut shapes and tubes; each piece hangs on a bone so a suit can walk. y up,
 // z toward the viewer, x to the viewer's right.

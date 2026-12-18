@@ -133,7 +133,7 @@ function aboardPanel(data, esc) {
   return panel("BACK ABOARD", `<div class="rh-aboard">
       <div><span>REFINED</span><b>${whole(card.refined_t)} t</b></div><div><span>RIGS LOST</span><b>${(card.lost || []).length || "None"}</b></div>
       ${card.minutes != null ? `<div><span>RUN</span><b>${whole(card.minutes)} min</b></div>` : ""}
-    </div>${taken ? `<ul class="rh-taken">${taken}</ul>` : ""}${lost}${lost ? `<p class="rh-dim">Going aboard loses the rigs still out. With a full hold, call your ship, request to board, and move the cargo over without going in.</p>` : ""}
+    </div>${taken ? `<ul class="rh-taken">${taken}</ul>` : ""}${lost}${lost ? `<p class="rh-dim">Going aboard or logging out loses the rigs still out. With a full hold, call your ship, request to board, and move the cargo over without going in.</p>` : ""}
     ${card.site ? `<p class="rh-sub">Saved as <b>${esc(card.site.name)}</b>${card.site.swept != null ? ` · ${Math.floor(n(card.site.swept))}% swept` : ""}</p>` : ""}
     ${historyWords(card) ? `<p class="rh-sub">${historyWords(card)}</p>` : ""}
     <p class="rh-dim">Next: ${esc(card.next)}</p>`, {cls: "rh-aboard-panel"});

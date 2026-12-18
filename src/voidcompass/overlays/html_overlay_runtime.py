@@ -67,7 +67,7 @@ HIDDEN_HEARTBEAT_S = 75.0
 # A page that was just shown may still be waking from that throttling.
 VISIBLE_SETTLE_S = 5.0
 # A shown page answers every 4 s, or it's reloaded. The overlays drawn as the Navigation HUD is load their hologram as they first
-# come up (5.9.2), several at once when you dock: seconds of work in which a page can't answer.
+# come up (6.0.1), several at once when you dock: seconds of work in which a page can't answer.
 VISIBLE_HEARTBEAT_S = 4.0
 SLOW_PAGE_HEARTBEAT_S = {OVERLAY_SPEC_BY_ATTR[attr].overlay_id: 12.0 for attr in SIZE_KEYS}
 

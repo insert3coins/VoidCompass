@@ -613,7 +613,7 @@ class DashboardSmallsMixin:
 
     # -- the pad finder: the Bridge's pad card and the Nav HUD (5.8.6) ------------------------------
     def _pad_place(self, kind, pad):
-        """Where a starport's or a carrier's pad is, the way round Settings says you come in (5.9.2)."""
+        """Where a starport's or a carrier's pad is, the way round Settings says you come in (6.0.1)."""
         return pads.where(kind, pad, self.config.get("pad_lights"), self.config.get("pad_carrier_end"))
 
     def _pad_panel(self):

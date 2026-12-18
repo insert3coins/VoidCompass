@@ -1,6 +1,6 @@
 """The Navigation HUD's pages (5.5.17): what the choice of one goes by, and the Dashboard's panels.
 
-overlays/hud_pages has the rules for which page shows; dashboard_hud_moments_mixin.py (5.9.2) gathers what the HUD shows on
+overlays/hud_pages has the rules for which page shows; dashboard_hud_moments_mixin.py (6.0.1) gathers what the HUD shows on
 it. The blocks built here are the Dashboard's: its panels for what you're doing now (features/bridge).
 """
 
@@ -120,7 +120,7 @@ class DashboardHudPagesMixin:
         return [page for page in hud_pages.PAGES if page in set(available)]
 
     def _hud_building(self):
-        """Whether there's a construction site of yours to show, wherever you are (5.9.2: you load up for it elsewhere)."""
+        """Whether there's a construction site of yours to show, wherever you are (6.0.1: you load up for it elsewhere)."""
         feature = self.features.get("colonisation")
         try:
             return bool(feature is not None and feature.colony is not None and feature.colony.visible_projects())
@@ -157,7 +157,7 @@ class DashboardHudPagesMixin:
         return now - kept.setdefault(system, now) < hud_moments.DONE_SHOWN_S
 
     def _hud_survey_model(self, focus=True, explore=None):
-        """The survey's model: the body you're at, else the system; ``focus`` off, always the system (5.9.2: the Local API's
+        """The survey's model: the body you're at, else the system; ``focus`` off, always the system (6.0.1: the Local API's
         and Pocket Deck's list of bodies turned into species as you came down to one). ``explore``: Explore & Survey's table,
         for what it knows besides and for the worlds only others have scanned."""
         from voidcompass.exploration.survey_model import build_survey_model

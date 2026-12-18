@@ -1,4 +1,4 @@
-/* Cockpit notifications and achievements (redrawn 5.9.2): the Navigation HUD's plate, type and colours on a small card, with
+/* Cockpit notifications and achievements (redrawn 6.0.1): the Navigation HUD's plate, type and colours on a small card, with
    the hologram at its left. Laid out at 400 (420 for achievements) and zoomed to the window; every line wraps, and nothing is
    under 12px at 100%. */
 @font-face { font-family: "HUD Saira"; font-weight: 400; font-display: swap; src: url("/assets/fonts/SairaSemiCondensed-Regular.ttf") format("truetype"); }

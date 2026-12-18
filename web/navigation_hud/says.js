@@ -1,9 +1,9 @@
-// The Navigation HUD's words (5.9.2). The deck sends the facts of the moment you're in (dashboard_hud_moments_mixin.py);
+// The Navigation HUD's words (6.0.1). The deck sends the facts of the moment you're in (dashboard_hud_moments_mixin.py);
 // here each becomes one model for the page to draw: a number, the line that says what to do, two rows, what's in the foot
 // and what the hologram shows. The clocks (the jump, the cooldown, rigs filling, the carrier) are counted here, from times
 // the deck sends. What to do is words.js, the same as Pocket Deck says it. A reading Elite hasn't given is left out.
 import * as W from '../assets/holo/words.js';
-import {foot, lifeList, maybes, survey, worldLife} from './survey-says.js';
+import {alsoOf, foot, lifeList, lifeSaid, survey, worldLife} from './survey-says.js';
 import {OWN, OWN_WAITS} from './own-says.js';
 import {lookOf} from '../assets/holo/world-looks.js';
 import {airWords, clock, credits, esc, jumpReading, known, metres, num, plural, scoopWords, sentence, soon, starName, three, turnTo, turnWords, warmth} from '../assets/holo/words.js';
@@ -76,7 +76,6 @@ function about(c, ...first) {
   if (a.from && a.from.ly > 0) out.push(`${num(a.from.ly)} ly from ${a.from.place}`);
   if (a.arrived) out.push(`Here for ${clock(c.now / 1000 - a.arrived)}`);
   if (a.found_by) out.push(`First found by Cmdr ${a.found_by}`);
-  if (a.traffic?.week) out.push(a.traffic.day ? `${plural(a.traffic.day, 'ship')} through today` : `${plural(a.traffic.week, 'ship')} through this week`);
   if (c.ship.name) out.push(c.ship.name);
   return out;
 }
@@ -164,6 +163,8 @@ function quiet(c) {
     foot: taxi ? [c.about.region ? {name: 'Region', words: c.about.region} : null] : [known(tank) ? null : fuel(c), hull(c)], chips: switches(c, said.words === 'Mass locked' ? ['locked'] : []), list: {title: 'This system', rows: hereRows(h)}, also: [heard(c, 'Signals here')], scene: {alone: true, ride: f.ride?.ship || ''}};
 }
 const joined2 = (parts) => parts.filter(Boolean).map((x, i) => i ? esc(x) : b(x)).join(dot);
+// EDSM's count of the ships through a system ahead: today, this week, ever. The one you're in has its own line, under its name.
+export const ships = (t) => t ? {name: 'Ships today / week / ever', words: `${num(t.day)} / ${num(t.week)} / ${num(t.total)}`} : null;
 const hereRows = (h) => [['Population', known(h.population) ? h.population ? credits(h.population) : 'Nobody' : ''], ['Economy', h.economy === 'None' ? '' : h.economy], ['Government', h.government === 'None' ? '' : h.government], ['Security', String(h.security || '').replace(/ security$/i, '')], ['Allegiance', h.allegiance], ['Star', starOf(h.star)]].filter(([, v]) => known(v) && v).map(([name, words]) => ({name, words}));
 
 // A route you've just plotted, or asked to see.
@@ -182,6 +183,32 @@ function route(c) {
     scene: {form: `${way.final}|${way.count}|${way.stops[0].name}`, way}};
 }
 
+// ---- Elite's maps ------------------------------------------------------------------------------------------------------------
+// The galaxy map: the galaxy with you on it, this session's jumps and the way you've plotted. With a route, what route() says of
+// it; with nothing plotted, how far out you are.
+const SAG_A = [25.2, -20.9, 25900];
+function galaxy(c) {
+  const way = c.ship.craft === 'taxi' ? null : c.f.way, a = c.about, at = Array.isArray(a.at) && a.at.length === 3 ? a.at : null, stops = (way?.stops || []).filter((x) => x.at);
+  const kind = (x) => x.boost ? 'neutron' : x.scoop ? 'scoop' : /^D/.test(x.star || '') ? 'dwarf' : '';
+  // A plotted route is framed by itself, however short: it's what you're looking at.
+  const scene = {stage: 'trek', form: 'galaxy', whole: !way, frame: 'route', least: 120, here: at, trail: c.f.trail || [], stops: [], route: stops.length > 1 ? {points: stops.map((x) => [x.at[0], x.at[2]]), stars: stops.map(kind)} : null};
+  if (way) return {...route(c), key: 'galaxy', state: stateWords(c.label, c.d), scene};
+  const core = at ? Math.hypot(at[0] - SAG_A[0], at[1] - SAG_A[1], at[2] - SAG_A[2]) : null, jumps = c.f.session_jumps, from = a.from?.ly > 0 ? a.from : null;
+  return {key: 'galaxy', tone: 'hud', state: stateWords(c.label, c.d), where: c.system, star: c.star, about: about({...c, about: {...a, from: null}}),
+    ...(from ? {label: `From ${from.place}`, figure: num(from.ly), unit: 'ly', sub: ''} : {label: 'You’re in', figure: a.region || 'Not known yet', big: 'words', sub: ''}), facts: [],
+    call: {icon: 'turn', mood: 'plain', words: 'Nothing plotted', note: 'Pick a star and plot a route'},
+    strips: [['words', {name: 'To Sagittarius A*', words: known(core) ? `${b(num(core))} ly` : 'Not known yet'}], known(jumps) ? ['words', {name: 'This session', words: jumps ? `${b(num(jumps))} ${jumps === 1 ? 'jump' : 'jumps'}` : 'No jumps yet'}] : null],
+    foot: [fuel(c), hull(c)], chips: switches(c), list: {title: 'This system', rows: hereRows(c.f.here || {})}, also: [heard(c, 'Signals here')], scene};
+}
+// The system map and the orrery: the system from above, every world where it lies, and the one you've targeted there, as the
+// survey has them. Beside the Survey overlay, which says all that, the system with your tank and where you're heading in it.
+function system(c) {
+  const state = stateWords(c.label, c.d);
+  if (!c.up.has('survey')) return {...survey(c), key: 'system', state};
+  const aim = known(c.f.target) ? c.f.target : c.f.next, row = {...(c.f.row || {left: 0}), worlds: (c.f.row?.worlds || []).map((w) => ({...w, on: known(aim) && w.id === aim}))};
+  return {...quiet(c), key: 'system', tone: 'accent', state, scene: {stage: 'orbits', target: c.star, row, form: JSON.stringify(row.worlds)}};
+}
+
 // The jump: your own charge time once the jump clock has learnt it, Elite's five second count, then witch space.
 export const jumpNow = (c) => { const j = jumpReading(c.s.jump_clock, c.now); return j && j.kind !== 'supercruise' ? j : j ? null : c.label === 'HYPERSPACE' || c.label === 'JUMPING' ? {phase: 'witch', age: null, left: null, fill: null} : {phase: 'charge', left: null, fill: null}; };
 function jump(c) {
@@ -193,7 +220,7 @@ function jump(c) {
     facts: [], foot: [fuel(c), known(to.uses) && j.phase !== 'witch' ? {name: 'This one takes', words: `about ${num(to.uses, 1)} t`} : known(left) ? {name: 'After this', words: left ? plural(left, 'jump') : 'you’re there'} : null], chips: switches(c, ['shields', 'hardpoints', 'gear']),
     strips: way ? [['line', {...way, go: j.phase === 'witch' && on ? (known(j.fill) ? j.fill / 100 : .5) : null}]] : [['words', {name: 'Star', words: to.star ? b(starWords(to.star)) : 'Not known'}], theirs_ ? ['words', {name: 'From', words: b(c.system || 'Not known')}] : ['words', {name: 'Found by', words: k?.found_by ? b(`Cmdr ${k.found_by}`) : k && !k.logged ? 'Nobody yet' : 'Not known'}]],
     list: theirs_ ? way ? {title: `On the way to ${way.final}`, rows: wayRows(way)} : null : {title: `At ${name}`, rows: [to.star ? {name: 'Star', words: starWords(to.star), note: to.scoop ? 'Scoop' : to.scoop === false ? 'No scoop' : '', tone: to.scoop ? 'go' : ''} : null, k && !k.logged ? {name: 'EDSM', words: 'Nobody’s logged it', tone: 'go'} : k?.found_by ? {name: 'First found by', words: `Cmdr ${k.found_by}`, note: k.found_at ? titled(k.found_at) : ''} : null, k?.updated ? {name: 'Last heard of', words: titled(k.updated)} : null,
-      k?.traffic?.total ? {name: 'Ships this week', words: num(k.traffic.week), note: `${num(k.traffic.day)} today`} : null, k?.traffic?.total ? {name: 'Ships ever', words: num(k.traffic.total)} : null,
+      k?.logged ? ships(k.traffic) : null,
       k?.criminal ? {name: 'Criminal system', words: k.faction || '', tone: 'warm'} : k?.security ? {name: 'Security', words: sentence(k.security.toLowerCase()), note: k.government} : k?.government ? {name: 'Government', words: k.government} : null, !k?.criminal && k?.faction ? {name: 'Run by', words: k.faction, note: k.allegiance} : k?.allegiance ? {name: 'Allegiance', words: k.allegiance} : null,
       ...[['Starports', 'starports'], ['Outposts', 'outposts'], ['Settlements', 'settlements'], ['Fleet carriers', 'carriers']].map(([words, key]) => k?.ports?.[key] ? {name: words, words: num(k.ports[key])} : null),
       f.region ? {name: 'You’ll be in', words: f.region, tone: 'go'} : null, ...(f.notes || []).map((x) => ({name: x.by ? `${x.text} (${x.by})` : x.text, words: ''}))].filter(Boolean)},
@@ -225,7 +252,7 @@ const steep = (down) => known(down) ? `${num(down)}° down` : '';
 function worldLists(c, w, said = false) {
   const x = w.facts || {}, g = c.f.ground || {}, best = g.best || [], rows = [g.volcanism && !said ? {name: 'Volcanism', words: sentence(low(g.volcanism).replace(/ volcanism$/i, ''))} : null, g.sites && !best.length ? {name: 'Mining sites', words: num(g.sites)} : null];
   const life = c.m.apart ? null : w.survey;     // its own window has it
-  return {whole: true, list: {title: 'On this world', side: life?.signals ? `${num(life.logged)} of ${num(life.signals)} logged` : '', kinds: lifeList(life), also: maybes(life), rows: rows.filter(Boolean)}, also: [best.length ? {title: g.sites ? `For the Rhino, ${plural(g.sites, 'mining site')} here` : 'For the Rhino', rows: best.map((y) => ({name: y.name, words: y.value ? `${credits(y.value)} a t` : '', note: known(y.share) ? `${num(y.share)}% of sites` : ''}))} : null,
+  return {whole: true, list: {title: 'On this world', side: life?.signals ? `${num(life.logged)} of ${num(life.signals)} logged` : '', kinds: lifeList(life), said: lifeSaid(life), also: alsoOf(life), rows: rows.filter(Boolean)}, also: [best.length ? {title: g.sites ? `For the Rhino, ${plural(g.sites, 'mining site')} here` : 'For the Rhino', rows: best.map((y) => ({name: y.name, words: y.value ? `${credits(y.value)} a t` : '', note: known(y.share) ? `${num(y.share)}% of sites` : ''}))} : null,
     g.saved?.length ? {title: 'Your sites here', rows: g.saved.map((y) => ({name: y.name, words: known(y.distance_m) ? metres(y.distance_m).join(' ') : ''}))} : null, g.materials?.length ? {title: 'Materials', cols: 2, rows: g.materials.map((y) => ({name: y.name, words: `${num(y.percent, 1)}%`, tone: y.rare ? 'warm' : ''}))} : null]};
 }
 // The row for the life there. The Survey overlay has it when it's up, so it's something else of the world's then.
@@ -341,7 +368,7 @@ function driving(c) {
     scene: {you, heading, home: d.home?.at, rigs: [], target: d.target?.at, goal: d.target?.label, vehicle: d.inside ? d.vehicle : 'rhino', inside: d.inside}};
 }
 // With cargo to move over, or the ship just down beside you: what going aboard would cost.
-const dontBoard = (r) => (r.full || r.came) && r.loses ? [[r.loses, 'warm']] : [];
+const dontBoard = (r) => (r.full || r.came) && r.stay ? [[r.stay, 'warm']] : [];
 const off = (way) => way ? `${way.m} ${way.u}, ${low(way.words).replace('turn ', '').replace('straight ahead', 'ahead')}` : '';
 function rhino(c) {
   if (c.up.has('rig-tracker')) return driving(c);
@@ -470,7 +497,9 @@ function waiting(c, title = '', hint = '') {
   return {key: 'waiting', tone: 'hud', state: name, where: c.system, star: c.star, about: about(c), label: name, figure: 'Nothing yet', big: 'words', sub: '', facts: [], call: {icon: 'wait', mood: 'plain', words, note: ''}, strips: [['words', {name: 'You’re at', words: b(c.system || 'Not known yet')}], ['words', {name: 'Now', words: b(stateWords(c.label, c.d))}]], foot: [fuel(c), hull(c)], chips: switches(c), list: null, scene: {alone: true}};
 }
 
-const SAY = {cruise, quiet, route, jump, arrival, survey, world, landed, foot, port, docking, docked, rhino, rock, fight, pulled, carrier, build, trade, trek, power, waiting};
+// Moments whose corner names somewhere that may not be the system you're in.
+const ELSEWHERE = new Set(['route', 'jump', 'trek', 'power', 'build', 'trade']);
+const SAY = {cruise, quiet, route, jump, arrival, survey, world, landed, foot, port, docking, docked, rhino, rock, fight, pulled, carrier, build, trade, trek, power, galaxy, system, waiting};
 // The moment, ready to draw.
 export function say(data, now) {
   const c = contextOf(data, now); c.docked = ['docked', 'port'].includes(c.m.key) || c.label === 'DOCKED';
@@ -483,7 +512,9 @@ export function say(data, now) {
     else if (j && leaving) m.call = call(W.jumpSays(j, c.f.way?.stops?.[1] || {name: c.data.next_star?.name || ''}));
     if (c.label === 'INTERDICTION') m.call = {icon: 'alarm', mood: 'stop', words: 'Interdiction', note: 'Throttle to zero to submit', loud: true};
   }
-  return {...m, whole: m.whole || Boolean(c.m.own), lists: tidy([m.list, ...(m.also || [])]), facts: tidy(m.facts), strips: tidy(m.strips), foot: tidy(m.foot), about: tidy(m.about).map((x) => typeof x === 'string' ? {text: x} : x).filter((x) => x.text !== m.where)};
+  // EDSM's ships through the system you're in, under the name of anywhere in it; not under the end of a route or the star ahead.
+  const away = ELSEWHERE.has(m.key) || (m.where !== c.system && m.where === c.f.way?.final), ships = c.m.own || away ? null : c.about.traffic || null;
+  return {...m, ships, whole: m.whole || Boolean(c.m.own), lists: tidy([m.list, ...(m.also || [])]), facts: tidy(m.facts), strips: tidy(m.strips), foot: tidy(m.foot), about: tidy(m.about).map((x) => typeof x === 'string' ? {text: x} : x).filter((x) => x.text !== m.where)};
 }
 
 // ---- What cuts in --------------------------------------------------------------------------------------------------------------------------

@@ -242,7 +242,7 @@ def body_rows(system, own_items=(), dump=None, *, search_values=None, codex=None
             "mapped": mapped,
             "value_now": int(item.get("dss_reward") or 0) if mapped else int(item.get("reward") or 0),
             "value_max": _value_max(item),
-            # Elite logs a kind of star or world the moment you scan one, so yours has nothing left to log (5.9.2).
+            # Elite logs a kind of star or world the moment you scan one, so yours has nothing left to log (6.0.1).
             "codex_type": "",
             "codex_type_name": codex_bodies.NAMES.get(type_entry, "") if type_entry else "",
             "ggg": ggg_guess and {"chance": ggg_guess["chance"], "border": ggg_guess["border"]},
@@ -252,7 +252,7 @@ def body_rows(system, own_items=(), dump=None, *, search_values=None, codex=None
         })
         bio_value = sum(cell["value"] for cell in rows[-1]["bio"] if cell["state"] in ("done", "sampling", "logged"))
         rows[-1]["value_now"] += sum(cell["value"] for cell in rows[-1]["bio"] if cell["state"] == "done")
-        # The same sum as the Nav HUD's: no more kinds than it has signals (5.9.2).
+        # The same sum as the Nav HUD's: no more kinds than it has signals (6.0.1).
         rows[-1]["value_max"] += max(bio_value, _bio_top(item))
     for record in spansh:
         if id(record) in used or str(record.get("type") or "").casefold() not in ("star", "planet"):

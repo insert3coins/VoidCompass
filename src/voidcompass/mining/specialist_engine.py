@@ -315,7 +315,7 @@ class SpecialistEngine:
         return bool(rows)
 
     def _kept_before(self):
-        """The runs from before 5.9.2 that haven't been counted again."""
+        """The runs from before 6.0.1 that haven't been counted again."""
         state = self.state["mining"]
         return [session for session in [state.get("session") or {}, *(state.get("history") or [])]
                 if session.get("refined") and "tonnes" not in session and not session.get("looked_for")]
@@ -325,7 +325,7 @@ class SpecialistEngine:
             return bool(self._kept_before())
 
     def count_again(self, counted):
-        """The runs kept before 5.9.2, as the hold counted them (mining/recount.py). A run the journals no longer have stays."""
+        """The runs kept before 6.0.1, as the hold counted them (mining/recount.py). A run the journals no longer have stays."""
         changed = 0
         with self._lock:
             kept = self._kept_before()
@@ -352,7 +352,7 @@ class SpecialistEngine:
         if "tonnes" in session and (session.get("hold_read") or not session.get("refined")):
             return {key: row for key, row in session["tonnes"].items() if _int(row.get("count")) > 0}
         if str(session.get("mode") or "").casefold() == "surface" and session.get("cargo_gained"):
-            return session["cargo_gained"]          # kept before 5.9.2, and its journal's gone
+            return session["cargo_gained"]          # kept before 6.0.1, and its journal's gone
         return session.get("refined") or {}
 
     def _update_mining_cargo(self, cargo=None, *, vessel=None, count=None,
@@ -1409,7 +1409,7 @@ class SpecialistEngine:
             return self._mining_snapshot()
 
     def mining_session(self):
-        """The run on now with its plan, without the history (5.9.2: Pocket Deck asks every second), or None."""
+        """The run on now with its plan, without the history (6.0.1: Pocket Deck asks every second), or None."""
         with self._lock:
             state = self.state.get("mining") or {}
             if not (state.get("session") or {}).get("active"):

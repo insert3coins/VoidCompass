@@ -1,4 +1,4 @@
-"""The Survey overlay (made new in 5.9.2): the system you're surveying, in a window of its own beside the Navigation HUD.
+"""The Survey overlay (made new in 6.0.1): the system you're surveying, in a window of its own beside the Navigation HUD.
 
 The page is the HUD's, and so are the words and the holograms (web/navigation_hud). What's here is the window: the size you
 chose for it, the room there is where you put it, and a state that only ever says you're surveying. What it shows comes from

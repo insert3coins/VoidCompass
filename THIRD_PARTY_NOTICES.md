@@ -75,6 +75,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Tcl/Tk (the splash on start-up)
+
+The picture a double-click puts up while Void Compass starts (6.0.1) is shown by PyInstaller's bootloader with Tcl/Tk
+8.6, which is bundled for it in the `_internal` folder. Tcl/Tk is copyright the Regents of the University of
+California, Sun Microsystems, Inc., Scriptics Corporation, ActiveState Corporation and other parties, and is
+distributed under the Tcl/Tk license, a BSD-style licence; its full terms ship beside it, in
+`_internal/_tk_data/license.terms`. The picture itself is our own, the galaxy as Void Compass's maps draw it.
+
 ## pywebview
 
 The Windows HTML command deck and cockpit overlay suite use [pywebview](https://pywebview.flowrl.com/)
@@ -197,6 +205,15 @@ code (`src/voidcompass/bgs`) is its own implementation of these rules.
 Systems, bodies, stations and routes come from [Spansh](https://spansh.co.uk), with [EDSM](https://www.edsm.net) for
 your own flight log when you ask for it. Known Guardian sites and reported geology come from Canonn's services when a
 body's panel opens; nothing is stored or sent about you. Each source's data stays under its own terms.
+
+## Where life can grow: EDEXO, by way of Starling
+
+The conditions each species of life needs (`data/bio_rules.json`: planet types, atmospheres, temperatures, gravity and
+the rest) are Starling's reduced copy of the species data of [EDEXO](https://github.com/bahuckel/EDEXO) by bahuckel,
+licensed [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), and are shared under that licence, for
+non-commercial use. [Starling](https://github.com/Daddyg88/Starling), by Daddyg88, reduced it to the fields it uses and
+tuned it on real players' journals (November 2026: 1,042 species found, all of them fitting); Void Compass uses it with
+his permission. Some species' prices also follow what Starling's testers were really paid.
 
 ## Material sites and High Grade Emission states (the Materials page)
 

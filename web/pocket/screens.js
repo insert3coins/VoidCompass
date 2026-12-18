@@ -1,4 +1,4 @@
-// Pocket Deck's screens (5.9.2): on foot, the Rhino (or another SRV), asteroids and flight; the survey's is survey.js. The deck sends the
+// Pocket Deck's screens (6.0.1): on foot, the Rhino (or another SRV), asteroids and flight; the survey's is survey.js. The deck sends the
 // facts (dashboard_pocket_screens_mixin.py); here they're laid out and the holograms drawn. What they say in words, and
 // the sums that move with the clock, are words.js, shared with the Navigation HUD. A reading Elite hasn't given is left
 // out or says so. No inline styles: the page's policy allows none, so sizes and colours that come from the data are set
@@ -218,7 +218,7 @@ function samples(d, home) {
 function search(d) {
   const left = d.left || [], done = d.signals && d.logged >= d.signals, you = d.you?.at, world = deck.place?.body || "", t = d.target, [far, unit] = t ? metres(t.distance_m) : [];
   title(world || "On foot", done ? "Everything here is logged" : d.signals ? `<b>${num(d.logged)} of ${num(d.signals)}</b> biological signals logged` : d.out ? "No biological signals known here" : "You're not on foot");
-  put("read", t ? big(`To ${t.label}`, far, unit) + twos([["Bearing", three(t.bearing)], ["Turn", known(t.turn) ? turnWords(t.turn) : "—"], ["At this pace", t.eta_s ? `About ${W.soon(t.eta_s)}` : "—"], ["Still to find here", left.length && !done ? plural(left.length, "species", "species") : null]]) : left.length && !done ? `<div class="near small"><small>Still to find, the most valuable first</small></div><ul class="rows finds">${left.map((row) => `<li data-ok="${row.sure}"><span>${esc(row.name)}</span><b>${row.value ? `${credits(row.value)} cr` : ""}</b><em>${row.sure ? "Here" : "Likely"}</em></li>`).join("")}</ul>` : big("From where you landed", d.home && you ? metres(away(d.home.at, you))[0] : "—", d.home && you ? metres(away(d.home.at, you))[1] : ""));
+  put("read", t ? big(`To ${t.label}`, far, unit) + twos([["Bearing", three(t.bearing)], ["Turn", known(t.turn) ? turnWords(t.turn) : "—"], ["At this pace", t.eta_s ? `About ${W.soon(t.eta_s)}` : "—"], ["Still to find here", left.length && !done ? plural(left.length, "species", "species") : null]]) : left.length && !done ? `<div class="near small"><small>Still to find, the most valuable first</small></div><ul class="rows finds">${left.map((row) => `<li data-ok="${row.sure}"><span>${esc(row.name)}</span><b>${row.value ? `${credits(row.value)} cr` : ""}</b><em>${row.sure ? "Found" : "Predicted"}</em></li>`).join("")}</ul>` : big("From where you landed", d.home && you ? metres(away(d.home.at, you))[0] : "—", d.home && you ? metres(away(d.home.at, you))[1] : ""));
   verdict(t ? W.footGoing(t) : W.searchSays(d)); around(d);
 }
 // Just the ground round you: the way you've walked and where you left your ship.

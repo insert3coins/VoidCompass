@@ -47,7 +47,7 @@ def guide_step(facts, keys=None):
     if facts.get("hold_full"):
         # Never aboard with rigs out: the game takes them. The cargo goes over from beside the ship.
         detail = "Request to board, then move the cargo over" if facts.get("ship_there") else "Call your ship, request to board, then move the cargo over"
-        return step(8, "UNLOAD TO YOUR SHIP", f"{detail}. Don't go aboard: you'd lose your rig{'s' if rigs > 1 else ''}" if rigs else detail,
+        return step(8, "UNLOAD TO YOUR SHIP", f"{detail}. Don't go aboard or log out: you'd lose your rig{'s' if rigs > 1 else ''}" if rigs else detail,
                     following="Next rig" if rigs else "Next deposit")
     if facts.get("ready"):
         return step(8, f"COLLECT RIG {facts['ready']}", "It's had its time: drive back to it and collect it",

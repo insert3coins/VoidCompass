@@ -1,4 +1,4 @@
-// The stars in the Navigation HUD's hologram (5.9.2), each as its kind is: a burning surface with its corona; a neutron star
+// The stars in the Navigation HUD's hologram (6.0.1), each as its kind is: a burning surface with its corona; a neutron star
 // or a white dwarf, small and fierce between its jets; a brown dwarf, banded and dim; a Wolf-Rayet throwing off shells; and
 // a black hole, which is only the light of what's behind it, bent round the edge.
 import {THREE, TAU, fract, ends} from './scene-three.js';

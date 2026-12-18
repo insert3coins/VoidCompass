@@ -228,7 +228,7 @@ class MiningPart:
         return record, (journal_path, commander, fid)
 
     def _count_again(self):
-        """Rigs, sites and runs kept before 5.9.2 counted Elite's refining events as tonnes: put right once, in the background."""
+        """Rigs, sites and runs kept before 6.0.1 counted Elite's refining events as tonnes: put right once, in the background."""
         record, asked = self._mining_reader()
         rigs, survey, engine = self.rig_store(), self.survey_store(), self.core.specialists()
         if not any(asked[1:]) or not os.path.isdir(asked[0]) \

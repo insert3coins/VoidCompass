@@ -1,4 +1,4 @@
-// The holograms on the notifications' cards (5.9.2): the thing itself, by itself. What it's of comes from toast_subjects.py (`form`,
+// The holograms on the notifications' cards (6.0.1): the thing itself, by itself. What it's of comes from toast_subjects.py (`form`,
 // and whatever that form needs); the models are the Navigation HUD's. Worlds, stars and plants have their own colours, the rest the
 // card's. An achievement's stands in a medal.
 import {STAGES, THREE, M, MiningModels, ThreeSurface, hero, clamp, fract, smooth, ends, hash, TAU} from '../navigation_hud/scene-three.js';

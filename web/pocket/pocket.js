@@ -1,12 +1,10 @@
-// Pocket Deck (5.9.1, redone 5.9.2): Void Compass on any device on your network, and in a window on this PC for a second
+// Pocket Deck (5.9.1, redone 6.0.1): Void Compass on any device on your network, and in a window on this PC for a second
 // monitor. A screen for what you're doing (screens.js): on foot, the Rhino, asteroids, flight, surveying a system.
-// Your companion sits with it and talks back. A device just opens the PC's address; only when Settings › Pocket Deck asks
-// new devices for a code does it pair once and send its token. The window on the PC opens with the deck's own. Its buttons press Elite's keys, while
-// they're switched on.
+// Your companion sits with it and talks back. A device just opens the PC's address: there's nothing to pair. The window on
+// the PC opens with the deck's own token. Its buttons press Elite's keys, while they're switched on.
 import {playSound, setSounds, startSounds} from "./deck-sounds.js";
 import {begin, jumpReading, put, refit, repaint, setHolograms, setZoom, show, tick, esc} from "./screens.js";
 
-const TOKEN_KEY = "voidcompass.pocket.token";
 const OPTIONS_KEY = "voidcompass.pocket.options";
 const SCREENS = ["foot", "rhino", "rock", "fly", "survey"];
 const VEHICLES = {scarab: "Scarab", scorpion: "Scorpion", nomad: "Nomad", srv: "SRV"};
@@ -15,8 +13,8 @@ const root = document.documentElement;
 // The window on this PC: opened by the deck with its own token in the address.
 const here = new URLSearchParams(location.search).get("token") || "";
 
-let token = here;
-let ready = false;           // let in: by the deck's token, a paired device's, or the address alone
+const token = here;
+let ready = false;           // let in: the window on this PC by the deck's token, a device by the address alone
 let options = {follow: true, sounds: false, holograms: true};
 let tab = "fly";
 let deck = {};
@@ -39,7 +37,8 @@ let plain3d = false;
 let plainLive = {};
 const FACE_STATE = {idle: "On watch", speaking: "Speaking", listening: "Listening", working: "Assessing", alert: "Attention"};
 
-try { if (!here) token = localStorage.getItem(TOKEN_KEY) || ""; } catch (_error) { token = ""; }
+// 6.0.1: there's no pairing any more; what a device kept from it goes.
+try { localStorage.removeItem("voidcompass.pocket.token"); } catch (_error) { /* private mode */ }
 try { options = {...options, ...JSON.parse(localStorage.getItem(OPTIONS_KEY) || "{}")}; } catch (_error) { /* defaults */ }
 function saveOptions() { try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(options)); } catch (_error) { /* private mode */ } }
 
@@ -51,7 +50,7 @@ async function call(path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const reply = await response.json().catch(() => ({}));
-  if (response.status === 401) { forgotten(); throw new Error("unpaired"); }
+  if (response.status === 401) { stale(); throw new Error("stale"); }
   if (!response.ok) throw new Error(reply.error || `HTTP ${response.status}`);
   lastOk = Date.now();
   if (Number(reply.server_ms) > 0) {
@@ -64,50 +63,14 @@ async function call(path, body) {
   return reply;
 }
 
-// -- pairing ------------------------------------------------------------------------------------------------------
-function showPairing(message = "") {
-  byId("app").hidden = true;
-  byId("pair").hidden = false;
-  if (here) {
-    byId("pair-form").hidden = true;
-    byId("pair-status").textContent = "Open Pocket Deck again from Void Compass: this window's from before it was last started.";
-    return;
-  }
-  const code = new URLSearchParams(location.hash.slice(1)).get("pair") || "";
-  if (code) byId("pair-code").value = code;
-  if (!byId("pair-name").value) byId("pair-name").value = deviceName();
-  byId("pair-status").textContent = message;
-}
-
-function deviceName() {
-  const agent = navigator.userAgent;
-  return /iPad/.test(agent) ? "iPad" : /iPhone/.test(agent) ? "iPhone" : /Android/.test(agent) ? (/Mobile/.test(agent) ? "Android phone" : "Android tablet")
-    : /Macintosh/.test(agent) ? "Mac" : /Windows/.test(agent) ? "Windows PC" : /Linux/.test(agent) ? "Linux computer" : "A device";
-}
-
-function forgotten() {
-  const paired = Boolean(token);
-  token = ""; ready = false;
-  if (!here) try { localStorage.removeItem(TOKEN_KEY); } catch (_error) { /* private mode */ }
+// -- a window from before Void Compass was last started (its token's gone with it) ----------------------------------------
+function stale() {
+  ready = false;
   Object.values(timers).forEach((timer) => clearTimeout(timer));
   feedFace();
-  showPairing(paired ? "This device isn't paired any more. Pair it again from Void Compass's Settings › Pocket Deck." : "");
+  byId("app").hidden = true;
+  byId("stale").hidden = false;
 }
-
-byId("pair-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const status = byId("pair-status");
-  status.textContent = "Pairing…";
-  try {
-    const reply = await call("pair", {code: byId("pair-code").value.trim(), name: byId("pair-name").value.trim()});
-    token = reply.token;
-    try { localStorage.setItem(TOKEN_KEY, token); } catch (_error) { /* private mode: paired for this visit */ }
-    history.replaceState(null, "", location.pathname);
-    start();
-  } catch (error) {
-    status.textContent = error.message === "unpaired" ? "" : error.message;
-  }
-});
 
 // -- the look: the deck's theme and skin, and the room there is -----------------------------------------------------
 let dressed = "";
@@ -236,7 +199,7 @@ async function loadFaces() {
 }
 
 // Who's on watch and how their display is set. A plugin's companion has its face page on the PC alone: the plain orb,
-// in its colour, stands in. The face asks for its feed only while this device is paired.
+// in its colour, stands in. The face asks for its feed only while the page is let in.
 function feedFace() {
   const who = String(onWatch.identity || "watcher");
   if (who.startsWith("plugin-")) byId("orb").style.setProperty("--orb", /^#[0-9a-f]{6}$/i.test(onWatch.accent || "") ? onWatch.accent : "");
@@ -311,7 +274,7 @@ async function press(body) {
     const reply = await call("press", body);
     if (reply.said) say(reply.said, !reply.ok);
     if (reply.ok) { playSound("click"); setTimeout(() => poll("deck"), 350); }
-  } catch (error) { say(error.message === "unpaired" ? "" : `That didn't get through: ${error.message}`, true); }
+  } catch (error) { say(error.message === "stale" ? "" : `That didn't get through: ${error.message}`, true); }
 }
 const HOLD_MS = 650;
 function wireKeys(host) {
@@ -346,18 +309,17 @@ for (const id of ["left", "keys"]) byId(id).addEventListener("click", (event) =>
 // -- starting -----------------------------------------------------------------------------------------------------------
 function start() {
   ready = true;
-  byId("pair").hidden = true;
+  byId("stale").hidden = true;
   fit();
   byId("app").hidden = false;
   byId("opt-sounds").checked = options.sounds;
   byId("opt-holograms").checked = options.holograms;
-  byId("unpair").hidden = Boolean(here) || !token;
   byId("full-screen").hidden = !(window.pywebview || document.documentElement.requestFullscreen);
   following(options.follow); setHolograms(options.holograms);
   if (!started) {
     started = true;
     repaint();
-    // The deck's own sounds (made here; your own files come from the PC with this device's token).
+    // The deck's own sounds (made here; your own files come from the PC, the window here with the deck's token).
     startSounds((path) => path.replace("/api/data/deck-sound", "/pocket/api/sound") + `&t=${encodeURIComponent(token)}`);
     loadFaces().then(() => plainPoll());
     begin();
@@ -402,11 +364,6 @@ byId("full-screen").addEventListener("click", () => {
   else document.documentElement.requestFullscreen?.().catch(() => {});
 });
 if (here) addEventListener("keydown", (event) => { if (event.key === "F11") { event.preventDefault(); window.pywebview?.api?.full_screen?.(); } });
-byId("unpair").addEventListener("click", async () => {
-  if (!window.confirm("Forget this device? You'd need a new code from Void Compass to pair it again.")) return;
-  try { await call("unpair", {}); } catch (_error) { /* forgotten either way */ }
-  forgotten();
-});
 byId("talk-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const input = byId("talk-text");
@@ -423,7 +380,6 @@ let fitting = 0;
 addEventListener("resize", () => { clearTimeout(fitting); fitting = setTimeout(fit, 60); });
 document.fonts?.ready.then(() => { if (started) refit(); });
 
-// Let in with the address alone, unless Void Compass asks for a code: the first answer says (call() shows the pairing).
+// In with the address alone (the window on this PC with the deck's token).
 fit();
-if (here || token) start();
-else call("deck").then(start, (error) => { if (error.message !== "unpaired") start(); });
+start();

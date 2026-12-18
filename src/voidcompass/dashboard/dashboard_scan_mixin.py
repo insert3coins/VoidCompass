@@ -10,6 +10,10 @@ from voidcompass.core import operational_state
 from voidcompass.core.config import COLOR_ACCENT, COLOR_TEXT
 from voidcompass.exploration.stellar_types import star_type_label, star_value
 
+# Which bio prediction a saved scan was made by: an older one is worked out again, once (5.7.8: 3; 6.0.1: 4, with Starling's
+# rules as tuned on his testers' journals).
+BIO_RULES = 4
+
 
 class DashboardScanMixin:
     features = NO_FEATURES
@@ -544,10 +548,14 @@ class DashboardScanMixin:
         else:
             self.current_destination_details = {}
         self.current_destination = self.current_destination_details.get("Name") or None
+        first = not getattr(self, "_navigation_target_status_seen", False)
         observer = getattr(self, "_observe_navigation_target_transition", None)
         if callable(observer):
             observer(was_navigation_readiness[-1], self.current_destination_details)
         if was_navigation_readiness[-1] != self.current_destination_details:
+            if not first:
+                # 6.0.1: when you last targeted something. Elite says when another's chosen, never when one's let go.
+                self._destination_since = time.monotonic()
             self.features.emit("game.destination", dict(self.current_destination_details))
         if data.get("Cargo") is not None:
             try:
@@ -1682,14 +1690,15 @@ class DashboardScanMixin:
         bio prediction that was judged against the wrong figure."""
         gravity_g = self._gravity_to_g(item.get("surface_gravity"))
         # 5.7.8: predictions saved before the pressure fix (judged in pascals) or
-        # before Starling's rules joined in are worked out again, once. 5.9.2: and
-        # for a world with life scanned before there were any.
+        # before Starling's rules joined in are worked out again, once. 6.0.1: and
+        # for a world with life scanned before there were any, and again for
+        # Starling's rules as tuned on his testers' journals.
         wanted = "predicted_genuses" in item or bool(item.get("bio_count"))
-        stale = wanted and item.get("bio_rules") != 3
+        stale = wanted and item.get("bio_rules") != BIO_RULES
         if gravity_g is None or (item.get("gravity_g") == gravity_g and not stale):
             return False
         item["gravity_g"] = gravity_g
-        item["bio_rules"] = 3
+        item["bio_rules"] = BIO_RULES
         if item.get("planet_class") and wanted:
             region_id, system_coords = self._bio_location_context()
             item["predicted_genuses"] = bio_values.predict_genera(
@@ -1920,7 +1929,7 @@ class DashboardScanMixin:
             "first_footfall": first_footfall,
             "system_address": data.get("SystemAddress"),
             "green_giant": self._claim_green_giant(data, planet_class),
-            "bio_rules": 3,
+            "bio_rules": BIO_RULES,
             "_ts": ts
         }
         region_id, system_coords = self._bio_location_context()

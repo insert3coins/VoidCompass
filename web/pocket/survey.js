@@ -1,4 +1,4 @@
-// Pocket Deck's Survey (5.9.2): the system you're in as the Survey overlay has it, on a big screen. The deck sends the overlay's own
+// Pocket Deck's Survey (6.0.1): the system you're in as the Survey overlay has it, on a big screen. The deck sends the overlay's own
 // facts, what they say is the overlay's words (navigation_hud/says.js), and the hologram is the overlay's scene, drawn by the HUD's
 // engine; both are loaded the first time it's shown. Here the world you're asked about is in the middle with all the life on it, and
 // every other one is beside it. Nothing's counted instead of shown.
@@ -24,7 +24,7 @@ function kin(one) {
   const may = one.species.length ? one.species.map((x) => x.colours.length ? `<span>${esc(x.name)}: ${marked(x.colours)}</span>` : `<span>${marked([x])}</span>`).join("") : one.colours.length ? `<span>${marked(one.colours)}</span>` : "";
   return `<li class="${one.dot.how}">${dot(one.dot)}<b>${flag(one.flag)}${esc(one.name)}${one.hue ? ` <small>${esc(one.hue)}</small>` : ""}</b><em>${esc(one.words)}</em><small>${esc(one.note)}</small>${may ? `<p>${may}</p>` : ""}</li>`;
 }
-const life = (world) => world && (world.kinds.length || world.also) ? `<ul class="life">${world.kinds.map(kin).join("")}${world.also ? `<li class="also"><p>${esc(world.also)}</p></li>` : ""}</ul>` : "";
+const life = (world) => world && (world.kinds.length || world.also) ? `<ul class="life">${world.said ? `<li class="guess"><p>${esc(world.said)}</p></li>` : ""}${world.kinds.map(kin).join("")}${world.also ? `<li class="also"><p>${esc(world.also)}</p></li>` : ""}</ul>` : "";
 const noted = (one) => one.notes.map((note) => `<i class="note">${esc(note)}</i>`).join("");
 // A world on the list: which it is, what's there, how far out and what it could pay; and its life, but for the one in the middle.
 const worldly = (one) => `<li class="${[one.on && "on", one.orb.seen === false && "told", one.rare && "rare"].filter(Boolean).join(" ")}"><div>${orb(one.orb)}<b>${esc(one.id)}</b><span>${flag(one.flag)}${esc(one.name)}</span><em>${one.upTo ? "<small>up to</small> " : ""}${esc(one.pay)}</em></div>

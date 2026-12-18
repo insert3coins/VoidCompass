@@ -34,7 +34,7 @@ OVERLAY_SPECS = (
     OverlaySpec("powerplay_hud", "powerplay", "Void Compass Powerplay Operations", "powerplay_overlay_enabled", "powerplay_hud_x", "powerplay_hud_y", (1400, 420), (500, 420), "Powerplay Operations", "POWERPLAY", False, "powerplay", "overlay_hotkey_powerplay", "Powerplay Operations"),
     OverlaySpec("gravity_warning_hud", "gravity", "Void Compass Gravity Warning", "gravity_warning_overlay_enabled", "gravity_warning_hud_x", "gravity_warning_hud_y", (950, 420), (440, 108), "Gravity Warning", "GRAVITY", True, "gravity", "overlay_hotkey_gravity", "Gravity Warning"),
     OverlaySpec("station_info_hud", "station", "Void Compass Station Link", "station_info_overlay_enabled", "station_info_hud_x", "station_info_hud_y", (100, 456), (500, 500), "Station Information", "STATION", True, "station_info", "overlay_hotkey_station_info", "Station Info"),
-    # 5.9.2: made new. It's the Navigation HUD's page in a window of its own (overlays/survey_hud.py), so like that it has its own bridge.
+    # 6.0.1: made new. It's the Navigation HUD's page in a window of its own (overlays/survey_hud.py), so like that it has its own bridge.
     OverlaySpec("survey_status_hud", "survey", "Void Compass Survey", "survey_status_overlay_enabled", "survey_status_hud_x", "survey_status_hud_y", (100, 456), (500, 800), "Survey", "SURVEY", True, "survey", "overlay_hotkey_survey", "Survey", False),
     OverlaySpec("toast_hud", "toast", "Void Compass Cockpit Notifications", "toast_overlay_enabled", "toast_hud_x", "toast_hud_y", (1480, 60), (400, 84), "Cockpit Notifications", "NOTIFY", True, "notifications", "overlay_hotkey_notifications", "Cockpit Notifications"),
     # 5.5.4: achievements in their own window, on or off apart from notifications.
@@ -105,7 +105,7 @@ OVERLAY_HOTKEY_SPECS = (
     # 5.8.1: overlay groups, by their place in Overlay Studio's list.
     *((f"group_{slot}", f"overlay_hotkey_group_{slot}", f"Overlay group {slot}", None) for slot in range(1, 9)),
     _overlay_hotkey("navigation"),
-    # The HUD's pages (5.5.17): follow what you're doing or choose, and the next page; its size (5.9.2).
+    # The HUD's pages (5.5.17): follow what you're doing or choose, and the next page; its size (6.0.1).
     ("hud_pages_mode", "overlay_hotkey_hud_pages_mode", "Navigation HUD: follow what you're doing / stay on this page", None),
     ("hud_page_next", "overlay_hotkey_hud_page_next", "Navigation HUD: next page", None),
     ("hud_size_next", "overlay_hotkey_hud_size_next", "Navigation HUD: next size (Slim, Standard, Tall)", None),
@@ -217,7 +217,7 @@ TEXT_SIZE_KEYS = {
 }
 OVERLAY_ATTR_BY_ENABLED = {spec.enabled_key: spec.attr for spec in OVERLAY_SPECS}
 
-# The overlays drawn as the Navigation HUD is, each in a window of its own (5.9.2), and the setting with its size. Compact is
+# The overlays drawn as the Navigation HUD is, each in a window of its own (6.0.1), and the setting with its size. Compact is
 # Slim's one row with its list under it. A warning starts as one row, what fits in two rows without its list, the rest with it.
 PAGE_SIZES = ("slim", "compact", "standard", "tall")
 SIZE_KEYS = {

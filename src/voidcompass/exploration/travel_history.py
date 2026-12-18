@@ -28,6 +28,47 @@ MARKERS = tuple(
     for event in ("FSDJump", "CarrierJump", "Location", "StartJump", "Commander", "LoadGame")
     for marker in (f'"event":"{event}"', f'"event": "{event}"')
 )
+# A carrier's longest jump, and a little over for the rounding.
+CARRIER_REACH_LY = 600.0
+
+
+def travelled(row, before=None):
+    """How far an arrival took you (6.0.1), counted the same wherever a total is.
+
+    A ship's jump ("") and a carrier's ("C") count as the journal gave them,
+    and a login ("L") counts nothing. Rows from before 5.8 carry no kind, and
+    some of their figures are wrong (a carrier's 500 ly kept as 35,397, worked
+    out from the wrong row): those count the jump when it's no further than
+    the move from the row before, the move when that's within a carrier's
+    reach, and nothing when it's further (a rebuy, or a relog far away).
+    """
+    kind = row[7] if len(row) > 7 else None
+    try:
+        jump = max(0.0, float(row[6] or 0.0)) if len(row) > 6 else 0.0
+    except (TypeError, ValueError):
+        jump = 0.0
+    if kind == "L":
+        return 0.0
+    if kind == "":
+        return jump
+    try:
+        move = math.dist([float(v) for v in row[2:5]], [float(v) for v in before[2:5]]) if before else jump
+    except (TypeError, ValueError):
+        move = jump
+    if kind == "C" and jump <= CARRIER_REACH_LY:
+        return jump
+    if move <= CARRIER_REACH_LY:
+        return min(jump, move) if kind is None else move
+    return jump if kind is None and jump <= 300.0 else 0.0
+
+
+def distance_of(rows):
+    """The light years a run of rows took you, each against the row before it."""
+    total, before = 0.0, None
+    for row in rows:
+        total += travelled(row, before)
+        before = row
+    return total
 
 
 def _position(value):
@@ -133,6 +174,12 @@ class TravelHistory:
         previous = self.rows[-1] if self.rows else None
         if event == "Location" and previous and str(previous[1]).casefold() == system.casefold():
             return False  # Logged in where the last jump left the ship.
+        # Where it goes: at the end, or for an older journal read after newer ones, where it falls in time. It's
+        # measured from the row it follows there, not from the newest.
+        index = len(self.rows)
+        while index and str(self.rows[index - 1][0]) > timestamp:
+            index -= 1
+        previous = self.rows[index - 1] if index else None
         jump = raw.get("JumpDist")
         if jump is None and previous is not None:
             jump = math.dist(position, previous[2:5]) if event != "Location" else 0.0
@@ -140,14 +187,7 @@ class TravelHistory:
         self._pending_star = ("", "")
         row = [timestamp, system, round(position[0], 5), round(position[1], 5), round(position[2], 5),
                star, round(float(jump or 0.0), 2), "C" if event == "CarrierJump" else "L" if event == "Location" else ""]
-        if previous is not None and timestamp < str(previous[0]):
-            # An older journal read after newer ones: keep the list in time order.
-            index = len(self.rows)
-            while index and str(self.rows[index - 1][0]) > timestamp:
-                index -= 1
-            self.rows.insert(index, row)
-        else:
-            self.rows.append(row)
+        self.rows.insert(index, row)
         self._keys.add(key)
         if self._visits is not None:
             self._index(row)
@@ -256,7 +296,7 @@ class TravelHistory:
             return self.rows_since(self.session_start) if self.session_start else list(self.rows[-1:])
 
     def rows_since(self, utc):
-        """The arrivals since a moment (written as the journal does), from the last one before it, oldest first (5.9.2)."""
+        """The arrivals since a moment (written as the journal does), from the last one before it, oldest first (6.0.1)."""
         with self.lock:
             index = len(self.rows)
             while index and str(self.rows[index - 1][0]) >= utc:
@@ -266,5 +306,9 @@ class TravelHistory:
     def route_rows(self):
         """The journey as the atlas takes it, oldest first."""
         with self.lock:
-            return [{"system": row[1], "pos": [row[2], row[3], row[4]], "timestamp": row[0],
-                     "star_class": row[5], "jump_dist": row[6]} for row in self.rows]
+            rows, before = [], None
+            for row in self.rows:
+                rows.append({"system": row[1], "pos": [row[2], row[3], row[4]], "timestamp": row[0],
+                             "star_class": row[5], "jump_dist": round(travelled(row, before), 2)})
+                before = row
+            return rows

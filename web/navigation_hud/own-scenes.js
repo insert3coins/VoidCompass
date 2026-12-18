@@ -1,4 +1,4 @@
-// The holograms of the overlays with a window of their own (5.9.2): the station you're at, the star ahead, a world and what's in its
+// The holograms of the overlays with a window of their own (6.0.1): the station you're at, the star ahead, a world and what's in its
 // ground, the way to your waypoint, the signals heard here, a world that pulls hard, and your hold. `st.data` is from own-says.js.
 // Only what's known is drawn: a signal has a place on its dial, not a made-up one in space.
 import {THREE, M, SHOT, hero, clamp, lerp, fract, smooth, ends, hash, TAU} from './scene-three.js';

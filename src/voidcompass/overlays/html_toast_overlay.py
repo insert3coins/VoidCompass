@@ -67,7 +67,7 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
                 # 5.8.8: how many times it came while it was up (one card, counted)
                 "repeat": max(1, _safe_int(item.get("repeat"), 1)),
                 "meta": dict(item.get("meta") or {}),
-                # 5.9.2: the thing itself, for its hologram (toast_subjects.py); None for a symbol
+                # 6.0.1: the thing itself, for its hologram (toast_subjects.py); None for a symbol
                 "about": item.get("about"),
             })
         return result

@@ -3,108 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="modulepreload" href="/galactic_map/vendor/three.core.min.js">
-  <link rel="modulepreload" href="/galactic_map/vendor/three.module.min.js">
-  <link rel="modulepreload" href="/assets/heartbeat-3d.js">
   <title>Void Compass</title>
   <script src="page-start.js"></script>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="overview.css">
-  <link rel="stylesheet" href="bridge-pages.css">
-  <link rel="stylesheet" href="bridge-exploration.css">
-  <link rel="stylesheet" href="explore.css">
-  <link rel="stylesheet" href="explore-tables.css">
-  <link rel="stylesheet" href="status-strip.css">
-  <link rel="stylesheet" href="bridge.css">
-  <link rel="stylesheet" href="system-map.css">
-  <link rel="stylesheet" href="archive.css">
-  <link rel="stylesheet" href="bridge-systems.css">
-  <link rel="stylesheet" href="about.css">
-  <link rel="stylesheet" href="overlay-studio.css">
-  <link rel="stylesheet" href="settings.css">
-  <link rel="stylesheet" href="music.css">
-  <link rel="stylesheet" href="watcher.css">
-  <link rel="stylesheet" href="postcards.css">
-  <link rel="stylesheet" href="postcard-editor.css">
-  <link rel="stylesheet" href="screenshots.css">
-  <link rel="stylesheet" href="capsules.css">
-  <link rel="stylesheet" href="cards.css">
-  <link rel="stylesheet" href="orders.css">
-  <link rel="stylesheet" href="year-turn.css">
-  <link rel="stylesheet" href="games.css">
-  <link rel="stylesheet" href="powerplay.css">
-  <link rel="stylesheet" href="colonisation.css">
-  <link rel="stylesheet" href="bgs.css">
-  <link rel="stylesheet" href="trading.css">
-  <link rel="stylesheet" href="mining.css">
-  <link rel="stylesheet" href="rhino.css">
-  <link rel="stylesheet" href="materials.css">
-  <link rel="stylesheet" href="helm.css">
-  <link rel="stylesheet" href="expeditions.css">
-  <link rel="stylesheet" href="planetary.css">
-  <link rel="stylesheet" href="setup.css">
-  <link rel="stylesheet" href="focused-log.css">
+  <!-- The boot screen's styles and fonts, and its markup straight after: it draws before the deck's
+       stylesheets and modules (after it) have loaded, and boot.js starts it without waiting for them. -->
+  <link rel="preload" href="/assets/fonts/Michroma-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/SairaSemiCondensed-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/SairaSemiCondensed-Medium.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="boot.css">
-  <link rel="stylesheet" href="controls.css">
-  <link rel="stylesheet" href="plugins.css">
-  <link rel="stylesheet" href="console.css">
-  <script defer src="/assets/heartbeat-life.js"></script>
-  <script defer src="/assets/heartbeat-orb.js"></script>
-  <script type="module" src="/assets/heartbeat-3d.js"></script>
-  <script type="module" src="/assets/aster-companion.js"></script>
-  <script type="module" src="/assets/crew-companion.js"></script>
-  <script defer src="/assets/music-visualizers.js"></script>
-  <script defer src="/assets/rhino-draw.js"></script>
-  <script defer src="/assets/pad-map.js"></script>
-  <script type="module" src="boot-scene.js"></script>
-  <link rel="stylesheet" href="/assets/cursor.css">
-  <link rel="stylesheet" href="/assets/skins/deck-skins.css">
+  <link rel="stylesheet" href="setup.css">
 </head>
 <body>
-  <div id="boot" class="boot">
-    <canvas id="boot-sky" class="boot-sky" aria-hidden="true"></canvas>
-    <canvas id="boot-drift" class="boot-drift" aria-hidden="true"></canvas>
-    <header class="boot-command-bar">
-      <span>VOID COMPASS <em id="boot-version">FLIGHT COMPUTER</em></span>
-      <b><i></i><span id="boot-link-label">LOCAL JOURNAL / CONNECTING</span></b>
-      <div id="boot-update" class="boot-update" data-state="waiting" role="status"><i></i><span id="boot-update-text">Update status pending</span></div>
+  <div id="boot" class="boot" data-companion="watcher">
+    <canvas id="boot-galaxy" class="boot-galaxy" aria-hidden="true"></canvas>
+    <header class="boot-bar">
+      <div class="boot-brand"><svg class="boot-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 22.5 12 12 22.5 1.5 12Z"/><path d="M12 7.5 16.5 12 12 16.5 7.5 12Z"/></svg><b class="boot-wordmark">VOID COMPASS</b><em id="boot-version-line">Flight computer</em></div>
+      <span id="boot-link" class="boot-link" data-state="working"><i></i><b id="boot-link-label">Journal connecting</b></span>
+      <div id="boot-update" class="boot-update" data-state="waiting" role="status"><i></i><span id="boot-update-text">Update check waiting</span></div>
     </header>
-    <footer class="boot-footer-bar"><span>YOUR JOURNEY, REMEMBERED.</span><b id="boot-stage-footer">PROFILE CORE</b><em>LOCAL-FIRST / READ ONLY</em></footer>
 
     <section id="boot-loader" class="boot-loader" data-boot-stage="profile">
-      <header class="boot-heading"><p class="boot-eyebrow">YOUR COMPANION IN THE BLACK</p><h1 class="boot-wordmark">VOID <span>COMPASS</span></h1><p id="boot-version-line" class="boot-version-line">VOID COMPASS / EXPLORATION FLIGHT COMPUTER</p></header>
-      <div class="boot-observation">
-        <aside class="boot-identity" aria-label="Commander connection">
-          <small>COMMANDER CONNECTION</small><h2 id="boot-commander">Welcome, Commander.</h2>
-          <dl><div><dt id="boot-position-label">LAST KNOWN SYSTEM</dt><dd id="boot-system">Awaiting flight record</dd></div><div><dt>VESSEL</dt><dd id="boot-ship">Awaiting ship record</dd></div></dl>
-          <p id="boot-identity-note">Reconnecting with your journey.</p>
-        </aside>
-        <section class="boot-watcher" aria-label="Compass, the journal watcher">
-          <div id="boot-track" class="boot-instrument" role="progressbar" aria-label="Flight computer startup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div class="boot-optics" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <canvas id="boot-orb" class="boot-orb" aria-hidden="true"></canvas>
-          </div>
-          <div class="boot-transmission"><header><span><i></i>COMPASS</span><b>FIELD NOTE</b></header><p id="boot-fact"></p></div>
-        </section>
-        <aside class="boot-journal-readout" aria-label="Journal catch-up">
-          <small>JOURNAL CATCH-UP</small><strong id="boot-event-count">—</strong><span id="boot-events">Awaiting journal reader</span>
-          <div class="boot-journal-signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <b id="boot-journal-state">WAITING FOR JOURNAL</b><p id="boot-journal-note">The Watcher is finding where you left off.</p>
-        </aside>
-      </div>
-      <section class="boot-copy" aria-label="Startup progress">
-        <div class="boot-operation">
-          <div class="boot-operation-copy"><p class="boot-stage-kicker"><span id="boot-stage-code">01</span><b id="boot-stage-label">PROFILE CORE</b></p><p id="boot-status" class="boot-status" role="status" aria-live="polite">INITIALISING FLIGHT COMPUTER</p><p id="boot-detail" class="boot-detail">Starting the private command deck</p></div>
-          <div class="boot-readout"><strong id="boot-progress-percent" class="boot-progress-percent">00%</strong><span id="boot-countdown" class="boot-countdown" hidden><small>LIVE DECK IN</small><b>4</b></span></div>
+      <article class="boot-card boot-identity" aria-label="Who's flying">
+        <p class="boot-eyebrow"><i></i><span id="boot-greeting">Welcome</span></p>
+        <h2 id="boot-commander">Commander</h2>
+        <dl>
+          <div><dt id="boot-position-label">Last known system</dt><dd id="boot-system">Waiting for your journal</dd></div>
+          <div><dt>Ship</dt><dd id="boot-ship">Waiting for your journal</dd></div>
+        </dl>
+        <p id="boot-identity-note" class="boot-note">Reconnecting with your journey.</p>
+      </article>
+      <section class="boot-watcher" aria-label="Your companion">
+        <div id="boot-track" class="boot-instrument" role="progressbar" aria-label="Starting up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <svg class="boot-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="boot-ring-track" cx="50" cy="50" r="48"/><circle id="boot-ring" class="boot-ring-fill" cx="50" cy="50" r="48" pathLength="100"/></svg>
+          <div class="boot-optics" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <canvas id="boot-orb" class="boot-orb" aria-hidden="true"></canvas>
         </div>
+      </section>
+      <div class="boot-reading">
+        <p class="boot-stage-kicker"><span id="boot-stage-code">01</span><b id="boot-stage-label">Profile</b></p>
+        <strong class="boot-figure"><span id="boot-progress-percent" class="boot-progress-percent">0</span><u>%</u></strong>
+        <span id="boot-countdown" class="boot-countdown" hidden><small>The deck in</small><b>2</b></span>
+        <p id="boot-status" class="boot-status" role="status" aria-live="polite">Waking the flight computer</p>
+        <p id="boot-detail" class="boot-detail">Starting the private command deck</p>
+      </div>
+      <article class="boot-card boot-journal" aria-label="Journal catch-up">
+        <p class="boot-eyebrow"><i></i><span>Journal catch-up</span></p>
+        <strong id="boot-event-count" class="boot-count">—</strong>
+        <span id="boot-events">Waiting for the journal reader</span>
+        <div class="boot-journal-signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <b id="boot-journal-state" data-state="working">Waiting</b>
+        <p id="boot-journal-note" class="boot-note">The Watcher is finding where you left off.</p>
+      </article>
+      <div class="boot-transmission"><header><i></i><span id="boot-companion-name">The Watcher</span><b>Field note</b></header><p id="boot-fact"></p></div>
+      <section class="boot-card boot-copy" aria-label="What's starting">
         <div class="boot-rail" aria-hidden="true"><i id="boot-progress"></i></div>
-        <ol class="boot-sequence" aria-label="Startup systems">
-          <li data-boot-stage="profile" data-boot-threshold=".46" data-boot-label="PROFILE CORE"><i></i><span>01</span><p>COMMANDER PROFILE<small>Identity and local vault</small></p><b id="boot-profile">WAIT</b></li>
-          <li data-boot-stage="survey" data-boot-threshold=".76" data-boot-label="SURVEY ARCHIVE"><i></i><span>02</span><p>HISTORY ARCHIVE<small>Discovery records</small></p><b id="boot-survey">WAIT</b></li>
-          <li data-boot-stage="journal" data-boot-threshold=".88" data-boot-label="JOURNAL TAIL"><i></i><span>03</span><p>JOURNAL LINK<small>Recent flight events</small></p><b id="boot-journal">WAIT</b></li>
-          <li data-boot-stage="cockpit" data-boot-threshold="1" data-boot-label="COCKPIT LINK"><i></i><span>04</span><p>OVERLAY SURFACES<small id="boot-overlay-count">Preparing the cockpit</small></p><b id="boot-cockpit">WAIT</b></li>
+        <ol class="boot-sequence" aria-label="What's starting">
+          <li data-boot-stage="profile" data-boot-threshold=".46" data-boot-label="Profile"><i></i><span>01</span><b id="boot-profile">Waiting</b><p>Your profile<small>Who you are, kept here</small></p></li>
+          <li data-boot-stage="survey" data-boot-threshold=".76" data-boot-label="History"><i></i><span>02</span><b id="boot-survey">Waiting</b><p>Your history<small>Everywhere you’ve been</small></p></li>
+          <li data-boot-stage="journal" data-boot-threshold=".88" data-boot-label="Journal"><i></i><span>03</span><b id="boot-journal">Waiting</b><p>The journal<small>Your latest flight</small></p></li>
+          <li data-boot-stage="cockpit" data-boot-threshold="1" data-boot-label="Overlays"><i></i><span>04</span><b id="boot-cockpit">Waiting</b><p>The overlays<small id="boot-overlay-count">Getting ready</small></p></li>
         </ol>
-        <details class="boot-log"><summary><span>STARTUP DETAILS</span><b id="boot-clock">T+00:00.0</b><i aria-hidden="true">+</i></summary><ol id="boot-log"></ol></details>
+        <details class="boot-log"><summary><span>Startup details</span><b id="boot-clock">T+00:00.0</b><i aria-hidden="true">+</i></summary><ol id="boot-log"></ol></details>
       </section>
     </section>
 
@@ -187,6 +146,59 @@
       </form>
     </section>
   </div>
+  <script type="module" async src="boot.js"></script>
+  <!-- The deck's own: they load while the boot screen shows. -->
+  <link rel="modulepreload" href="/galactic_map/vendor/three.core.min.js">
+  <link rel="modulepreload" href="/galactic_map/vendor/three.module.min.js">
+  <link rel="modulepreload" href="/assets/heartbeat-3d.js">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="overview.css">
+  <link rel="stylesheet" href="bridge-pages.css">
+  <link rel="stylesheet" href="bridge-exploration.css">
+  <link rel="stylesheet" href="explore.css">
+  <link rel="stylesheet" href="explore-tables.css">
+  <link rel="stylesheet" href="status-strip.css">
+  <link rel="stylesheet" href="bridge.css">
+  <link rel="stylesheet" href="system-map.css">
+  <link rel="stylesheet" href="archive.css">
+  <link rel="stylesheet" href="bridge-systems.css">
+  <link rel="stylesheet" href="about.css">
+  <link rel="stylesheet" href="overlay-studio.css">
+  <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="music.css">
+  <link rel="stylesheet" href="watcher.css">
+  <link rel="stylesheet" href="postcards.css">
+  <link rel="stylesheet" href="postcard-editor.css">
+  <link rel="stylesheet" href="screenshots.css">
+  <link rel="stylesheet" href="capsules.css">
+  <link rel="stylesheet" href="cards.css">
+  <link rel="stylesheet" href="orders.css">
+  <link rel="stylesheet" href="year-turn.css">
+  <link rel="stylesheet" href="games.css">
+  <link rel="stylesheet" href="powerplay.css">
+  <link rel="stylesheet" href="colonisation.css">
+  <link rel="stylesheet" href="bgs.css">
+  <link rel="stylesheet" href="trading.css">
+  <link rel="stylesheet" href="mining.css">
+  <link rel="stylesheet" href="rhino.css">
+  <link rel="stylesheet" href="materials.css">
+  <link rel="stylesheet" href="helm.css">
+  <link rel="stylesheet" href="expeditions.css">
+  <link rel="stylesheet" href="planetary.css">
+  <link rel="stylesheet" href="focused-log.css">
+  <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="plugins.css">
+  <link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="/assets/cursor.css">
+  <link rel="stylesheet" href="/assets/skins/deck-skins.css">
+  <script defer src="/assets/heartbeat-life.js"></script>
+  <script defer src="/assets/heartbeat-orb.js"></script>
+  <script type="module" src="/assets/heartbeat-3d.js"></script>
+  <script type="module" src="/assets/aster-companion.js"></script>
+  <script type="module" src="/assets/crew-companion.js"></script>
+  <script defer src="/assets/music-visualizers.js"></script>
+  <script defer src="/assets/rhino-draw.js"></script>
+  <script defer src="/assets/pad-map.js"></script>
 
   <div id="app" class="app" aria-hidden="true">
     <!-- The Focused Log: the window small, the log first. Where you are,
@@ -1208,54 +1220,31 @@
 
   <section id="galnet-reader" class="galnet-reader" hidden aria-modal="true" role="dialog" aria-labelledby="galnet-reader-title">
     <div id="galnet-reader-shell" class="galnet-reader-shell" data-relay-state="waiting">
-      <div class="galnet-reader-scan" aria-hidden="true"></div>
-      <header class="galnet-reader-header">
-        <div class="galnet-reader-identity">
-          <small><i id="galnet-reader-light"></i> FRONTIER NEWS SERVICE // SECURE RELAY</small>
-          <strong id="galnet-reader-title">GALNET INTELLIGENCE</strong>
-          <span id="galnet-reader-status">LOCAL CACHED RELAY</span>
+      <header class="gn-head">
+        <div class="gn-name">
+          <svg class="gn-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v15M7 20h10M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/><circle cx="12" cy="10" r="2"/></svg>
+          <div><h2 id="galnet-reader-title">GalNet</h2><p id="galnet-reader-status" class="gn-status">Not fetched yet</p></div>
         </div>
-        <div class="galnet-reader-telemetry" aria-label="Galnet relay telemetry">
-          <span><small>DISPATCHES</small><b id="galnet-reader-count">00</b></span>
-          <span><small>LAST SYNC</small><b id="galnet-reader-updated">NOT SYNCED</b></span>
-          <span><small>CHANNEL</small><b id="galnet-reader-source">FRONTIER GALNET</b></span>
-        </div>
-        <div class="galnet-reader-actions">
-          <button id="galnet-reader-refresh" class="galnet-reader-refresh" type="button"><span>SYNC</span> RELAY</button>
-          <button id="galnet-close" class="galnet-reader-close" type="button" aria-label="Close Galnet reader"><span>CLOSE</span><b>ESC</b></button>
+        <label class="gn-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="galnet-find" type="search" placeholder="Find a story" autocomplete="off" spellcheck="false" aria-label="Find a GalNet story"></label>
+        <div class="gn-actions">
+          <button id="galnet-reader-refresh" type="button">Fetch now</button>
+          <button id="galnet-close" type="button" aria-label="Close GalNet"><span>Close</span><kbd>Esc</kbd></button>
         </div>
       </header>
-      <div class="galnet-relay-band" aria-hidden="true"><i></i><span>GALNET // PUBLIC INFORMATION CHANNEL</span><i></i></div>
-      <main>
-        <aside class="galnet-archive" aria-label="Galnet headline archive">
-          <header>
-            <div><small>RECEIVED TRANSMISSIONS</small><strong>DISPATCH INDEX</strong></div>
-            <span id="galnet-archive-count">00 RECORDS</span>
-          </header>
-          <div id="galnet-headlines" aria-label="Galnet headlines"></div>
-          <footer><i></i><span>OFFICIAL FRONTIER BROADCAST</span></footer>
-        </aside>
-        <article class="galnet-article">
-          <div class="galnet-article-grid" aria-hidden="true"></div>
-          <header>
-            <div class="galnet-article-channel"><i></i><span>GALNET TEXT TRANSMISSION</span><b id="galnet-article-number">DISPATCH 00</b></div>
-            <small id="galnet-article-stamp">NO DISPATCH SELECTED</small>
-            <h2 id="galnet-article-title">GALNET RELAY</h2>
-            <div class="galnet-article-meta">
-              <span><small>ISSUED</small><b id="galnet-article-published">UNKNOWN</b></span>
-              <span><small>NETWORK</small><b>GALNET</b></span>
-              <span><small>INTEGRITY</small><b id="galnet-article-integrity">STANDBY</b></span>
-            </div>
-          </header>
-          <div id="galnet-article-body" class="galnet-article-body">Select a headline to read the full dispatch.</div>
-          <footer>
-            <button id="galnet-previous" type="button"><span>PREVIOUS</span><b>DISPATCH</b></button>
-            <span id="galnet-article-position">00 // 00</span>
-            <button id="galnet-next" type="button"><span>NEXT</span><b>DISPATCH</b></button>
+      <main class="gn-main">
+        <nav class="gn-list" aria-label="GalNet stories"><div id="galnet-headlines"></div><p id="galnet-none" class="gn-none" hidden>No story has that in it.</p></nav>
+        <article class="gn-article" aria-labelledby="galnet-article-title">
+          <div id="galnet-article-scroll" class="gn-scroll">
+            <header><p class="gn-kicker"><b id="galnet-article-stamp"></b><span id="galnet-article-real"></span><span id="galnet-article-length"></span></p><h1 id="galnet-article-title"></h1></header>
+            <div id="galnet-article-body" class="gn-body"></div>
+          </div>
+          <footer class="gn-foot">
+            <button id="galnet-previous" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Newer</button>
+            <span id="galnet-article-position"></span>
+            <button id="galnet-next" type="button">Older<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
           </footer>
         </article>
       </main>
-      <footer class="galnet-reader-footer"><span><i></i><em id="galnet-reader-link">RELAY LINK ESTABLISHED</em></span><b>VOID COMPASS // GALNET TERMINAL</b><span>LOCAL ARCHIVE</span></footer>
     </div>
   </section>
 

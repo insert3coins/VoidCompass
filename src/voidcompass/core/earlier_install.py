@@ -21,7 +21,7 @@ from voidcompass.core import app_backups
 REGISTRY_NAME = "installs.json"
 MAX_RECORDS = 20
 # Not brought over: made again, half an update, or the old folder's own backups (they stay where they are).
-SKIP_TOP = frozenset({"backups", "updates", "logs", "cache", "webview", "__pycache__"})
+SKIP_TOP = frozenset({"backups", "updates", "logs", "cache", "webview", "__pycache__", "_internal"})
 SKIP_PATHS = frozenset({"models/llm"})
 EXE_NAME = "VoidCompass.exe"
 

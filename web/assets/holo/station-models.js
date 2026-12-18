@@ -1,4 +1,4 @@
-// The starports and the other places to dock (5.9.2), in the same hologram as the ships, shaped by eye and drawn as our own:
+// The starports and the other places to dock (6.0.1), in the same hologram as the ships, shaped by eye and drawn as our own:
 // an Orbis, an Ocellus, a Dodec, an asteroid base, a megaship, a construction site and a settlement. (The Coriolis is in
 // flight-models.js, the outpost and a planet's port in craft-models.js, a carrier in built-models.js.) What has a slot has
 // it facing +z; y is up, and a settlement stands on y = 0.

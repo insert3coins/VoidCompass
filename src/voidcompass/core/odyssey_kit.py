@@ -114,7 +114,7 @@ _KINDS = {"item": "items", "component": "components", "consumable": "consumables
 
 
 def inventory_changed(summary, raw):
-    """The backpack after a BackpackChange (5.9.2): what went in and what came out, or None when it says nothing."""
+    """The backpack after a BackpackChange (6.0.1): what went in and what came out, or None when it says nothing."""
     out = {key: value for key, value in (summary or {}).items()}
     for key in _KINDS.values():
         out[key] = [dict(row) for row in out.get(key) or ()]

@@ -72,11 +72,16 @@ class messagebox:
     @staticmethod
     def showerror(title, message, **_kwargs):
         logging.error('%s: %s', title, message)
+        # The splash stays on top of everything: it goes before anything is asked.
+        from voidcompass.core import splash
+        splash.close()
         if os.name == 'nt':
             ctypes.windll.user32.MessageBoxW(None, str(message), str(title), 0x10)
 
     @staticmethod
     def showinfo(title, message, **_kwargs):
         logging.info('%s: %s', title, message)
+        from voidcompass.core import splash
+        splash.close()
         if os.name == 'nt':
             ctypes.windll.user32.MessageBoxW(None, str(message), str(title), 0x40)

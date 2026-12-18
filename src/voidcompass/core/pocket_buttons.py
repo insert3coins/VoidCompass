@@ -1,4 +1,4 @@
-"""The buttons under each of Pocket Deck's screens (5.9.2): the rows as they come, and what you've made of them in Settings › Helm ›
+"""The buttons under each of Pocket Deck's screens (6.0.1): the rows as they come, and what you've made of them in Settings › Helm ›
 POCKET DECK. A button presses one of Elite's controls with the key Helm has for it, so it never has a key of its own to set.
 
 A button is one of the crew's ship commands by its id ("gear": overlays/watcher_ship.py), which lights up with the switch it is and

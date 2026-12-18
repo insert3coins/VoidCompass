@@ -1,4 +1,4 @@
-// Cockpit notifications and achievements (redrawn 5.9.2 as the Navigation HUD is): what happened, and a small hologram of the
+// Cockpit notifications and achievements (redrawn 6.0.1 as the Navigation HUD is): what happened, and a small hologram of the
 // thing itself (things.js). One page, two overlays: the notifications window shows notices, the achievements window (its own
 // switch and place on screen) shows unlocks. It's laid out at a set width and zoomed to its window, and every line wraps, so
 // nothing is cut off (overlayfix.md). The hologram is loaded with the first card that has one, and let go when there haven't

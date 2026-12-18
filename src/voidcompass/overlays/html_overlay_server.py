@@ -14,7 +14,7 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlparse
 
-from voidcompass.core.static_assets import asset_type, read_asset
+from voidcompass.core.static_assets import asset_tag, asset_type, read_asset, unchanged
 from voidcompass.exploration.galactic_regions import regions_file
 
 
@@ -712,15 +712,22 @@ class HtmlOverlayServer:
         handler.send_header("Content-Security-Policy", OVERLAY_CSP)
 
     def _send_bytes(self, handler, payload, content_type, status=200, cache="no-store"):
+        # The overlays share most of their files: each window after the first is told its copy is current (304).
+        tag = asset_tag(payload) if status == 200 and cache != "no-store" else ""
+        same = bool(tag) and unchanged(handler, tag)
         try:
-            handler.send_response(status)
+            handler.send_response(304 if same else status)
             self._security_headers(handler)
             handler.send_header("Cache-Control", cache)
-            handler.send_header("Content-Type", content_type)
-            handler.send_header("Content-Length", str(len(payload)))
+            if tag:
+                handler.send_header("ETag", tag)
+            if not same:
+                handler.send_header("Content-Type", content_type)
+                handler.send_header("Content-Length", str(len(payload)))
             handler.send_header("Connection", "close" if handler.close_connection else "keep-alive")
             handler.end_headers()
-            handler.wfile.write(payload)
+            if not same:
+                handler.wfile.write(payload)
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
 
@@ -827,7 +834,7 @@ class HtmlOverlayServer:
                 except Exception:
                     found = None
                 if found is None and name == "regions":
-                    # 5.9.2: the galaxy's regions, for any page that draws it.
+                    # 6.0.1: the galaxy's regions, for any page that draws it.
                     found = regions_file()
                 if not (isinstance(found, tuple) and len(found) == 2 and isinstance(found[0], (bytes, bytearray))):
                     self._send_json(handler, {"error": "not found"}, 404)
@@ -881,7 +888,7 @@ class HtmlOverlayServer:
             return
         cache = "private, max-age=3600" if parsed.path in {
             "/galactic_map/vendor/three.module.min.js", "/galactic_map/vendor/three.core.min.js",
-        } else "no-store"
+        } else "no-cache"
         self._send_bytes(handler, payload, asset_type(candidate), cache=cache)
 
     def _report_asset_error(self, path, reason):

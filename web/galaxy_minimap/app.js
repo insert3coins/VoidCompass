@@ -1,14 +1,16 @@
-// Galaxy Minimap (5.5.3.7): the Milky Way from the Codex region map, the
-// same raster (and the same regions.js) as the Galactic Atlas, with you on
-// it: the here and now. The trail of this session's jumps, the route you've
+// Galaxy Minimap (5.5.3.7): the Galactic Atlas's galaxy with you on it,
+// the here and now. The trail of this session's jumps, the route you've
 // plotted (waypoint by waypoint, to its end), Sol and the galactic core.
+// The galaxy is drawn as the Atlas draws it (galaxy-paint.js), from the same
+// region map, in the theme's colours.
 //
 // Two canvases: the galaxy, drawn again only when the view, size or theme
-// changes, and the marks over it, drawn when the model changes. The ring
-// round you is CSS, so nothing redraws every frame.
+// changes (and every frame of a glide: it takes a few milliseconds), and
+// the marks over it, drawn when the model changes. The ring round you is CSS.
 import {decodeRegions} from "/galactic_map/regions.js";
+import {paintGalaxy} from "/galactic_map/galaxy-paint.js";
 // The drawing itself, which Expedition's small map shares.
-import {CORE, GALAXY_HALF, around, css, inks, inside, number, paintCore, paintGalaxy, paintRoute, paintScale, paintSol, paintTrail, paintTrip, paintYou, place, viewOf} from "/galactic_map/flat-map.js";
+import {CORE, GALAXY_HALF, around, css, inks, inside, number, paintCore, paintRoute, paintScale, paintSol, paintTrail, paintTrip, paintYou, place, viewOf} from "/galactic_map/flat-map.js";
 
 const params = new URLSearchParams(location.search);
 const token = params.get("token") || "";
@@ -97,14 +99,13 @@ function fit(canvas) {
 
 function drawGalaxy(view = bounds()) {
   const size = fit(galaxy);
-  galaxy.style.removeProperty("transform");
   galaxyView = view;
   const hereId = model.here && regions ? regions.idAt(number(model.here.x), number(model.here.z)) : 0;
-  const key = JSON.stringify([view.left, view.top, view.span, size.width, size.height, palette.accent, palette.text, palette.orange, hereId, Boolean(regions)]);
+  const key = JSON.stringify([view.left, view.top, view.span, size.width, size.height, palette.accent, palette.text, palette.orange, palette.yellow, hereId, Boolean(regions)]);
   if (key === backdropKey) return;
   backdropKey = key;
-  // Fewer stars in the close-up, where each pixel covers far less sky. Regions with a sliver on show aren't named.
-  regionSpots = paintGalaxy(galaxy, size, view, {regions, palette, hereId, stars: view.local ? .45 : 1}).filter((spot) => spot.share >= .035);
+  // Regions with a sliver on show aren't named.
+  regionSpots = paintGalaxy(galaxy, size, view, {regions, palette, hereId}).filter((spot) => spot.share >= .035);
 }
 
 // What's on the map: this session's trail, Sol, the core, the route ahead
@@ -137,6 +138,8 @@ function drawMarks(view = bounds(), hereWorld = null, gliding = false) {
     const hereId = model.here ? regions.idAt(number(model.here.x), number(model.here.z)) : 0;
     const placed = [];
     for (const spot of regionSpots) {
+      // The region you're in, when it fills most of the map, is named in the strip (6.0.1): not over your trail too.
+      if (spot.id === hereId && spot.share > .5) continue;
       const words = spot.name.toUpperCase().split(" ");
       let lines = [words.join(" ")];
       if (context.measureText(lines[0]).width > size.cssWidth * .5 && words.length > 1) {
@@ -281,10 +284,9 @@ function escape(text) {
 
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 
-// From one view to the next: the galaxy layer is moved and scaled as it
-// stands (no redrawing it every frame), the marks are drawn for the view
-// between, and you slide from where you were. The galaxy is drawn afresh
-// for the new view at the end.
+// From one view to the next: the galaxy and the marks are drawn for each
+// view between (the galaxy is quick to draw now), and you slide from where
+// you were.
 function glide(from, to, fromHere, toHere) {
   cancelAnimationFrame(gliding);
   const started = performance.now();
@@ -296,13 +298,7 @@ function glide(from, to, fromHere, toHere) {
     const cz = middle(from, "top", "bottom") + (middle(to, "top", "bottom") - middle(from, "top", "bottom")) * t;
     const box = map.getBoundingClientRect();
     const view = {...viewOf({x: cx, z: cz}, span / 2 * Math.min(box.width, box.height) / box.width, box.width, box.height), local: to.local};
-    if (galaxyView) {
-      const scale = galaxyView.span / view.span;
-      const tx = (galaxyView.left - view.left) / view.step;
-      const ty = (view.top - galaxyView.top) / view.step;
-      galaxy.style.transformOrigin = "0 0";
-      galaxy.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-    }
+    drawGalaxy(view);
     const hereNow = fromHere && toHere
       ? [fromHere[0] + (toHere[0] - fromHere[0]) * t, fromHere[1] + (toHere[1] - fromHere[1]) * t] : toHere;
     drawMarks(view, hereNow, t < 1);

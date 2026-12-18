@@ -29,7 +29,7 @@ from voidcompass.exploration.travel_history import commander_matches
 
 # 2 (5.7.8): every other Codex entry kept as its EntryID per region (body and
 # geology types for the new-to-Codex marks), so older files are read again.
-# 4 (5.9.2): what you've scanned and sampled, by region (``had``). Elite logs a
+# 4 (6.0.1): what you've scanned and sampled, by region (``had``). Elite logs a
 # kind of star or world the moment you scan one and life as you sample it, so one
 # with no entry was in your Codex before your journals begin. The files are read
 # again for it; the rows are kept.
@@ -92,7 +92,7 @@ class CodexIndex:
         self._by_entry = {}
         # {EntryID: [region, ...]}: stars, planets, geology and the rest (5.7.8).
         self.types = {}
-        # {EntryID or variant: [region, ...]}: scanned or sampled there, so logged there by now (5.9.2).
+        # {EntryID or variant: [region, ...]}: scanned or sampled there, so logged there by now (6.0.1).
         self.had = {}
         self.load()
 

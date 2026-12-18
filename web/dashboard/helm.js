@@ -3,7 +3,7 @@
 //   BINDS      every control of a binds file, by section; click a slot to change it
 //   PRESETS    which binds file each section reads (StartPreset), and editable copies
 //   CREW KEYS  the keys the crew's ship commands press, and ASSIGN MISSING KEYS
-//   POCKET DECK  the buttons under each of its screens (5.9.2): the controls they press, with the keys those have here
+//   POCKET DECK  the buttons under each of its screens (6.0.1): the controls they press, with the keys those have here
 //   BACKUPS    every backup, BACK UP NOW, RESTORE, and the game installs found
 // Edits wait on screen until APPLY, which checks, backs up and writes. Its status
 // comes from /api/data/helm-status while it's on screen (Settings redraws

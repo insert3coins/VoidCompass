@@ -1,4 +1,4 @@
-// The Navigation HUD's holograms (5.9.2): your own ship, suit or Rhino large on the left of the stage, with what's happening
+// The Navigation HUD's holograms (6.0.1): your own ship, suit or Rhino large on the left of the stage, with what's happening
 // round it, and the right kept quiet for the number that matters. What each shows is `st.data`, from says.js and app.js:
 // readings, and a clock to count by. Everything else (stars, dust, a world's surface) is only there to look at.
 import {THREE, Ships, MiningModels, CraftModels as C, M, SHOT, STAGES, hero, hullOf, shapeOf, wake, brackets, world, clamp, lerp, fract, smooth, ends, hash, TAU} from './scene-three.js';
@@ -14,6 +14,7 @@ import {SURVEY} from './survey-scenes.js';
 import {OWNED} from './own-scenes.js';
 import {placed, worldsAhead} from '../assets/holo/worlds.js';
 import * as Flat from '../galactic_map/flat-map.js';
+import {paintGalaxy} from '../galactic_map/galaxy-paint.js';
 import {chart} from './chart.js';
 const ease = (from, to, dt, t) => from + (to - from) * (1 - Math.exp(-dt / t));
 // Positions come a few times a second, so what's drawn glides from one to the next (and jumps when you've gone far).
@@ -342,18 +343,19 @@ function trade(s) {
 
 // ---- The galaxy, and your way across it ------------------------------------------------------------------------------------------------
 // The Galaxy Minimap's own map, small (galactic_map/flat-map.js): the way you've flown, the route you've plotted, the stops to come and
-// you, framed on the whole trip. `whole`: the galaxy itself, with the galaxy map open and nothing plotted.
+// you, framed on the whole trip. `whole`: the galaxy itself, with the galaxy map open and nothing plotted. `frame: 'route'`: framed on the
+// route ahead and you, not the way you've come; `least`: the fewest light years it's framed on.
 const STOP_R = 2.6, LEAST_LY = 2000, flat = (at) => [at[0], at[2]];
 function trek(s) {
   let names = [], read = null, said = '';
-  const key = ({data}) => { if (data !== read) { read = data; said = JSON.stringify([data.trail, data.route, data.stops, data.here, data.whole]); } return `${said}${Boolean(chart())}`; };
-  s.sheet(key, (canvas, size, {data: {trail = [], route = null, stops = [], here = null, whole = false}}) => {
+  const key = ({data}) => { if (data !== read) { read = data; said = JSON.stringify([data.trail, data.route, data.stops, data.here, data.whole, data.frame, data.least]); } return `${said}${Boolean(chart())}`; };
+  s.sheet(key, (canvas, size, {data: {trail = [], route = null, stops = [], here = null, whole = false, frame = '', least = LEAST_LY}}) => {
     const {across: W, down: H, ratio} = size, slim = H < 110, regions = chart(), ahead = stops.filter((one) => !one.done), next = ahead[0], last = ahead.at(-1);
     // Framed clear of the moment's name and the number. The galaxy's whole when there's no trip to frame.
     const box = slim ? {left: W * .34, right: W * .545, top: 13, bottom: H - 12} : {left: 30, right: W * .575, top: 52, bottom: H - 24}, wide = box.right - box.left, tall = box.bottom - box.top;
-    const points = whole ? [] : [...trail, ...(route?.points || []), ...stops.map((one) => flat(one.at)), ...(here ? [flat(here)] : [])], found = Flat.around(points) || {centre: Flat.CORE, across: 0, down: 82000};
-    const step = Math.max(found.across / wide, Math.max(found.down, LEAST_LY) / tall), left = found.centre.x - (box.left + wide / 2) * step, top = found.centre.z + (box.top + tall / 2) * step, view = {left, top, right: left + W * step, bottom: top - H * step, span: W * step, step};
-    const hereId = here && regions ? regions.idAt(here[0], here[2]) : 0, spots = Flat.paintGalaxy(canvas, size, view, {regions, palette: s.palette, hereId, stars: step < 150 ? .45 : 1});
+    const points = whole ? [] : [...(frame === 'route' ? [] : trail), ...(route?.points || []), ...stops.map((one) => flat(one.at)), ...(here ? [flat(here)] : [])], found = Flat.around(points) || {centre: Flat.CORE, across: 0, down: 82000};
+    const step = Math.max(found.across / wide, Math.max(found.down, least) / tall), left = found.centre.x - (box.left + wide / 2) * step, top = found.centre.z + (box.top + tall / 2) * step, view = {left, top, right: left + W * step, bottom: top - H * step, span: W * step, step};
+    const hereId = here && regions ? regions.idAt(here[0], here[2]) : 0, spots = paintGalaxy(canvas, size, view, {regions, palette: s.palette, hereId});
     const context = canvas.getContext('2d'), inks = Flat.inks(s.palette), map = {context, view, width: W, height: H, inks}, at = (p) => Flat.place(view, p[0], p[1]), you = here ? at(flat(here)) : null, face = getComputedStyle(document.getElementById('hud') || document.body).fontFamily;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const sol = Flat.paintSol(map); if (step > 150) Flat.paintCore(map);
