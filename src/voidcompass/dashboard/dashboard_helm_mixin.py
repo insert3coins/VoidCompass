@@ -416,7 +416,7 @@ class DashboardHelmMixin:
                                  for tag in tags if tag in rows]}
                     for (ident, label, hold), tags in keys]} for name, keys in groups],
                 "off": [{"id": ident, "label": pocket_buttons.described(ident, pocket_buttons.place(screen))[1]} for ident in off]})
-        return {"who": config.get("pocket_buttons") if config.get("pocket_buttons") in ("all", "off") else "pc", "screens": screens}
+        return {"who": pocket_buttons.who(config), "open": bool(config.get("pocket_enabled")), "screens": screens}
 
     def _helm_pocket_controls(self, screen):
         """Every control that could be a button under a screen, in the game's order, with the key it has."""
@@ -434,7 +434,7 @@ class DashboardHelmMixin:
         screen, ident = _text(payload.get("screen"), 20), _text(payload.get("id"), 120)
         if operation == "pocket_who":
             who = _text(payload.get("who"), 8)
-            if who not in ("pc", "all", "off"):
+            if who not in pocket_buttons.WHO:
                 return False
             self.config["pocket_buttons"] = who
         elif screen not in pocket_buttons.SCREENS:

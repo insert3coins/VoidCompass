@@ -5,7 +5,7 @@ from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 from voidcompass.core.display_scale import monitor_bounds, monitor_handle_scale, monitor_scale
 from voidcompass.core.overlay_registry import (
-    OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, text_size_choice,
+    OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, overlay_when, text_size_choice,
 )
 from voidcompass.overlays.html_overlay_server import HtmlOverlayServer
 from voidcompass.overlays.html_overlay_runtime import overlay_opacity_ratio
@@ -44,7 +44,7 @@ from voidcompass.overlays.music_player_hud import (
     MUSIC_AUTO_HIDE, MUSIC_COLOURS, MUSIC_LAYOUTS, MUSIC_NEXT_COUNTS, MUSIC_PALETTES, MUSIC_SKINS, MUSIC_VISUALIZERS,
     music_overlay_options,
 )
-from voidcompass.overlays.rhino_map_hud import rhino_map_size
+from voidcompass.overlays.rhino_map_hud import SIZES as RHINO_MAP_SIZES, rhino_map_size
 from voidcompass.overlays.rig_tracker import (
     DROP_M, DROP_RANGE_M, SPACING_M, SPACING_RANGE_M, WARN_M, WARN_RANGE_M,
     rig_drop_m, rig_spacing_m, rig_warn_m,
@@ -204,14 +204,45 @@ class HtmlOverlayStudioMixin:
     @staticmethod
     def _html_overlay_window_shown(window):
         try:
-            return bool(window.winfo_viewable()) and str(window.state()) not in {
-                "withdrawn", "iconic",
-            }
+            return str(window.state()) not in {"withdrawn", "iconic"}
         except Exception:
             return False
 
+    def _overlay_on_screen(self, attr):
+        """Whether an overlay can be seen now: up, with something in it, and not hidden for a map, a menu or a group."""
+        spec, overlay = OVERLAY_SPEC_BY_ATTR[attr], getattr(self, attr, None)
+        if overlay is None or spec.overlay_id in HtmlOverlayServer.overlays_hidden or not self._html_overlay_window_shown(getattr(overlay, "win", overlay)):
+            return False
+        runtime = getattr(getattr(self, "root", None), "_voidcompass_html_overlay_runtime", None)
+        server = getattr(runtime, "server", None)
+        if server is not None:
+            return bool(server.window_visible(spec.overlay_id))
+        return not (getattr(overlay, "moment", None) or {}).get("hidden") and bool(getattr(getattr(overlay, "_hud_page", None), "up", True))
+
+    def _overlay_waits(self, attr, label):
+        """What to say of one that's on and can't be seen just now."""
+        if attr in hud_pages.on_the_hud(self.config):
+            return f"{label} is on your Navigation HUD just now"
+        if OVERLAY_SPEC_BY_ATTR[attr].overlay_id in HtmlOverlayServer.overlays_hidden:
+            return f"{label} is on: your map, menu or group settings hide it just now"
+        return f"{label} is on: it comes up {overlay_when(attr, self.config) or 'when there is something to show'}"
+
+    def _overlay_bring_back(self, attr):
+        """Undo its shortcut's hiding. False when that isn't what hides it."""
+        if attr not in (getattr(self, "_overlay_hotkey_hidden", None) or ()):
+            return False
+        self._overlay_hotkey_hidden.discard(attr)
+        self._overlay_hotkey_restore.discard(attr)
+        if not getattr(self, "_overlay_hotkey_global_hidden", False):
+            self._restore_overlay_hotkey_windows({attr})
+        else:
+            self._overlay_hotkey_restore.add(attr)
+        self._schedule_html_dashboard_publish(immediate=True)
+        return True
+
     def _html_overlay_records(self, *, live=True):
         records, on_hud, kept = [], hud_pages.on_the_hud(self.config), hud_pages.kept_beside_tall(self.config)
+        by_key = set(getattr(self, "_overlay_hotkey_hidden", None) or ())
         for attr, x_key, y_key in self._OVERLAY_POSITION_SPECS:
             if not OVERLAY_SPEC_BY_ATTR[attr].available:
                 continue
@@ -226,9 +257,7 @@ class HtmlOverlayStudioMixin:
             width, height = default_width, default_height
             overlay = getattr(self, attr, None)
             window = getattr(overlay, "win", overlay)
-            shown = self._html_overlay_window_shown(window) and not (getattr(overlay, "moment", None) or {}).get("hidden") if live else False
-            # One drawn as the HUD is stays away while there's nothing to show in it.
-            shown = shown and getattr(getattr(overlay, "_hud_page", None), "up", True)
+            shown = live and self._overlay_on_screen(attr)
             html_size = getattr(overlay, "_html_window_size", None)
             if html_ready := bool(getattr(overlay, "_html_ready", False)):
                 if isinstance(html_size, (tuple, list)) and len(html_size) == 2:
@@ -277,6 +306,9 @@ class HtmlOverlayStudioMixin:
                 "own_opacity": self._own_opacities().get(attr, 0),
                 "own_text": text_size_choice(self.config.get(TEXT_SIZE_KEYS.get(attr, ""))),
                 "shown": shown,
+                # Hidden for now by its own shortcut, and which that is.
+                "hidden": enabled and attr in by_key, "hotkey": _text(self.config.get(OVERLAY_SPEC_BY_ATTR[attr].hotkey_key), 60),
+                "when": overlay_when(attr, self.config),
                 "html_ready": html_ready,
                 # The Navigation HUD shows it now instead, or would with this one off; and whether it keeps its window beside a
                 # Tall one (None: the HUD never hides it).
@@ -409,6 +441,8 @@ class HtmlOverlayStudioMixin:
                 "rhino_map_up": surface_map.surface_options(self.config)["up"],
                 "rhino_map_range": surface_map.surface_options(self.config)["range"],
                 "rhino_map_size": rhino_map_size(self.config),
+                "rhino_map_view": surface_map.surface_options(self.config)["view"],
+                "rhino_map_spacing": surface_map.surface_options(self.config)["spacing"],
                 "galaxy_minimap_route": galaxy_minimap_hud.minimap_options(self.config)["route"],
                 "galaxy_minimap_labels": galaxy_minimap_hud.minimap_options(self.config)["labels"],
                 "galaxy_minimap_spansh": galaxy_minimap_hud.minimap_options(self.config)["spansh"],
@@ -521,13 +555,21 @@ class HtmlOverlayStudioMixin:
             return False
         previous = bool(self.config.get(key, False))
         self.config[key] = not previous
+        # Switched on, it's there: a shortcut that hid it earlier doesn't still.
+        for names in (getattr(self, "_overlay_hotkey_hidden", None), getattr(self, "_overlay_hotkey_restore", None)):
+            if names:
+                names.discard(overlay_id)
+        # Switched on by you, it has its window, even where a Tall HUD would have stood in for it.
+        kept = self.config.get("hud_tall_keep")
+        if not previous and self.config.get("overlay_enabled", True) and overlay_id in hud_pages.covered_overlays(self.config):
+            self.config["hud_tall_keep"] = sorted({*hud_pages.kept_beside_tall(self.config), overlay_id})
         try:
             if overlay_id == "ground_popup":
                 self.ground_popup_enabled = not previous
                 self.update_ground_target_ui()
             self._apply_runtime_feature_toggles()
         except Exception:
-            self.config[key] = previous
+            self.config[key], self.config["hud_tall_keep"] = previous, kept or []
             if overlay_id == "ground_popup":
                 self.ground_popup_enabled = previous
             return False
@@ -956,7 +998,7 @@ class HtmlOverlayStudioMixin:
             self.config[key] = int(round(value)) if integer else round(value, 2)
         if {"rig_tracker_spacing_m", "rig_tracker_warn_m", "rig_tracker_drop_m"} & set(payload):
             for refresh in ("_rig_update_overlay", "_update_rhino_map"):
-                update = getattr(self, refresh, None)
+                update = getattr(self.features.get("mining"), refresh, None)
                 if callable(update):
                     update()
         if "overlay_frame_rate" in payload:
@@ -1100,7 +1142,6 @@ class HtmlOverlayStudioMixin:
         # The Galaxy Minimap and Postcards (5.5.3.7).
         for key, choices, default in (
             ("galaxy_minimap_size", galaxy_minimap_hud.SIZES, galaxy_minimap_hud.DEFAULT_SIZE),
-            ("rhino_map_size", galaxy_minimap_hud.SIZES, galaxy_minimap_hud.DEFAULT_SIZE),
             ("postcard_hold_s", postcards.HOLDS, postcards.DEFAULT_HOLD),
             ("hud_pages_text_percent", hud_pages.PAGE_TEXT_SIZES, 100),
         ):
@@ -1112,10 +1153,13 @@ class HtmlOverlayStudioMixin:
             ("hud_pages", hud_pages.MODES, "auto"),
             ("hud_size", hud_moments.SIZES, "standard"), *((key, PAGE_SIZES, default) for key, default in SIZE_DEFAULTS.items()),
             ("hud_page_held", hud_pages.PAGES, "nav"),
-            # The Rhino Map (5.5.18): when it shows, which way is up, and its range.
+            # The Rhino Map (5.5.18): its size, when it shows, how you look at it, which way is up, its range and the rigs' spacing.
+            ("rhino_map_size", tuple(RHINO_MAP_SIZES), "standard"),
             ("rhino_map_show", surface_map.MODES, surface_map.DEFAULT_MODE),
+            ("rhino_map_view", surface_map.VIEWS, surface_map.VIEWS[0]),
             ("rhino_map_up", surface_map.ORIENTATIONS, "heading"),
             ("rhino_map_range", surface_map.RANGES, "auto"),
+            ("rhino_map_spacing", surface_map.SPACINGS, surface_map.SPACINGS[0]),
             ("postcard_size", tuple(postcards.SIZES), "standard"),
         ):
             if key in payload:
@@ -1151,7 +1195,7 @@ class HtmlOverlayStudioMixin:
                 overlay.apply_settings()
         if {"hud_pages", "hud_pages_text_percent", "hud_size", "hud_glass", "hud_page_held"} & set(payload):
             self._hud_pages_apply_settings()
-        if {"rhino_map_show", "rhino_map_up", "rhino_map_range", "rhino_map_size"} & set(payload):
+        if {"rhino_map_show", "rhino_map_view", "rhino_map_up", "rhino_map_range", "rhino_map_size", "rhino_map_spacing"} & set(payload):
             surface = getattr(self.features.get("mining"), "_update_rhino_map", None)
             if callable(surface):
                 surface()
@@ -1222,6 +1266,8 @@ class HtmlOverlayStudioMixin:
             return True
         if operation == "toggle":
             return self._html_overlay_toggle(overlay_id)
+        if operation == "bring_back":
+            return self._overlay_bring_back(overlay_id)
         if operation == "group_save":
             return self._overlay_group_save(payload.get("group") or {})
         if operation == "group_delete":

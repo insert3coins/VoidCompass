@@ -15,6 +15,7 @@ SCREENS = {"foot": "On foot", "rhino": "Rhino and other SRVs", "rock": "Asteroid
 PLACES = {"foot": "foot", "rhino": "srv"}                       # where each is pressed; the rest are the ship's
 SECTIONS = {"foot": "onfoot", "srv": "srv", "ship": "ship"}     # and Helm's name for that
 MOST_ADDED = 16
+WHO = ("all", "pc", "off")
 # (group, ((button, what it says, hold it to fire), ...)). Costly ones are held.
 ROWS = {
     "foot": (
@@ -64,6 +65,12 @@ _HELD = re.compile(r"^(Hyper|Supercruise|UseShieldCell|DeployHeatSink|ToggleButt
                    r"Humanoid(ThrowGrenade|HealthPack|Battery|PrimaryFire|SecondaryFire)|(Buggy)?(Primary|Secondary)Fire|Order(FocusTarget|AggressiveBehaviour))")
 _HOLDS = {ident: hold for groups in ROWS.values() for _group, keys in groups for ident, _label, hold in keys}
 _LABELS = {ident: label for groups in ROWS.values() for _group, keys in groups for ident, label, _hold in keys}
+
+
+def who(config):
+    """Where they can be pressed: "all", this PC and every device Pocket Deck is open to, as it comes; "pc", this PC only; "off"."""
+    kept = config.get("pocket_buttons")
+    return kept if kept in WHO else "all"
 
 
 def place(screen):

@@ -16,7 +16,6 @@ import os
 import time
 from datetime import datetime, timedelta, timezone
 
-from voidcompass.dashboard.dashboard_survey_more_mixin import _sale_time
 from voidcompass.exploration import system_table
 from voidcompass.exploration.travel_history import distance_of
 
@@ -83,16 +82,20 @@ class DashboardHistoryMixin:
                                        for key in ("jumps", "ly", "firsts", "bodies", "mapped", "footfalls", "species", "sold", "codex", "deaths")},
                     "far": max((row["far"] or 0 for row in subset), default=None), "sessions": len(subset)}
         companion = getattr(self, "companion_state", None) or {}
-        last_sale = max(_sale_time(companion.get("last_exploration_sale")), _sale_time(companion.get("last_bio_sale")))
-        since = [row for row in rows if row["started"] >= last_sale] if last_sale else rows
+        last_sale = self._sold_last("exploration", "exobiology")
+        label = "Since your last sale"
+        # While the journals are being read, dashes: not everything you ever flew.
+        since = {"label": label} if last_sale is None else total([row for row in rows if row["started"] >= last_sale], label)
         stats = companion.get("statistics") or {}
-        exploration = stats.get("Exploration") or {}
+        exploration, biology = stats.get("Exploration") or {}, stats.get("Exobiology") or {}
+        paid = [row[key] for row, key in ((exploration, "Exploration_Profits"), (biology, "Organic_Data_Profits")) if row.get(key) is not None]
         career = {"label": "Career (the game's statistics)", "jumps": exploration.get("Total_Hyperspace_Jumps"),
                   "ly": exploration.get("Total_Hyperspace_Distance"), "far": exploration.get("Greatest_Distance_From_Start"),
                   "firsts": None, "bodies": exploration.get("Planets_Scanned_To_Level_3"), "mapped": exploration.get("Efficient_Scans"),
-                  "footfalls": (stats.get("Exobiology") or {}).get("First_Logged"), "species": (stats.get("Exobiology") or {}).get("Organic_Species_Encountered"),
-                  "sold": exploration.get("Exploration_Profits"), "codex": None, "deaths": (stats.get("Combat") or {}).get("Deaths")}
-        return [total(rows, "All time (your journals)"), total(since, "Since your last sale"), career]
+                  "footfalls": exploration.get("First_Footfalls"), "species": biology.get("Organic_Species_Encountered"),
+                  # Elite counts no deaths, only the ships you've claimed back.
+                  "sold": sum(paid) if paid else None, "codex": None, "deaths": (stats.get("Bank_Account") or {}).get("Insurance_Claims")}
+        return [total(rows, "All time (your journals)"), since, career]
 
     def _history_trips(self):
         """Sale to sale: what each trip paid against our estimate, the ×5 on
@@ -155,7 +158,7 @@ class DashboardHistoryMixin:
 
     def _history_trip_markdown(self, summary):
         since = next((row for row in summary if row["label"] == "Since your last sale"), None)
-        if not since:
+        if not since or "jumps" not in since:
             return ""
         cmdr = getattr(self, "cmdr_name", "") or "CMDR"
         return "\n".join([f"**CMDR {cmdr}: since my last sale**", "",
@@ -269,6 +272,8 @@ class DashboardHistoryMixin:
         return True
 
     def _history_payload(self, period):
+        # As they were when this was asked for: read while it's put together, they're not in all of it, and the page asks again.
+        ready = bool((getattr(self, "_cmdr_books", None) or {}).get("book"))
         rows = self._history_sessions(period or "all")
         summary = self._history_summary(rows if (period or "all") == "all" else self._history_sessions("all"))
         edsm = self._edsm_log()
@@ -279,7 +284,7 @@ class DashboardHistoryMixin:
                 "periods": ["all", *sorted({row["started"][:4] for row in self._history_sessions("all")}, reverse=True)],
                 "edsm": {"count": len(edsm.get("logs") or ()), "imported": edsm.get("imported"), "status": imported["status"],
                          "detail": imported["detail"], "systems": len({row.get("system") for row in edsm.get("logs") or ()})},
-                "books_ready": bool((getattr(self, "_cmdr_books", None) or {}).get("book"))}
+                "books_ready": ready}
 
     def _history_data(self, name, query):
         if name == "history":

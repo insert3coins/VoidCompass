@@ -63,7 +63,8 @@ export function credits(value) {
 }
 
 export function fixed(value, digits = 1) {
-  const n = Number(value);
+  // Nothing known is no figure, not 0.
+  const n = value === null || value === "" ? NaN : Number(value);
   return Number.isFinite(n) ? n.toLocaleString(undefined, {minimumFractionDigits: digits, maximumFractionDigits: digits}) : "";
 }
 

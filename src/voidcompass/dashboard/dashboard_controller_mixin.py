@@ -58,6 +58,8 @@ class DashboardControllerMixin:
         self._ui_post(self._handle_overlay_hotkey, action, key=f"controller:{action}")
 
     def _controller_close(self):
+        for watch in (getattr(self, "_control_watches", None) or {}).values():
+            watch.stop()
         hub = getattr(self, "_controller_input", None)
         if hub is not None:
             hub.stop()

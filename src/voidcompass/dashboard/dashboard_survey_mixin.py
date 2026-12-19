@@ -496,10 +496,11 @@ class DashboardSurveyMixin:
         results = list(ahead["results"]) + [{"name": name, "id64": "", "distance": None} for name in names
                                               if name.casefold() not in found and ahead["status"] == "ready"]
         here = getattr(self, "current_coords", None)
+        # What Spansh hasn't heard of, Elite's own route still places, with its star.
+        plotted = {str(row.get("StarSystem") or "").casefold(): row for row in getattr(self, "nav_route_entries", None) or () if isinstance(row, dict)}
         for row in results:
-            if here and row.get("x") is not None:
-
-                row["distance"] = round(math.dist(here, (row["x"], row["y"], row["z"])), 2)
+            at = (row["x"], row["y"], row["z"]) if row.get("x") is not None else (plotted.get(str(row.get("name") or "").casefold()) or {}).get("StarPos")
+            row["distance"] = round(math.dist(here, at), 2) if here and at else None
         own = self._survey_own_items([row.get("name") for row in results])
         rows = nearby.nearby_rows(results, dumps=dict(state["dumps"]), own=own, visits=self._survey_visits(),
                                   bookmarks=[row["name"] for row in self._survey_bookmarks()],
@@ -508,6 +509,9 @@ class DashboardSurveyMixin:
         rows.sort(key=lambda row: order.get(row["name"].casefold(), 999))
         for index, row in enumerate(rows):
             row["stop"] = order.get(row["name"].casefold(), index) + 1
+            if not row["main_star"]:
+                row["main_star"] = nearby.star_class((plotted.get(row["name"].casefold()) or {}).get("StarClass"))
+                row["scoop"] = row["main_star"] in nearby.SCOOPABLE
         return {"label": label, "rows": rows, "status": ahead["status"]}
 
     # -- one system's bodies ------------------------------------------------------------------------

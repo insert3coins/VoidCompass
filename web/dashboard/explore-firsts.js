@@ -43,7 +43,7 @@ function draw() {
   if (!root || !data) return;
   renderTable(root.querySelector("[data-xf-unsold]"), {
     id: "firsts", profile: st.profile, columns: UNSOLD, rows: data.unsold || [], key: (row) => row.system,
-    sort: {col: "value", dir: "desc"}, empty: "No unsold first discoveries since your last sale.",
+    sort: {col: "value", dir: "desc"}, empty: data.reading ? "Reading your journals for what you've sold…" : "No unsold first discoveries since your last sale.",
   });
   const total = (data.unsold || []).reduce((sum, row) => sum + (row.value || 0), 0);
   root.querySelector("[data-xf-unsold-head]").innerHTML = `<h4>UNSOLD FIRSTS</h4><span>${(data.unsold || []).length} systems · ${credits(total) || "0"} cr${data.last_sale ? ` since your last sale (${esc(String(data.last_sale).slice(0, 10))})` : ""}</span>`;
@@ -124,5 +124,7 @@ export function renderFirsts(panel, ui, rev) {
   fetchData(ui, "explore-firsts").then((data) => {
     st.data = data;
     draw();
+    // The journals are being read for your sales: ask again till they have been.
+    if (data.reading) setTimeout(() => { if (st.rev === rev) { st.rev = -1; renderFirsts(st.root, st.ui, rev); } }, 2000);
   }).catch(() => {}).finally(() => { st.loading = false; });
 }

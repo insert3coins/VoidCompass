@@ -9,7 +9,7 @@
 }
 #trading-workspace button { cursor: pointer; }
 #trading-workspace button:disabled { cursor: default; opacity: .55; }
-#trading-workspace input, #trading-workspace select {
+#trading-workspace input:where(:not([type="checkbox"], [type="radio"])), #trading-workspace select {
   min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--border); background: var(--input); color: var(--text);
   font: 12px "Segoe UI", sans-serif; outline: none;
 }
@@ -103,7 +103,6 @@
 #trading-workspace .tr-radius input[type="range"] { height: auto; padding: 0; border: 0; background: none; accent-color: var(--accent); }
 @media (max-width: 760px) { .tr-radius { grid-template-columns: minmax(0, 1fr) 84px auto; } .tr-radius span { grid-column: 1 / -1; } }
 .tr-check { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
-#trading-workspace .tr-check input { height: auto; accent-color: var(--accent); }
 
 /* Results. */
 .tr-result-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }

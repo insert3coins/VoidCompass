@@ -305,12 +305,50 @@ function route(s) {
 }
 
 // ---- Your carrier ------------------------------------------------------------------------------------------------------------
-function carrier(s) {
-  s.shot = {...SHOT, from: [.04, .24, 1]}; s.stars({count: 70}); const g = new THREE.Group(); g.position.set(-2.95, -.72, 0); g.scale.setScalar(.425); g.rotation.y = Math.PI / 2 - .5; s.root.add(g); const body = s.kit('carrier', B.carrier, {parent: g, outline: .03, wide: .75, least: .4}); void body;
+// Her own jump, in step with the journal: she's off on the second she was set for, and out again when it says she's there.
+// Over the last of the count you come round behind her, the way opens ahead and she goes in (moments later `inside`, below).
+const AWAY_YAW = Math.PI - .1, SIDE_YAW = Math.PI / 2 - .5, TUNNEL_S = 60;       // nearly every carrier is a minute in there
+const untilShe = (d) => d.at ? (d.at - Date.now()) / 1000 : d.left ?? null;
+// Her, your ship on her deck, the rings that spin up at her drives and her lockdown lights: the group, and a call for each frame.
+function hers(s, scale) {
+  const g = new THREE.Group(), dt = pacer(); g.scale.setScalar(scale); s.root.add(g); s.kit('carrier', B.carrier, {parent: g, outline: .03, wide: .75, least: .4}); let turn = 0;
   const stern = new THREE.Group(); stern.position.set(0, -.25, -9.2); g.add(stern); const spool = [0, 1, 2].map((i) => s.circle(2.3 + i * .75, [0, 0, -i * .5], 'accent', .7, {tilt: 0, arc: TAU * .72, parent: stern})), flare = s.glow([0, 0, 0], 8, 'accent', .5, stern), beacons = [[-2.35, 3.45, 6.35], [2.35, 3.45, 6.35], [-2, 1.1, -5.5], [2, 1.1, -5.5], [3.7, .8, -3.6], [-3.7, .8, -3.6]].map((at) => s.glow(at, 1.5, 'red', .9, g));
   const m = Ships.ship(s.state.shipKey); if (m) { const k = s.kit(`hull ${m.symbol}`, (kit) => Ships.hull(kit, m), {parent: g, tint: 'white', outline: .02, wide: .6, least: .8}); k.scale.setScalar(.78); k.position.set(1.16, 1.28, .7); }
-  if (s.state.data.transit) { wind(s, [-1, 0, 0], {speed: 5, count: 70, tall: 6}); wind(s, [-1, 0, 2], {speed: 3.4, count: 24, tall: 5, tint: 'white'}); } else if (s.state.data.arrived) { const flash = s.glow([-2.95, -.4, 1], 8, 'white', .9); s.animations.push((st) => { flash.material.opacity = .9 * Math.exp(-st.clock * 1.1) * s.opacity; flash.scale.setScalar(4 + st.clock * 5); }); }
-  const dt = pacer(); let turn = 0; s.animations.push((st) => { const near = clamp(1 - (st.data.left ?? 900) / 900), locked = Boolean(st.data.locked); turn += dt(st) * (.4 + 4 * near ** 3); spool.forEach((r, i) => { r.rotation.z = turn * (i % 2 ? -1 : 1) * (1 + i * .3); r.material.opacity = (.15 + .75 * near) * s.opacity; }); flare.material.opacity = (.15 + .6 * near) * (.85 + .15 * Math.sin(st.clock * 9)) * s.opacity; flare.scale.setScalar(5 + 7 * near); beacons.forEach((b, i) => { b.visible = locked; b.material.opacity = (Math.sin(st.clock * 4 + i * 1.3) > .2 ? .95 : .12) * s.opacity; }); g.rotation.y = Math.PI / 2 - .5 + Math.sin(st.clock * .18) * .12; g.position.y = -.72 + Math.sin(st.clock * .5) * .03; });
+  return [g, (st, near, {behind = 0, lit = Boolean(st.data.locked), rings = 1} = {}) => {
+    turn += dt(st) * (.4 + 4 * near ** 3 + 5 * behind); spool.forEach((r, i) => { r.rotation.z = turn * (i % 2 ? -1 : 1) * (1 + i * .3); r.material.opacity = (.15 + .75 * near) * rings * s.opacity; });
+    flare.material.opacity = (.15 + .6 * near) * (.85 + .15 * Math.sin(st.clock * 9)) * lerp(1, .55, behind) * s.opacity; flare.scale.setScalar(lerp(5 + 7 * near, 5.5, behind)); beacons.forEach((b, i) => { b.visible = lit; b.material.opacity = (Math.sin(st.clock * 4 + i * 1.3) > .2 ? .95 : .12) * s.opacity; });
+  }];
+}
+function carrier(s) {
+  if (s.state.data.inside) { tunnelled(s); return; }
+  s.shot = {...SHOT, from: [.04, .24, 1]}; s.stars({count: 70}); const [g, play] = hers(s, .425), HOME = [-2.95, -.72, 0], there = [HOME[0] + Math.sin(AWAY_YAW) * 10.5, -.75, Math.cos(AWAY_YAW) * 10.5];
+  // The way in: broken rings and sparks round a light, shut until the last of the count.
+  const line = (name, build, wide) => s.kit(name, build, {only: 'lines', outline: 0, wide, order: .5}), rings = line('jump rings', F.rings, 1.5), sparks = Array.from({length: 3}, () => line('jump sparks', F.sparks, 1.6)), heart = s.glow(there, 3, 'accent', .9), core = s.glow(there, 1, 'white', .9), flash = s.glow(HOME, 10, 'accent', 0);
+  const arrived = Boolean(s.state.data.arrived), slip = arrived ? s.line(Array.from({length: 48}, () => [0, 0, 0]), 'accent', .7, s.root, true) : null, dt = pacer(); if (slip) slip.frustumCulled = false; let born = null, spun = 0;
+  s.animations.push((st) => {
+    const age = st.clock - (born ??= st.clock), left = untilShe(st.data), soon_ = left === null || arrived ? 99 : left, behind = smooth(13, 5, soon_), open = smooth(9, .6, soon_), beat = soon_ > 0 && soon_ < 10 ? Math.max(0, 1 - (Math.ceil(soon_) - soon_) * 2.6) : 0, gone = soon_ < 0 ? clamp(-soon_ / 1.2) ** 2.4 : 0, near = clamp(1 - (left ?? 900) / 900);
+    // Out again: she comes up from a long way back, and stops.
+    const back = arrived ? 9 * Math.exp(-age * 1.9) : 0, yaw = lerp(SIDE_YAW + Math.sin(st.clock * .18) * .12 * (1 - behind), AWAY_YAW, behind), shake = (.012 * behind * (1 - gone) + .02 * beat) * Math.sin(st.clock * 41);
+    g.rotation.y = yaw; g.position.set(lerp(HOME[0], there[0], gone) - Math.sin(yaw) * back + shake, lerp(HOME[1] + Math.sin(st.clock * .5) * .03, there[1], gone), lerp(0, there[2], gone) - Math.cos(yaw) * back); g.scale.set(.425 * (1 - .5 * gone), .425 * (1 - .5 * gone), .425 * (1 + 1.2 * gone) * (1 - .4 * gone)); play(st, near, {behind});
+    spun += dt(st) * (.5 + 2.2 * open); const wide = open * (2.7 + .3 * beat); rings.visible = heart.visible = core.visible = open > 0; sparks.forEach((k) => { k.visible = open > 0; }); if (open > 0) {
+      rings.pose(Array.from({length: 18}, (_, i) => i < 5 ? M.chain(M.move(...there), M.rz(spun * (i % 2 ? -.5 : .4) + i), M.size(wide * (.62 + i * .16) * (1 + beat * .05 * i))) : M.size(0)));
+      sparks.forEach((k, set) => k.pose(Array.from({length: 18}, (_, i) => { const n = set * 18 + i, u = (F.hash(n, 5) + spun * .12) % 1, a = (n % 3) * 2.094 + u * 6.5 - spun * .9, r = (.2 + u * 1.2) * wide; return M.chain(M.move(there[0] + Math.cos(a) * r, there[1] + Math.sin(a) * r, there[2]), M.rz(a + 1.75), M.size(.6 + u)); })));
+      heart.scale.setScalar(wide * (1.1 + .5 * beat) + gone * 16); heart.material.opacity = (.3 + .4 * open + .3 * beat) * s.opacity; core.scale.setScalar(wide * .5 * (1 + .3 * beat) + gone * 5); core.material.opacity = (.5 + .5 * Math.max(beat, gone)) * s.opacity;
+    }
+    flash.material.opacity = (arrived ? Math.exp(-age * 2.2) : 0) * s.opacity; flash.scale.setScalar(6 + age * 14); if (slip) { const v = slip.geometry.attributes.position, pull = Math.exp(-age * 1.1), x = Math.sin(SIDE_YAW), z = Math.cos(SIDE_YAW); for (let i = 0; i < 24; i++) { const t = fract(hash(i) + age * .9 * pull), far = -11 + t * 14, up = (hash(i + 3) - .5) * 4.6, off = (hash(i + 5) - .5) * 4, long = (.4 + hash(i + 7) * 2.4) * pull, px = HOME[0] + x * far + z * off, pz = z * far - x * off; v.setXYZ(i * 2, px, up, pz); v.setXYZ(i * 2 + 1, px - x * long, up, pz - z * long); } v.needsUpdate = true; slip.material.opacity = .8 * pull * s.opacity; slip.visible = pull > .03; }
+  });
+}
+// Witch space, with her: the tunnel going by, and where she's bound coming up at the end of it.
+function tunnelled(s) {
+  s.shot = {at: [0, 0, -6], from: [0, 0, 1], width: 11.6, height: 4.9, fov: 54, middle: -1.6}; const X = -.25, Y = .05, line = (name, build, wide) => s.kit(name, build, {only: 'lines', outline: 0, wide, order: .5}), tunnel = line('jump tunnel', F.rings, 1.4), streaks = Array.from({length: 4}, () => line('jump streaks', F.streaks, 1.5));
+  const star = s.glow([X * 12, Y * 12, -12], 1, 'white', .9), halo = s.glow([X * 12, Y * 12, -12.2], 3, 'accent', .5), [g, play] = hers(s, .235), dt = pacer(); let born = null, run = 0;
+  s.animations.push((st) => {
+    const left = untilShe(st.data), age = left !== null && left <= 0 ? -left : st.clock - (born ??= st.clock), far = clamp(age / TUNNEL_S, 0, 1), warp = 1 + 5 * Math.exp(-Math.max(0, age - 1.2) / 1.6); run += dt(st) * .13 * warp;
+    tunnel.pose(Array.from({length: 18}, (_, i) => { const z = -17 + fract(i / 18 + run) * 16.4; return M.chain(M.move(X * -z, Y * -z, z), M.rz(st.clock * .2 + i * .8), M.size(2.1 + (i % 3) * .24)); }));
+    streaks.forEach((k, set) => k.pose(Array.from({length: 18}, (_, i) => { const n = set * 18 + i, z = -17 + fract(F.hash(n, 1) + run * 1.7) * 16.4, a = F.hash(n, 2) * TAU + st.clock * .05, r = .7 + F.hash(n, 3) * 1.4; return M.chain(M.move(X * -z + Math.cos(a) * r, Y * -z + Math.sin(a) * r, z), M.size(1, 1, (.2 + F.hash(n, 4) * .45) * (1 + warp * .7))); })));
+    const grow = .5 + 3.4 * far ** 3; star.scale.setScalar(grow); halo.scale.setScalar(2 + grow * 2 + 9 * Math.exp(-Math.max(0, age - 1.2) * 1.6)); halo.material.opacity = (.35 + .3 * far + .6 * Math.exp(-Math.max(0, age - 1.2) * 1.6)) * s.opacity;
+    const push = Math.exp(-Math.max(0, age - 1.2) * 1.1), shake = .006 * warp, z = -5.3 - push * 5; g.position.set(X * -z + Math.sin(st.clock * 17) * shake, -.62 + push * .5 + Math.sin(st.clock * .5) * .03 + Math.sin(st.clock * 23) * shake, z); g.rotation.set(Math.sin(st.clock * .37) * .03, Math.PI + .08 + Math.sin(st.clock * .29) * .05, Math.sin(st.clock * .43) * .04); play(st, 1, {behind: 1, lit: true, rings: push});
+  });
 }
 
 // ---- A station going up: solid as far as it's built, drawn in lines where it isn't yet -----------------------------------------------
@@ -328,8 +366,8 @@ function build(s) {
   const edge = s.circle(1, at, 'white', .8, {segments: 72}), hoop = s.circle(1, at, 'state', .35, {segments: 72, dashed: true});
   // Haulers coming and going, and the torches along the edge of the work.
   const boats = Array.from({length: 5}, (_, i) => s.glow([0, 0, 0], .22, i % 2 ? 'white' : 'orange', .9)), torches = Array.from({length: 4}, () => s.glow([0, 0, 0], .4, 'white', .9));
-  s.animations.push((st) => { const done = clamp(st.data.built ?? .5), top = at[1] + (done - .5) * tall, r = Math.max(.5, reach(done) * K); made.cut.value = top; edge.position.y = hoop.position.y = top; edge.scale.setScalar(r * 1.06); hoop.scale.setScalar(r * 1.15); g.rotation.y = st.clock * .1;
-    boats.forEach((b, i) => { const a = st.clock * (.3 + i * .05) + i * 1.3, far = 2.5 + Math.sin(i * 2.1) * .4; b.position.set(at[0] + Math.cos(a) * far, at[1] + Math.sin(i * 1.7) * 1.1 + Math.sin(a * 1.3) * .3, Math.sin(a) * far); }); torches.forEach((t, i) => { const a = st.clock * .5 + i * 1.571, on = fract(st.clock * 3.1 + i * .37) < .6; t.visible = on; t.position.set(at[0] + Math.cos(a) * r * .8, top, Math.sin(a) * r * .8); t.scale.setScalar(.25 + hash(Math.floor(st.clock * 12) + i) * .45); }); });
+  s.animations.push((st) => { const done = clamp(st.data.built ?? .5), top = at[1] + (done - .5) * tall, r = Math.max(.5, reach(done) * K); made.cut.value = top; edge.visible = hoop.visible = done < 1; edge.position.y = hoop.position.y = top; edge.scale.setScalar(r * 1.06); hoop.scale.setScalar(r * 1.15); g.rotation.y = st.clock * .1;
+    boats.forEach((b, i) => { const a = st.clock * (.3 + i * .05) + i * 1.3, far = 2.5 + Math.sin(i * 2.1) * .4; b.position.set(at[0] + Math.cos(a) * far, at[1] + Math.sin(i * 1.7) * 1.1 + Math.sin(a * 1.3) * .3, Math.sin(a) * far); }); torches.forEach((t, i) => { const a = st.clock * .5 + i * 1.571, on = done < 1 && fract(st.clock * 3.1 + i * .37) < .6; t.visible = on; t.position.set(at[0] + Math.cos(a) * r * .8, top, Math.sin(a) * r * .8); t.scale.setScalar(.25 + hash(Math.floor(st.clock * 12) + i) * .45); }); });
 }
 
 // ---- A run between two ports, the cargo on its way --------------------------------------------------------------------------------------

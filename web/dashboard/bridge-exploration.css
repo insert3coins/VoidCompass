@@ -52,31 +52,7 @@
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
-/* Field systems and mission planning: clear launch choices and route sequence. */
-.page[data-page-name="operations"] .tool-grid { gap: 13px; }
-.page[data-page-name="operations"] .tool-card {
-  min-height: 194px;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 12px 15px;
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--accent) 5%, var(--panel)), var(--panel) 63%),
-    var(--panel);
-  transition: border-color .18s ease, background .18s ease, transform .18s ease;
-}
-.page[data-page-name="operations"] .tool-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
-  transform: translateY(-2px);
-}
-.page[data-page-name="operations"] .tool-card > i {
-  width: 44px;
-  height: 44px;
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  background: color-mix(in srgb, var(--accent) 7%, var(--inset));
-}
-.page[data-page-name="operations"] .tool-card h3 { font-size: 19px; }
-.page[data-page-name="operations"] .tool-card button { justify-self: stretch; }
+/* Mission planning: a clear route sequence. */
 .page[data-page-name="mission"] .mission-list {
   border-color: color-mix(in srgb, var(--orange) 37%, var(--border));
   background: linear-gradient(180deg, color-mix(in srgb, var(--orange) 5%, var(--panel)), var(--panel));
@@ -184,17 +160,13 @@
 @media (max-width: 1050px) {
   .page[data-page-name="records"] .records-grid,
   .page[data-page-name="mission"] .mission-layout { grid-template-columns: minmax(0, 1fr); }
-  .page[data-page-name="operations"] .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page[data-page-name="mission"] .mission-list > div { max-height: 210px; }
   .page[data-page-name="records"] .record-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page[data-page-name="profile"] .profile-workspace-grid { column-count: 1; }
 }
 
 @media (max-width: 680px) {
-  .page[data-page-name="operations"] .tool-grid,
   .page[data-page-name="records"] .record-metrics,
   .page[data-page-name="analytics"] .region-passport-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-body.reduced-motion .page[data-page-name="operations"] .tool-card { transition: none; }
-body.reduced-motion .page[data-page-name="operations"] .tool-card:hover { transform: none; }

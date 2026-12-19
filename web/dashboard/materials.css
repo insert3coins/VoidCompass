@@ -2,12 +2,11 @@
 
 :is(#materials-workspace, #ship-builder-workspace) { container-type: inline-size; display: grid; align-content: start; gap: 12px; min-width: 0; }
 :is(#materials-workspace, #ship-builder-workspace) button { cursor: pointer; }
-:is(#materials-workspace, #ship-builder-workspace) input, :is(#materials-workspace, #ship-builder-workspace) select {
+:is(#materials-workspace, #ship-builder-workspace) input:where(:not([type="checkbox"], [type="radio"])), :is(#materials-workspace, #ship-builder-workspace) select {
   min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--border); background: var(--input); color: var(--text);
   font: 12px "Segoe UI", sans-serif; outline: none;
 }
 :is(#materials-workspace, #ship-builder-workspace) input:focus, :is(#materials-workspace, #ship-builder-workspace) select:focus { border-color: var(--accent); }
-:is(#materials-workspace, #ship-builder-workspace) input[type="checkbox"] { height: auto; }
 :is(#materials-workspace, #ship-builder-workspace) h3 { margin: 0; color: var(--text); font: 600 15px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
 :is(#materials-workspace, #ship-builder-workspace) h4 { margin: 6px 0 0; color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
 :is(#materials-workspace, #ship-builder-workspace) button:not(.mt-chip):not(.mt-tab):not(.mt-group):not(.mt-rail-item):not(.mt-mod):not(.mt-hull):not(.mt-eye):not(.mt-goalcard):not(.mt-global-row):not(.mt-pick):not(.mt-seg-btn):not(.mt-mark):not(.mt-fit-item):not(.mt-onoff):not(.sb-mode):not(.sb-tab) {

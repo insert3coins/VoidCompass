@@ -144,7 +144,7 @@ export function updateFaces(next = face, line = thought) {
   thought = line;
   if (changed) live = {};
   feedAll();
-  // Switched on (the deck's first snapshot, a device paired): ask now, not on the idle poll's next turn.
+  // Switched on (the deck's first snapshot, a device let in): ask now, not on the idle poll's next turn.
   if (woke && !asking) livePoll();
 }
 

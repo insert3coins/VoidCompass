@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import mimetypes
+import re
 import time
 
 # ``mimetypes`` reads the Windows registry, where some installs map .js to
@@ -34,6 +35,16 @@ _ASSET_TYPES = {
     ".txt": "text/plain; charset=utf-8",
     ".bin": "application/octet-stream",
 }
+
+# 6.0.1: the holograms, as paths under web/: the words they go with, our own renderer and models, and the Navigation HUD's
+# engine that draws them. Pocket Deck's screens and the deck's own pages show them too, so both servers give them out.
+HOLO_FILES = tuple(f"assets/holo/{name}.js" for name in ("words", "holo", "ships", "suits", "mining-models", "flight-models",
+                                                            "craft-models", "built-models", "station-models", "life-colours", "life-models", "world-looks", "worlds"))
+HUD_FILES = (*(f"navigation_hud/{name}.js" for name in ("says", "survey-says", "own-says", "scene", "scene-three", "kit-three", "moments", "suns",
+                                                          "survey-scenes", "own-scenes", "chart")), "galactic_map/flat-map.js", "galactic_map/regions.js",
+             "galactic_map/galaxy-paint.js", "galactic_map/galaxy-light.js")
+# A ship's own model, by her symbol.
+SHIP_MODEL = re.compile(r"assets/holo/ships/[a-z0-9_]{1,40}\.bin")
 
 # Real-time antivirus can hold one of the packaged build's files briefly while
 # it scans (the one-file build unpacked them all at every start; 6.0.1 is a

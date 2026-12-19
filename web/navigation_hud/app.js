@@ -90,7 +90,7 @@ export function stageOf(m, state = {}, moment = {}, now = Date.now()) {
     survey: fly,
     world: () => label === 'GLIDE' ? as('glide') : as('descent', {high, hold: label === 'SURFACE HOLD', craft}), landed: () => as('landed', {craft}),
     foot: () => !m.scene.riding ? as('port', {suit: m.scene.suit}) : ship.craft === 'srv' ? as('rhino', {vehicle: m.scene.riding.type}) : as('landed', {craft}), port: () => as('port', {suit: m.scene.suit}), docking: () => as('docking', {place: m.scene.place, model: m.scene.model}), hangar: () => as('hangar', {inside: place === 'orbital', ground: place === 'surface'}),
-    rhino: () => as('rhino', {vehicle: m.scene.vehicle}), rock: () => as(m.scene.none ? 'field' : 'rock'), fight: () => label.startsWith('SIGNAL THREAT') && !m.scene.target ? fly() : as('fight', {craft}), carrier: () => as('carrier', {transit: m.scene.transit, arrived: m.scene.arrived}),
+    rhino: () => as('rhino', {vehicle: m.scene.vehicle}), rock: () => as(m.scene.none ? 'field' : 'rock'), fight: () => label.startsWith('SIGNAL THREAT') && !m.scene.target ? fly() : as('fight', {craft}), carrier: () => as('carrier', {inside: m.scene.inside, arrived: m.scene.arrived}),
   }[m.key] || (() => as(m.key)))();
 }
 let scene = null, models = null, waited = {name: '', since: 0}, again = 0;

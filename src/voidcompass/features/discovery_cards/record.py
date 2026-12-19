@@ -190,7 +190,7 @@ class CardBook:
             copy["body"] = str(body)
         pos = self.state.get("pos")
         if pos and (address is None or address == self.state.get("address")):
-            copy["d"] = round(math.hypot(*pos), 1)
+            copy["d"] = round(math.hypot(*pos), 3)
         if address is not None:
             copy["a"] = address
         if body_id is not None:

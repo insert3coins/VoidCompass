@@ -307,7 +307,7 @@ class MiningPart:
             "finder": {key: finder.get(key) for key in ("status", "detail", "results", "ground", "reference")},
             "sell": {key: sell.get(key) for key in ("status", "detail", "commodity", "results", "nearest", "radius")},
             "sell_radius": options.get("radius", 50),
-            "srv_fuel": self._mining_srv_fuel(),
+            "srv_fuel": self._mining_srv_fuel(), "ship_there": bool(callable(getattr(self, "_rhino_ship_now", None)) and self._rhino_ship_now()["there"]),
         }
 
     def _mining_srv_fuel(self):
@@ -571,6 +571,7 @@ class MiningPart:
                 "ready": bool(readiness.get("ready")),
                 "method": _text(readiness.get("method") or "auto", 30),
                 "ship": _text(readiness.get("ship"), 100),
+                "symbol": _text(self.core.ship().get("ship"), 60).casefold(),
                 "cargo_capacity": _integer(readiness.get("cargo_capacity")),
                 "limpets": _integer(readiness.get("limpets")),
                 "missing": [_text(row, 100) for row in readiness.get("missing") or []],
@@ -650,6 +651,7 @@ class MiningPart:
                     for row in (session.get("cargo_yield") or [])[:80]
                 ],
             },
+            "rock": self._mining_rock(session),
             "history": [
                 {
                     "started": row.get("started_ts"),
@@ -714,6 +716,19 @@ class MiningPart:
                 "buyer_results": list(tool.get("buyer_results") or [])[:250],
             },
         }
+
+    def _mining_rock(self, session):
+        """The rock you've just prospected, by the Navigation HUD's own facts, so the page and the HUD always say the same.
+        After a restart it's the run's record of it."""
+        ask = self.core.service("rock_facts")
+        if ask is None:
+            return None
+        facts, kept = ask(), session.get("current_prospect") or {}
+        if not facts["rock"] and (kept.get("materials") or kept.get("motherlode")):
+            facts = ask({"raw": {"Materials": [{"Name": row.get("name"), "Proportion": row.get("percent")} for row in kept.get("materials") or ()],
+                                 "Content_Localised": kept.get("content"), "Remaining": kept.get("remaining"), "MotherlodeMaterial": kept.get("motherlode")},
+                         "refined": {"since": kept.get("refined_since_prospect")}})
+        return {key: facts[key] for key in ("wanted", "least", "rock", "rocks", "seed", "hotspots")}
 
     def _mining_command(self, operation, payload):
         """The Mining page's buttons: the record's own, then the live run's (the specialist engine)."""

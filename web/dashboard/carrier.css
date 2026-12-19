@@ -1,0 +1,109 @@
+/* Carrier Command (carrier.js, 6.0.1). Interface colours are theme tokens; the four chart colours are the deck's validated set
+   (as bgs.css), for what's in her tank and her hold and where her space goes. The panels, tiles and tables are mining.css's. */
+#carrier-workspace { --fc-s1: #3987e5; --fc-s2: #d95926; --fc-s3: #199e70; --fc-s4: #c98500; container-type: inline-size; display: grid; align-content: start; gap: 12px; min-width: 0; }
+#carrier-workspace button { cursor: pointer; }
+#carrier-workspace button:disabled { cursor: default; opacity: .45; }
+#carrier-workspace :is(input, textarea) { width: 100%; min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--border); background: var(--input); color: var(--text); font: 12px "Segoe UI", sans-serif; outline: none; }
+#carrier-workspace textarea { height: auto; padding: 8px 9px; line-height: 1.5; resize: vertical; }
+#carrier-workspace :is(input, textarea):focus { border-color: var(--accent); }
+#carrier-workspace h4 { margin: 0; color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
+#carrier-workspace :is(.mn-actions, .fc-inline) button.cockpit-button { min-height: 30px; padding: 0 12px; font: 700 9px Consolas, monospace; letter-spacing: .1em; }
+#carrier-workspace .mn-row-actions button.cockpit-button { min-height: 24px; padding: 0 8px; margin-left: 4px; font: 700 8.5px Consolas, monospace; letter-spacing: .08em; }
+
+/* Yours, and your squadron's. */
+.fc-fleet { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; }
+#carrier-workspace .fc-fleet button { text-transform: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; align-items: baseline; padding: 9px 14px; border: 1px solid var(--border-soft); border-left: 3px solid var(--border); background: var(--panel); color: var(--muted); text-align: left; }
+.fc-fleet small { grid-row: 1 / span 2; align-self: center; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.fc-fleet b { overflow: hidden; color: var(--text); font: 600 15px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.fc-fleet span { overflow: hidden; color: var(--dim); font: 11px "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+#carrier-workspace .fc-fleet button.active { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.fc-fleet button.active small { color: var(--accent); }
+
+/* Her. */
+@container (min-width: 761px) { .fc-hero > .holo-view { min-height: 360px; } }
+.fc-hero .holo-said > header { align-items: flex-start; }
+.fc-hero header small { color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
+.fc-hero header h3 { margin: 3px 0 2px; color: var(--text); font: 600 28px/1.1 "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.fc-hero header div > span { color: var(--muted); font: 13px "Segoe UI", sans-serif; }
+.fc-live { display: grid; gap: 12px; }
+.fc-tank { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 4px 12px; }
+.fc-tank > span { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.fc-tank > i { position: relative; height: 10px; border: 1px solid var(--border); background: var(--inset); }
+.fc-tank > i b { position: absolute; inset: 1px auto 1px 1px; max-width: calc(100% - 2px); background: var(--accent); }
+.fc-tank > i u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
+.fc-tank.part > i b { background: var(--yellow); }
+.fc-tank.low > i b { background: var(--red); }
+.fc-tank em { color: var(--text); font: 600 12px "Segoe UI", sans-serif; font-style: normal; font-variant-numeric: tabular-nums; }
+.fc-tank small { grid-column: 2 / -1; color: var(--dim); font: 11px "Segoe UI", sans-serif; }
+.fc-facts .mn-tile { background: var(--panel); }
+
+/* Her route: the jumps beside the plan. */
+.fc-route { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: 12px; align-items: start; }
+.fc-route > div { display: grid; gap: 12px; min-width: 0; }
+@container (max-width: 940px) { .fc-route { grid-template-columns: minmax(0, 1fr); } }
+.fc-plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.fc-plan :is(.where, .name) { grid-column: 1 / -1; }
+@container (min-width: 820px) {
+  .fc-plan.open { grid-template-columns: minmax(0, 1fr) minmax(0, 300px) 180px 130px; align-items: start; }
+  .fc-plan.open .where { grid-column: 1; grid-row: 1 / span 4; }
+  .fc-plan.open .name { grid-column: 2; }
+  .fc-plan.open .wide { grid-column: 2 / -1; }
+}
+.fc-plan label { display: grid; gap: 5px; min-width: 0; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .12em; }
+.fc-plan .wide { grid-column: 1 / -1; }
+#carrier-workspace .mn-error { margin: 0; font: 12px/1.5 "Segoe UI", sans-serif; }
+.fc-find { grid-template-columns: minmax(0, 320px) 130px auto; justify-content: start; }
+.fc-inline { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-inline input { flex: 1 1 160px; }
+#carrier-workspace .fc-inline input { width: auto; }
+.fc-chart { max-width: none; }
+.fc-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.fc-caption b { color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
+.fc-chart path.find { fill: var(--yellow); }
+.fc-chart .axis.find { fill: var(--text); font-weight: 700; }
+.fc-chart rect.dry { fill: color-mix(in srgb, var(--red) 9%, transparent); }
+.fc-chart .axis.dry { fill: var(--muted); }
+.fc-chart .threshold { stroke: var(--muted); }
+.fc-chart .axis.note { fill: var(--muted); }
+.fc-chart .axis.now { fill: var(--text); font-weight: 700; }
+.fc-stops { max-height: 520px; overflow: auto; }
+.fc-stops .mn-table { min-width: 640px; }
+.fc-stops thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+#carrier-workspace .mn-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-stops td em { margin-left: 5px; color: var(--dim); font: 11px "Segoe UI", sans-serif; }
+.fc-stops td em.act { color: var(--yellow); font-weight: 600; }
+#carrier-workspace .fc-stops td.low { color: var(--red); }
+#carrier-workspace .fc-stops tbody tr:not(.next, :hover, :focus-within) .mn-row-actions button { opacity: 0; }
+.fc-stops tr.next td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.fc-stops tr.next td:first-child { box-shadow: inset 3px 0 var(--accent); }
+#carrier-workspace .fc-tick.cockpit-button { min-width: 26px; min-height: 24px; padding: 0; color: var(--green); font: 13px "Segoe UI Symbol", "Segoe UI", sans-serif; }
+
+/* Her hold. */
+.fc-space { display: grid; gap: 10px; }
+.fc-space > div { display: flex; gap: 2px; height: 28px; background: color-mix(in srgb, var(--muted) 14%, var(--inset)); }
+.fc-space > div i { display: block; min-width: 3px; border-radius: 4px; }
+.fc-space ul { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 0; padding: 0; color: var(--muted); font: 12px "Segoe UI", sans-serif; list-style: none; }
+.fc-space li { display: flex; align-items: center; gap: 6px; }
+.fc-space li i { width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 24%, var(--inset)); }
+.fc-space li b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+#carrier-workspace .mn-grades li { grid-template-columns: minmax(110px, 190px) minmax(60px, 1fr) 74px; }
+.fc-orders { min-width: 420px; }
+
+/* Her crew, the posts and where she's been. */
+.fc-crew li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.fc-crew small { display: block; color: var(--dim); font: 10.5px "Segoe UI", sans-serif; }
+.fc-crew em { color: var(--dim); font: 10.5px "Segoe UI", sans-serif; }
+.fc-crew li.off i { color: var(--yellow); }
+.fc-crew li.no i { color: var(--dim); }
+.fc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-chips span { padding: 5px 10px; border: 1px solid var(--border-soft); background: var(--inset); color: var(--dim); font: 11.5px "Segoe UI", sans-serif; }
+.fc-chips span.on { color: var(--text); }
+.fc-remove { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.fc-remove small { color: var(--dim); font: 11.5px "Segoe UI", sans-serif; }
+#carrier-workspace .fc-remove button.cockpit-button { min-height: 30px; padding: 0 12px; font: 700 9px Consolas, monospace; letter-spacing: .1em; }
+.fc-been { display: grid; margin: 0; padding: 0 0 0 5px; list-style: none; }
+.fc-been li { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 7px 0 7px 20px; border-left: 1px solid var(--border); }
+.fc-been li::before { content: ""; position: absolute; left: -5px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+.fc-been li.here::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.fc-been b { color: var(--text); font: 600 13px "Segoe UI", sans-serif; }
+.fc-been span { color: var(--dim); font: 11.5px "Segoe UI", sans-serif; }

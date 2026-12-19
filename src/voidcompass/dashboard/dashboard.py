@@ -2949,6 +2949,7 @@ class MainDashboard(
         self.edsm.set_db(self.conn, self.db_lock)
         self.engineer_materials = load_engineer_materials(self.config.get("engineer_materials_file"))
         self.companion_state = companion_features.load_state(self.config.get("companion_state_file"))
+        self.cmdr_ship = companion_features.own_ship(self.cmdr_ship, self.companion_state.get("loadout"))
         self.import_scan_cache_json()
         self._hydrate_cached_system_scan_state()
         self._show_cached_cockpit_state()
@@ -3883,11 +3884,11 @@ class MainDashboard(
                     "SYSTEM", f"{label} is not enabled in Settings", severity="WARN",
                 )
                 return
-            if attr in self._overlay_hotkey_hidden:
-                self._overlay_hotkey_hidden.discard(attr)
-                self._overlay_hotkey_restore.discard(attr)
-                self._restore_overlay_hotkey_windows({attr})
+            if self._overlay_bring_back(attr):
                 message = f"{label} shown"
+            elif self._overlay_window_is_shown(window) and not self._overlay_on_screen(attr):
+                # Nothing you can see to hide: hidden now, it would be missed later, when it should have come up.
+                message = self._overlay_waits(attr, label)
             elif self._overlay_window_is_shown(window):
                 self._overlay_hotkey_hidden.add(attr)
                 self._overlay_hotkey_restore.add(attr)
@@ -3900,9 +3901,10 @@ class MainDashboard(
                 except (AttributeError, RuntimeError):
                     pass
                 message = f"{label} hidden"
+                self._schedule_html_dashboard_publish(immediate=True)
             else:
                 self._restore_overlay_hotkey_windows({attr})
-                message = f"{label} shown"
+                message = f"{label} shown" if self._overlay_window_is_shown(window) else self._overlay_waits(attr, label)
         self.add_event_feed_entry("SYSTEM", message, severity="INFO")
 
     def _overlay_hotkey_withdraw(self, attr, window):
@@ -4654,7 +4656,7 @@ class MainDashboard(
         html_page = {
             "mining": "mining", "biology": "explore", "carrier": "carrier",
             "ground": "planet-materials",
-        }.get(str(section or "").casefold(), "operations")
+        }.get(str(section or "").casefold(), "overview")
         self._route_to_html_workspace(html_page)
 
     def open_profile_workspace(self):
@@ -7802,7 +7804,8 @@ class MainDashboard(
             self._push_live_toast("UNDER ATTACK", said.get(target.casefold(), raw.get("Target_Localised") or target or "Hostile fire detected"), "fail", 15)
         elif ev == "ShieldState":
             shields_up = bool(raw.get("ShieldsUp"))
-            if shields_up != self._toast_shields_up:
+            # On foot it's your suit's, which goes off each time you sample.
+            if not getattr(self, "current_on_foot", False) and shields_up != self._toast_shields_up:
                 self._toast_shields_up = shields_up
                 self._push_live_toast(
                     "SHIELDS RESTORED" if shields_up else "SHIELDS OFFLINE", "",
@@ -8017,7 +8020,8 @@ class MainDashboard(
                     "system": getattr(self, "current_sys", None),
                     "body": getattr(self, "current_body_name", None),
                     "historical": startup_replay,
-                    "at_own_carrier": at_own_carrier,
+                    "own_carrier": station_market_id if at_own_carrier else None,
+                    "cargo_heir": self.carrier_tracker.cargo_heir() if at_own_carrier else None,
                     "vehicle": getattr(self, "current_vehicle_name", None),
                     "vehicle_id": getattr(self, "current_vehicle_id", None),
                     "in_srv": bool(getattr(self, "current_in_srv", False)),
@@ -8241,7 +8245,7 @@ class MainDashboard(
         }
         if ev and (ev.startswith("Carrier") or ev in carrier_context_events):
             try:
-                self.carrier_tracker.process_event(raw)
+                self.carrier_tracker.process_event(raw, replay=startup_replay)
             except Exception as _ct_err:
                 logging.warning(f"CarrierTracker.process_event error [{ev}]: {_ct_err}")
 
@@ -8396,6 +8400,8 @@ class MainDashboard(
             self.cmdr_ship, _ = companion_features.update_active_ship(
                 self.cmdr_ship, ev, raw
             )
+            # The app started while you were out of her: she's the last loadout Elite wrote.
+            self.cmdr_ship = companion_features.own_ship(self.cmdr_ship, (getattr(self, "companion_state", None) or {}).get("loadout"))
             fuel_capacity = d.get("fuel_capacity")
             if isinstance(fuel_capacity, dict):
                 fuel_capacity = fuel_capacity.get("Main")
@@ -10572,6 +10578,11 @@ class MainDashboard(
                     self._ensure_known_system_orrery(sys_snap)
                 self.update_dashboard_ui()
                 self.update_hud()
+                # Started while she's counting down: the catch-up was silent, so nothing follows her yet.
+                try:
+                    self._ensure_carrier_panel_ticker()
+                except Exception:
+                    logging.debug("The carrier's countdown wasn't picked up", exc_info=True)
                 if self.current_sys and self.current_sys != "---":
                     self.last_traffic_system = self.current_sys
                     self.fetch_system_traffic(self.current_sys)

@@ -74,6 +74,7 @@
 .studio-index-select span { min-width: 0; }
 .studio-index-select b, .studio-index-select small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-index-select b { color: var(--text); font: 700 11px "Segoe UI", sans-serif; }
+.studio-index-row.held .studio-index-select > i { border-color: var(--orange); background: transparent; box-shadow: none; }
 .studio-index-row:not(.enabled) .studio-index-select b { color: var(--muted); }
 .studio-index-select small { margin-top: 3px; color: var(--dim); font: 8px Consolas, monospace; letter-spacing: .04em; }
 .studio-index-row.selected .studio-index-select b { color: var(--accent); }

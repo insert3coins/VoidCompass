@@ -180,6 +180,8 @@
   <link rel="stylesheet" href="bgs.css">
   <link rel="stylesheet" href="trading.css">
   <link rel="stylesheet" href="mining.css">
+  <link rel="stylesheet" href="carrier.css">
+  <link rel="stylesheet" href="/assets/rhino-map.css">
   <link rel="stylesheet" href="rhino.css">
   <link rel="stylesheet" href="materials.css">
   <link rel="stylesheet" href="helm.css">
@@ -197,7 +199,6 @@
   <script type="module" src="/assets/aster-companion.js"></script>
   <script type="module" src="/assets/crew-companion.js"></script>
   <script defer src="/assets/music-visualizers.js"></script>
-  <script defer src="/assets/rhino-draw.js"></script>
   <script defer src="/assets/pad-map.js"></script>
 
   <div id="app" class="app" aria-hidden="true">
@@ -585,17 +586,6 @@
           </section>
         </section>
 
-        <section class="page" data-page-name="operations">
-          <header class="page-title"><div><p>EXPLORER SUPPORT</p><h2>Field systems</h2><span>Focused tools retained for long-range exploration and mining</span></div></header>
-          <section class="tool-grid">
-            <article class="tool-card"><i>⌖</i><div><small>SURFACE OPERATIONS</small><h3>Ground & Exobiology</h3><p>Coordinate targets, bearing, distance guidance and biological field work.</p></div><button data-command="open" data-target="ground">OPEN GROUND TOOL</button></article>
-            <article class="tool-card"><i>◆</i><div><small>RESOURCE OPERATIONS</small><h3>Mining</h3><p>Prospector analysis, refinery yield, cargo economics and session history.</p></div><button data-command="open" data-target="mining">OPEN MINING</button></article>
-            <article class="tool-card"><i>⚑</i><div><small>GALACTIC POWERS</small><h3>Powerplay Operations</h3><p>Leader dossiers, merit and cycle history, system state, cargo ledgers and commander assignments.</p></div><button data-command="open" data-target="powerplay">OPEN POWERPLAY</button></article>
-            <article class="tool-card"><i>◈</i><div><small>LONG-RANGE SUPPORT</small><h3>Carrier Command</h3><p>Personal and Squadron Carrier inventory, expedition routes, Tritium planning and jump operations.</p></div><button data-command="open" data-target="carrier">OPEN CARRIERS</button></article>
-            <article class="tool-card"><i>★</i><div><small>COMMANDER MILESTONES</small><h3>Explorer Achievements</h3><p>Journal-driven milestones for travel, biology, mining and expeditions.</p></div><button data-command="open" data-target="achievements">OPEN ACHIEVEMENTS</button></article>
-          </section>
-        </section>
-
         <section class="page specialist-page" data-page-name="profile">
           <header class="page-title"><div><p>COMMANDER RECORD</p><h2>Profile & fleet</h2><span>Career progression, vessels, responsibilities and profile custody</span></div><div class="title-actions"><button data-page="records">FLIGHT RECORDS</button><button class="primary" data-page="explore" data-explore-view="archive">ARCHIVE</button></div></header>
           <div id="profile-workspace" class="workspace-shell loading-panel">Synchronising commander record…</div>
@@ -658,8 +648,8 @@
         </section>
 
         <section class="page specialist-page" data-page-name="carrier">
-          <header class="page-title"><div><p>LONG-RANGE SUPPORT</p><h2>Carrier command</h2><span>Independent personal and Squadron Carrier fuel, cargo, jumps and expedition routes</span></div><div class="title-actions"><button data-page="overview">COMMAND DECK</button><button class="primary" data-ws-page="carrier" data-ws-op="copy_next">COPY NEXT STOP</button></div></header>
-          <div id="carrier-workspace" class="workspace-shell loading-panel">Synchronising Carrier operations…</div>
+          <header class="page-title"><div><p>LONG-RANGE SUPPORT</p><h2>Carrier command</h2><span>Where she is, where she’s going, and whether she has the tritium to get there</span></div><div class="title-actions"><button data-page="overview">COMMAND DECK</button><button class="primary" data-ws-page="carrier" data-ws-op="copy_next">COPY NEXT STOP</button></div></header>
+          <div id="carrier-workspace" class="workspace-shell loading-panel">Opening Carrier Command…</div>
         </section>
 
         <section class="page music-page" data-page-name="music">
@@ -878,7 +868,7 @@
                     <label data-hud-when="trade:off" class="studio-switch studio-page-switch"><span><b>Trade</b><small>The next stop on your trade run, and what to buy or sell there.</small></span><input type="checkbox" data-overlay-option="hud_page_trade"><i></i></label>
                     <p class="studio-option-note" id="studio-hud-apart" hidden></p>
                     <h4 data-hud-when="size:tall">TALL'S LISTS</h4>
-                    <label class="studio-switch" data-hud-when="size:tall"><span><b>Stand in for other overlays</b><small>Deep Space Contacts, Gravity Warning, Jump Info, Planet Materials, Planet Waypoint, Prospector, Rig Tracker and Station Information stay off while it's Tall, and come back when it isn't. To keep one in its own window, say so on that overlay.</small></span><input type="checkbox" data-overlay-option="hud_pages_takeover"><i></i></label>
+                    <label class="studio-switch" data-hud-when="size:tall"><span><b>Stand in for other overlays</b><small>Deep Space Contacts, Gravity Warning, Jump Info, Planet Materials, Planet Waypoint, Prospector, Rig Tracker and Station Information stay off while it's Tall, and come back when it isn't. Switch one on while it's Tall and it keeps its own window.</small></span><input type="checkbox" data-overlay-option="hud_pages_takeover"><i></i></label>
                     <label class="studio-switch" data-hud-when="size:tall"><span><b>Cargo</b><small>What's in the hold, under the Asteroids, Rhino, Station and Trade lists.</small></span><input type="checkbox" data-overlay-option="hud_hold_lists"><i></i></label>
                     <label class="studio-field" data-hud-when="size:tall"><span>List text size<small>On top of the HUD's own text size. It grows to fit</small></span><select id="studio-hud-pages-text-percent" data-studio-setting="hud_pages_text_percent"><option value="85">85%</option><option value="100">Standard</option><option value="115">115%</option><option value="130">130%</option><option value="150">150%</option></select></label>
                     <h4>HOW IT LOOKS</h4>
@@ -995,11 +985,13 @@
                   </section>
                   <section data-studio-settings="rhino_map_hud">
                     <h4>RHINO MAP</h4>
-                    <p class="studio-option-note">The ground round you while you work the Rhino: your trail, your rigs with their spacing rings (amber when you're only just clear), the deposits you've marked in the order to drive them, a traced rig plan, the planning circle and the ship. It shows on its own when there's ground to map, and stays while your rigs are out. The Rhino page on the deck has the same map, bigger.</p>
-                    <label class="studio-field"><span>Size</span><select id="studio-rhino-map-size" data-studio-setting="rhino_map_size"><option value="180">180 PX</option><option value="240">240 PX</option><option value="320">320 PX</option></select></label>
+                    <p class="studio-option-note">The ground round you in the Rhino: your rigs filling up and how long each has left, your ship and your tracks, the deposits you've marked, a traced plan, the planning circle and what your survey has swept, with a line that says what to do next. It comes up when there's ground to map, and stays while your rigs are out. The deck's Rhino page has the same map, bigger.</p>
+                    <label class="studio-field"><span>Size</span><select id="studio-rhino-map-size" data-studio-setting="rhino_map_size"><option value="small">Small</option><option value="standard">Standard</option><option value="large">Large</option></select></label>
+                    <label class="studio-field"><span>View</span><select id="studio-rhino-map-view" data-studio-setting="rhino_map_view"><option value="tilted">Tilted</option><option value="above">From above</option></select></label>
+                    <label class="studio-field"><span>At the top</span><select id="studio-rhino-map-up" data-studio-setting="rhino_map_up"><option value="heading">Where you're heading</option><option value="north">North</option></select></label>
+                    <label class="studio-field"><span>Range<small>The Rhino Map range hotkey goes round these</small></span><select id="studio-rhino-map-range" data-studio-setting="rhino_map_range"><option value="auto">What you're doing</option><option value="300">300 m</option><option value="600">600 m</option><option value="1200">1.2 km</option><option value="2500">2.5 km</option></select></label>
+                    <label class="studio-field"><span>Spacing between rigs<small>Where the next one can't go</small></span><select id="studio-rhino-map-spacing" data-studio-setting="rhino_map_spacing"><option value="placing">While you're putting them down</option><option value="always">Always</option></select></label>
                     <label class="studio-field"><span>Shows<small>And whenever your rigs are out on the planet</small></span><select id="studio-rhino-map-show" data-studio-setting="rhino_map_show"><option value="rhino">In the Rhino</option><option value="srv">In any SRV or on foot</option></select></label>
-                    <label class="studio-field"><span>Faces<small>Which way is up</small></span><select id="studio-rhino-map-up" data-studio-setting="rhino_map_up"><option value="heading">Where you're heading</option><option value="north">North</option></select></label>
-                    <label class="studio-field"><span>Range<small><i>Your rigs</i> fits the rigs and refining spots near you; your ship and a target point from the edge. The Rhino Map range hotkey goes round them</small></span><select id="studio-rhino-map-range" data-studio-setting="rhino_map_range"><option value="auto">Your rigs</option><option value="300">300 m</option><option value="600">600 m</option><option value="1200">1.2 km</option><option value="2500">2.5 km</option></select></label>
                   </section>
                   <section data-studio-settings="postcard_hud">
                     <h4>POSTCARDS</h4>
@@ -1037,7 +1029,7 @@
                     <label class="studio-switch"><span><b>Guide</b><small>The step you're on in working a mining location, its key, and what comes next. It moves on by itself.</small></span><input type="checkbox" data-overlay-option="rig_tracker_guide"><i></i></label>
                     <label class="studio-switch"><span><b>Mineral deposit</b><small>The marked deposit you're nearest: its mineral, rigs, density, amount and worth.</small></span><input type="checkbox" data-overlay-option="rig_tracker_deposit"><i></i></label>
                     <label class="studio-switch"><span><b>Cargo holds</b><small>How full the Rhino's hold is, and the room left in your ship, under the dials.</small></span><input type="checkbox" data-overlay-option="rig_tracker_show_holds"><i></i></label>
-                    <label class="studio-field"><span>Rig spacing<small>20 to 300 m. The ring round each rig on the Rhino map: red when you're too close to put down another</small></span><div><input id="studio-rig-spacing" type="number" min="20" max="300" step="1" data-studio-setting="rig_tracker_spacing_m"><b>M</b></div></label>
+                    <label class="studio-field"><span>Rig spacing<small>20 to 300 m. The Rhino Map shades where another can't go, in red when you're in it</small></span><div><input id="studio-rig-spacing" type="number" min="20" max="300" step="1" data-studio-setting="rig_tracker_spacing_m"><b>M</b></div></label>
                     <label class="studio-field"><span>Warn when a rig is this far<small>The game destroys a rig 5 km behind you. 0 turns the warning off</small></span><div><input id="studio-rig-warn" type="number" min="0" max="4900" step="100" data-studio-setting="rig_tracker_warn_m"><b>M</b></div></label>
                     <label class="studio-field"><span>Rig lands behind you<small>0 to 20 m. A rig drops behind the Rhino's cockpit, not under it; 0 marks it where you sit</small></span><div><input id="studio-rig-drop" type="number" min="0" max="20" step="1" data-studio-setting="rig_tracker_drop_m"><b>M</b></div></label>
                   </section>

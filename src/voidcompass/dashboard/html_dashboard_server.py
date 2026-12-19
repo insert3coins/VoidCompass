@@ -17,7 +17,7 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 from voidcompass.core.loopback import bind_loopback
-from voidcompass.core.static_assets import asset_tag, asset_type, read_asset, unchanged
+from voidcompass.core.static_assets import HOLO_FILES, HUD_FILES, SHIP_MODEL, asset_tag, asset_type, read_asset, unchanged
 from voidcompass.exploration.galactic_regions import regions_file
 
 
@@ -35,11 +35,9 @@ _RANGE = re.compile(r"bytes=(\d*)-(\d*)")
 _SKIN_FONT = re.compile(r"/assets/fonts/[A-Za-z0-9-]+\.ttf")
 # Nova's face (5.8.6): her sprite sheets and their index.
 _NOVA_ART = re.compile(r"/assets/(?:nova|parallax-cat|rivet-dog)/[a-z-]+\.(?:webp|json)")
-# The galaxy the boot screen opens on (6.0.1): the painter, the light it draws in and the region map it draws from.
-_GALAXY_FILES = frozenset({"/galactic_map/galaxy-paint.js", "/galactic_map/galaxy-light.js", "/galactic_map/flat-map.js",
-                           "/galactic_map/regions.js",
-                           # Explore's System Map draws its worlds with the Navigation HUD's (6.0.1).
-                           "/assets/holo/worlds.js", "/assets/holo/world-looks.js"})
+# The holograms (6.0.1): Explore's worlds, and the pages that show the Navigation HUD's own (holo-stage.js). The galaxy the
+# boot screen opens on is among them: the painter, the light it draws in and the region map it draws from.
+_HOLOGRAMS = frozenset(f"/{name}" for name in (*HOLO_FILES, *HUD_FILES))
 _REGIONS_PATH = "/galactic_map/regions.json"
 # The theme's colours, put on the page's root as it's sent, so the first frame is already in them.
 _THEME_KEYS = ("bg", "panel", "panel_alt", "panel_raised", "header", "input", "inset", "border", "border_soft", "selection",
@@ -416,7 +414,7 @@ class HtmlDashboardServer:
                             "/assets/companion-caption.js",
                             "/assets/pad-map.js", "/galactic_map/vendor/three.module.min.js",
                             "/galactic_map/vendor/three.core.min.js", "/assets/skins/deck-skins.css"} \
-                or request_path in _feature_assets() or request_path in _GALAXY_FILES \
+                or request_path in _feature_assets() or request_path in _HOLOGRAMS or SHIP_MODEL.fullmatch(request_path[1:]) \
                 or _SKIN_FONT.fullmatch(request_path) or _NOVA_ART.fullmatch(request_path):
             candidate = (self.static_root.parent / request_path.lstrip("/")).resolve()
             try:

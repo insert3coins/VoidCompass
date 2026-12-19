@@ -217,7 +217,7 @@ class YearLedger:
         if pos:
             from_sol = math.dist(pos, (0.0, 0.0, 0.0))
             if from_sol > year["furthest"]["ly"]:
-                year["furthest"] = {"ly": round(from_sol, 1), "system": system}
+                year["furthest"] = {"ly": round(from_sol, 3), "system": system}
 
     def _on_Docked(self, year, raw):
         self.state["station"] = str(raw.get("StationName") or "")

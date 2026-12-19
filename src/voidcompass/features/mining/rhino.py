@@ -1,15 +1,17 @@
-"""The Rhino page: surface mining in one place. A big map of the ground round
-you (the Rhino Map overlay's, drawn larger), the keys as buttons, your marked
+"""The Rhino page: surface mining in one place. The ground round you (the
+Rhino Map overlay's hologram, drawn large), the keys as buttons, your marked
 deposits with their details to set, the rigs and holds, the survey, the rig
-plan and the planning circle; every deposit you've marked anywhere; and
-where in this system the Rhino is worth landing."""
+plan and the planning circle; every mining location you've saved, with its own
+ground; every deposit you've marked anywhere; and where in this system the
+Rhino is worth landing."""
 from __future__ import annotations
 
 import logging
+import time
 import webbrowser
 
 from voidcompass.mining.planet_materials import PlanetMaterialsStore, rhino_commodity_choices
-from voidcompass.features.mining.rigs import runs_summary
+from voidcompass.features.mining.rigs import runs_rate, runs_summary
 from voidcompass.mining import regrowth, rhino_report
 from voidcompass.mining.rhino_intelligence import AMOUNTS, DENSITIES
 
@@ -17,6 +19,8 @@ from voidcompass.mining.rhino_intelligence import AMOUNTS, DENSITIES
 RHINO_KEYS = ("rhino_survey_centre", "rhino_survey_edge", "rhino_deposit_mark", "rhino_deposit_mined_out",
               "rhino_trace", "rhino_circle", "rhino_site_save", "rig_clear", *(f"rig_{slot}" for slot in range(1, 7)))
 EDITABLE = ("materials", "rigs", "amount", "density", "notes", "name")
+# A saved site's tracks are drawn with about this many points.
+TRACK_POINTS = 400
 # A target the Rhino page set clears itself once you're this close to it.
 ARRIVED_DEPOSIT_M = 40.0
 ARRIVED_SITE_M = 200.0
@@ -43,8 +47,11 @@ class RhinoPart:
         session = snapshot.get("session") or {}
         if str(session.get("mode") or "") != "surface":
             return None
-        return {key: session.get(key) for key in ("refined_t", "refined", "tons_per_hour", "cargo_removed_t", "started_ts",
-                                                  "duration_s")} | {"active": bool(snapshot.get("active"))}
+        run = {key: session.get(key) for key in ("refined_t", "refined", "tons_per_hour", "cargo_removed_t", "started_ts",
+                                                 "duration_s")} | {"active": bool(snapshot.get("active"))}
+        if not run["active"]:       # over: as its summary and its saved site have it
+            run["tons_per_hour"] = runs_rate({"minutes": round(float(run["duration_s"] or 0) / 60), "refined_t": run["refined_t"]}) if run["refined_t"] else None
+        return run
 
     def _rhino_gave(self, system, body, since):
         """(tonnes, {commodity: tonnes}) since the Rhino went out, by its hold: every rig's in it, marked or not. What your rigs
@@ -128,12 +135,14 @@ class RhinoPart:
         return {
             "where": where, "on_surface": place is not None, "body": place[1] if place else where.get("body") or "",
             "system": place[0] if place else where.get("system") or "",
-            "in_rhino": self._rig_in_rhino(), "map": surface, "facts": facts or {}, "rigs": rigs or {},
+            "in_rhino": self._rig_in_rhino(), "landed": bool(self.core.surface()["landed"]), "ship": str(self.core.ship().get("ship") or "").casefold(),
+            "map": surface, "facts": facts or {}, "rigs": rigs or {},
             "holds": self._rig_holds(), "run": self._rhino_run(), "rig_words": {"text": words[0], "tone": words[1]} if words else None,
             "deposits": here, "sites": self._rhino_sites_everywhere(), "catalogue": rhino_commodity_choices(config, self._rhino_found()),
             "saved_sites": self._rhino_saved_sites(), "site_here": self._rhino_site_here_brief(), "report": self._rhino_report_brief(),
+            "site_map": self._rhino_site_map_brief(),
             "amounts": list(AMOUNTS), "densities": list(DENSITIES),
-            "prospects": self._mining_system_grounds() if callable(getattr(self, "_mining_system_grounds", None)) else [],
+            "prospects": self._rhino_prospects(),
             "ground": self._mining_ground_here(where) if callable(getattr(self, "_mining_ground_here", None)) and where else None,
             "signals": self._surface_mining_signals(place[1]) if place else 0,
             "signal": self._rhino_signal_here(), "tracing": bool(getattr(self, "_rig_trace", None)),
@@ -141,6 +150,14 @@ class RhinoPart:
             "aboard": (rigs or {}).get("aboard") or (self._rhino_aboard_summary() if place else None),
             "settings": {"spacing_m": rig_spacing_m(config), "warn_m": rig_warn_m(config), "drop_m": rig_drop_m(config)},
         }
+
+    def _rhino_prospects(self):
+        """This system's Rhino ground (the Mining page's), and whether your probes have been over each world: mapped with no mining
+        sites is another thing from not knowing."""
+        from voidcompass.core.discovery import own_mapping
+        rows = self._mining_system_grounds() if callable(getattr(self, "_mining_system_grounds", None)) else []
+        mapped = {str(item.get("full_name") or item.get("name") or "") for item in self.core.bodies() if own_mapping(item)} if rows else set()
+        return [{**row, "mapped": row.get("body") in mapped} for row in rows]
 
     def _rhino_target_brief(self, place):
         """The planet compass's target, for the page to show and clear: its
@@ -222,6 +239,48 @@ class RhinoPart:
                           "here": (str(site.get("system") or "").casefold(), str(site.get("body") or "").casefold()) == here})
         return out
 
+    # -- a saved site's own ground (6.0.1) ----------------------------------------------------
+    def _rhino_site_map_brief(self):
+        """The ground of the site SITES shows, as it was last kept: {"id", "map"}, or None."""
+        shown = getattr(self, "_rhino_site_shown", None)
+        site = self._rhino_find_site(*shown) if shown else None
+        if site is None:
+            return None
+        try:
+            ids = {item for item in (site.get("deposits") or {}).get("ids") or () if item is not None}
+            rows = [row for row in self.core.planet_materials().rows() if row.get("id") in ids]
+            key = (site.get("id"), site.get("updated"), time.strftime("%j"), repr(rows))      # a mark falls due by the day
+            kept = getattr(self, "_rhino_site_ground_kept", None)
+            if not kept or kept[0] != key:
+                kept = self._rhino_site_ground_kept = (key, self._rhino_site_ground(site, rows))
+        except Exception:
+            logging.debug("Rhino page: a site's map skipped", exc_info=True)
+            return {"id": site.get("id"), "map": None}
+        return {"id": site.get("id"), "map": kept[1]}
+
+    def _rhino_site_ground(self, site, deposits):
+        """The Rhino Map's model of a saved site, in metres from its middle and with nobody on it: its survey and what was swept,
+        your tracks, its deposits and its last rig plan. None when its middle or the world's size was never kept."""
+        from voidcompass.overlays import rhino_survey
+        from voidcompass.overlays.surface_map import build_surface_map, surface_options
+        system, body, centre = str(site.get("system") or ""), str(site.get("body") or ""), tuple(site.get("centre") or ())
+        radius = site.get("planet_radius") or self.survey_store().planet_radius(system, body) \
+            or next((row["planet_radius"] for row in deposits if row.get("planet_radius")), None)
+        if len(centre) != 2 or not radius:
+            return None
+        survey, plans = site.get("survey") or {}, list(site.get("plans") or ())
+        plane = lambda point: [round(value, 1) for value in rhino_survey.offset_m(centre, point, radius)]
+        trail = [tuple(point) for point in survey.get("trail") or ()]
+        area = {"centre": tuple(survey["centre"]), "radius_m": float(survey.get("radius_m") or rhino_survey.DEFAULT_RADIUS_M), "edge": bool(survey.get("edge")),
+                "grid": int(survey.get("grid") or rhino_survey.LEGACY_GRID), "covered": rhino_survey.bits_set(str(survey.get("bits") or "")),
+                "signal": site.get("signal")} if survey.get("centre") else None
+        # What the world's made of is known while you're in its system.
+        ground = next((item.get("planet_class") or item.get("class") for item in self.core.bodies()
+                       if str(item.get("full_name") or item.get("name") or "").casefold() == body.casefold()), "")
+        return build_surface_map({"body": body, "trail": [plane(point) for point in trail[::max(1, len(trail) // TRACK_POINTS)]]}, plane, vehicle="RHINO",
+                                 options={**surface_options({}), "up": "north"}, survey=area, sites=deposits, plan_record=plans[-1] if plans else None,
+                                 signal=site.get("signal"), ground=ground or "")
+
     # -- a saved site written up (5.8.3) ------------------------------------------------------
     def _rhino_find_site(self, site_id, system=None, body=None):
         site_id = str(site_id or "")
@@ -300,6 +359,10 @@ class RhinoPart:
             return bool(payload.get("confirmed")) and store.forget_site(system, body, site_id)
         if operation == "site_rename":
             return store.change_site(system, body, site_id, name=payload.get("name"), note=payload.get("note"))
+        if operation == "site_show":
+            # SITES shows this one: its ground goes with the page's data until another's picked.
+            self._rhino_site_shown = (site_id, system, body) if site_id else None
+            return True
         if operation == "site_report":
             # REPORT opens the write-up on the page (again: closes it).
             wanted = (site_id, system, body)
@@ -353,7 +416,7 @@ class RhinoPart:
         elif operation == "rig":
             slot = _int(payload.get("slot"))
             done = self._rig_mark(slot) if 1 <= slot <= 6 else None
-        elif operation in ("site_save", "site_forget", "site_rename", "site_target", "site_resume", "site_report",
+        elif operation in ("site_save", "site_forget", "site_rename", "site_target", "site_resume", "site_show", "site_report",
                            "site_report_copy", "site_report_save"):
             done = self._rhino_site_operation(operation, payload)
         elif operation in ("deposit_save", "deposit_mined_out", "deposit_delete", "deposit_navigate", "deposit_regrown"):

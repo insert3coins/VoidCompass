@@ -220,7 +220,7 @@ def spansh_trip(waypoints=None, plot=None, position=None, system=""):
         "points": [_point(stop["pos"][0], stop["pos"][2]) for stop in drawn],
         "neutron": [index for index, stop in enumerate(drawn) if stop["neutron"]],
         "name": ahead[-1]["name"],
-        "distance": round(distance, 1),
+        "distance": round(distance, 3),
         # Spansh's own count when every stop has one; otherwise a jump a stop.
         "jumps": sum(jumps) if jumps and min(jumps) >= 1 else len(ahead),
         "stops": len(ahead),

@@ -57,7 +57,7 @@ export function showSurvey(d) {
     + tile({name: "Charts aboard", value: credits(un.carto || 0), unit: "cr", note: "Not sold yet"}) + tile({name: "Samples aboard", value: credits(un.bio || 0), unit: "cr", note: plural(un.samples || 0, "sample")}));
   around(facts, h, d.sites);
   if (!says) { wanted(); title(v.system || h.system || "This system", "", ""); put("read", ""); card("side-a", "Worth the trip", "", ""); verdict(W.surveySays(v)); return; }
-  const m = says.say({size: "tall", window: {most: 9999}, system: {name: v.system, star_class: star}, state: {label: d.label, dynamics: {}}, moment: {key: "survey", page: "survey", facts: d, about: {}, ship: {}}}, Date.now());
+  const m = says.say({size: "tall", window: {most: 9999}, system: {name: v.system, star_class: star}, state: {label: d.label, dynamics: {}}, moment: {key: "survey", page: "survey", world: true, facts: d, about: {}, ship: {}}}, Date.now());
   const worlds = m.list?.worlds || [], mine = worlds.find((x) => x.on), chips = (m.also || []).find((one) => one?.chips)?.chips || [], id = mine?.id ?? chips.find((x) => x.on)?.id, x = id === undefined ? null : all.find((one) => one.designation === id), row = (m.strips || []).find(([kind]) => kind === "system")?.[1], said = (m.strips || []).find(([kind]) => kind === "words")?.[1];
   title(x ? `${x.designation} · ${says.kindOf(x)}` : v.system || h.system || "This system", x ? like(x) : [h.star ? esc(h.star.label || h.star.class) : "", facts.population ? `<b>${credits(facts.population)}</b> people` : h.system ? "Uninhabited" : "", facts.population ? esc(secured(h.security)) : ""].filter(Boolean).join(" &nbsp;·&nbsp; "), system(row));
   // What the title says already isn't said again.

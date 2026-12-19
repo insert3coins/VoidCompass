@@ -9,7 +9,7 @@
 }
 #mining-workspace button { cursor: pointer; }
 #mining-workspace button:disabled { cursor: default; opacity: .55; }
-#mining-workspace input, #mining-workspace select {
+#mining-workspace input:where(:not([type="checkbox"], [type="radio"])), #mining-workspace select {
   min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--border); background: var(--input); color: var(--text);
   font: 12px "Segoe UI", sans-serif; outline: none;
 }
@@ -73,17 +73,9 @@
 .mn-hold.partial > i { border-style: dashed; }
 .mn-hold.partial > i b { opacity: .55; }
 
-/* This rock. */
-.mn-verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 12px; border-left: 3px solid var(--muted); background: var(--inset); }
-.mn-verdict b { font: 700 20px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .06em; }
-.mn-verdict span { color: var(--text); font: 13px "Segoe UI", sans-serif; overflow-wrap: anywhere; }
-.mn-verdict.go { border-left-color: var(--green); }
-.mn-verdict.go b { color: var(--green); }
-.mn-verdict.maybe { border-left-color: var(--yellow); }
-.mn-verdict.maybe b { color: var(--yellow); }
-.mn-verdict.stop { border-left-color: var(--red); }
-.mn-verdict.stop b { color: var(--red); }
-.mn-verdict.wait b { color: var(--muted); }
+/* The top of a live run (bridge-pages.css has the hologram, its number and its line). */
+.holo-said > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.holo-said > header span { color: var(--dim); font: 10.5px "Segoe UI", sans-serif; }
 .mn-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .12em; }
 .mn-facts b { margin-left: 5px; color: var(--text); font: 600 12px "Segoe UI", sans-serif; letter-spacing: 0; }
 

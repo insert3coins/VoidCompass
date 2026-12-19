@@ -935,7 +935,8 @@ class DashboardWatcherVoiceMixin:
         spoken = watcher_copilot.OVERLAY_SPOKEN.get(spec.overlay_id, spec.label)
         fields = {"label": spoken[:1].upper() + spoken[1:], "label_l": spoken}
         enabled = bool(self.config.get(spec.enabled_key, False))
-        op = asked["op"]
+        hidden = spec.attr in (getattr(self, "_overlay_hotkey_hidden", None) or set())
+        op = "show" if asked["op"] == "on" and enabled and hidden else asked["op"]
 
         def reply(outcome):
             return watcher_copilot.reply(outcome, rng, **fields)
@@ -950,18 +951,14 @@ class DashboardWatcherVoiceMixin:
             return reply("overlay_already_off")
         if getattr(self, "_overlay_hotkey_global_hidden", False):
             return reply("overlay_curtain") if op == "show" else reply("overlay_already_hidden")
-        hidden = spec.attr in (getattr(self, "_overlay_hotkey_hidden", None) or set())
-        overlay = getattr(self, spec.attr, None)
-        window = self._overlay_window(overlay)
-        waiting = bool((getattr(overlay, "moment", None) or {}).get("hidden"))      # up, with nothing to show just now
-        shown = bool(window is not None and self._overlay_window_is_shown(window))
+        shown = self._overlay_on_screen(spec.attr)
         if op == "hide":
             if hidden or not shown:
                 return reply("overlay_already_hidden")
             self._ui_post(self._handle_overlay_hotkey, spec.hotkey_action, key=f"watcher-overlay-{spec.attr}")
             return reply("overlay_self") if spec.overlay_id == "heartbeat" else reply("overlay_hidden")
         if shown and not hidden:
-            return reply("overlay_waiting" if waiting else "overlay_already_shown")
+            return reply("overlay_already_shown")
         if not hidden:
             # On, but nothing to show just now (the Rhino Map out of the Rhino, say).
             return reply("overlay_waiting")

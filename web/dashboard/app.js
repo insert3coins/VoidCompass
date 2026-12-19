@@ -47,6 +47,7 @@ import {
 import {handleBgsChange, handleBgsClick, handleBgsSubmit, renderBgs} from "./bgs.js";
 import {handleTradingClick, handleTradingInput, handleTradingSubmit, renderTrading, resetTrading} from "./trading.js";
 import {handleMiningClick, handleMiningInput, handleMiningSubmit, renderMining, resetMining} from "./mining.js";
+import {handleCarrierClick, handleCarrierInput, renderCarrier, resetCarrier} from "./carrier.js";
 import {handleRhinoClick, handleRhinoInput, handleRhinoSubmit, renderRhino, resetRhino} from "./rhino.js";
 import {renderMaterials, resetMaterials} from "./materials.js";
 import {mountHelm, helmBusy} from "./helm.js";
@@ -363,7 +364,7 @@ function showToast(message) {
 
 const PAGE_LAYOUT_CONTAINER_SELECTOR = [
   ".record-metrics", ".records-grid",
-  ".tool-grid", ".about-grid",
+  ".about-grid",
   ".workspace-shell .workspace-metrics", ".workspace-shell .workspace-grid",
   ".workspace-shell .mission-layout", ".workspace-shell .chronicle-list",
   ".workspace-shell .region-passport-grid", ".workspace-shell .achievement-grid",
@@ -399,7 +400,7 @@ function pageLayoutContainers(pageName) {
 
 function layoutPanels(container) {
   const candidates = [...container.children].filter((node) => node.matches(
-    "article, aside, main, .card, .mission-detail, section.telemetry-strip, section.workspace-card, section.bridge-activity, .tool-card",
+    "article, aside, main, .card, .mission-detail, section.telemetry-strip, section.workspace-card, section.bridge-activity",
   ));
   const used = new Set();
   candidates.forEach((panel, index) => {
@@ -748,16 +749,16 @@ function renderOverlaySwitchboard(studio = {}) {
   all.title = allHidden ? "Overlays are hidden: show them again" : "Hide every overlay for now (each keeps its own setting)";
   text("overlay-all-state", allHidden ? "HIDDEN" : "SHOWN");
   text("overlay-quick-count", `${overlays.filter((row) => row.enabled).length} / ${overlays.length} ON`);
-  const fingerprint = JSON.stringify(overlays.map((row) => [row.id, row.short_label, row.label, Boolean(row.enabled)])) + groupChipsFingerprint(studio);
+  const fingerprint = JSON.stringify(overlays.map((row) => [row.id, row.short_label, row.label, Boolean(row.enabled), Boolean(row.hidden), row.hotkey])) + groupChipsFingerprint(studio);
   if (fingerprint === overlayQuickFingerprint) return;
   overlayQuickFingerprint = fingerprint;
   host.replaceChildren(...groupChips(studio), ...overlays.map((row) => {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.overlayQuick = row.id;
-    button.className = row.enabled ? "on" : "";
+    button.className = `${row.enabled ? "on" : ""}${row.hidden ? " held" : ""}`.trim();
     button.setAttribute("aria-pressed", String(Boolean(row.enabled)));
-    button.title = `${row.label}: ${row.enabled ? "on. Click to turn it off" : "off. Click to turn it on"}`;
+    button.title = `${row.label}: ${row.hidden ? `hidden for now${row.hotkey ? ` (${row.hotkey})` : ""}. Click to bring it back` : row.enabled ? "on. Click to turn it off" : "off. Click to turn it on"}`;
     button.append(document.createElement("i"));
     const label = document.createElement("span");
     label.textContent = row.short_label || row.label;
@@ -2132,8 +2133,9 @@ function selectStudioOverlay(id, follow = false) {
   text("studio-selected-renderer", selected.html_ready ? "HTML READY" : selected.enabled ? "LINKING" : "STANDBY");
   // On the Navigation HUD or in a window of its own (6.0.1): yours to pick, for each one the HUD can show.
   text("studio-selected-what", selected.hud_can ? "In a window of its own" : "Enabled");
-  text("studio-selected-visibility", selected.shown ? "On screen now"
-    : selected.enabled ? selected.in_hud ? "Your Tall HUD shows it now, so this hides" : "Shows when it has something to report"
+  text("studio-selected-visibility", selected.hidden ? `Hidden for now: ${selected.hotkey ? `${selected.hotkey} brings it back, or ` : ""}switch it off and on${selected.hotkey ? "" : " to bring it back"}`
+    : selected.shown ? "On screen now"
+    : selected.enabled ? selected.in_hud ? "Your Tall HUD shows it instead. Keep it beside a Tall HUD, below, gives it its window" : selected.when ? `It comes up ${selected.when}` : "Shows when it has something to report"
       : selected.in_hud ? "It's on your Navigation HUD" : "Off for this commander");
   // A focused switch keeps the click just made while its save is in flight,
   // but only for the overlay it was clicked for: choosing another overlay
@@ -2436,9 +2438,9 @@ function renderOverlayStudio(state) {
     const byName = [...overlays].sort((a, b) => String(a.label || "").localeCompare(String(b.label || ""), undefined, {sensitivity: "base"}));
     const index = byName.map((row) => {
       const item = document.createElement("div");
-      item.className = `studio-index-row${row.enabled ? " enabled" : ""}${row.shown ? " shown" : ""}`;
+      item.className = `studio-index-row${row.enabled ? " enabled" : ""}${row.shown ? " shown" : ""}${row.hidden ? " held" : ""}`;
       item.dataset.overlayId = row.id;
-      const status = row.in_hud ? "IN THE NAV HUD" : row.shown ? "ON SCREEN" : row.enabled ? "READY" : "OFF";
+      const status = row.hidden ? "HIDDEN FOR NOW" : row.in_hud ? "IN THE NAV HUD" : row.shown ? "ON SCREEN" : row.enabled ? "READY" : "OFF";
       item.innerHTML = `<button type="button" class="studio-index-select"><i></i><span><b>${escapeHtml(row.label)}</b><small>${several ? `${studioDisplayTag(row.monitor)} · ` : ""}${status}</small></span></button>`
         + `<label class="studio-row-switch" title="Enable or disable ${escapeHtml(row.label)}"><input type="checkbox" data-overlay-enable="${escapeHtml(row.id)}"${row.enabled ? " checked" : ""} aria-label="Enable ${escapeHtml(row.label)}"><i></i></label>`;
       return item;
@@ -2875,53 +2877,6 @@ function renderPowerplayWorkspace(data) {
   });
 }
 
-function renderCarrierWorkspace(data) {
-  const root = byId("carrier-workspace");
-  const carrier = data.carrier || {};
-  const carriers = data.carriers || [];
-  const expedition = data.expedition || {};
-  const route = expedition.route || [];
-  const tools = data.tools || {};
-  const discord = data.discord || {};
-  const discordEvents = (discord.events || []).map((row) => `<span class="${row.enabled ? "enabled" : "disabled"}">${row.enabled ? "◆" : "◇"} ${escapeHtml(row.label)}</span>`).join("");
-  const routeRows = route.map((row) => `<div class="carrier-stop${row.visited ? " visited" : ""}"><button data-ws-page="carrier" data-ws-op="mark" data-index="${row.index}" data-visited="${!row.visited}">${row.visited ? "✓" : "○"}</button><span><b>${String(row.index + 1).padStart(2, "0")} · ${escapeHtml(row.system)}</b><small>${row.distance === null ? "DISTANCE UNKNOWN" : `${numeric(row.distance, 1)} LY`} · ${row.fuel === null ? "FUEL UNKNOWN" : `${numeric(row.fuel)} T`} ${row.tank_after === null ? "" : `· TANK ${numeric(row.tank_after)} T`}${row.restock ? ` · REFILL ${numeric(row.restock)} T` : ""}</small></span><div><button data-ws-page="carrier" data-ws-op="move_stop" data-index="${row.index}" data-offset="-1">↑</button><button data-ws-page="carrier" data-ws-op="move_stop" data-index="${row.index}" data-offset="1">↓</button><button class="danger-action" data-ws-page="carrier" data-ws-op="delete_stop" data-index="${row.index}">×</button></div></div>`);
-  const destinations = (expedition.requested || []).length ? expedition.requested : route.map((row) => row.system);
-  const tritiumRows = workspaceTable([
-    {label: "System", render: (row) => `<b>${escapeHtml(row.system)}</b><small>${escapeHtml(row.body)}</small>`},
-    {label: "Signals", render: (row) => numeric(row.hotspots)},
-    {label: "Ring", key: "ring_type"},
-    {label: "Distance", render: (row) => row.distance === null ? "—" : `${numeric(row.distance, 1)} LY`},
-    {label: "Arrival", render: (row) => row.arrival === null ? "—" : `${numeric(row.arrival)} LS`},
-    {label: "Reserve", key: "reserve"},
-    {label: "Actions", render: (row) => `<div class="table-actions"><button data-ws-page="carrier" data-ws-op="tritium_copy" data-result-index="${row.index}">COPY</button><button data-ws-page="carrier" data-ws-op="tritium_add" data-result-index="${row.index}">ADD</button><button data-ws-page="carrier" data-ws-op="tritium_open" data-result-index="${row.index}">VIEW</button></div>`},
-  ], (tools.tritium_results || []).map((row, index) => ({...row, index})), "Search from a system to find known community-reported Tritium ring signals.");
-  root.dataset.carrierId = carrier.id === null || carrier.id === undefined ? "" : String(carrier.id);
-  const carrierSwitcher = carriers.length ? `<section class="carrier-switcher">${carriers.map((row) => `
-    <button class="${row.active ? "active" : ""}" data-ws-page="carrier" data-ws-op="select_carrier" data-carrier-id="${escapeHtml(row.id)}">
-      <span>${escapeHtml(row.kind || row.type || "CARRIER")}</span>
-      <b>${escapeHtml(row.name || row.callsign || "UNKNOWN CARRIER")}</b>
-      <small>${escapeHtml(row.callsign || "—")} · ${escapeHtml(row.system || "LOCATION UNKNOWN")} · ${escapeHtml(String(row.status || "idle").toUpperCase())}</small>
-    </button>`).join("")}</section>${carrierRemoveRow(carriers.find((row) => row.active), data.remove_armed)}` : `<p class="workspace-empty carrier-empty">No personal or Squadron Carrier record has reached this profile yet.</p>`;
-  root.classList.remove("loading-panel");
-  root.innerHTML = `${carrierSwitcher}${workspaceMetrics([
-    {label: "Carrier", value: carrier.name || "NO CARRIER DATA", detail: carrier.callsign || carrier.type || "JOURNAL AWAITING"},
-    {label: "Location", value: carrier.system || "—", detail: carrier.status || "IDLE"},
-    {label: "Tritium", value: `${numeric(carrier.fuel)} / ${numeric(carrier.fuel_capacity)} T`, detail: `${numeric(carrier.jump_range)} LY RANGE`},
-    {label: "Cargo capacity", value: `${numeric(carrier.space_cargo)} T`, detail: `${numeric(carrier.space_free)} T FREE`},
-  ])}<section class="workspace-grid carrier-grid">
-    ${workspaceCard("CARRIER STATUS", `<div class="fact-list spacious"><div><span>DESTINATION</span><b>${escapeHtml(carrier.destination || "NO JUMP PLOTTED")}</b></div><div><span>DEPARTURE</span><b>${escapeHtml(carrier.departure || "—")}</b></div><div><span>DOCKING ACCESS</span><b>${escapeHtml(carrier.access || "—")}</b></div><div><span>BALANCE</span><b>${credits(carrier.balance)}</b></div><div><span>RESERVE</span><b>${credits(carrier.reserve)}</b></div><div><span>SQUADRON</span><b>${escapeHtml(carrier.squadron || "PERSONAL / UNKNOWN")}</b></div></div>`)}
-    ${workspaceCard("FUEL READINESS", `<div class="fact-list spacious"><div><span>AVAILABLE</span><b>${numeric(data.readiness?.available_t)} T</b></div><div><span>ROUTE REQUIRED</span><b>${numeric(data.readiness?.tritium_required_t)} T</b></div><div><span>RESERVE</span><b>${numeric(data.readiness?.reserve_t)} T</b></div><div><span>DEFICIT</span><b class="${number(data.readiness?.deficit_t) > 0 ? "warn-text" : "ok-text"}">${numeric(data.readiness?.deficit_t)} T</b></div><div><span>INVENTORY SOURCE</span><b>${escapeHtml(data.inventory_source || "JOURNAL EVIDENCE")}</b></div></div>`)}
-    ${workspaceCard("CARRIER EXPEDITION NAVIGATOR", `<div class="carrier-plan-form"><label>ROUTE NAME<input id="carrier-route-name" value="${escapeHtml(expedition.name || "Carrier expedition")}"></label><label>RESERVE TRITIUM<input id="carrier-route-reserve" type="number" min="0" max="25000" value="${number(expedition.reserve, 200)}"></label><label class="carrier-destinations">DESTINATIONS · ONE SYSTEM PER LINE<textarea id="carrier-route-systems">${escapeHtml(destinations.join("\n"))}</textarea></label></div><div class="workspace-actions wrap"><button class="primary" data-ws-page="carrier" data-ws-op="plot_route" ${tools.route_status === "working" ? "disabled" : ""}>${tools.route_status === "working" ? "PLOTTING…" : "PLOT WITH SPANSH"}</button><button data-ws-page="carrier" data-ws-op="save_route">SAVE MANUAL ROUTE</button><button data-ws-page="carrier" data-ws-op="update_route_details">SAVE DETAILS</button><button data-ws-page="carrier" data-ws-op="open_spansh_result" ${expedition.result_url ? "" : "disabled"}>OPEN RESULT</button><button class="danger-action" data-ws-page="carrier" data-ws-op="clear_route">DELETE ROUTE</button></div><div class="carrier-import"><input id="carrier-spansh-reference" placeholder="COMPLETED SPANSH RESULT URL OR UUID"><button data-ws-page="carrier" data-ws-op="import_route" ${tools.route_status === "working" ? "disabled" : ""}>IMPORT RESULT</button></div><p class="workspace-status ${escapeHtml(tools.route_status || "ready")}">${escapeHtml(tools.route_detail || "Carrier route service ready.")}</p>${workspaceRows(routeRows, "No Carrier expedition route saved.")}<div class="carrier-route-edit"><input id="carrier-add-system" placeholder="ADD ONE SYSTEM"><button data-ws-page="carrier" data-ws-op="add_stop">ADD STOP</button><button data-ws-page="carrier" data-ws-op="copy_next">COPY NEXT</button></div>`, `${route.filter((row) => row.visited).length}/${route.length} COMPLETE`, "carrier-expedition-card")}
-    ${workspaceCard("DISCORD OPERATIONS", `<div class="carrier-discord-state ${discord.configured ? "configured" : "offline"}"><i></i><span><b>${discord.configured ? "WEBHOOK CONFIGURED" : "WEBHOOK NOT CONFIGURED"}</b><small>${escapeHtml(discord.carrier_kind || "PERSONAL FLEET CARRIER")} · PROFILE-AWARE</small></span></div><div class="carrier-discord-events">${discordEvents || "<span class='disabled'>◇ AUTOMATIC EVENTS UNAVAILABLE</span>"}</div><div class="carrier-discord-form"><label>PLANNED DESTINATION<input id="carrier-discord-destination" value="${escapeHtml(discord.destination_note || "")}" placeholder="OPTIONAL DESTINATION SHOWN IN STATUS POSTS"></label><label>LOCAL DEPARTURE TIME<input id="carrier-discord-departure" placeholder="18:30 OR 26/05 18:30"></label><label class="carrier-discord-note">OPERATOR NOTE<textarea id="carrier-discord-note" placeholder="OPTIONAL EXPEDITION OR CARRIER STATUS NOTE">${escapeHtml(discord.operator_note || "")}</textarea></label></div><p class="workspace-status ${escapeHtml(discord.status || "ready")}">${escapeHtml(discord.detail || "Carrier Discord operations ready.")}</p><div class="workspace-actions wrap"><button data-ws-page="carrier" data-ws-op="save_discord_details">SAVE POST DETAILS</button><button class="primary" data-ws-page="carrier" data-ws-op="discord_status" ${discord.configured ? "" : "disabled"}>POST CARRIER STATUS</button><button data-page="settings">CONFIGURE WEBHOOK</button></div>`, discord.configured ? "CONNECTED" : "SETUP REQUIRED")}
-    ${workspaceCard("TRITIUM HOTSPOT FINDER", `<div class="tritium-search-form"><label>SEARCH FROM<input id="tritium-reference" value="${escapeHtml(carrier.system || "")}"></label><label>RANGE LY<input id="tritium-range" type="number" min="1" value="300"></label><button data-ws-page="carrier" data-ws-op="tritium_search" ${tools.tritium_status === "working" ? "disabled" : ""}>${tools.tritium_status === "working" ? "SEARCHING…" : "SEARCH SPANSH"}</button></div><p class="workspace-status ${escapeHtml(tools.tritium_status || "ready")}">${escapeHtml(tools.tritium_detail || "Search known community ring signals.")}</p>${tritiumRows}`, `${numeric((tools.tritium_results || []).length)} RESULTS`)}
-    ${workspaceCard("CARGO EVIDENCE", workspaceTable([{label: "Commodity", key: "name"}, {label: "Quantity", render: (row) => `${numeric(row.count)} T`}, {label: "Symbol", key: "symbol"}], data.inventory || [], "No Carrier manifest baseline has been observed."), `${(data.inventory || []).length} COMMODITIES`)}
-    ${workspaceCard("INSTALLED SERVICES", workspaceTable([{label: "Service", key: "role"}, {label: "Crew", key: "name"}, {label: "State", render: (row) => row.enabled ? "ACTIVE" : row.active ? "SUSPENDED" : "INACTIVE"}], data.services || [], "CarrierStats has not supplied service records."))}
-    ${workspaceCard("TRADE ORDERS", workspaceTable([{label: "Commodity", key: "name"}, {label: "Side", key: "side"}, {label: "Quantity", key: "quantity"}, {label: "Price", render: (row) => credits(row.price_cr)}], data.orders || [], "No active Carrier trade orders."))}
-    ${workspaceCard("JUMP HISTORY", workspaceTable([{label: "System", key: "system"}, {label: "When", key: "timestamp"}, {label: "Fuel", render: (row) => row.fuel === null ? "—" : `${numeric(row.fuel)} T`}], [...(data.jump_history || [])].reverse(), "Carrier jumps will be retained here."))}
-  </section>`;
-}
-
-
 function achievementPercent(row) {
   return row.unlocked ? 100 : number(row.target) > 0
     ? clamp(number(row.current) * 100 / number(row.target)) : 0;
@@ -3286,7 +3241,6 @@ const SETTINGS_GROUP_NOTES = {
   TRADING: "Market and route searches when you ask for them.", EDDN: "Contribute the markets you visit to the network.",
   "LOCAL API": "Connect your own tools and devices.", DISCORD: "Carrier and expedition updates for your channel.",
   "ON YOUR TABLET": "Or a phone, or another computer at home. Just its address: no code, nothing to install.",
-  "YOUR DEVICES": "Each pairs once with a code, and stays paired until you forget it.",
   DIAGNOSTICS: "Useful evidence when something needs attention.", RECOVERY: "Checkpoints for this commander, and backups of everything as Void Compass closes.",
   "JOURNAL CACHE": "Rebuild the local exploration archive from your journals.",
 };
@@ -3351,7 +3305,7 @@ function settingNote(textValue, id = "") {
 }
 
 // Settings › Pocket Deck (5.9.1, redone 6.0.1): its window on this PC; on your tablet, phone or another computer, by its
-// address alone (or its QR code), with nothing to pair; and who may press its buttons.
+// address alone (or its QR code), with nothing to pair; and where its buttons work.
 function pocketSettings(value, pocket) {
   const running = Boolean(pocket.running);
   const urls = Array.isArray(pocket.urls) ? pocket.urls : [];
@@ -3365,10 +3319,10 @@ function pocketSettings(value, pocket) {
   return settingGroup("ON THIS PC", settingActions('<button type="button" data-pocket-window>OPEN POCKET DECK</button>', "pocket deck second monitor window open this pc")
       + settingNote("A screen for what you're doing, made for a second monitor: on foot, in the Rhino, among asteroids and flying, with your companion beside it. It changes by itself as you step out, drive, mine, fight or dock. F11 fills the screen.")
       + settingSwitch({key: "pocket_window_at_start", label: "Open it with Void Compass", detail: "It comes back where you last put it.", checked: value.pocket_window_at_start === true}))
-    + settingGroup("ON YOUR TABLET", settingSwitch({key: "pocket_enabled", label: "Open it on other devices", detail: "The same on your tablet, phone or another computer: open its address in the device's browser. Anyone on your home network can then see it and talk to your companion. Windows may ask to let Void Compass through its firewall: allow it on private networks.", checked: value.pocket_enabled === true}) + address
+    + settingGroup("ON YOUR TABLET", settingSwitch({key: "pocket_enabled", label: "Open it on other devices", detail: `The same on your tablet, phone or another computer: open its address in the device's browser. Anyone on your home network can then see it${["pc", "off"].includes(value.pocket_buttons) ? " and talk to your companion" : ", talk to your companion and press its buttons"}. Windows may ask to let Void Compass through its firewall: allow it on private networks.`, checked: value.pocket_enabled === true}) + address
       + settingText({key: "pocket_port", id: "setting-pocket-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7390 unless another program uses it.", value: String(value.pocket_port ?? 7390), status}))
     + settingGroup("ITS BUTTONS", settingActions('<button type="button" data-page="settings" data-settings-section="controls" data-helm-tab="pocket">CHOOSE THEM IN HELM</button>', "pocket deck buttons keys helm landing gear lights pips press elite controls")
-      + settingNote(`A row under each screen: landing gear, lights, shield, medkit, the maps and more, and the power pips. They press Elite's own controls, so the buttons, their keys and who may press them are all in Helm. ${({all: "Now: on this PC and your other devices.", off: "Now: off."})[value.pocket_buttons] || "Now: on this PC only."}`));
+      + settingNote(`A row under each screen: landing gear, lights, shield, medkit, the maps and more, and the power pips. They press Elite's own controls, so the buttons, their keys and where they work are all in Helm. ${({pc: "Now: on this PC only.", off: "Now: off."})[value.pocket_buttons] || "Now: on this PC and your other devices."}`));
 }
 
 // The deck's sounds (deck-sounds.js): on or off, how loud, a TRY for each, and your own files in place of ours.
@@ -3442,9 +3396,9 @@ function settingsSectionBody(id, data) {
         + settingActions(`<button type="button" data-page="watcher" data-watcher-open="orders">CREW ORDERS</button>`, "crew orders officers campaigns errands"))
       + settingGroup("CREW CALLS", settingSelect({key: "target_remarks", label: "When you target a system", detail: "Whether it's new to everyone, known but unscanned by you, or a place you've finished.", value: value.target_remarks || "crew", options: [["crew", "Your companion says"], ["tone", "A notification"], ["off", "Nothing"]]})
         + settingSelect({key: "leave_behind_cr", label: "Money left behind", detail: "Target onward with mapping or biology undone worth at least this, and you're told before you go.", value: number(value.leave_behind_cr, 2000000), options: [[0, "Never"], [1000000, "1 million"], [2000000, "2 million"], [5000000, "5 million"], [10000000, "10 million"], [25000000, "25 million"]], type: "number"})
-        + settingSwitch({key: "pad_location", label: "Where your pad is", detail: "\"Pad 34: at the back, up on your right, with the green lights on your right\" as docking is granted, with a small diagram on the Dashboard (from bgol's LandingPad tables). On a carrier it's the side you see it on from the end nearest you, and which side that is from the other end. At surface ports, outposts and settlements, where no pad tables exist, each pad you land on is remembered, and the next time you're given it there the pad finder (the Nav HUD and the Bridge's pad card) shows where it is around you, with callouts at 1 km, 300 m and overhead. Every station's pad shows on the pad finder from clearance until you're down.", checked: value.pad_location !== false})
+        + settingSwitch({key: "pad_location", label: "Where your pad is", detail: "\"Pad 34: at the back, up on your right, on the green side\" as docking is granted, with a small diagram on the Dashboard (from bgol's LandingPad tables). On a carrier it's the side you see it on from the end nearest you. The Nav HUD shows which side that is from the other end too. At surface ports, outposts and settlements, where no pad tables exist, each pad you land on is remembered, and the next time you're given it there the pad finder (the Nav HUD and the Bridge's pad card) shows where it is around you, with callouts at 1 km, 300 m and overhead. Every station's pad shows on the pad finder from clearance until you're down.", checked: value.pad_location !== false})
         + settingSelect({key: "pad_lights", label: "Green lights as you fly in", detail: "A starport's way in has green lights at one end and red at the other. Elite doesn't say which way up you are, so tell Void Compass which side you keep the green ones on: left and right, up and down are then yours, on the Nav HUD, on the Dashboard and in what your companion says. If a pad at a starport turns up on the opposite side to where you were told, this is the one to change.", value: value.pad_lights === "left" ? "left" : "right", options: [["right", "On your right"], ["left", "On your left"]]})
-        + settingSelect({key: "pad_carrier_end", label: "Carriers as you come in", detail: "Which end of a carrier is usually nearest you as you come in to land. A pad that's on your right from the tower end is on your left from the engine end, and Elite doesn't say which end you're at, so Void Compass goes by this one, draws it nearest you, and always tells you the other one too. From either end, your ship lands facing the tower.", value: value.pad_carrier_end === "engines" ? "engines" : "tower", options: [["tower", "The tower is nearest"], ["engines", "The engines are nearest"]]})
+        + settingSelect({key: "pad_carrier_end", label: "Carriers as you come in", detail: "Which end of a carrier is usually nearest you as you come in to land. A pad that's on your right from the tower end is on your left from the engine end, and Elite doesn't say which end you're at, so Void Compass goes by this one, draws it nearest you, and shows you the other one too. Your companion says just this one. From either end, your ship lands facing the tower.", value: value.pad_carrier_end === "engines" ? "engines" : "tower", options: [["tower", "The tower is nearest"], ["engines", "The engines are nearest"]]})
         + settingSwitch({key: "crew_warnings", label: "Crew warnings", detail: "Wanted (and the nearest Interstellar Factors), the wrong suit for biology, oxygen or health low with data aboard, no limpets on undock.", checked: value.crew_warnings !== false})
         + settingSwitch({key: "mining_recap", label: "Mining recap", detail: "After a stint of 20 t or more: what you refined, your rate and the best rock.", checked: value.mining_recap !== false})
         + settingSwitch({key: "canonn_reports", label: "Phenomena reports", detail: "On arriving in a system, ask Canonn what other commanders found there: hear the phenomena in space not yet in your Codex for the region, and see every site reported on the Dashboard's Sites here. Only the system's name is sent.", checked: value.canonn_reports !== false}))
@@ -3602,17 +3556,6 @@ function settingsSectionBody(id, data) {
     + settingGroup("DIAGNOSTICS", `${settingSwitch({key: "runtime_trace_enabled", label: "Performance trace", detail: "Keep startup and UI timing in the logs folder.", checked: value.runtime_trace_enabled})}${settingSwitch({key: "crash_reporting_enabled", label: "Crash and freeze reports", detail: "Keep the current and previous reports in the logs folder.", checked: value.crash_reporting_enabled})}${settingActions(`<button type="button" data-command="open_logs">OPEN LOGS</button><button type="button" data-ws-page="settings" data-ws-op="support_bundle">CREATE SUPPORT BUNDLE</button>`, "open logs support bundle")}`)
     + settingGroup("RECOVERY", `${settingSwitch({key: "recovery_safe_mode_enabled", label: "Safe recovery after a crash", detail: "Start from the last clean profile checkpoint after an unclean shutdown.", checked: value.recovery_safe_mode_enabled})}${settingSwitch({key: "automatic_profile_backups_enabled", label: "Automatic profile snapshots", detail: "Keep up to five, taken before upgrades and cache rebuilds.", checked: value.automatic_profile_backups_enabled})}${settingSwitch({key: "app_backups_on_close", label: "Back up everything as it closes", detail: "Every commander, their crew and history, your settings and plugins, zipped into the backups folder beside Void Compass. Ten are kept.", checked: value.app_backups_on_close !== false})}${settingsBackups(data.backups || {})}${settingActions(`<button type="button" data-ws-page="settings" data-ws-op="open_backups">OPEN BACKUPS FOLDER</button><button type="button" data-ws-page="settings" data-ws-op="run_setup">RUN FIRST-TIME SETUP</button>`, "run setup onboarding backups folder")}`)
     + settingGroup("JOURNAL CACHE", `${settingNote("Rebuilds this profile's exploration history from every journal. Progress shows here and in the live feed.")}${rebuildPanel}${settingSwitch({key: "edsm_backfill_on_cache_rebuild", id: "setting-cache-edsm", label: "Send history to EDSM while rebuilding", detail: "Backfill EDSM from the journals being read.", checked: value.edsm_backfill_on_cache_rebuild})}${settingActions(`<button type="button" id="settings-cache-rebuild-button" data-ws-page="settings" data-ws-op="rebuild_cache">REBUILD CACHE</button>`, "rebuild journal cache")}`);
-}
-
-// Removing a carrier you no longer have (5.5.4): asked twice. Decommissioned
-// ones go by themselves once scrapped; leaving a squadron drops its carrier.
-function carrierRemoveRow(row, armed) {
-  if (!row || row.id === null || row.id === undefined) return "";
-  const pressed = armed !== null && armed !== undefined && String(armed) === String(row.id);
-  const scrap = Number(row.decommission_at) > 0
-    ? ` Decommissioning: it goes from this list once it's scrapped, ${new Date(Number(row.decommission_at) * 1000).toLocaleDateString([], {day: "numeric", month: "short"})}.` : "";
-  return `<div class="carrier-remove"><small>${escapeHtml(`No longer yours? Remove ${row.name || row.callsign || "this carrier"} from Void Compass.${scrap}`)}</small>
-    <button type="button" class="danger-action" data-ws-page="carrier" data-ws-op="remove_carrier" data-carrier-id="${escapeHtml(row.id)}">${pressed ? "PRESS AGAIN TO REMOVE" : "REMOVE CARRIER"}</button></div>`;
 }
 
 // Inara (5.5.4): how this session's sync is going.
@@ -4008,7 +3951,7 @@ function settingsCanRerender() {
   if (themeWorkshopOpen()) return false;
   const focused = document.activeElement;
   // The rail's sections and the JUMP TO links only move about the page: one just clicked doesn't hold redraws back
-  // (Settings › Pocket Deck wouldn't list a phone pairing while its tab had the focus).
+  // (Settings › Pocket Deck wouldn't show its address while its tab had the focus).
   return !(focused && root.contains(focused) && focused.matches("input, select, textarea, button")
     && !focused.matches(".settings-tab, .settings-group-link"));
 }
@@ -4267,7 +4210,7 @@ function renderWorkspace(state) {
     materials: (data) => renderMaterials(data, WORKSHOP_UI),
     "ship-builder": (data) => renderShipBuilderPage(data, WORKSHOP_UI),
     powerplay: renderPowerplayWorkspace,
-    carrier: renderCarrierWorkspace,
+    carrier: (data) => renderCarrier(data, WORKSHOP_UI),
     achievements: renderAchievementsWorkspace,
     settings: renderSettingsWorkspace,
     colonisation: renderColonisationWorkspace,
@@ -4317,6 +4260,7 @@ function renderDashboard(state) {
     resetColonisation();
     resetTrading();
     resetMining();
+    resetCarrier();
     resetRhino();
     resetMaterials();
     resetShipBuilderPage();
@@ -4716,7 +4660,7 @@ async function toggleStudioOverlay(id, wanted) {
   const row = studioOverlay(id);
   if (!row || Boolean(row.enabled) === Boolean(wanted)) return true;
   const accepted = await command("overlay_studio", {operation: "toggle", overlay_id: id});
-  if (accepted) showToast(`${row.label} ${wanted ? "enabled" : "disabled"}`);
+  if (accepted) showToast(wanted && row.when ? `${row.label} is on: it comes up ${row.when}` : `${row.label} ${wanted ? "enabled" : "disabled"}`);
   return accepted;
 }
 
@@ -4785,6 +4729,7 @@ document.addEventListener("click", async (event) => {
   if (handleOrdersClick(event, WORKSHOP_UI)) return;
   if (handleTradingClick(event, WORKSHOP_UI)) return;
   if (handleMiningClick(event, WORKSHOP_UI)) return;
+  if (handleCarrierClick(event)) return;
   if (handleRhinoClick(event, WORKSHOP_UI)) return;
   if (event.target.closest?.("#studio-groups [data-og-op], #studio-selected-groups [data-og-member]")) {
     handleOverlayGroupsClick(event, WORKSHOP_UI, model?.overlay_studio || {});
@@ -5202,13 +5147,16 @@ document.addEventListener("click", async (event) => {
       });
       if (!payload.title || number(payload.target) < 1) return;
     } else if (page === "carrier" && ["plot_route", "save_route", "update_route_details"].includes(operation)) {
-      payload.name = byId("carrier-route-name")?.value.trim() || "Carrier expedition";
+      payload.name = byId("carrier-route-name")?.value.trim() || "";
       payload.reserve = byId("carrier-route-reserve")?.value;
+      // Her hold's tritium, only when you've put it right: it's counted as you move it, and may have changed since the page was drawn.
+      const stored = byId("carrier-route-stored");
+      if (stored && stored.value !== stored.dataset.saved) payload.stored = stored.value;
       payload.systems = (byId("carrier-route-systems")?.value || "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean);
       if (operation === "plot_route" && !payload.systems.length) return;
     } else if (page === "carrier" && operation === "import_route") {
       payload.reference = byId("carrier-spansh-reference")?.value.trim() || "";
-      payload.name = byId("carrier-route-name")?.value.trim() || "Carrier expedition";
+      payload.name = byId("carrier-route-name")?.value.trim() || "";
       payload.reserve = byId("carrier-route-reserve")?.value;
       if (!payload.reference) return;
     } else if (page === "carrier" && operation === "tritium_search") {
@@ -5244,8 +5192,8 @@ document.addEventListener("click", async (event) => {
     workspaceButton.disabled = true;
     const accepted = await command("workspace", payload);
     if (!cacheRebuildCommand) workspaceButton.disabled = false;
-    // PAIR A DEVICE and STOP: the code shown, or taken away, at once.
-    if (page === "settings" && String(operation).startsWith("pocket_")) letSettingsRedraw(workspaceButton);
+    // Settings isn't redrawn while something on it has the focus: let go of, what the button did shows at the next look.
+    if (accepted && page === "settings") workspaceButton.blur();
     if (cacheRebuildCommand) {
       if (!accepted) updateSettingsLive(model.workspace?.data || {});
       showToast(accepted ? "Cache rebuild started — progress is shown in Diagnostics" : "A cache rebuild is already running");
@@ -5335,7 +5283,7 @@ document.addEventListener("change", async (event) => {
     const accepted = await saveSettings({[target.dataset.setting]: settingValue(target)}, [row], {revert});
     if (accepted && target.tagName === "SELECT") [...target.options].forEach((option) => { option.defaultSelected = option.selected; });
     else if (accepted && target.type !== "checkbox") target.defaultValue = target.value;
-    // Pocket Deck switched on or moved: where to open it and PAIR A DEVICE come with the server.
+    // Pocket Deck switched on or moved: where to open it comes with the server.
     if (accepted && ["pocket_enabled", "pocket_port"].includes(target.dataset.setting)) letSettingsRedraw(target);
   }
 });
@@ -5344,7 +5292,7 @@ document.addEventListener("input", (event) => {
   if (event.target.id === "settings-search") applySettingsView();
   else if (handleThemeWorkshopInput(event, THEME_UI)) return;
   else if (handleOverlayGroupsInput(event)) return;
-  else if (!handleMiningInput(event, WORKSHOP_UI) && !handleRhinoInput(event, WORKSHOP_UI) && !handleExpeditionsInput(event) && !handlePlanetaryInput(event, PLANETARY_UI)) handleTradingInput(event, WORKSHOP_UI);
+  else if (!handleMiningInput(event, WORKSHOP_UI) && !handleCarrierInput(event) && !handleRhinoInput(event, WORKSHOP_UI) && !handleExpeditionsInput(event) && !handlePlanetaryInput(event, PLANETARY_UI)) handleTradingInput(event, WORKSHOP_UI);
 });
 
 
@@ -5584,7 +5532,9 @@ byId("overlay-quick")?.addEventListener("click", async (event) => {
   const wanted = chip.getAttribute("aria-pressed") !== "true";
   chip.disabled = true;
   try {
-    if (await toggleStudioOverlay(chip.dataset.overlayQuick, wanted)) {
+    if (chip.classList.contains("held")) {
+      if (await command("overlay_studio", {operation: "bring_back", overlay_id: chip.dataset.overlayQuick})) chip.classList.remove("held");
+    } else if (await toggleStudioOverlay(chip.dataset.overlayQuick, wanted)) {
       chip.classList.toggle("on", wanted);
       chip.setAttribute("aria-pressed", String(wanted));
     }

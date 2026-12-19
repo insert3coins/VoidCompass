@@ -60,7 +60,7 @@ OVERLAY_SPECS = (
     # each screenshot taken in game.
     OverlaySpec("galaxy_minimap_hud", "galaxy-minimap", "Void Compass Galaxy Minimap", "galaxy_minimap_overlay_enabled", "galaxy_minimap_hud_x", "galaxy_minimap_hud_y", (40, 600), (240, 280), "Galaxy Minimap", "MINIMAP", False, "galaxy_minimap", "overlay_hotkey_galaxy_minimap", "Galaxy Minimap"),
     # 5.5.18: the ground round you in the Rhino, apart from the minimap.
-    OverlaySpec("rhino_map_hud", "rhino-map", "Void Compass Rhino Map", "rhino_map_overlay_enabled", "rhino_map_hud_x", "rhino_map_hud_y", (612, 790), (240, 280), "Rhino Map", "RHINO MAP", True, "rhino_map", "overlay_hotkey_rhino_map", "Rhino Map"),
+    OverlaySpec("rhino_map_hud", "rhino-map", "Void Compass Rhino Map", "rhino_map_overlay_enabled", "rhino_map_hud_x", "rhino_map_hud_y", (612, 660), (360, 404), "Rhino Map", "RHINO MAP", True, "rhino_map", "overlay_hotkey_rhino_map", "Rhino Map"),
     # The Rhino's readouts: a compass tape, the guide, the deposit you're on, the targets and the status.
     OverlaySpec("postcard_hud", "postcards", "Void Compass Postcards", "postcard_overlay_enabled", "postcard_hud_x", "postcard_hud_y", (1700, 640), (380, 330), "Postcards", "POSTCARDS", True, "postcards", "overlay_hotkey_postcards", "Postcards"),
     # Rhino mining (5.5.10): the rigs you've set down, after SrvSurvey's rig tracker.
@@ -276,3 +276,38 @@ def overlay_text_percent(config, attr):
 
 def overlay_text_scale(config, attr):
     return overlay_text_percent(config, attr) / 100.0
+
+
+# When each comes up, for Overlay Studio: "it comes up ...". One that's always up has none.
+OVERLAY_WHEN = {
+    "survey_status_hud": "when you start scanning a system, and stays until you dock or leave",
+    "station_info_hud": "while you're docked",
+    "jump_info_hud": "as your drive charges for a jump, and through it",
+    "contact_scope_hud": "when there are signals in the system, while you aren't docked",
+    "prospector_hud": "when a prospector limpet reports on a rock",
+    "planet_materials_hud": "at a world you've scanned, for what's in its ground",
+    "gravity_warning_hud": "as you come down to a world that pulls harder than your limit",
+    "ground_popup": "while you're on your way to a planet waypoint",
+    "rig_tracker_hud": "while you have rigs out, and for how the run went",
+    "rhino_map_hud": "in the Rhino, and while your rigs are out",
+    "colony_needs_hud": "at a construction site, and in station services while you have a project",
+    "trade_route_hud": "while you're following a trade route",
+    "expedition_hud": "while you have an expedition under way",
+    "powerplay_hud": "while you're pledged to a power",
+    "carrier_hud": "once Elite has told it about your carrier",
+    "orders_hud": "while an order waits for your answer or is under way",
+    "stream_chat_hud": "while stream chat is connected",
+    "toast_hud": "when there's something to tell you",
+    "achievement_hud": "when you earn one",
+    "postcard_hud": "when you take a screenshot",
+}
+
+
+def overlay_when(attr, config):
+    """When it comes up, with its own settings taken into account."""
+    if attr == "station_info_hud" and (config or {}).get("station_info_auto_hide_enabled"):
+        try:
+            return f"for {max(5, int(float(config.get('station_info_timeout_s') or 30)))} seconds when you dock"
+        except (TypeError, ValueError):
+            pass
+    return OVERLAY_WHEN.get(attr, "")

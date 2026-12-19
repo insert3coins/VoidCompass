@@ -20,7 +20,7 @@ from voidcompass.features.mining.rigs import RigsPart
 class MiningFeature(MiningPart, RhinoPart, RigsPart, Feature):
     id = "mining"
     overlays = {'rhino_map': '/rhino_map/index.html'}
-    assets = ('/assets/rhino-draw.js',)
+    assets = ('/assets/rhino-map.js', '/assets/rhino-map.css', '/assets/holo/ground-words.js', '/navigation_hud/ground.js')
     title = "Mining"
     pages = {"mining": ("_html_mining_workspace", "_mining_command"),
              "rhino": ("_html_rhino_workspace", "_html_rhino_operation")}

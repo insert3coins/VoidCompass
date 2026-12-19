@@ -351,6 +351,7 @@
 .cmdr-sales { max-height: 46vh; }
 .hs-shell { display: flex; flex-direction: column; gap: 8px; }
 .hs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); font: 700 9px Consolas, monospace; }
+.hs-bar label { display: flex; align-items: center; gap: 8px; }
 .hs-bar select { min-height: 26px; border: 1px solid var(--border); background: var(--input); color: var(--text); }
 .hs-summary td { white-space: nowrap; }
 .hs-open { min-height: 0 !important; padding: 0 4px !important; border: 0 !important; background: none !important; color: var(--accent) !important; cursor: pointer; }

@@ -13,7 +13,7 @@ import queue
 import threading
 import time
 
-from voidcompass.core import elite_binds, elite_keys, elite_macros, elite_recorder, voice_commands
+from voidcompass.core import elite_binds, elite_keys, elite_macros, elite_recorder, elite_watch, voice_commands
 from voidcompass.core.config import get_active_profile
 from voidcompass.overlays import watcher_ship
 
@@ -133,6 +133,32 @@ class DashboardShipControlMixin:
             presser = self._ship_key_presser = elite_keys.KeyPresser(self._ship_game().in_front)
         return presser
 
+    def _listen_for_control(self, action, place, call):
+        """Listen for one of Elite's own controls until it's asked again with no ``call``; ``call(trigger)`` comes on the deck's
+        thread. Asked again for one that's on, it changes nothing."""
+        watches = self.__dict__.setdefault("_control_watches", {})
+        watch = watches.get(action)
+        if call is None or getattr(self, "_closing", False):
+            if watch is not None:
+                watches.pop(action).stop()
+            return False
+        if watch is not None and watch.running:
+            return True
+        tried = self.__dict__.setdefault("_control_tries", {})
+        if time.monotonic() - tried.get(action, float("-inf")) < RUNNING_EVERY_S:
+            return False            # not bound, or Elite's controls can't be read: looked at again in a while
+        tried[action] = time.monotonic()
+        try:
+            watch = elite_watch.listen(self._elite_binds(), self._controller_hub(), self._ship_game(), place, action,
+                                       lambda trigger: self._ui_post(call, trigger, key=f"control:{action}"))
+        except (OSError, RuntimeError, ValueError):
+            logging.debug("Elite's %s can't be listened for", action, exc_info=True)
+            watch = None
+        if watch is None:
+            return False
+        watches[action] = watch
+        return True
+
     def _ship_running(self, fresh=False):
         seen = getattr(self, "_ship_running_seen", None)
         now = time.monotonic()
@@ -170,8 +196,8 @@ class DashboardShipControlMixin:
         if power is None and asked is None:
             return None
         if getattr(self, "_pocket_talk_only", False):
-            # 6.0.1: asked from a device on the network that may not press Elite's keys (Settings › Pocket Deck).
-            return "I can't press Elite's keys from that device. You can let me on your PC: Settings, Helm, Pocket Deck."
+            # 6.0.1: asked from another device, with Pocket Deck's buttons kept to this PC or off (pocket_buttons.who).
+            return "Elite's keys aren't set to work from here. You can change that on your PC: Settings, Helm, Pocket Deck."
         if self._ship_recording():
             return "Finish recording your sequence before asking me to press Elite's keys."
         if not self._ship_enabled():

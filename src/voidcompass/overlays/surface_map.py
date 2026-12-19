@@ -1,42 +1,45 @@
-"""The Rhino map (5.5.17): the Galaxy Minimap turns into a map of the ground
-round you while you drive the Rhino on a planet (or any SRV, by choice).
+"""The Rhino Map's model: the ground round you while you drive the Rhino on a planet (or any SRV, by choice).
 
-You, which way you face and your trail; the ship; your rigs, with the
-HERE ring, what each is working and the order to collect them; the deposits
-you've marked (the journal gives no deposit positions), numbered in the
-order to drive them; where your drills refined, away from them; a traced rig
-plan, the planning circle, saved sites and the compass target. Everything is
-in metres east and north of the ship, the frame the Planetary page's map
-already uses.
+You, which way you face and your trail; the ship; your rigs, what each is working, its clock and the order to collect them; the
+deposits you've marked (the journal gives no deposit positions), numbered in the order to drive them; where your drills refined,
+away from them; a traced rig plan, the planning circle, the survey, saved sites and the compass target. Everything is in metres
+east and north of the ship, the frame the Planetary page's map already uses. web/assets/holo/ground-words.js puts it into words
+and web/assets/rhino-map.js draws it, on the overlay and on the deck's Rhino page (6.0.1).
 """
 
 from __future__ import annotations
 
 import math
+import time
 
 # When the Rhino Map shows (5.5.18: switching it off is its Enabled switch).
 MODES = ("rhino", "srv")
 DEFAULT_MODE = "rhino"
 ORIENTATIONS = ("heading", "north")
+# Looked down on from a little behind, or from straight above; and when the spacing between rigs shows (6.0.1).
+VIEWS = ("tilted", "above")
+SPACINGS = ("placing", "always")
+# This long after a rig goes down, where the next one fits still matters.
+PLACING_S = 180.0
 # Pulses this close together are the same deposit.
 DEPOSIT_RADIUS_M = 40.0
 MAX_DEPOSITS = 60
 # The map never zooms in tighter than this each side of you, or out wider.
 MIN_HALF_M = 150.0
 MAX_HALF_M = 6000.0
-# Its own zoom (5.5.18), apart from the minimap's: "auto" fits your rigs and
-# refining spots near you; the rest are fixed ranges, metres each side of you.
+# Its own zoom (5.5.18), apart from the minimap's: "auto" fits what you're doing (the page works that out, from the picture it
+# draws); the rest are fixed ranges, metres each side of you.
 RANGES = ("auto", "300", "600", "1200", "2500")
 # Auto looks this far for rigs and deposits to fit; the ship, a target and
 # anything further sit on the map's edge as pointers instead.
 FOCUS_M = 1500.0
 
 
-RANGE_NAMES = {"auto": "YOUR RIGS", "300": "300 M", "600": "600 M", "1200": "1.2 KM", "2500": "2.5 KM"}
+RANGE_NAMES = {"auto": "WHAT YOU'RE DOING", "300": "300 M", "600": "600 M", "1200": "1.2 KM", "2500": "2.5 KM"}
 
 
 def next_range(current):
-    """The Rhino map range hotkey: round the ranges, back to Your rigs."""
+    """The Rhino map range hotkey: round the ranges, back to what you're doing."""
     return RANGES[(RANGES.index(current) + 1) % len(RANGES)] if current in RANGES else RANGES[0]
 
 
@@ -45,9 +48,13 @@ def surface_options(config):
     mode = str(config.get("rhino_map_show") or DEFAULT_MODE).casefold()
     facing = str(config.get("rhino_map_up") or "heading").casefold()
     reach = str(config.get("rhino_map_range") or "auto").casefold()
+    view = str(config.get("rhino_map_view") or "").casefold()
+    spacing = str(config.get("rhino_map_spacing") or "").casefold()
     return {"mode": mode if mode in MODES else DEFAULT_MODE,
             "up": facing if facing in ORIENTATIONS else "heading",
-            "range": reach if reach in RANGES else "auto"}
+            "range": reach if reach in RANGES else "auto",
+            "view": view if view in VIEWS else VIEWS[0],
+            "spacing": spacing if spacing in SPACINGS else SPACINGS[0]}
 
 
 def wants_surface(mode, *, on_planet, in_srv, vehicle="", on_foot=False, rigs_here=False):
@@ -220,16 +227,35 @@ def traced_plan(record, plane, rigs, spacing, you=None):
     return {"outline": outline, "fits": int(record.get("fits") or len(pins)), "middle": record.get("middle")}, pins
 
 
+def putting_down(rows, pins, vehicle, now, always=False):
+    """Whether you're putting rigs down, so where the next one fits matters: one went down not long ago and you've collected
+    from none since, or a traced plan is waiting for its first. ``always``: whenever one could go down."""
+    rows = [row for row in rows or () if row.get("tracked")]
+    if str(vehicle or "").upper() != "RHINO" or len(rows) >= SLOTS:
+        return False
+    if not rows:
+        return any(not pin.get("filled") for pin in pins or ())
+    if always:
+        return True
+    placed = max(float(row.get("at") or 0) for row in rows)
+    collected = max((float(row.get("fill_from") or 0) for row in rows if float(row.get("fill_from") or 0) - float(row.get("at") or 0) > 20), default=0.0)
+    return not any(row.get("collecting") for row in rows) and placed > collected and now - placed < PLACING_S
+
+
 def build_surface_map(plane_map, plane, *, rig_model=None, rig_points=None, here_m=40.0, spots=(),
                       signals=0, vehicle="", options=None, spacing_m=78.0, warn_m=3500.0, survey=None,
-                      sites=(), plan_record=None, circle=None, trace=None, signal=None, prices=None, per_rig=None):
+                      sites=(), plan_record=None, circle=None, trace=None, signal=None, prices=None, per_rig=None,
+                      holds=(), ground="", ship_symbol="", ship_there=False, now=None):
     """The Rhino map's model. ``plane_map`` is the Planetary page's map
     (``_planetary_map``), ``plane`` its lat/lon → metres frame, ``rig_points``
     ``{slot: (lat, lon)}``, ``spots`` the refining pulses on this body,
     ``survey`` the body's survey (rhino_survey.SurveyStore.survey), ``sites``
     the marked deposits (planet-materials rows), ``plan_record`` the kept
-    rig plan here, ``circle`` the planning circle's (lat, lon) and ``trace``
-    the edge being traced, as (lat, lon) points."""
+    rig plan here, ``circle`` the planning circle's (lat, lon), ``trace``
+    the edge being traced, as (lat, lon) points, ``holds`` the Rhino's and the
+    ship's (rig_tracker.hold_row), ``ground`` the world's class,
+    ``ship_symbol`` your ship's, for her drawing, and ``ship_there`` whether
+    she's down near you: called back, she is, but nobody says where."""
     from voidcompass.overlays import rhino_survey
     from voidcompass.overlays.rig_planner import CIRCLE_M, radar
     from voidcompass.overlays.rig_tracker import rig_advice
@@ -244,7 +270,10 @@ def build_surface_map(plane_map, plane, *, rig_model=None, rig_points=None, here
         row = rows.get(slot) or {}
         rigs.append({"slot": int(slot), "at": plane(point), "distance": row.get("distance_m"), "here": bool(row.get("here")),
                      "nearest": bool(row.get("nearest")), "age_s": row.get("age_s"),
-                     "commodity": row.get("commodity") or "", "tonnes": int(row.get("tonnes") or 0)})
+                     "commodity": row.get("commodity") or "", "tonnes": int(row.get("tonnes") or 0),
+                     # Its clock, for the page to count by: when it began to fill, and how long yours take.
+                     "fill_from": row.get("fill_from"), "ready_s": row.get("ready_s"), "collecting": bool(row.get("collecting")),
+                     "haul": int(row.get("haul") or 0)})
     order = list((rig_model or {}).get("order") or [])
     advice = rig_advice((rig_model or {}).get("slots"), spacing_m, warn_m)
     for rig in rigs:
@@ -300,6 +329,7 @@ def build_surface_map(plane_map, plane, *, rig_model=None, rig_points=None, here
         "you": {"at": you, "heading": heading} if you else None,
         "ship": {"at": ship, "distance": round(math.hypot(ship[0] - you[0], ship[1] - you[1])) if you else None,
                  "bearing": _bearing(you, ship) if you else None} if ship else None,
+        "ship_there": bool(ship or ship_there),
         "trail": list(plane_map.get("trail") or [])[-400:],
         "rigs": rigs,
         "next_rig": order[0] if order else None,
@@ -316,6 +346,7 @@ def build_surface_map(plane_map, plane, *, rig_model=None, rig_points=None, here
         "too_far": advice["too_far"],
         "radar": {"state": verdict["state"], "rings": [row["state"] for row in verdict["rings"]]} if verdict else None,
         "next_spot": spot,
+        "placing": putting_down(rows.values(), pins, vehicle, time.time() if now is None else now, options.get("spacing") == "always"),
         "best_patch": patch,
         "groups": golden_groups(deposits, prices, per_rig, you),
         "lines": nearest_lines(deposits, prices, next((rig["commodity"] for rig in rigs if rig["commodity"]), "")),
@@ -329,8 +360,13 @@ def build_surface_map(plane_map, plane, *, rig_model=None, rig_points=None, here
         "signals": int(signals or 0),
         "signal": signal,
         "half_m": map_half(you, focus, options.get("range", "auto")),
-        "range": RANGE_NAMES.get(options.get("range", "auto"), "YOUR RIGS"),
+        "range": RANGE_NAMES.get(options.get("range", "auto"), RANGE_NAMES["auto"]),
+        "range_m": float(options["range"]) if options.get("range", "auto") != "auto" else None,
         "up": options["up"],
+        "view": options.get("view", VIEWS[0]),
+        "holds": [dict(row) for row in holds or ()],
+        "ground": str(ground or ""),
+        "ship_symbol": str(ship_symbol or "").casefold(),
     }
     return model
 
@@ -357,7 +393,9 @@ def rig_words(surface):
     if state == "full" or len(rigs) >= SLOTS:
         return f"ALL {SLOTS} RIGS DOWN", "text"
     if state == "close" and spot:
-        return f"TOO CLOSE · NEXT RIG {_metres_text(spot.get('distance'))} · {round(float(spot.get('bearing') or 0)) % 360:03d}°", "yellow"
+        words = f"NEXT RIG {_metres_text(spot.get('distance'))} · {round(float(spot.get('bearing') or 0)) % 360:03d}°"
+        # Driving between the ones already down, it's only where another would go.
+        return (f"TOO CLOSE · {words}", "yellow") if surface.get("placing", True) else (words, "text")
     if state == "none":
         return "NO ROOM FOR A RIG HERE", "red"
     if spot.get("planned") and not spot.get("here"):

@@ -46,12 +46,12 @@ def guide_step(facts, keys=None):
         return step(2, "DEPLOY THE RHINO", "Out of glide, down under 30 m, then deploy", following="Mark the survey centre")
     if facts.get("hold_full"):
         # Never aboard with rigs out: the game takes them. The cargo goes over from beside the ship.
-        detail = "Request to board, then move the cargo over" if facts.get("ship_there") else "Call your ship, request to board, then move the cargo over"
-        return step(8, "UNLOAD TO YOUR SHIP", f"{detail}. Don't go aboard or log out: you'd lose your rig{'s' if rigs > 1 else ''}" if rigs else detail,
+        detail = "Request to board, then transfer the cargo" if facts.get("ship_there") else "Call your ship, request to board, then transfer the cargo"
+        return step(8, "TRANSFER TO YOUR SHIP", f"{detail}. Don't go aboard or log out: you'd lose your rig{'s' if rigs > 1 else ''}" if rigs else detail,
                     following="Next rig" if rigs else "Next deposit")
     if facts.get("ready"):
         return step(8, f"COLLECT RIG {facts['ready']}", "It's had its time: drive back to it and collect it",
-                    f"rig_{facts['ready']}", "Next rig, or unload to your ship")
+                    f"rig_{facts['ready']}", "Next rig, or transfer to your ship")
     if rigs >= 6:
         return step(8, "COLLECT THE RIGS", "All six down: collect each when it says READY, the next one first",
                     f"rig_{facts.get('next_rig') or 1}", "Next deposit")

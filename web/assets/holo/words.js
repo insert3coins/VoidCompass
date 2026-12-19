@@ -116,6 +116,8 @@ export function footGoing(t) {
   const [m, u] = metres(t.distance_m), words = known(t.turn) ? turnWords(t.turn) : `Bearing ${three(t.bearing)}`;
   return say("turn", known(t.turn) && Math.abs(t.turn) < 12 ? "go" : "act", words, `To ${t.label}`, `${m} ${u}${t.eta_s ? `, about ${soon(t.eta_s)}` : ""}`);
 }
+// "to Night Heron", or "to your ship" while her name isn't known.
+export const toShip = (name) => `to ${name === "Your ship" ? "your ship" : name}`;
 // "rig 2", "rigs 2 and 4", by their numbers.
 export const rigNames = (n) => n.length > 1 ? `rigs ${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : `rig ${n[0]}`;
 // The rigs in the order to collect them, and the sums the answer below and both screens need. `d.ship`: whether your ship's
@@ -138,12 +140,12 @@ export function rhinoSays(d, r = rigRound(d), press = "With your rig key") {
   if (!d.on_surface) return say("wait", "plain", "Not on a surface", "", "This fills in when you drive out");
   if (r.full && r.room === 0) return say("no", "stop", "Both holds full", "", "No room in the ship either");
   // A full hold goes over to the ship from beside it, never by going aboard with rigs out.
-  if (r.full) return r.there ? say("turn", "act", "Request to board", "Then move the cargo over", r.loses) : say("no", "stop", "Call your ship", "The hold's full", "Then request to board, and move the cargo over");
+  if (r.full) return r.there ? say("turn", "act", "Transfer to your ship", "Request to board first", "Then transfer it from the boarding spot") : say("no", "stop", "Call your ship", "Then transfer the cargo", "Request to board once it's down, and transfer it from there");
   if (r.came && rigs.length) return say("no", "act", "Your ship's here", "Don't go aboard yet", r.loses);
   if (busy) return say("wait", "act", `Collecting rig ${busy.n}`, known(r.free) ? `Room for ${num(r.free)} t` : "", busy.haul ? `${num(busy.haul)} t so far` : "");
-  if (next?.ready) return say("yes", "go", `Collect rig ${next.n}`, to ? `${to.m} ${to.u}, ${to.words.toLowerCase()}` : "", [known(d.per_rig) ? `About ${num(d.per_rig)} t` : "", known(r.free) ? `room for ${num(r.free)} t` : ""].filter(Boolean).join(", "));
+  if (next?.ready) return say("yes", "go", `Collect rig ${next.n}`, to ? `${to.m} ${to.u}, ${to.words.toLowerCase()}` : "", [known(d.per_visit) ? `About ${num(d.per_visit)} t` : "", known(r.free) ? `room for ${num(r.free)} t` : ""].filter(Boolean).join(", "));
   if (d.target && !rigs.length && you) { const go = way(you, r.heading, d.target.at); return say("turn", "act", go.words, `To ${d.target.label}`, `${go.m} ${go.u}`); }
-  if (!rhino) return say(home ? "turn" : "wait", "plain", home ? home.words : "Driving", home ? `To the ${d.home_name}` : "", home ? `${home.m} ${home.u}` : "");
+  if (!rhino) return say(home ? "turn" : "wait", "plain", home ? home.words : "Driving", home ? "To your ship" : "", home ? `${home.m} ${home.u}` : "");
   if (spot?.here) return say("yes", "go", "Rig OK here", rigs.length ? `Rig ${rigs.length + 1} of 6` : "", next ? `Rig ${next.n} next, ${next.ready_s ? clock(r.left) : "filling"}` : "");
   if (!rigs.length) return say("wait", "plain", "No rigs down", d.inside ? "Mark one as you deploy it" : "The Rhino's aboard", d.inside ? press : "Take it out for the next deposit");
   return say("wait", "plain", d.full ? "All rigs down" : "Rigs filling", next?.ready_s ? `Rig ${next.n} next, ${clock(r.left)}` : "", spotWay ? `Room for another: ${spotWay.m} ${spotWay.u}, ${spotWay.words.toLowerCase()}` : "");
@@ -162,6 +164,11 @@ export function rockSays(d, r = rockShare(d)) {
   if (r.good) return say("yes", "go", "Mine it", `${num(r.share, 1)}% ${want}`, r.best ? "The best rock of this run" : `Over your ${num(r.least)}%`);
   if (r.good === false) return say("no", "stop", "Leave it", r.share ? `Only ${num(r.share, 1)}% ${want}` : `No ${want}`, "Prospect the next one");
   return say("aim", "plain", "Your call", want ? `${num(r.share, 1)}% ${want}` : "", "Set what you're after on the Mining page and this says");
+}
+// The rock it's drawn as: one of a few shapes, with more ore showing in a richer one. `form` says when it's another rock.
+export function rockForm(seed, share) {
+  const shape = (seed || 1) % 6 + 3, rich = (Math.round(Math.min(.4, Math.max(0, (share || 0) / 190)) / .04) * .04).toFixed(2);
+  return {form: `${shape} ${rich}`, seed: shape, rich: Number(rich)};
 }
 
 // On a route: whether you can jump. `cool`: {left} while the drive's cooling.
@@ -204,13 +211,38 @@ export function fightSays(d, s) {
   return say("no", "stop", "Not wanted", sentence(t.legal) || "Clean", "Firing on them is a crime");
 }
 
+// Your carrier: what she's at, as the one figure and the line that says what to do. `k` is the deck's facts of her, `stops` what's
+// left of her route, `now` in ms. `departs` (ms) is the HUD's own clock for it; `aboard` is that you're on her, `transit` that
+// she's jumping with you on board, `soon` that Elite says she's about to. Her pads lock 3 min 20 s before she goes.
+const LOCKDOWN_S = 200;
+export const long = (s) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : clock(s);
+const WAY_IN_S = 1.25, OUT_S = 12;       // how long she takes to go into witch space (moments.js), and is news for once she's out
+export function carrierSays(k, stops, now, {departs = null, aboard = false, transit = false, soon = false} = {}) {
+  // Elite has her at the next system a second after she goes, and forgets where she was bound: it's still where she's going.
+  const to = k.to || (transit && k.status !== "jumping" ? k.at : "");
+  const at = departs ?? ((k.status === "jumping" || transit) && k.departs ? Date.parse(k.departs) : null), left = known(at) ? (at - now) / 1000 : null, going = known(left) && left > 0, locked = going && left <= LOCKDOWN_S, next = stops[0];
+  const away = transit || k.status === "jumping" && known(left) && left <= 0, jumping = k.status === "jumping" || going || transit || soon, rest = k.status === "cooldown" && k.departs ? Date.parse(k.departs) / 1000 + k.cool_s - now / 1000 : null;
+  const call = away ? {icon: "wait", mood: "plain", words: "She’s jumping", note: to} : locked ? {icon: "no", mood: aboard ? "plain" : "stop", words: "Pads are locked", note: aboard ? "You’re aboard, so you’re going too" : "You can’t land till she’s there", brief: aboard ? "You’re aboard" : ""}
+    : going ? {icon: "wait", mood: "act", words: `Pads lock in ${clock(left - LOCKDOWN_S)}`, note: "Be aboard by then"} : jumping ? {icon: "wait", mood: "act", words: "She’s getting ready", note: "Elite hasn’t said when"}
+      : k.cancelled ? {icon: "wait", mood: "plain", words: "Jump cancelled", note: "Her drive needs a moment"} : k.status === "cooldown" ? {icon: "wait", mood: "plain", words: "Her drive’s cooling", note: known(rest) && rest > 0 ? `Ready in ${clock(rest)}` : next ? `Then ${next.system}` : ""}
+        : next && known(next.fuel) && known(k.fuel) && k.fuel < next.fuel ? {icon: "no", mood: "stop", words: "Not enough tritium", note: `${next.system} takes ${num(next.fuel)} t, and she has ${num(k.fuel)} in her tank`}
+        : next ? {icon: "turn", mood: "plain", words: "Set her next jump", note: [next.system, known(next.ly) ? `${num(next.ly)} ly` : ""].filter(Boolean).join(", ")} : {icon: "yes", mood: "go", words: "Ready to jump", note: "Nothing set"};
+  const figure = going ? {label: "She jumps in", figure: long(left), sub: to ? `To ${to}` : "", figureMood: locked ? "act" : ""} : jumping ? {label: "She’s going to", figure: to || "Somewhere new", big: "words", sub: ""}
+    : known(k.fuel) ? {label: k.estimated ? "Tritium, about" : "Tritium aboard", figure: num(k.fuel), unit: "t", sub: k.at ? `At ${k.at}` : ""} : {label: "She’s at", figure: k.at || "Not known", big: "words", sub: ""};
+  // What her hologram goes by: the second she's off at, when she's in witch space, and when she's just out of it. With you aboard
+  // that's when Elite says you're there. Without you it has her there as soon as she's gone in.
+  const off = known(left) ? -left : k.status === "cooldown" && k.departs ? (now - Date.parse(k.departs)) / 1000 : null, in_ = known(off) && off < WAY_IN_S;
+  const scene = {at: going || away ? at : in_ ? Date.parse(k.departs) : null, left: going ? left : away ? 0 : null, locked: locked || away, inside: away && !in_, arrived: !away && !going && !in_ && known(off) && off < OUT_S};
+  return {to, left, going, locked, jumping, call, figure, scene};
+}
+
 // How long something will take, about: "40 s", "3 min", "1.5 h".
 export const soon = (s) => s >= 5400 ? `${num(s / 3600, 1)} h` : s >= 90 ? `${num(s / 60)} min` : `${num(Math.max(1, s))} s`;
 // What kind of place it is to dock at, by its type in anyone's words: in through a "slot", on an "outpost"'s pads, a
 // "carrier"'s deck or a pad on the "surface". "" when the type doesn't say.
 export const dockKind = (type) => /carrier/i.test(type) ? "carrier" : /crater|surface|planet|settlement/i.test(type) ? "surface" : /outpost|construction|depot|mega ?ship|colonisation|installation/i.test(type) ? "outpost" : /coriolis|orbis|ocellus|dodec|asteroid|starport|bernal/i.test(type) ? "slot" : "";
 // The model it's drawn as (station-models.js and the rest), by the same words: each kind has its own. "" when they don't say.
-const DOCKS = [["carrier", /carrier/i], ["site", /construction|depot/i], ["megaship", /mega ?ship|colonisation/i], ["settlement", /settlement|\bhub\b/i], ["port", /crater|surface|planet/i], ["outpost", /outpost|installation/i],
+const DOCKS = [["carrier", /carrier/i], ["site", /construction|depot/i], ["megaship", /mega ?ship|colonisation/i], ["settlement", /settlement|\bhub\b/i], ["port", /crater|surface|planet/i], ["outpost", /outpost|installation|space bar/i],
   ["orbis", /orbis/i], ["ocellus", /ocellus|bernal/i], ["dodec", /dodec/i], ["asteroid", /asteroid/i], ["coriolis", /coriolis/i]];
 export const dockModel = (type) => DOCKS.find(([, words]) => words.test(type))?.[0] || "";
 // And the plainest of its kind when they don't.

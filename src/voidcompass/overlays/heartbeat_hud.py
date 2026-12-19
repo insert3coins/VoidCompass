@@ -482,6 +482,8 @@ class HeartbeatHUD:
         self._activity_state = str(state or previous_state or 'FLIGHT').upper()[:28]
         self._state_changed = bool(previous_state and self._activity_state != previous_state)
         if self._activity_kind == 'journal':
+            if activity == 'ShieldState' and getattr(self.mind, '_on_foot', False):
+                return      # your suit's, off each time you sample: no danger, for the orb, the sounds or the companion
             self._event_serial += 1
             event = {'seq': self._event_serial, **classify(activity, detail)}
             self._events.append(event)

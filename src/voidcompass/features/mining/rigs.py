@@ -247,9 +247,10 @@ class RigsPart:
             return time.time()
 
     # -- your ship, while you're out in the Rhino (6.0.1) --------------------------------
-    # Going aboard loses the rigs still out, so a full hold is moved over from beside the ship. She stays where she let you down
+    # Going aboard loses the rigs still out, so a full hold is transferred from beside the ship. She stays where she let you down
     # till you're 2 km off, then goes up, and comes when called. Elite writes nothing of it but the world's signals, read again
     # as she arrives (in 209 of 210 a transfer or the dock came next), and not where she lands. Cargo going over says where.
+    # Sent off, there's nothing at all (none of 108 trips has a word of it), so the control that does it is listened for.
     def _rhino_ship_came(self, raw, quiet=False):
         """SAASignalsFound: if it's this world's and you're out in the Rhino, your ship has come. ``quiet`` at startup."""
         world = str((raw or {}).get("BodyName") or "").casefold()
@@ -285,6 +286,23 @@ class RigsPart:
             return False
         self._rhino_ship = None
         self.core.ship_stands(None)
+        return True
+
+    def _rhino_ship_listen(self):
+        """While she's down near you, listen for Elite's own Recall/Dismiss ship."""
+        listen = self.core.service("listen_for_control")
+        near = self._rig_in_rhino() and self._rhino_ship_now()["there"]
+        return bool(listen and listen("RecallDismissShip", "srv", self._rhino_ship_sent if near else None))
+
+    def _rhino_ship_sent(self, trigger=""):
+        """You've pressed it with her there: she's off. In a map it isn't that, nor are a pad's buttons in a panel."""
+        focus = self.core.here()["gui_focus"]
+        if not self._rig_in_rhino() or not self._rhino_ship_now()["there"] or focus > 4 or focus > 0 and not str(trigger).startswith("key:"):
+            return False
+        self._rhino_ship = None
+        self.core.ship_stands(None)
+        self._rhino_ship_listen()
+        self._rhino_ship_redraw()
         return True
 
     def _rhino_ship_now(self):
@@ -328,7 +346,7 @@ class RigsPart:
             self._rig_tell("rigs_left_behind", body=body)
         self._rhino_site_keep(place=place)
         self._rhino_run_kept()
-        self._rig_update_overlay()
+        self._update_rhino_map()        # the rigs it lost are off it too
         self._rhino_page_refresh(now=True)
         return self._rhino_aboard
 
@@ -347,7 +365,7 @@ class RigsPart:
             self._rig_say(f"RIG {slots[0]} LOST" if len(slots) == 1 else "RIGS LOST",
                           "It was still out when you logged out" if len(slots) == 1 else f"{rigs_named(slots).capitalize()} were still out when you logged out", severity="warn")
             self._rig_tell("rigs_left_behind", body=lost[0][1])
-            self._rig_update_overlay()
+            self._update_rhino_map()
             self._rhino_page_refresh(now=True)
         return lost
 
@@ -610,7 +628,9 @@ class RigsPart:
             survey=self.survey_store().survey(system, body), sites=sites,
             plan_record=rig_planner.plan_here(self.survey_store().plans(system, body), lat, lon, radius),
             circle=self.survey_store().circle(system, body), trace=tracing, signal=self._rhino_signal_here(),
-            prices=self._rhino_prices(), per_rig=self.rig_store().tonnes_per_rig()[0]) | {
+            prices=self._rhino_prices(), per_rig=self.rig_store().tonnes_per_rig()[0],
+            holds=self._rig_holds(), ground=self.core.here().get("planet_class"), ship_symbol=self.core.ship().get("ship"),
+            ship_there=self._rhino_ship_now()["there"]) | {
                 "elsewhere": len(everywhere) - len(sites)}
 
     # -- the Rhino survey (5.7.6) -------------------------------------------------------
@@ -1437,7 +1457,7 @@ class RigsPart:
         return True
 
     def _rhino_map_next_range(self):
-        """The Rhino map range hotkey (5.5.18): Your rigs, 300 m, 600 m, 1.2 km,
+        """The Rhino map range hotkey (5.5.18): what you're doing, 300 m, 600 m, 1.2 km,
         2.5 km, round again. Kept like Overlay Studio's Rhino map range."""
         from voidcompass.overlays.surface_map import RANGE_NAMES, next_range, surface_options
         reach = next_range(surface_options(self.core.config)["range"])
@@ -1459,7 +1479,7 @@ class RigsPart:
     def _rhino_page_refresh(self, now=False):
         """Redraw the Rhino page while it's open: straight away when you change
         vehicle or hold, at most once a second as you drive."""
-        if self.core.page() != "rhino":
+        if not self.core.viewing("rhino"):
             return False
         moment = time.monotonic()
         if not now and moment - getattr(self, "_rhino_page_published", 0.0) < 1.0:

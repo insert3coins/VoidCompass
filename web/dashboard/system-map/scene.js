@@ -328,15 +328,18 @@ export class SystemMapScene {
     const node=m.node;if(!node)continue;const r=node.reach||node.size;
     if(m.station){m.object.visible=this.view.stations&&node.group.visible&&!this.surface;m.object.position.set(m.offset[0]*r*2.4,m.offset[1]*r*2.4,m.offset[2]*r*2.4);}
     else if(m.halo){m.object.visible=node.group.visible&&!this.surface;const k=m.pulse&&!this.motion.matches?1+.06*Math.sin(now/260):1;m.object.scale.setScalar(r*(m.kind==='you'?2.7:2.45)*k);m.object.material.opacity=m.kind==='you'?.85:.7;}}}
-  labels(){const occupied=[],focusId=this.surface?null:this.selected,list=[...this.nodes.values()].map(node=>({el:node.label,object:node.group,priority:node.data.bodyId===focusId?9:(this.survey.on&&!this.surveyMatch(node.data)?0:1),show:this.view.labels&&node.group.visible&&node.data.bodyId!==this.surface?.id,node,w:'labelW'}))
+  labels(){const occupied=[],focusId=this.surface?null:this.selected,list=[...this.nodes.values()].map(node=>({el:node.label,object:node.group,priority:node.data.bodyId===focusId?9:(this.survey.on&&!this.surveyMatch(node.data)?0:1),show:this.view.labels&&node.group.visible&&node.data.bodyId!==this.surface?.id,node,w:'labelW',radius:this.view.trueScale?node.radius:node.size}))
       .concat(this.markers.filter(m=>m.label).map(m=>({el:m.label,object:m.object,priority:m.priority,show:this.view.labels&&m.object.visible&&(m.kind!=='pin'&&m.kind!=='station'&&m.kind!=='carrier'&&m.kind!=='own-carrier'||m.node?.data.bodyId===this.selected),node:m,w:'labelW'})))
       .sort((a,b)=>b.priority-a.priority);
-    const world=new THREE.Vector3();
-    for(const entry of list){const el=entry.el;entry.object.getWorldPosition(world);const p=world.project(this.camera);let x=(p.x*.5+.5)*this.width,y=(-p.y*.5+.5)*this.height;
+    const world=new THREE.Vector3(),spread=Math.tan(this.camera.fov*Math.PI/360);
+    for(const entry of list){const el=entry.el;entry.object.getWorldPosition(world);
+      // A world's name goes under it, and in the middle once it's close: never across its face.
+      const disc=(entry.radius||0)/Math.max(1e-9,world.distanceTo(this.camera.position)*spread)*this.height/2,under=Math.max(14,disc+8),near=Math.min(1,Math.max(0,(disc-6)/24));
+      const p=world.project(this.camera);let x=(p.x*.5+.5)*this.width,y=(-p.y*.5+.5)*this.height;
       let show=entry.show&&p.z>-1&&p.z<1&&x>4&&x<this.width-4&&y>6&&y<this.height-22;
-      if(show){if(!entry.node[entry.w]){el.hidden=false;entry.node[entry.w]=el.offsetWidth||90;}const w=entry.node[entry.w];if(x+w+6>this.width)x=x-w-10;if(x<4)show=false;
-        const box=[x,y+14,x+w,y+36];if(show&&entry.priority<9&&occupied.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))show=false;
-        if(show){el.style.transform=`translate(${Math.round(x)}px,${Math.round(y+14)}px)`;occupied.push(box);}}
+      if(show){if(!entry.node[entry.w]){el.hidden=false;entry.node[entry.w]=el.offsetWidth||90;}const w=entry.node[entry.w];if(near)x=Math.max(5,Math.min(x-near*w/2,this.width-w-8));if(x+w+6>this.width)x=x-w-10;if(x<4)show=false;
+        y=Math.min(y+under,this.height-28);const box=[x,y,x+w,y+22];if(show&&entry.priority<9&&occupied.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))show=false;
+        if(show){el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;occupied.push(box);}}
       el.hidden=!show;}}
   state(){return {renderer:'three',system:this.system?.name,bodies:this.nodes.size,frames:this.frames,active:this.active,selected:this.selected,trueScale:this.view.trueScale,camera:{...this.view},
     quality:this.qualityName,surface:Boolean(this.surface),you:this.youNode?.data.bodyId??null,target:this.targetNode?.data.bodyId??null,markers:this.markers.length,survey:{...this.survey},

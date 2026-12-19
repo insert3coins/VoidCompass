@@ -507,7 +507,7 @@ function crewBody() {
 }
 
 // -- POCKET DECK -----------------------------------------------------------------------
-const WHERE_PRESSED = [["pc", "On this PC only"], ["all", "On this PC and other devices"], ["off", "Nowhere: no buttons"]];
+const WHERE_PRESSED = [["all", "On this PC and your other devices"], ["pc", "On this PC only"], ["off", "Nowhere: no buttons"]];
 
 // Every control its buttons press, once each.
 function pocketPresses() {
@@ -527,7 +527,7 @@ function pocketBody() {
   if (!screen) return `<p class="bf-empty">Reading its buttons…</p>`;
   const presses = pocketPresses();
   const built = builtIn(presses);
-  const about = pocket.who === "all" ? `<p class="bf-dim warn">Anyone on your home network can press them.</p>` : pocket.who === "off" ? `<p class="bf-dim">They're off: Pocket Deck shows no buttons.</p>` : "";
+  const about = `<p class="bf-dim">${pocket.who === "off" ? "They're off: Pocket Deck shows no buttons." : pocket.who === "pc" ? "Your other devices show them, but only this PC presses them." : pocket.open ? "Pocket Deck is open to your home network, so anyone on it can press them." : "Your other devices can press them once you've opened Pocket Deck to them, in Settings › Pocket Deck."}</p>`;
   const head = `<section class="bf-card"><h4>POCKET DECK'S BUTTONS</h4><p class="bf-dim">Each button presses Elite's own controls, with the keys they have here. Change a key and the button follows, so there's nothing to set twice. Take off the buttons you don't use, and add any other control to a screen.</p>${keyTiles(presses)}<div class="bf-actions"><label class="bf-field">THEY CAN BE PRESSED<select data-bf="pocket-who">${WHERE_PRESSED.map(([key, label]) => `<option value="${key}"${key === pocket.who ? " selected" : ""}>${label}</option>`).join("")}</select></label><button type="button" class="primary" data-bf="pocket-assign"${presses.some(noKey) ? "" : " disabled"}>ASSIGN MISSING KEYS</button><button type="button" class="ghost" data-page="settings" data-settings-section="pocket">POCKET DECK SETTINGS</button></div>${about}${built.note}</section>${assignReport()}`;
   const tabs = `<div class="bf-toolbar"><div class="bf-chips" role="group">${pocket.screens.map((row) => `<button type="button" class="bf-chip${row.id === screen.id ? " on" : ""}" data-bf="pocket-screen" data-screen="${esc(row.id)}">${esc(row.name.toUpperCase())}</button>`).join("")}</div>${screen.changed ? `<button type="button" class="ghost" data-bf="pocket-reset" data-confirm="Put this screen's buttons back as they came? The ones you added go.">PUT THEM BACK AS THEY CAME</button>` : ""}</div>`;
   const row = (key) => `<div class="bf-pocket-row"><span class="bf-name"><b>${esc(key.label)}</b>${key.hold ? "<small>Hold it to fire</small>" : ""}</span><span class="bf-presses">${key.presses.map(pressed).join("") || `<span class="bf-dim">Void Compass's own: no key to press.</span>`}</span>${key.fixed ? "<span></span>" : `<button type="button" class="ghost" data-bf="pocket-off" data-id="${esc(key.id)}" title="Take ${esc(key.label)} off this screen">TAKE OFF</button>`}</div>`;

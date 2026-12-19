@@ -385,7 +385,7 @@ class ExpeditionMapView:
             if stamp > entry['last']:
                 entry['last'] = stamp
         route = [light for row in _journey_rows(source) if (light := self._light_route_row(row)) is not None]
-        journey = {'jumps': len(source), 'systems': len(systems), 'distance_ly': round(distance, 1), 'furthest_ly': round(furthest, 1),
+        journey = {'jumps': len(source), 'systems': len(systems), 'distance_ly': round(distance, 3), 'furthest_ly': round(furthest, 3),
                    'first': _bounded_text((source[0] if source else {}).get('timestamp'), 80),
                    'regions': regions, 'drawn': len(route), 'weeks': _weeks(source)}
         self._journey_cache = (key, route, journey)

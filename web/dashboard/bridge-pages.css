@@ -239,17 +239,6 @@
 
 /* Secondary navigation and saved panel arrangement retain familiar controls
    but share the bridge's edge-light and spacing. */
-:where(.page:not([data-page-name="map"]):not([data-page-name="overview"])) .tool-card {
-  background:
-    linear-gradient(142deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 58%),
-    var(--bridge-page-surface);
-  border-color: var(--bridge-page-line);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .1);
-}
-:where(.page:not([data-page-name="map"]):not([data-page-name="overview"])) .tool-card > i {
-  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
-  box-shadow: inset 0 0 11px var(--bridge-page-glow);
-}
 :where(.page:not([data-page-name="map"]):not([data-page-name="overview"])) .page-layout-toolbar {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
   border-left-color: var(--accent);
@@ -315,4 +304,40 @@ body.reduced-motion :where(.page:not([data-page-name="map"]):not([data-page-name
 body.reduced-motion :where(.page:not([data-page-name="map"]):not([data-page-name="overview"])) *::after {
   animation: none !important;
   transition-duration: .001ms !important;
+}
+
+/* A hologram on a page (holo-stage.js): it fills the room it's given, with the names of what's in it on top. */
+.holo-view { position: relative; min-width: 0; overflow: hidden; }
+.holo-view > canvas, .holo-view > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.holo-view > svg { pointer-events: none; }
+.holo-view > svg text { fill: var(--text); stroke: var(--bg); stroke-width: 3px; paint-order: stroke; font: 600 11px "Segoe UI", sans-serif; text-anchor: middle; }
+.holo-view > svg text:is([data-tone="state"], [data-tone="accent"]) { fill: var(--accent); }
+.holo-view > svg text[data-tone="green"] { fill: var(--green); }
+.holo-view > svg text[data-tone="orange"] { fill: var(--orange); }
+.holo-view.flat { display: none; }
+/* The top of a page that opens on one: the hologram, the number that matters, and the line that says what to do. */
+.holo-hero.holo-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0; padding: 0; overflow: hidden; }
+.holo-hero.holo-hero:has(> .holo-view.flat) { grid-template-columns: minmax(0, 1fr); }
+.holo-hero > .holo-view { min-height: 330px; }
+.holo-said { display: grid; align-content: center; gap: 12px; min-width: 0; padding: 16px 18px; }
+.holo-figure { display: grid; gap: 2px; min-width: 0; }
+.holo-figure small { color: var(--muted); font: 700 9.5px Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; }
+.holo-figure strong { color: var(--text); font: 600 58px/1 "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.holo-figure strong.words { font-size: 34px; line-height: 1.1; }
+.holo-figure u { margin-left: 6px; color: var(--muted); font-size: 22px; text-decoration: none; }
+.holo-figure.go strong { color: var(--green); }
+.holo-figure.act strong { color: var(--yellow); }
+.holo-figure.stop strong { color: var(--red); }
+.holo-call { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 12px; border-left: 3px solid var(--muted); background: var(--inset); }
+.holo-call b { color: var(--muted); font: 700 20px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.holo-call span { color: var(--text); font: 13px "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.holo-call.go { border-left-color: var(--green); }
+.holo-call.go b { color: var(--green); }
+.holo-call.act { border-left-color: var(--yellow); }
+.holo-call.act b { color: var(--yellow); }
+.holo-call.stop { border-left-color: var(--red); }
+.holo-call.stop b { color: var(--red); }
+@container (max-width: 760px) {
+  .holo-hero.holo-hero { grid-template-columns: minmax(0, 1fr); }
+  .holo-hero > .holo-view { min-height: 230px; }
 }

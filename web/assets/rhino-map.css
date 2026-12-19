@@ -1,0 +1,46 @@
+/* The Rhino Map (6.0.1): the overlay's window and the map on the deck's Rhino page (rhino-map.js). The colours are the theme's, from
+   the page it's on; what a commodity's drawn in is the only other one. */
+.rm { --tone: var(--accent); --glass: .8; --cut: 14px; --small: 1; --still: color-mix(in srgb, var(--muted) 55%, var(--text)); position: relative; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.15; user-select: none; }
+.rm, .rm * { box-sizing: border-box; } .rm :is(b, i, em, strong, p, small, span, u, s) { margin: 0; padding: 0; }
+.rm-map { position: relative; overflow: hidden; }
+.rm-map canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.rm[data-free="true"] { width: 100%; height: 100%; } .rm[data-free="true"] .rm-map { height: 100%; cursor: grab; touch-action: none; } .rm[data-free="true"] .rm-map:active { cursor: grabbing; }
+
+/* ---- The names on it ---- */
+.rm-names { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.rm-name { position: absolute; color: var(--ink, var(--text)); font-size: calc(13px * var(--small)); font-weight: 600; text-align: center; text-shadow: 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg), 0 0 8px var(--bg); white-space: nowrap; }
+.rm-name p { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: inherit; line-height: 1.15; } .rm-name b { font-weight: 600; } .rm-name em { font-style: normal; }
+.rm-name small { display: block; color: var(--still); font-size: calc(12px * var(--small)); font-weight: 500; line-height: 1.05; }
+.rm-name i { display: grid; place-items: center; width: calc(17px * var(--small)); height: calc(17px * var(--small)); border-radius: 50%; background: color-mix(in srgb, var(--bg) 86%, transparent); color: var(--text); font-size: calc(12.5px * var(--small)); font-style: normal; font-weight: 600; text-shadow: none; }
+.rm-name.rig i { box-shadow: 0 0 0 1.4px var(--orange); } .rm-name.rig.next { font-size: calc(15.5px * var(--small)); } .rm-name.rig.next i { width: calc(20px * var(--small)); height: calc(20px * var(--small)); background: var(--orange); color: var(--bg); font-size: calc(14px * var(--small)); }
+.rm-name.rig.ready { color: var(--green); } .rm-name.rig.ready i { background: var(--green); box-shadow: 0 0 0 1.4px var(--green), 0 0 10px var(--green); color: var(--bg); }
+.rm-name.pin i { border: 1.4px dashed var(--green); color: var(--green); } .rm-name.pin.next i { border-style: solid; background: var(--green); color: var(--bg); }
+.rm-name.ore.done { color: var(--still); } .rm-name.crumb, .rm-name.ring { font-size: calc(12px * var(--small)); font-weight: 500; } .rm-name.ring { color: var(--still); } .rm-name.off b { color: var(--text); }
+.rm-name.on { border-radius: 2px; outline: 1.5px solid var(--ink, var(--text)); outline-offset: 2px; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.rm-off { position: absolute; width: 16px; height: 16px; overflow: visible; } .rm-off path { fill: var(--ink); stroke: var(--bg); stroke-width: 1.4; }
+.rm-reach { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; color: var(--text); font-size: calc(15px * var(--small)); font-weight: 600; text-align: center; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg); opacity: 0; pointer-events: none; }
+.rm-reach.on { animation: rm-reach 2.4s ease-out; } @keyframes rm-reach { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.rm .no-scene { position: absolute; left: 12px; bottom: 8px; z-index: 2; color: var(--muted); font-size: 12px; }
+
+/* ---- The overlay's window: its frame, the line under the map, and what's in the hold ---- */
+.rm:not([data-free]) { width: 360px; } .rm[data-size="small"] { width: 264px; } .rm[data-size="large"] { width: 500px; }
+.rm:not([data-free]) .rm-map { height: 336px; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); background: linear-gradient(180deg, color-mix(in srgb, var(--bg) calc(var(--glass) * 90%), transparent), color-mix(in srgb, var(--bg) min(100%, calc(var(--glass) * 110%)), transparent)); }
+.rm[data-size="small"] .rm-map { height: 250px; } .rm[data-size="large"] .rm-map { height: 470px; }
+.rm:not([data-free]) .rm-map::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 1; height: 64px; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent), transparent); }
+.rm:not([data-free]) .rm-map::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 2px; background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 55%, transparent) 46%, color-mix(in srgb, var(--tone) 18%, transparent)); box-shadow: 0 0 14px color-mix(in srgb, var(--tone) 70%, transparent); }
+.rm-cut { position: absolute; left: 0; top: 0; z-index: 3; width: 22px; height: 22px; } .rm-cut path { fill: none; stroke: var(--tone); stroke-width: 2; opacity: .85; }
+.rm-tick { position: absolute; right: 0; top: 0; z-index: 3; width: 16px; height: 16px; border: solid color-mix(in srgb, var(--tone) 80%, transparent); border-width: 2px 2px 0 0; }
+.rm-top { position: absolute; left: 18px; right: 12px; top: 10px; z-index: 2; display: flex; justify-content: space-between; gap: 12px; text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); }
+.rm-state { display: flex; flex: none; align-items: center; gap: 8px; height: 18px; color: var(--tone); } .rm-state i { width: 7px; height: 7px; background: var(--tone); transform: rotate(45deg); box-shadow: 0 0 8px var(--tone); } .rm-state b { font-size: 12.5px; font-weight: 400; }
+.rm-where { min-width: 0; text-align: right; } .rm-where b { display: block; overflow: hidden; font-size: calc(14px * var(--small)); font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; } .rm-where span { display: block; margin-top: 1px; color: var(--muted); font-size: calc(12px * var(--small)); font-weight: 500; }
+.rm[data-size="small"] .rm-top { left: 16px; right: 10px; top: 8px; } .rm[data-size="small"] .rm-where b { display: none; } .rm[data-size="small"] .rm-state b { font-size: 12px; }
+.rm-call { --mood: var(--tone); position: relative; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 13px 0 15px; background: linear-gradient(90deg, color-mix(in srgb, var(--mood) 20%, color-mix(in srgb, var(--bg) 94%, transparent)), color-mix(in srgb, var(--bg) 94%, transparent) 70%); }
+.rm-call::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--mood); }
+.rm[data-mood="go"] .rm-call { --mood: var(--green); } .rm[data-mood="stop"] .rm-call { --mood: var(--red); } .rm[data-mood="act"] .rm-call { --mood: var(--yellow); }
+.rm-call i { flex: none; width: 18px; height: 18px; color: var(--mood); } .rm-call svg { display: block; width: 18px; height: 18px; } .rm-call strong { flex: none; color: var(--mood); font-size: 14px; font-weight: 400; white-space: nowrap; }
+.rm-call span { min-width: 0; margin-left: auto; overflow: hidden; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.rm[data-mood="go"] .rm-call, .rm[data-mood="stop"] .rm-call { background: var(--mood); } .rm:is([data-mood="go"], [data-mood="stop"]) .rm-call :is(i, strong, span) { color: var(--bg); } .rm:is([data-mood="go"], [data-mood="stop"]) .rm-call span { font-weight: 600; }
+.rm[data-size="small"] .rm-call { height: 34px; gap: 7px; padding: 0 10px 0 12px; } .rm[data-size="small"] .rm-call strong { font-size: 12px; } .rm[data-size="small"] .rm-call span { font-size: 12.5px; } .rm[data-size="small"][data-face="terminal"] .rm-call strong, .rm[data-size="small"][data-face="clear"] .rm-call strong { font-size: 13px; }
+.rm-foot { display: flex; align-items: center; gap: 14px; height: 30px; padding: 0 13px 0 15px; background: color-mix(in srgb, var(--bg) 94%, transparent); border-top: 1px solid color-mix(in srgb, var(--tone) 20%, transparent); color: var(--still); font-size: 13px; font-weight: 500; white-space: nowrap; } .rm[data-size="small"] .rm-foot { display: none; }
+.rm-foot em { color: var(--text); font-style: normal; font-weight: 600; } .rm-foot b { font-weight: 600; } .rm-foot b.dot { display: inline-block; width: 9px; height: 9px; margin-left: 4px; transform: rotate(45deg) scale(.8); } .rm-foot .bad { color: var(--red); } .rm-foot span:empty { display: none; }
+.rm-foot u { display: flex; align-items: center; gap: 8px; margin-left: auto; text-decoration: none; } .rm-foot s { position: relative; width: 46px; height: 5px; background: color-mix(in srgb, var(--text) 18%, transparent); } .rm-foot s i { position: absolute; inset: 0 auto 0 0; background: var(--orange); } .rm-foot s i.full { background: var(--red); }

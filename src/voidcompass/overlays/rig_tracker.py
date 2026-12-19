@@ -70,7 +70,8 @@ DROP_RANGE_M = (0, 20)
 # Refined tonnes land round the rig that threw them up, not on it.
 BOOK_WITHIN_M = 250.0
 # What collected rigs gave: kept to put a value on deposits. No figure until
-# a few rigs have been worked; one rig is an anecdote.
+# a few rigs have been worked; one rig is an anecdote. A visit gives far less:
+# a rig left down fills again and again, so each collection is kept too.
 MAX_YIELDS = 60
 MIN_YIELDS = 3
 
@@ -126,6 +127,15 @@ def destination(lat, lon, bearing, metres, radius_m):
     return math.degrees(p2), (math.degrees(l2) + 540.0) % 360.0 - 180.0
 
 
+def _middling(rows, minimum):
+    """(the median of the last 30 rows' tonnes, how many there are), the first None before ``minimum``."""
+    values = sorted(int(row.get("t") or 0) for row in rows[-30:] if int(row.get("t") or 0) > 0)
+    if len(values) < minimum:
+        return None, len(values)
+    middle = len(values) // 2
+    return float(values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2), len(values)
+
+
 class RigStore:
     """Rigs per body: ``{key: {"system", "body", "rigs": {slot: {"lat", "lon", "at"}}}}``."""
 
@@ -134,6 +144,7 @@ class RigStore:
         self.lock = threading.RLock()
         self.bodies = {}
         self.yields = []
+        self.visits = []
         self.timings = []
         self.by_hold = True         # its tonnes are the hold's (older files counted Elite's refining events)
         self.load()
@@ -166,6 +177,10 @@ class RigStore:
         if isinstance(yields, list):
             with self.lock:
                 self.yields = [row for row in yields if isinstance(row, dict)][-MAX_YIELDS:]
+        visits = data.get("visits") if isinstance(data, dict) else None
+        if isinstance(visits, list):
+            with self.lock:
+                self.visits = [row for row in visits if isinstance(row, dict)][-MAX_YIELDS:]
         timings = data.get("timings") if isinstance(data, dict) else None
         if isinstance(timings, list):
             with self.lock:
@@ -174,7 +189,7 @@ class RigStore:
     def _payload(self):
         with self.lock:
             return {"schema": 1, "bodies": json.loads(json.dumps(self.bodies)), "yields": list(self.yields),
-                    "timings": list(self.timings), "by_hold": self.by_hold}
+                    "visits": list(self.visits), "timings": list(self.timings), "by_hold": self.by_hold}
 
     def count_again(self, counted):
         """What rigs gave before 6.0.1, brought to what the hold took (mining/recount.py)."""
@@ -235,8 +250,15 @@ class RigStore:
         self.save()
         return outcome
 
+    def _book_visit(self, rig):
+        """What the last collection from a rig came to, once it's over."""
+        if int(rig.get("haul") or 0) > 0:
+            self.visits = (self.visits + [{"t": int(rig["haul"]), "at": rig.get("last_tonne_at")}])[-MAX_YIELDS:]
+
     def _book_yield(self, rig, key, now, **more):
         """What a worked rig gave in all, for the value of the deposits still to work."""
+        if not (more.get("lost") and rig.get("collecting")):
+            self._book_visit(rig)
         tonnes = sum(int(value or 0) for value in (rig.get("tonnes") or {}).values())
         if tonnes > 0:
             self.yields = (self.yields + [{"t": tonnes, "commodity": rig_commodity(rig), "at": round(now, 1), "body": key,
@@ -275,6 +297,7 @@ class RigStore:
                     if TIMED_RANGE_S[0] <= now - since <= TIMED_RANGE_S[1] and (expected is None or now - since >= expected * EARLY_SHARE):
                         self.timings = (self.timings + [{"s": round(now - since), "density": str(rig.get("density") or ""),
                                                          "at": round(now, 1)}])[-MAX_TIMINGS:]
+                    self._book_visit(rig)
                     rig["haul"] = 0
                 rig["collecting"] = True
             if at_rig:
@@ -334,14 +357,14 @@ class RigStore:
         return int(round(values[len(values) // 4] / 5.0) * 5)
 
     def tonnes_per_rig(self, minimum=MIN_YIELDS):
-        """(median tonnes a worked rig gave, rigs measured), or (None, n) before ``minimum``."""
+        """(median tonnes a worked rig gave in all, rigs measured), or (None, n) before ``minimum``."""
         with self.lock:
-            values = sorted(int(row.get("t") or 0) for row in [row for row in self.yields if not row.get("lost")][-30:] if int(row.get("t") or 0) > 0)
-        if len(values) < minimum:
-            return None, len(values)
-        middle = len(values) // 2
-        median = values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
-        return float(median), len(values)
+            return _middling([row for row in self.yields if not row.get("lost")], minimum)
+
+    def tonnes_per_visit(self, minimum=MIN_YIELDS):
+        """The same for one collection from a rig: what there is to pick up when it's ready."""
+        with self.lock:
+            return _middling(self.visits, minimum)
 
     def tonnes_on(self, system, body, since=None):
         """{commodity: tonnes} your rigs have given on this body: the ones

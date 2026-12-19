@@ -433,7 +433,7 @@ class DashboardPocketScreensMixin:
             craft = getattr(self, "cmdr_ship", None) or {}
             answer["home_name"] = _text(craft.get("ship_name")) or ship_name(craft.get("ship"), craft.get("ship_localised")) or "Your ship"
         store = mining.rig_store() if hasattr(mining, "rig_store") else None
-        answer["per_rig"] = store.tonnes_per_rig()[0] if store is not None else None
+        answer["per_visit"] = store.tonnes_per_visit()[0] if store is not None else None
         answer["learnt_s"] = store.ready_s() if store is not None else None
         since = getattr(mining, "_rhino_run_started", None)
         if store is not None and place and since and inside:
@@ -444,8 +444,10 @@ class DashboardPocketScreensMixin:
         return answer
 
     # -- asteroid mining -----------------------------------------------------------------------------
-    def _pocket_rock(self):
-        from voidcompass.overlays.prospector_hud import build_prospector_model
+    def _pocket_rock(self, prospect=None):
+        """``prospect``: a rock to answer for instead of the last one prospected (the run's own record of it)."""
+        from voidcompass.mining.specialist_engine import material_key
+        from voidcompass.overlays.prospector_hud import _mat_name, build_prospector_model
         engine = getattr(self, "specialist_engine", None)
         kept = engine.mining_session() if engine is not None and hasattr(engine, "mining_session") else None
         session = (kept or {}).get("session") or {}
@@ -453,8 +455,14 @@ class DashboardPocketScreensMixin:
             session = {}
         plan = session.get("plan") or (kept or {}).get("plan") or {}
         target, least = _text(plan.get("target_material")), _num(plan.get("minimum_percent"))
-        prospect = getattr(self, "_hud_prospect", None)
+        prospect = prospect or getattr(self, "_hud_prospect", None)
         rock = build_prospector_model(prospect["raw"], prospect["refined"]) if prospect else None
+        if rock and target:
+            # What you're after is found however the journal names it: "Low Temp. Diamonds", or in your game's language.
+            mine = {_mat_name(item) for item in prospect["raw"].get("Materials") or () if isinstance(item, dict)
+                    and material_key(target) in {material_key(item.get("Name")), material_key(item.get("Name_Localised"))}}
+            for row in rock["materials"]:
+                row["name"] = target if row["name"] in mine else row["name"]
         mining = self.features.of("mining")
         prices, haul, limpets = {}, [], None
         try:
@@ -483,10 +491,12 @@ class DashboardPocketScreensMixin:
             answer["rock"] = {"content": rock["content_label"], "core": rock["core_material"] or "", "remaining": rock["remaining"],
                               "ores": [[row["name"], row["proportion"]] for row in rock["materials"]][:12],
                               "refined": rock["refined_total"]}
-        key = wanted.casefold()
+        key = material_key(wanted)
         for row in (session.get("prospect_log") or [])[-14:]:
-            answer["rocks"].append(next((round(float(item.get("percent") or 0), 1) for item in row.get("materials") or ()
-                                         if _text(item.get("name")).casefold() == key), 0.0))
+            share = next((item.get("percent") for item in row.get("materials") or () if material_key(item.get("name")) == key), None)
+            # The run's own sum knows it by its symbol too.
+            share = (row.get("target_pct") if target and not row.get("motherlode") else 0) if share is None else share
+            answer["rocks"].append(round(float(share or 0), 1))
         ring = _text(getattr(self, "current_local_space_name", "")) or _text(getattr(self, "current_body_name", ""))
         for scan in (kept or {}).get("ring_scans") or ():
             if ring and _text(scan.get("body")).casefold() == ring.casefold():

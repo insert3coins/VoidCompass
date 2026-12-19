@@ -1,7 +1,7 @@
 """Profile-local specialist workflow reducers for Void Compass.
 
 The workflows mirror the useful local-only roles from elite-trader: mining
-analytics, Combat/AX readiness, carrier planning, and exobiology surface pins.
+analytics, Combat/AX readiness, what's in your carriers' holds, and exobiology surface pins.
 No network service or account is required.
 """
 
@@ -24,6 +24,9 @@ from voidcompass.exploration import bio_values
 from voidcompass.mining.tonnes import MinedTonnes
 
 
+# A run on the ground has no tonnes an hour till it's this old; and its first tonne comes within hours of driving out (an older
+# launch is another day's, closed by a crash).
+YOUNG_RUN_S, SURFACE_OUT_MS = 300, 3 * 3600 * 1000
 MINING_EVENTS = {
     "AsteroidCracked", "BuyDrones", "Cargo", "CargoTransfer", "CollectCargo", "Died",
     "EjectCargo", "LaunchDrone", "Loadout", "MarketSell", "MiningRefined",
@@ -99,12 +102,20 @@ def _named_increment(bucket, symbol, name, count):
         row["name"] = name
 
 
-def _material_key(value):
+# The journal's own names for two of them, where the lists have them in full: "Low Temp. Diamonds", "Void Opal".
+_SAME_ORE = {
+    "lowtemperaturediamond": "lowtemperaturediamonds", "lowtempdiamond": "lowtemperaturediamonds",
+    "lowtempdiamonds": "lowtemperaturediamonds", "opal": "voidopals", "voidopal": "voidopals",
+}
+
+
+def material_key(value):
     """Return a comparison key shared by journal symbols and localised names."""
-    return "".join(
+    key = "".join(
         character for character in _symbol(value).casefold()
         if character.isalnum()
     )
+    return _SAME_ORE.get(key, key)
 
 
 def _default_mining_plan():
@@ -174,11 +185,7 @@ def _defaults():
             "loadout": None, "cargo": {}, "materials": {}, "target": None,
             "synthesis_lifetime": {}, "session": None, "history": [],
         },
-        "carrier": {
-            "weekly_upkeep_cr": None, "reserve_target_weeks": 8,
-            "tritium_per_jump_t": None, "tritium_reserve_t": 0,
-            "inventory": {}, "inventory_source": "not supplied", "route": [],
-        },
+        "carrier": {"cargo": {}, "inventory": {}},
         "exobiology": {
             "system": None, "system_address": None, "body_ids": {},
             "surveys": {}, "sampling": None, "last_sale_ts": None,
@@ -274,8 +281,8 @@ class SpecialistEngine:
                 changed |= self._observe_combat(event, ts)
             if kind in EXOBIO_EVENTS:
                 changed |= self._observe_exobiology(event, ts, context or {})
-            if kind == "CargoTransfer" and (context or {}).get("at_own_carrier"):
-                changed |= self._observe_carrier_transfer(event)
+            if kind == "CargoTransfer" and (context or {}).get("own_carrier") is not None:
+                changed |= self._observe_carrier_transfer(event, context["own_carrier"], context.get("cargo_heir"))
             if changed:
                 self.state["seen"].append(uid)
                 self.state["seen"] = self.state["seen"][-8000:]
@@ -473,6 +480,10 @@ class SpecialistEngine:
             session = _new_mining_session(ts, context)
             session["cargo_start"] = copy.deepcopy(state.get("last_cargo") or {})
             session["cargo_current"] = copy.deepcopy(state.get("last_cargo") or {})
+            # A run on the ground began when you drove out, not at its first tonne: the HUD and the run's summary count from there.
+            out = _int(state.get("surface_out_ts"))
+            if session["mode"] == "surface" and out and 0 <= ts - out <= SURFACE_OUT_MS:
+                session["started_ts"] = out
             state["session"] = session
         session["last_event_ts"] = max(session.get("last_event_ts") or ts, ts)
         return session
@@ -531,19 +542,19 @@ class SpecialistEngine:
 
     @staticmethod
     def _prospector_decision(plan, materials, motherlode=None):
-        target = _material_key((plan or {}).get("target_material"))
+        target = material_key((plan or {}).get("target_material"))
         minimum = max(0.0, _float((plan or {}).get("minimum_percent"), 20.0))
         target_pct = 0.0
         target_name = str((plan or {}).get("target_material") or "").strip()
         if target:
             for item in materials or []:
                 names = (item.get("Name"), item.get("Name_Localised"))
-                if target in {_material_key(value) for value in names if value}:
+                if target in {material_key(value) for value in names if value}:
                     target_pct = max(0.0, _float(item.get("Proportion"), 0.0))
                     target_name = item.get("Name_Localised") or item.get("Name") or target_name
                     break
             core_match = target in {
-                _material_key(motherlode),
+                material_key(motherlode),
             } if motherlode else False
             if core_match:
                 return "MINE", target_name, max(target_pct, 100.0), True
@@ -632,6 +643,7 @@ class SpecialistEngine:
                 "vessel": "SRV", "capacity": capacity, "vehicle": vehicle,
                 "count": 0,
             }
+            state["surface_out_ts"] = ts
             session = state.get("session") or {}
             if session.get("active") and session.get("mode") != "surface":
                 self._archive("mining", "surface_vehicle_launch", ts)
@@ -641,11 +653,13 @@ class SpecialistEngine:
             state["cargo_context"] = {
                 "vessel": "Ship", "capacity": 0, "vehicle": "", "count": 0,
             }
+            state["surface_out_ts"] = None
             if session.get("active") and session.get("mode") == "surface":
                 self._archive("mining", "dock_srv", ts)
             return True
         if kind in {"RestockVehicle", "SRVDestroyed"}:
             if kind == "SRVDestroyed":
+                state["surface_out_ts"] = None
                 session = state.get("session") or {}
                 if session.get("active") and session.get("mode") == "surface":
                     self._archive("mining", "srv_destroyed", ts)
@@ -655,6 +669,7 @@ class SpecialistEngine:
                 return True
             return False
         if kind in {"Died", "Shutdown"}:
+            state["surface_out_ts"] = None
             return self._archive("mining", kind.lower(), ts)
         session = state.get("session")
         if kind == "LaunchDrone":
@@ -875,43 +890,35 @@ class SpecialistEngine:
             session["redeemed_cr"] += _int(event.get("Amount"))
         return True
 
-    # Carrier explicit planning -------------------------------------
-    def configure_carrier(self, weekly_upkeep_cr, target_weeks):
-        with self._lock:
-            plan = self.state["carrier"]
-            plan["weekly_upkeep_cr"] = max(0, _int(weekly_upkeep_cr))
-            plan["reserve_target_weeks"] = max(0, min(520, _int(target_weeks, 8)))
-            self._save()
+    # What's in your carriers' holds --------------------------------
+    def _carrier_cargo(self, carrier_id, heir=None):
+        """What you've been seen moving on and off one carrier, by its symbol. Until 6.0.1 one list was kept for all of them,
+        and that's ``heir``'s: your own carrier's, or the only one's."""
+        plan = self.state["carrier"]
+        kept = plan.setdefault("cargo", {})
+        if heir is not None and plan.get("inventory"):
+            kept.setdefault(str(heir), plan["inventory"])
+            plan["inventory"] = {}
+        return kept.setdefault(str(carrier_id), {}) if carrier_id is not None else {}
 
-    def set_carrier_inventory(self, rows, source="commander inventory input"):
-        inventory = {}
-        for row in rows or []:
-            name = str(row.get("name") or row.get("symbol") or "").strip()
-            symbol = _symbol(row.get("symbol") or name.replace(" ", "_"))
-            if symbol:
-                inventory[symbol] = {"symbol": symbol, "name": name or symbol.title(), "count": max(0, _int(row.get("count")))}
+    def carrier_tritium(self, carrier_id, heir=None):
+        """The tritium in her hold, by what you've been seen moving or have said yourself: None when neither's happened yet."""
         with self._lock:
-            self.state["carrier"]["inventory"] = inventory
-            self.state["carrier"]["inventory_source"] = source
-            self._save()
+            row = self._carrier_cargo(carrier_id, heir).get("tritium")
+            return _int(row.get("count")) if row else None
 
-    def plan_carrier_route(self, legs, per_jump=None, reserve=0):
-        clean = []
-        for row in legs or []:
-            system = str(row.get("system") or "").strip()
-            distance = _float(row.get("distance_ly"))
-            fuel = _float(row.get("tritium_t"))
-            if system or distance is not None or fuel is not None:
-                clean.append({"system": system, "distance_ly": distance, "tritium_t": fuel})
+    def set_carrier_tritium(self, carrier_id, tonnes, heir=None):
+        """Put right by the commander: Elite never says what's in a carrier's hold."""
         with self._lock:
-            plan = self.state["carrier"]
-            plan["route"] = clean
-            plan["tritium_per_jump_t"] = _float(per_jump)
-            plan["tritium_reserve_t"] = max(0, _int(reserve))
+            if carrier_id is None:
+                return False
+            row = self._carrier_cargo(carrier_id, heir).setdefault("tritium", {"symbol": "tritium", "name": "Tritium"})
+            row["count"] = max(0, _int(tonnes))
             self._save()
+            return True
 
-    def _observe_carrier_transfer(self, event):
-        inventory = self.state["carrier"]["inventory"]
+    def _observe_carrier_transfer(self, event, carrier_id, heir=None):
+        inventory = self._carrier_cargo(carrier_id, heir)
         changed = False
         for row in event.get("Transfers") or []:
             symbol = _symbol(row.get("Type"))
@@ -920,11 +927,11 @@ class SpecialistEngine:
             count = _int(row.get("Count"))
             direction = str(row.get("Direction") or "").casefold()
             delta = count if direction == "tocarrier" else -count if direction == "toship" else 0
+            if delta < 0 and symbol not in inventory:
+                continue        # she had some nobody had counted: what's left isn't none
             current = inventory.setdefault(symbol, {"symbol": symbol, "name": row.get("Type_Localised") or symbol.title(), "count": 0})
             current["count"] = max(0, _int(current.get("count")) + delta)
             changed = changed or bool(delta)
-        if changed:
-            self.state["carrier"]["inventory_source"] = "commander input plus own-carrier CargoTransfer deltas"
         return changed
 
     # Exobiology -----------------------------------------------------
@@ -1208,6 +1215,8 @@ class SpecialistEngine:
         cargo_goal = max(0, _int(plan.get("cargo_goal_t")))
         remaining_goal = max(0, cargo_goal - refined_t)
         tph = round(refined_t / (duration / 3600), 2) if duration and refined_t else None
+        if session.get("active") and str(session.get("mode") or "").casefold() == "surface" and duration < YOUNG_RUN_S:
+            tph = None      # rigs give their tonnes ten at a time: a run this young says nothing of an hour's
         cargo_current_t = session.get("cargo_count_current")
         if cargo_current_t is None:
             cargo_current_t = sum(
@@ -1299,50 +1308,11 @@ class SpecialistEngine:
             session["duration_s"] = round(max(0, stopped - session["started_ts"]) / 1000)
         return {"active": bool(session and session.get("active")), "session": session, "target": copy.deepcopy(state.get("target")), "readiness": self._ax_readiness(state.get("loadout"), state.get("materials"), state.get("cargo")), "synthesis_lifetime": copy.deepcopy(state.get("synthesis_lifetime")), "history": copy.deepcopy(state["history"])}
 
-    def _carrier_snapshot(self, carrier_data):
-        cd = copy.deepcopy(carrier_data or {})
-        plan = copy.deepcopy(self.state["carrier"])
-        weekly, reserve = plan.get("weekly_upkeep_cr"), cd.get("reserve_balance")
-        target = max(0, _int(plan.get("reserve_target_weeks"), 8))
-        runway = round(reserve / weekly, 1) if reserve is not None and weekly else None
-        shortfall = max(0, weekly * target - reserve) if reserve is not None and weekly else None
-        max_range = _float(cd.get("jump_range_curr")) or _float(cd.get("jump_range_max"), 500.0) or 500.0
-        issues, rendered, total_distance, total_fuel, fuel_known = [], [], 0.0, 0.0, True
-        fuel_sources = set()
-        for idx, row in enumerate(plan.get("route") or []):
-            distance, fuel = _float(row.get("distance_ly")), _float(row.get("tritium_t"))
-            if distance is None or distance <= 0:
-                issues.append({"leg": idx + 1, "reason": "distance must be positive"})
-            else:
-                total_distance += distance
-                if distance > max_range:
-                    issues.append({"leg": idx + 1, "reason": f"distance exceeds observed {max_range:g} ly range"})
-            if fuel is None:
-                fuel = _float(plan.get("tritium_per_jump_t"))
-                if fuel is not None:
-                    fuel_sources.add("configured per-jump estimate")
-            else:
-                fuel_sources.add("per-leg input")
-            if fuel is None:
-                fuel_known = False
-            else:
-                total_fuel += max(0, fuel)
-            rendered.append({**row, "distance_ly": distance, "tritium_t": fuel})
-        tank = _int(cd.get("fuel_level")) if cd.get("fuel_level") is not None else None
-        cargo_tritium = _int((plan["inventory"].get("tritium") or {}).get("count"))
-        available = tank + cargo_tritium if tank is not None else None
-        required = round(total_fuel, 2) if fuel_known else None
-        route_reserve = _int(plan.get("tritium_reserve_t"))
-        deficit = max(0, round(required + route_reserve - available, 2)) if required is not None and available is not None else None
-        orders = []
-        exposure = 0
-        for row in cd.get("trade_orders") or []:
-            side = str(row.get("type") or "").casefold()
-            quantity, price = _int(row.get("amount")), _int(row.get("price"))
-            orders.append({"name": row.get("commodity"), "side": side, "quantity": quantity, "price_cr": price, "black_market": bool(row.get("black_market"))})
-            if side == "buy":
-                exposure += quantity * price
-        return {"carrier": cd, "upkeep": {"weekly_cr": weekly, "reserve_weeks": runway, "target_weeks": target, "target_shortfall_cr": shortfall}, "inventory": plan["inventory"], "inventory_source": plan["inventory_source"], "route": {"legs": rendered, "leg_count": len(rendered), "total_distance_ly": round(total_distance, 2), "tritium_required_t": required, "tritium_per_jump_t": plan.get("tritium_per_jump_t"), "tritium_source": ", ".join(sorted(fuel_sources)) if fuel_sources else "unknown; supply per-leg or per-jump input", "tank_t": tank, "cargo_tritium_t": cargo_tritium, "available_t": available, "reserve_t": route_reserve, "deficit_t": deficit, "valid": not issues and (required is not None or not rendered), "issues": issues}, "orders": {"items": orders, "buy_order_exposure_cr": exposure}}
+    def _carrier_snapshot(self, carrier_data, heir=None):
+        cd = carrier_data or {}
+        orders = [{"name": row.get("commodity"), "side": str(row.get("type") or "").casefold(), "quantity": _int(row.get("amount")),
+                   "price_cr": _int(row.get("price")), "black_market": bool(row.get("black_market"))} for row in cd.get("trade_orders") or []]
+        return {"inventory": copy.deepcopy(self._carrier_cargo(cd.get("carrier_id"), heir)), "orders": orders}
 
     def _exobio_snapshot(self):
         # Read in place and copy only what goes out (5.5.13): a long career
@@ -1429,10 +1399,10 @@ class SpecialistEngine:
         session = (self.state.get("combat") or {}).get("session") or {}
         return bool(session.get("active"))
 
-    def carrier_snapshot(self, carrier_data=None):
-        """Return only Carrier workflow state without rebuilding every Specialist view."""
+    def carrier_snapshot(self, carrier_data=None, heir=None):
+        """What's been counted in one carrier's hold, and her trade orders. ``heir``: see _carrier_cargo."""
         with self._lock:
-            return self._carrier_snapshot(carrier_data)
+            return self._carrier_snapshot(carrier_data, heir)
 
     def exobiology_snapshot(self):
         # One page refresh asks several times; the answer only changes with

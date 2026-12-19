@@ -112,8 +112,8 @@ body.ready .app { opacity: 1; visibility: visible; }
 .overlay-quick .og-quick.on { border-color: color-mix(in srgb, var(--orange) 60%, var(--border-soft)); }
 .overlay-quick .og-quick.on i { border-color: var(--orange); background: var(--orange); box-shadow: 0 0 6px var(--orange); }
 .overlay-quick .og-quick-label, .overlay-quick .og-quick-rule { display: none; }
-.overlay-switchboard.all-hidden .overlay-quick button.on { color: var(--muted); }
-.overlay-switchboard.all-hidden .overlay-quick button.on i { border-color: var(--orange); background: transparent; box-shadow: none; }
+.overlay-switchboard.all-hidden .overlay-quick button.on, .overlay-quick button.on.held { color: var(--muted); }
+.overlay-switchboard.all-hidden .overlay-quick button.on i, .overlay-quick button.on.held i { border-color: var(--orange); background: transparent; box-shadow: none; }
 .overlay-quick button:focus-visible, .overlay-all:focus-visible, .overlay-more:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .overlay-more { display: none; flex: 0 0 auto; grid-template-columns: auto auto; align-items: center; gap: 3px 8px; padding: 7px 10px; border: 1px solid var(--border); background: color-mix(in srgb, var(--inset) 70%, transparent); color: var(--text); cursor: pointer; text-align: left; }
 .overlay-more small { grid-column: 1 / -1; color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .12em; }
@@ -141,8 +141,8 @@ body.ready .app { opacity: 1; visibility: visible; }
 .page-title h2, .about-hero h2 { margin: 0; color: var(--text); font: 700 27px "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif; letter-spacing: .025em; text-transform: uppercase; }
 .page-title span, .about-hero span { color: var(--muted); font: 10px Consolas, monospace; }
 .title-actions { display: flex; gap: 8px; }
-.title-actions button, .wide-button, .action-grid button, .tool-card button, .maintenance-actions button { min-height: 34px; border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted); padding: 0 14px; cursor: pointer; font: 700 9px Consolas, monospace; letter-spacing: .045em; transition: .15s; }
-.title-actions button:hover, .wide-button:hover, .action-grid button:hover, .tool-card button:hover, .maintenance-actions button:hover { color: var(--accent); border-color: var(--accent); background: var(--selection); }
+.title-actions button, .wide-button, .action-grid button, .maintenance-actions button { min-height: 34px; border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted); padding: 0 14px; cursor: pointer; font: 700 9px Consolas, monospace; letter-spacing: .045em; transition: .15s; }
+.title-actions button:hover, .wide-button:hover, .action-grid button:hover, .maintenance-actions button:hover { color: var(--accent); border-color: var(--accent); background: var(--selection); }
 .title-actions .primary { color: #021015; border-color: var(--accent); background: var(--accent); }
 .title-actions .primary:hover { color: #000; filter: brightness(1.12); }
 
@@ -439,14 +439,6 @@ body[data-activity="exploration"] .survey-card, body[data-activity="ground"] .co
 .record-feed { height: 495px; }
 .action-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 7px; padding: 14px 17px 17px; }
 
-.tool-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
-.tool-card { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 1fr auto; gap: 12px; min-height: 220px; padding: 20px; background: var(--panel); border: 1px solid var(--border-soft); position: relative; }
-.tool-card::before { content: ""; position: absolute; left: -1px; top: 17px; bottom: 17px; width: 2px; background: var(--accent); opacity: .55; }
-.tool-card > i { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--border); color: var(--accent); font-style: normal; font-size: 18px; }
-.tool-card small { color: var(--orange); font: 700 8px Consolas, monospace; }
-.tool-card h3 { margin: 4px 0 7px; color: var(--text); font: 700 17px "Bahnschrift SemiCondensed", sans-serif; text-transform: uppercase; }
-.tool-card p { margin: 0; color: var(--muted); font: 9px/1.55 Consolas, monospace; }
-.tool-card button { grid-column: 1 / -1; align-self: end; }
 
 
 /* Readable cockpit typography: retain density without relying on 7–9 px text. */
@@ -461,7 +453,7 @@ body[data-activity="exploration"] .survey-card, body[data-activity="ground"] .co
 .page-title span, .about-hero span { font-size: 11px; }
 .atlas-dockbar p { font-size: 10px; }
 .atlas-dockbar span, .atlas-placeholder { font-size: 10px; }
-.title-actions button, .wide-button, .action-grid button, .tool-card button, .maintenance-actions button { font-size: 10px; }
+.title-actions button, .wide-button, .action-grid button, .maintenance-actions button { font-size: 10px; }
 .card > header > span { font-size: 10px; }
 .card > header > b { font-size: 9px; }
 .survey-title span, .route-meta { font-size: 10px; }
@@ -477,8 +469,8 @@ body[data-activity="exploration"] .survey-card, body[data-activity="ground"] .co
 .event-row { font-size: 10px; }
 .event-row b { font-size: 9px; }
 .fact-list > div { font-size: 10px; }
-.record-metrics small, .record-metrics span, .tool-card small, .theme-card label { font-size: 9px; }
-.tool-card p, .settings-grid .card > p { font-size: 10px; }
+.record-metrics small, .record-metrics span, .theme-card label { font-size: 9px; }
+.settings-grid .card > p { font-size: 10px; }
 .statusbar { font-size: 9px; }
 
 /* HTML Overlay Layout Studio */
@@ -536,8 +528,8 @@ body[data-activity="exploration"] .survey-card, body[data-activity="ground"] .co
 .workspace-rows > *:last-child { border-bottom: 0; }
 .workspace-actions { display: flex; gap: 7px; padding: 13px 15px 15px; border-top: 1px solid var(--border-soft); }
 .workspace-actions.wrap { flex-wrap: wrap; }
-.workspace-actions button, .workspace-hero button, .workspace-card button, .settings-savebar button, .carrier-route-edit button, .trail-readout button, .hotkey-row button { min-height: 30px; padding: 0 9px; border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted); cursor: pointer; font: 700 9px Consolas,monospace; }
-.workspace-actions button:hover, .workspace-hero button:hover, .workspace-card button:hover, .settings-savebar button:hover, .carrier-route-edit button:hover, .trail-readout button:hover, .hotkey-row button:hover { border-color: var(--accent); color: var(--accent); }
+.workspace-actions button, .workspace-hero button, .workspace-card button, .settings-savebar button, .trail-readout button, .hotkey-row button { min-height: 30px; padding: 0 9px; border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted); cursor: pointer; font: 700 9px Consolas,monospace; }
+.workspace-actions button:hover, .workspace-hero button:hover, .workspace-card button:hover, .settings-savebar button:hover, .trail-readout button:hover, .hotkey-row button:hover { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .38; cursor: default !important; }
 .workspace-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 116px; margin-bottom: 13px; padding: 20px 22px; border: 1px solid var(--border); border-left: 2px solid var(--accent); background: radial-gradient(circle at 14% 50%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 35%),var(--panel); }
 .workspace-hero.compact { min-height: 100px; margin-bottom: 13px; }
@@ -586,20 +578,8 @@ button:disabled { opacity: .38; cursor: default !important; }
 .mission-row i { width: 5px; height: 5px; background: var(--dim); transform: rotate(45deg); }.mission-row span { min-width: 0; }.mission-row b,.mission-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.mission-row b { color: var(--text); font: 700 11px "Segoe UI",sans-serif; }.mission-row small { margin-top: 3px; color: var(--dim); font: 9px Consolas,monospace; }.mission-row em { color: var(--dim); font: normal 8px Consolas,monospace; text-transform: uppercase; }.mission-row:hover,.mission-row.active { background: var(--selection); }.mission-row.active { border-left: 2px solid var(--accent); }.mission-row.active i { background: var(--accent); box-shadow: 0 0 7px var(--accent); }.mission-row.active em { color: var(--accent); }
 .objective-row { display: grid; grid-template-columns: 34px 1fr 30px; gap: 9px; align-items: center; padding: 10px 1px; border-bottom: 1px solid var(--border-soft); }.objective-row > button:first-child { width: 31px; padding: 0; color: var(--accent); }.objective-row p { margin: 0; }.objective-row p strong,.objective-row p span { display: block; }.objective-row p strong { color: var(--text); font: 700 11px "Segoe UI",sans-serif; }.objective-row p span { margin-top: 3px; color: var(--muted); font: 9px Consolas,monospace; }.objective-row.complete p { opacity: .58; }.objective-row.complete p strong { text-decoration: line-through; }.row-delete { min-width: 28px!important; width: 28px; padding: 0!important; color: var(--red)!important; }
 
-.coordinate-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }.coordinate-form label,.settings-input { color: var(--dim); font: 700 9px Consolas,monospace; }.coordinate-form input,.settings-input input,.settings-input select,.carrier-route-edit input,.ledger-card header input,.hotkey-row input { width: 100%; min-width: 0; height: 37px; margin-top: 6px; padding: 0 10px; outline: 0; border: 1px solid var(--border); background: var(--input); color: var(--text); font: 10px Consolas,monospace; }.coordinate-form input:focus,.settings-input input:focus,.hotkey-row input:focus { border-color: var(--accent); }
+.coordinate-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; }.coordinate-form label,.settings-input { color: var(--dim); font: 700 9px Consolas,monospace; }.coordinate-form input,.settings-input input,.settings-input select,.ledger-card header input,.hotkey-row input { width: 100%; min-width: 0; height: 37px; margin-top: 6px; padding: 0 10px; outline: 0; border: 1px solid var(--border); background: var(--input); color: var(--text); font: 10px Consolas,monospace; }.coordinate-form input:focus,.settings-input input:focus,.hotkey-row input:focus { border-color: var(--accent); }
 
-.ok-text { color: var(--green)!important; }.warn-text { color: var(--yellow)!important; }
-
-.carrier-switcher { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 9px; margin: 0 0 13px; }.carrier-switcher button { min-height: 78px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 10px 14px; text-align: left; border-color: var(--border-soft); background: linear-gradient(120deg,var(--panel),var(--inset)); }.carrier-switcher button span { color: var(--dim); font: 700 8px Consolas,monospace; letter-spacing: 1px; }.carrier-switcher button b { color: var(--text); font: 700 12px "Segoe UI",sans-serif; }.carrier-switcher button small { color: var(--muted); font: 9px Consolas,monospace; }.carrier-switcher button.active { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent),0 0 14px color-mix(in srgb,var(--accent) 14%,transparent); }.carrier-switcher button.active span { color: var(--accent); }.carrier-empty { margin-bottom: 13px; }.carrier-grid { display: block; column-count: 2; column-gap: 13px; }.carrier-grid > .workspace-card { width: 100%; margin: 0 0 13px; break-inside: avoid; }.carrier-grid > .carrier-expedition-card { column-span: all; }.carrier-stop { display: grid; grid-template-columns: 34px 1fr auto; gap: 9px; align-items: center; padding: 9px 1px; border-bottom: 1px solid var(--border-soft); }.carrier-stop > button:first-child { width: 31px; padding: 0; color: var(--accent); }.carrier-stop span b,.carrier-stop span small { display: block; }.carrier-stop span b { color: var(--text); font: 700 11px Consolas,monospace; }.carrier-stop span small { margin-top: 3px; color: var(--muted); font: 9px Consolas,monospace; }.carrier-stop > div { display: flex; gap: 4px; }.carrier-stop > div button { min-width: 29px; width: 29px; padding: 0; }.carrier-stop.visited { opacity: .55; }.carrier-route-edit { display: grid; grid-template-columns: 1fr auto auto; gap: 7px; padding: 13px 15px; border-top: 1px solid var(--border-soft); }.carrier-route-edit input { margin: 0; }
-.carrier-plan-form { display: grid; grid-template-columns: minmax(220px,1fr) 180px; gap: 10px; padding: 14px 15px 0; }
-.carrier-plan-form label,.tritium-search-form label { display: grid; gap: 5px; color: var(--dim); font: 700 9px Consolas,monospace; }
-.carrier-plan-form input,.carrier-plan-form textarea,.carrier-import input,.tritium-search-form input { width: 100%; min-width: 0; padding: 9px 10px; outline: 0; border: 1px solid var(--border); background: var(--input); color: var(--text); font: 10px Consolas,monospace; }
-.carrier-plan-form .carrier-destinations { grid-column: 1/-1; }.carrier-plan-form textarea { min-height: 112px; resize: vertical; line-height: 1.55; }
-.carrier-import,.tritium-search-form { display: grid; gap: 8px; padding: 0 15px 4px; }
-.carrier-import { grid-template-columns: 1fr auto; }.tritium-search-form { grid-template-columns: minmax(220px,1fr) 130px auto; align-items: end; padding-top: 14px; }
-.carrier-discord-state { display: flex; align-items: center; gap: 10px; margin: 14px 15px 8px; padding: 11px 12px; border: 1px solid var(--border-soft); background: var(--inset); }.carrier-discord-state i { width: 9px; height: 9px; border: 1px solid var(--dim); transform: rotate(45deg); }.carrier-discord-state span,.carrier-discord-state b,.carrier-discord-state small { display: block; }.carrier-discord-state b { color: var(--text); font: 700 11px Consolas,monospace; }.carrier-discord-state small { margin-top: 3px; color: var(--dim); font: 8px Consolas,monospace; }.carrier-discord-state.configured { border-color: color-mix(in srgb,var(--green) 45%,var(--border-soft)); }.carrier-discord-state.configured i { border-color: var(--green); background: var(--green); box-shadow: 0 0 9px color-mix(in srgb,var(--green) 55%,transparent); }.carrier-discord-state.offline i { border-color: var(--yellow); }
-.carrier-discord-events { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 15px 10px; }.carrier-discord-events span { padding: 5px 7px; border: 1px solid var(--border-soft); color: var(--dim); background: var(--panel-alt); font: 700 8px Consolas,monospace; }.carrier-discord-events span.enabled { color: var(--green); }.carrier-discord-form { display: grid; grid-template-columns: 1fr 180px; gap: 9px; padding: 12px 15px 2px; border-top: 1px solid var(--border-soft); }.carrier-discord-form label { display: grid; gap: 5px; color: var(--dim); font: 700 9px Consolas,monospace; }.carrier-discord-form input,.carrier-discord-form textarea { width: 100%; min-width: 0; padding: 9px 10px; outline: 0; border: 1px solid var(--border); background: var(--input); color: var(--text); font: 10px Consolas,monospace; }.carrier-discord-form input:focus,.carrier-discord-form textarea:focus { border-color: var(--accent); }.carrier-discord-form .carrier-discord-note { grid-column: 1/-1; }.carrier-discord-form textarea { min-height: 66px; resize: vertical; line-height: 1.5; }
-.table-actions { display: flex; gap: 4px; }.table-actions button { min-height: 28px; padding: 0 7px; }
 
 .recon-score { display: flex; align-items: center; gap: 7px; padding: 18px 17px 9px; }.recon-score strong { color: var(--accent); font: 700 48px "Bahnschrift SemiCondensed",sans-serif; }.recon-score span { color: var(--muted); font: 9px/1.5 Consolas,monospace; }.recon-gap { display: grid; grid-template-columns: 8px 1fr; gap: 10px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--border-soft); color: var(--muted); font: 10px Consolas,monospace; }.recon-gap i { width: 6px; height: 6px; border: 1px solid var(--orange); transform: rotate(45deg); }
 /* Commander achievements: a record, a next target, and a browsable archive. */
@@ -833,7 +813,7 @@ button.cockpit-button.busy::after { opacity: 1; animation: cockpit-button-scan .
 
 /* Natural dense packing removes unused grid cells after a saved order is
    restored, while each card keeps its production width and responsive rules. */
-.overview-modules,.intel-grid,.record-metrics,.records-grid,.tool-grid,
+.overview-modules,.intel-grid,.record-metrics,.records-grid,
 .stellar-grid,.mission-layout,.mining-command-grid,.chronicle-list,
 .about-grid,.achievement-grid,.region-passport-grid { grid-auto-flow: row dense; }
 
@@ -843,22 +823,22 @@ button.cockpit-button.busy::after { opacity: 1; animation: cockpit-button-scan .
    its own right; otherwise one long control or min-content string can paint
    beyond the card while the main window is being resized. */
 .pages,.page,.page > *,
-.overview-modules,.intel-grid,.records-grid,.tool-grid,.settings-grid,
+.overview-modules,.intel-grid,.records-grid,.settings-grid,
 .workspace-shell,.workspace-grid,.workspace-card,.stellar-cartography,
-.stellar-grid,.mission-layout,.ground-grid,.carrier-grid,
+.stellar-grid,.mission-layout,.ground-grid,
 .settings-workspace-grid,.about-grid,.achievement-grid { min-width: 0; }
 .page { width: 100%; }
 .card > *, .workspace-card > *,
 .workspace-grid > *, .overview-modules .bridge-lane > *, .intel-grid > *,
-.records-grid > *, .tool-grid > *, .settings-grid > *,
-.mission-layout > *, .ground-grid > *, .carrier-grid > *,
+.records-grid > *, .settings-grid > *,
+.mission-layout > *, .ground-grid > *,
 .settings-workspace-grid > *, .stellar-grid > *,
 .about-grid > *, .achievement-grid > * { min-width: 0; max-width: 100%; }
 input,select,textarea,button { max-width: 100%; }
 .card p,.card span,.card strong,.card small,.card b,
 .workspace-card p,.workspace-card span,.workspace-card strong,
 .workspace-card small,.workspace-card b { overflow-wrap: anywhere; }
-.workspace-actions,.title-actions,.table-actions,
+.workspace-actions,.title-actions,
 .workspace-hero > div:last-child { min-width: 0; flex-wrap: wrap; }
 .workspace-table-wrap { width: 100%; }
 
@@ -873,15 +853,13 @@ input,select,textarea,button { max-width: 100%; }
   .progress-row { grid-template-columns:minmax(0,1fr) auto; }
   .progress-row > i { grid-column:1/-1; grid-row:2; }
   .route-add-form,.neutron-form,
-  .carrier-plan-form,.carrier-discord-form,.tritium-search-form,
-  .carrier-import,.theme-editor-head,.mining-plan-form,.mining-search-form,
+  .theme-editor-head,.mining-plan-form,.mining-search-form,
   .mining-buyer-form,.mining-current { grid-template-columns:minmax(0,1fr); }
   .mining-command-grid { grid-template-columns:minmax(0,1fr); }
   .mining-current-card,.mining-ring-card,.mining-records-card,.mining-buyer-card,.mining-history-card { grid-column:auto; }
   .mining-equipment-grid,.mining-live-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .mining-prospect-row { grid-template-columns:62px minmax(0,1fr); }
   .mining-prospect-row em { grid-column:1/-1; }
-  .carrier-plan-form .carrier-destinations,.carrier-discord-form .carrier-discord-note { grid-column:auto; }
   .survey-queue-row { grid-template-columns:30px minmax(0,1fr); }
   .survey-queue-row > div { grid-column:2; flex-wrap:wrap; }
   .planet-resource-row { grid-template-columns:minmax(0,1fr) auto; }
@@ -897,8 +875,8 @@ input,select,textarea,button { max-width: 100%; }
 @container (max-width: 390px) {
   .survey-stats,.profile-ship-grid,.orrery-facts,.theme-colour-grid,
   .coordinate-form { grid-template-columns:minmax(0,1fr); }
-  .route-system,.waypoint-row,.carrier-stop { grid-template-columns:28px minmax(0,1fr); }
-  .route-system > :last-child,.waypoint-row > div,.carrier-stop > div { grid-column:2; flex-wrap:wrap; justify-content:flex-start; }
+  .route-system,.waypoint-row { grid-template-columns:28px minmax(0,1fr); }
+  .route-system > :last-child,.waypoint-row > div { grid-column:2; flex-wrap:wrap; justify-content:flex-start; }
   .fact-list > div { align-items:flex-start; flex-direction:column; gap:3px; }
   .fact-list > div b { text-align:left; }
 }
@@ -914,21 +892,18 @@ input,select,textarea,button { max-width: 100%; }
   .title-actions,.atlas-dockbar > div:last-child,
   .workspace-hero > div:last-child { flex: 1 1 300px; justify-content: flex-start; }
   .intel-grid,.records-grid,.settings-grid,
-  .workspace-grid.two,.route-workspace-grid,.ground-grid,.carrier-grid,
+  .workspace-grid.two,.route-workspace-grid,.ground-grid,
   .settings-workspace-grid,.mission-layout,.mining-command-grid { grid-template-columns: minmax(0,1fr); }
   .workspace-grid.profile-workspace-grid { column-count: 1; }
-  .route-workspace-grid > .neutron-plotter-card,
-  .carrier-grid > .carrier-expedition-card { grid-column: auto; }
+  .route-workspace-grid > .neutron-plotter-card { grid-column: auto; }
   .overview-modules .bridge-lane > .session-card,.overview-modules .bridge-lane > .priority-card,
   .overview-modules .bridge-lane > .codex-hunt-card { grid-column: span 12; }
   .workspace-metrics,.record-metrics,.profile-ship-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .workspace-tabs { flex-wrap: wrap; }
   .workspace-tabs button { flex: 1 1 140px; min-width: 0; }
   .neutron-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .carrier-plan-form,.carrier-discord-form,.tritium-search-form,
-  .carrier-import,.mining-plan-form,.mining-search-form,
+  .mining-plan-form,.mining-search-form,
   .mining-buyer-form,.mining-current { grid-template-columns: minmax(0,1fr); }
-  .carrier-plan-form .carrier-destinations,.carrier-discord-form .carrier-discord-note { grid-column: auto; }
   .about-actions,.maintenance-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
@@ -942,7 +917,6 @@ input,select,textarea,button { max-width: 100%; }
   .overview-modules .bridge-lane > .feed-card { grid-column: span 12; }
   .deck-module-controls { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .telemetry-strip { grid-template-columns: repeat(2,1fr); }
-  .tool-grid { grid-template-columns: repeat(2,1fr); }
   .region-passport-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .neutron-form { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
@@ -954,7 +928,6 @@ input,select,textarea,button { max-width: 100%; }
 }
 
 @media (max-width: 980px) {
-  .carrier-grid { column-count: 1; }
   :root { --rail: 72px; }
   .brand { justify-content: center; padding: 0; }
   .brand > div:last-child, .nav-item span, .nav-item b, .nav > p, .rail-footer { display: none; }
@@ -972,13 +945,11 @@ input,select,textarea,button { max-width: 100%; }
   .decision-body > button { grid-column: 1/-1; width: 100%; }
   .deck-customiser-body { grid-template-columns: 1fr; }
   .deck-module-controls { grid-template-columns: 1fr; }
-  .tool-grid { grid-template-columns: 1fr; }
-  .workspace-grid.two, .route-workspace-grid, .ground-grid, .carrier-grid, .settings-workspace-grid, .mission-layout, .mining-command-grid { grid-template-columns: 1fr; }
+  .workspace-grid.two, .route-workspace-grid, .ground-grid, .settings-workspace-grid, .mission-layout, .mining-command-grid { grid-template-columns: 1fr; }
   .stellar-grid,.region-passport-grid { grid-template-columns: 1fr; }
   .replay-toolbar,.field-map-summary { grid-template-columns: 1fr; flex-direction: column; align-items: stretch; }
   .cartography-target-lock,.ground-elite-target { grid-template-columns: 34px 1fr; }.cartography-target-lock > em,.ground-elite-target > em { grid-column: 1/-1; text-align: left; }
   .replay-controls { grid-template-columns: 1fr; }
-  .carrier-discord-form { grid-template-columns: 1fr; }.carrier-discord-form .carrier-discord-note { grid-column: auto; }
   .route-add-form,.neutron-form { grid-template-columns: 1fr; }
   .workspace-metrics { grid-template-columns: repeat(2,1fr); }
   .record-metrics { grid-template-columns: repeat(2,1fr); }

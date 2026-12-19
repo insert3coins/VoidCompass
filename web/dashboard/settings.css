@@ -339,7 +339,7 @@ body.reduced-motion .settings-page *,body.reduced-motion .settings-page *::befor
 .voice-search input { min-width:220px; padding:9px; background:var(--inset); border:1px solid var(--border); color:var(--text); }
 .voice-editor { grid-column:1/-1; padding:14px; background:var(--inset); border:1px solid var(--border); }
 .voice-editor-tabs { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:12px; }
-.voice-editor-tabs button { padding:8px; white-space:normal; text-align:left; }
+.voice-editor-tabs button { padding:8px; border:1px solid var(--border); background:var(--inset); color:var(--muted); white-space:normal; text-align:left; }
 .voice-sequence textarea:focus { border-color:var(--accent); outline:1px solid var(--accent); }
 .settings-shell:not(.searching) .voice-filtered { display:none !important; }
 @container settings-group (max-width:1080px) { .voice-setup-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .voice-setup-grid > :last-child { grid-column:1/-1; } .voice-setup-grid > :last-child .voice-choices { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -374,7 +374,8 @@ body.reduced-motion .settings-page *,body.reduced-motion .settings-page *::befor
 .voice-command[data-command-enabled="false"] .voice-command-say b { color:var(--dim); }
 @container settings-group (max-width:700px) { .voice-definition-fields { grid-template-columns:minmax(0,1fr); } }
 
-.voice-command > button { font:10px Consolas,monospace; padding:8px; white-space:normal; max-width:100%; }
+.voice-command > button { padding:8px 10px; border:1px solid var(--border); background:var(--inset); color:var(--accent); font:10px Consolas,monospace; white-space:normal; max-width:100%; }
+.voice-command > button:hover { border-color:var(--accent); }
 .voice-command-say b, .voice-command-say > span { overflow-wrap:anywhere; }
 
 .voice-definition input[type="checkbox"] { accent-color:var(--accent); }

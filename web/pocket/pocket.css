@@ -209,7 +209,7 @@ button:focus-visible, input:focus-visible, .comp:focus-visible { outline: 2px so
 .calls[data-alarm="true"] path { stroke: var(--red); }
 .bay-name, .call { z-index: 2; }
 .call[data-at="a"] { left: 16px; top: 23%; } .call[data-at="b"] { left: 16px; top: 72%; } .call[data-at="c"] { right: 16px; top: 33%; } .call[data-at="d"] { right: 16px; top: 67%; }
-.bay-name > div:first-child { min-width: 0; } .bay-name h2, .bay-name p { overflow: hidden; text-overflow: ellipsis; } .bay-name h2 { white-space: nowrap; text-transform: var(--case); } .lamp { flex: none; }
+.bay-name > div:first-child { min-width: 0; } .bay-name h2, .bay-name p { overflow: hidden; text-overflow: ellipsis; } .bay-name h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; text-transform: var(--case); } .lamp { flex: none; }
 .arms li.gun { grid-template-columns: 92px minmax(0, 1fr) 84px auto; }
 .arms svg { width: 84px; height: 26px; fill: color-mix(in srgb, var(--accent) 62%, transparent); stroke: var(--accent); stroke-width: 1; }
 .arms li.none b { color: var(--muted); font-weight: 500; }
@@ -269,7 +269,7 @@ button:focus-visible, input:focus-visible, .comp:focus-visible { outline: 2px so
 .map .out-label { fill: var(--state); font-size: 17px; }
 .map .pin text { stroke: none; font-size: 15px; text-anchor: middle; }
 .map .ship path { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
-.map .ship text { fill: var(--accent); }
+.map text.ship { fill: var(--accent); }
 .map .you path { fill: var(--state); stroke: var(--bg); stroke-width: 2; stroke-linejoin: round; }
 .map .you circle { fill: none; stroke: var(--state); stroke-width: 2; opacity: .6; }
 .map .furn { fill: var(--muted); font-size: 13px; }
@@ -365,7 +365,7 @@ svg.flag { position: static; display: inline-block; flex: none; width: .74em; he
 .map .lode path { fill: color-mix(in srgb, var(--yellow) 60%, transparent); stroke: var(--bg); } .map .lode.gone path { fill: color-mix(in srgb, var(--dim) 60%, transparent); }
 .map .spot circle { fill: none; stroke: var(--orange); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .map .spot path { stroke: var(--orange); stroke-width: 2; fill: none; }
-.map .spot text { fill: var(--orange); }
+.map :is(.spot text, text.spot) { fill: var(--orange); }
 .map .go { stroke: var(--state); stroke-width: 3; stroke-dasharray: 3 7; stroke-linecap: round; }
 .rows li em.soon { color: var(--muted); }
 
@@ -402,7 +402,7 @@ svg.flag { position: static; display: inline-block; flex: none; width: .74em; he
 .names text { fill: var(--text); font: 500 15px var(--face); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .names tspan { fill: var(--muted); font-weight: 600; }
 .names .past { fill: var(--muted); } .names .next { font-size: 18px; font-weight: 600; } .names .pin { fill: var(--orange); font-weight: 600; font-size: 16px; }
-.rows.stops li { grid-template-columns: minmax(0, 1fr) 24px 62px; } .rows.stops li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows.stops li { grid-template-columns: minmax(0, 1fr) 24px 74px; } .rows.stops li em { white-space: nowrap; } .rows.stops li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .twos li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 16px; font-weight: 500; }
 .twos b { font-weight: 600; } .twos li[data-tone="dim"] b { color: var(--muted); font-weight: 500; } .twos li[data-tone="warm"] b { color: var(--orange); font-size: 18px; }
 .art.foe { position: absolute; left: 17%; right: 17%; top: 17%; bottom: 17%; background: linear-gradient(165deg, color-mix(in srgb, var(--text) 70%, var(--red)), var(--red) 52%, color-mix(in srgb, var(--red) 50%, var(--bg))); -webkit-mask: var(--art) center / contain no-repeat; mask: var(--art) center / contain no-repeat; }
@@ -566,7 +566,7 @@ body:has(#app:not([hidden])) { overflow: hidden; }
 [data-layout="tablet"] .vital { padding: 10px 12px 11px; }
 [data-layout="tablet"] .vital > strong { margin-top: 7px; font-size: 28px; }
 [data-layout="tablet"] .vital > strong u { font-size: 15px; }
-[data-layout="tablet"] .vital > strong.word { overflow: hidden; font-size: 20px; line-height: 28px; text-overflow: ellipsis; }
+[data-layout="tablet"] .vital > strong.word { overflow: hidden; font-size: 18.5px; line-height: 28px; text-overflow: ellipsis; }
 [data-layout="tablet"] .vital > p { margin-top: 7px; font-size: 13.5px; white-space: normal; }
 [data-layout="tablet"] .gauge { height: 7px; margin-top: 8px; }
 [data-layout="tablet"] .title { padding: 10px 14px; }
@@ -601,12 +601,16 @@ body:has(#app:not([hidden])) { overflow: hidden; }
 [data-layout="tablet"] .back-body b { margin-top: 6px; font-size: 16px; }
 [data-layout="tablet"] .call { width: 84px; font-size: 13px; }
 [data-layout="tablet"] .left[data-armed="true"] .call, [data-layout="tall"] .left[data-armed="true"] .call { width: 108px; }
-[data-layout="tablet"] .bay-name h2 { font-size: 17px; white-space: normal; }
+[data-layout="tablet"] .bay-name h2 { font-size: 17px; }
 [data-layout="tablet"] .lamp { gap: 6px; padding: 4px 8px; font-size: 12.5px; }
-[data-layout="tablet"] .bay-name p { margin-top: 4px; }
+/* One line, the whole width below the lamp: on two it ran into what's drawn under it. */
+[data-layout="tablet"] .bay-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+[data-layout="tablet"] .bay-name > div:first-child { display: contents; }
+[data-layout="tablet"] .bay-name p { grid-area: 2 / 1 / 3 / -1; margin-top: 4px; white-space: nowrap; }
 [data-layout="tablet"] .arms li, [data-layout="tablet"] .arms li.gun { grid-template-columns: 74px minmax(0, 1fr) auto; padding: 0 12px; }
 [data-layout="tablet"] .arms li svg { display: none; }
 [data-layout="tablet"] .arms li { height: 32px; }
+[data-layout="tablet"] .arms b { overflow: hidden; font-size: 14.5px; white-space: nowrap; text-overflow: ellipsis; }
 [data-layout="tablet"] .hand { padding: 8px 12px; }
 [data-layout="tablet"] .hand strong { font-size: 17px; }
 [data-layout="tablet"] .pack li { gap: 6px; padding: 3px 0 3px 12px; font-size: 13.5px; }

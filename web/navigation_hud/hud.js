@@ -168,7 +168,7 @@ export class Hud {
   // The figure grows upward, so with large letters its last facts give way to the system's name; which species it could be never does.
   clear() {
     const box = this.$('.figure'), facts = [...box.querySelectorAll('li')], spare = facts.filter((one) => !one.matches('.names')); for (const one of facts) one.hidden = false; if (this.host.dataset.size === 'slim' || this.host.dataset.holo === 'off') return;
-    const named = this.$('.top').offsetTop + this.$('.where').offsetHeight; while (spare.length && box.offsetTop < named) spare.pop().hidden = true;
+    const named = this.$('.top').offsetTop + this.$('.where').offsetHeight - 2; while (spare.length && box.offsetTop < named) spare.pop().hidden = true;
   }
   // ---- Its lists ------------------------------------------------------------------------------------------------------------
   // In the page's own pixels: how tall something is, the HUD without its list, and the window it wants. That's for the whole list

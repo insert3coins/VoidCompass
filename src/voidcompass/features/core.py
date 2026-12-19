@@ -38,6 +38,7 @@ _SERVICES = {
     "journey_postcards": "_journey_postcards",
     "show_page": "_request_html_dashboard_page",
     "nav_context": "_build_navigation_hud_context",   # what the Navigation HUD knows of here
+    "rock_facts": "_pocket_rock",                     # the rock you've just prospected, as the Navigation HUD has it
     # the Navigation HUD's pages and the cockpit's panels, for the Bridge
     "hud_page_build": "_hud_page_build",
     "hud_pages_facts": "_hud_pages_facts",
@@ -49,6 +50,7 @@ _SERVICES = {
     "crewmate_voice_on": "_crewmate_voice_on",
     "crew_rota_facts": "_crew_rota_facts",
     "watcher_ship": "_watcher_ship",              # carry out a ship command (open the galaxy map...)
+    "listen_for_control": "_listen_for_control",  # be told when one of Elite's own controls is pressed
     # what the journal and EDSM say of a place (Explore's, until it's a feature)
     "system_quiet": "_system_quiet",
     "someone_else_found": "_someone_else_found",
@@ -122,6 +124,7 @@ class Core:
                 "system_address": getattr(deck, "current_system_address", None),
                 "body_id": body_id,
                 "body": getattr(deck, "current_body_name", "") or item.get("name") or "",
+                "planet_class": str(item.get("planet_class") or item.get("class") or ""),
                 "gravity_g": gravity,
                 "docked": bool(getattr(deck, "current_docked", False)),
                 "station": (getattr(deck, "current_station_name", "") or "") if getattr(deck, "current_docked", False) else "",
@@ -399,8 +402,9 @@ class Core:
             publish(immediate=bool(now))
 
     def viewing(self, page):
-        """That page is open on the deck."""
-        return getattr(self._deck, "_html_dashboard_active_page", "") == page
+        """That page is open on the deck, or popped out into a window of its own."""
+        showing = getattr(self._deck, "_html_page_open", None)
+        return bool(showing(page)) if callable(showing) else getattr(self._deck, "_html_dashboard_active_page", "") == page
 
     def log(self, text):
         """A line in the app's log."""

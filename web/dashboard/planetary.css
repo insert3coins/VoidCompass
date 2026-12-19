@@ -5,7 +5,7 @@
 #planet-materials-workspace { container-type: inline-size; display: grid; align-content: start; gap: 12px; min-width: 0; }
 #planet-materials-workspace button { cursor: pointer; }
 #planet-materials-workspace button:disabled { cursor: default; opacity: .55; }
-#planet-materials-workspace input, #planet-materials-workspace select {
+#planet-materials-workspace input:where(:not([type="checkbox"], [type="radio"])), #planet-materials-workspace select {
   min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--border); background: var(--input); color: var(--text);
   font: 12px "Segoe UI", sans-serif; outline: none;
 }
@@ -192,7 +192,6 @@
 .po-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 10px; align-items: end; padding: 10px 12px 12px; }
 .po-form .po-actions, .po-form [data-captured] { grid-column: 1 / -1; }
 .po-check { display: flex !important; align-items: center; gap: 8px; height: 32px; color: var(--muted) !important; font: 12px "Segoe UI", sans-serif !important; letter-spacing: 0 !important; }
-#planet-materials-workspace .po-check input { height: auto; accent-color: var(--accent); }
 .po-new-site .po-form { padding: 0; }
 /* ALL SITES: a planet per group. */
 .po-search { max-width: 420px; }

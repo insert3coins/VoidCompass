@@ -53,6 +53,7 @@ _PERSIST_KEYS = {
 }
 
 _COOLDOWN_SECS = 290  # 4m50s post-departure cooldown window
+_JUMPS_KEPT = 60
 
 _DISCORD_EVENT_STYLES = {
     "jump_plotted":      ("JUMP PLOTTED", "accent"),
@@ -183,6 +184,12 @@ def _next_pending_route(cd):
             continue
         return row
     return None
+
+
+def _jumps(rows):
+    """Where she's been, newest first, each jump once. Until 6.0.1 every start added the last journal's jumps again."""
+    once = {(str(row.get("system") or ""), str(row.get("timestamp") or "")): row for row in reversed(rows or []) if isinstance(row, dict) and row.get("system")}
+    return sorted(once.values(), key=lambda row: str(row.get("timestamp") or ""), reverse=True)[:_JUMPS_KEPT]
 
 
 def _utc_stamp():
@@ -418,6 +425,13 @@ class CarrierTracker:
         with self._profile_lock:
             return self._carriers.get(key)
 
+    def cargo_heir(self):
+        """Whose the cargo counted before 6.0.1 is, when one list was kept for every carrier: your own's, or the only one's."""
+        rows = list(self._carriers.values())
+        own = [row for row in rows if row.get("carrier_type") != "SquadronCarrier"]
+        row = (own or rows or [None])[0] if len(own) == 1 or len(rows) == 1 else None
+        return row.get("carrier_id") if row else None
+
     def display_carrier(self):
         """Return the carrier whose live operation deserves overlay priority."""
         with self._profile_lock:
@@ -638,6 +652,7 @@ class CarrierTracker:
                         row[key] = deepcopy(saved_row[key])
                 if not row.get("carrier_id") and not row.get("carrier_type"):
                     continue
+                row["jump_history"] = _jumps(row.get("jump_history"))
                 row = self._register_carrier(row)
                 self.carrier_data = row
                 route_repaired = bool(self._repair_current_expedition_stop(
@@ -667,11 +682,12 @@ class CarrierTracker:
         except Exception as exc:
             logging.warning(f"CarrierTracker: could not load state: {exc}")
 
-    def process_event(self, raw):
+    def process_event(self, raw, replay=False):
+        """``replay``: the journal's end being read again at start-up, where what's older than her record is in it already."""
         with self._profile_lock:
-            return self._process_event_unlocked(raw)
+            return self._process_event_unlocked(raw, replay)
 
-    def _process_event_unlocked(self, raw):
+    def _process_event_unlocked(self, raw, replay=False):
         ev = raw.get("event") if isinstance(raw, dict) else None
         if not ev:
             return
@@ -723,7 +739,7 @@ class CarrierTracker:
 
         event_ts = _parse_dt(raw.get("timestamp"))
         known_ts = _parse_dt(record.get("last_updated"))
-        if self._replaying_history and event_ts and known_ts and event_ts < known_ts:
+        if (replay or self._replaying_history) and event_ts and known_ts and event_ts < known_ts:
             return
         selected_key = self._active_carrier_key
         self.carrier_data = record
@@ -852,6 +868,7 @@ class CarrierTracker:
         cd["crew"] = [
             {
                 "CrewRole": c.get("CrewRole"),
+                "CrewName": c.get("CrewName") or "",
                 "Activated": bool(c.get("Activated", False)),
                 "Enabled": bool(c.get("Enabled", False)),
             }
@@ -961,7 +978,7 @@ class CarrierTracker:
                     "body": cd.get("body"),
                     "timestamp": raw.get("timestamp"),
                 })
-                cd["jump_history"] = hist[:10]
+                cd["jump_history"] = hist[:_JUMPS_KEPT]
             cd["system"] = system
             cd["system_address"] = system_address
             cd["body"] = body
@@ -1159,22 +1176,27 @@ class CarrierTracker:
         self._publish_expedition_change()
         return True
 
-    def _invalidate_edited_expedition_plan(self):
-        """Turn a structurally edited calculated route into a truthful manual one."""
+    @staticmethod
+    def _starts(route):
+        """Where each stop's jump starts: the stop before it."""
+        return {id(row): id(route[index - 1]) if index else None for index, row in enumerate(route)}
+
+    def _route_edited(self, before):
+        """The route's been changed by hand, so it isn't Spansh's result any more. A jump that still starts where it did
+        keeps its distance and its tritium; ``before`` is the route's _starts from before the change."""
         cd = self.carrier_data
-        leg_fields = (
-            "distance_ly", "distance_to_destination_ly", "fuel_remaining_t",
-            "fuel_used_t", "tritium_market_t", "restock_t", "must_restock",
-            "icy_ring", "pristine", "desired_destination",
-        )
-        for row in cd.get("expedition_route") or []:
-            if isinstance(row, dict):
-                for key in leg_fields:
-                    row.pop(key, None)
+        after = self._starts(cd.get("expedition_route") or [])
+        route = [row for row in cd.get("expedition_route") or [] if isinstance(row, dict)]
+        for row in route:
+            for key in ("distance_to_destination_ly", "fuel_remaining_t", "tritium_market_t", "restock_t", "must_restock"):
+                row.pop(key, None)
+            if before.get(id(row), 0) != after[id(row)]:
+                row.pop("distance_ly", None)
+                row.pop("fuel_used_t", None)
+        # Where you asked her to go, not every jump on the way there.
         cd["expedition_requested_destinations"] = [
-            str(row.get("system") or "").strip()
-            for row in cd.get("expedition_route") or []
-            if isinstance(row, dict) and str(row.get("system") or "").strip()
+            str(row.get("system") or "").strip() for row in route
+            if row.get("desired_destination", True) and str(row.get("system") or "").strip()
         ]
         cd["expedition_route_source"] = "manual"
         cd["expedition_spansh_job"] = None
@@ -1192,23 +1214,25 @@ class CarrierTracker:
         if not system:
             return False
         route = self.carrier_data.setdefault("expedition_route", [])
+        before = self._starts(route)
         row = {"system": system, "visited": False, "visited_at": None}
         try:
             index = int(after_index) + 1
         except (TypeError, ValueError):
             index = len(route)
         route.insert(max(0, min(index, len(route))), row)
-        self._invalidate_edited_expedition_plan()
+        self._route_edited(before)
         self._publish_expedition_change()
         return True
 
     def delete_expedition_stop(self, index):
         route = self.carrier_data.get("expedition_route") or []
+        before = self._starts(route)
         try:
             route.pop(int(index))
         except (IndexError, TypeError, ValueError):
             return False
-        self._invalidate_edited_expedition_plan()
+        self._route_edited(before)
         self._publish_expedition_change()
         return True
 
@@ -1221,8 +1245,9 @@ class CarrierTracker:
             return False
         if old < 0 or old >= len(route) or new < 0 or new >= len(route):
             return False
+        before = self._starts(route)
         route[old], route[new] = route[new], route[old]
-        self._invalidate_edited_expedition_plan()
+        self._route_edited(before)
         self._publish_expedition_change()
         return True
 
@@ -1243,11 +1268,7 @@ class CarrierTracker:
         return self._advance_expedition(system, timestamp, system_address)
 
     def set_expedition(self, name, systems, reserve_fuel=200):
-        """Persist a manually pasted carrier route."""
-        existing = {
-            str(row.get("system") or "").strip().lower(): row
-            for row in (self.carrier_data.get("expedition_route") or []) if isinstance(row, dict)
-        }
+        """Persist a manually pasted carrier route: where she's to go from here, so none of it has been done."""
         route = []
         seen = set()
         for value in systems or []:
@@ -1257,16 +1278,7 @@ class CarrierTracker:
             if not system or key in seen:
                 continue
             seen.add(key)
-            old = existing.get(key, {})
-            row = dict(supplied)
-            row.update({
-                "system": system,
-                "visited": bool(old.get("visited")),
-                "visited_at": old.get("visited_at"),
-                "fuel_accounted_at": old.get("fuel_accounted_at"),
-                "fuel_actual_used_t": old.get("fuel_actual_used_t"),
-            })
-            route.append(row)
+            route.append({**supplied, "system": system, "visited": False, "visited_at": None})
         self.carrier_data["expedition_name"] = (name or "").strip()
         self.carrier_data["expedition_route"] = route
         self.carrier_data["expedition_requested_destinations"] = [row["system"] for row in route]
@@ -1305,10 +1317,15 @@ class CarrierTracker:
         """Persist a normalized Spansh route and its per-jump fuel evidence."""
         result = route_result if isinstance(route_result, dict) else {}
         jumps = result.get("jumps") or []
+        here = str(self.carrier_data.get("system") or "").strip().lower()
+        # Plotted from where she is, it's all still to do. What the last trip passed doesn't count: only the same plan brought in
+        # again keeps its place.
+        fresh = bool(here and jumps and isinstance(jumps[0], dict) and str(jumps[0].get("system") or "").strip().lower() == here)
+        again = not fresh and result.get("job") and result.get("job") == self.carrier_data.get("expedition_spansh_job")
         existing = {
             str(row.get("system") or "").strip().lower(): row
             for row in (self.carrier_data.get("expedition_route") or []) if isinstance(row, dict)
-        }
+        } if again else {}
         rows = []
         # Spansh includes the source as row zero. The expedition list contains
         # only jumps still to make from the carrier's current location.
@@ -1331,6 +1348,10 @@ class CarrierTracker:
                 "fuel_accounted_at": old.get("fuel_accounted_at"),
                 "fuel_actual_used_t": old.get("fuel_actual_used_t"),
             })
+        # One brought in that she's part way along: what's before where she is has been done.
+        at = None if fresh else next((index for index, row in enumerate(rows) if row["system"].lower() == here), None)
+        for row in rows[:at or 0]:
+            row["visited"] = True
         cd = self.carrier_data
         cd["expedition_name"] = (name or "").strip()
         cd["expedition_route"] = rows
@@ -1353,9 +1374,10 @@ class CarrierTracker:
         cd["expedition_starting_tank_t"] = result.get("starting_tank_t")
         cd["expedition_starting_market_tritium_t"] = result.get("starting_market_tritium_t")
         cd["expedition_starting_load_t"] = result.get("starting_load_t")
-        self._repair_current_expedition_stop(
-            cd.get("system"), system_address=cd.get("system_address"),
-        )
+        if not fresh:
+            self._repair_current_expedition_stop(
+                cd.get("system"), system_address=cd.get("system_address"),
+            )
         self.save_state()
         if callable(self.on_updated):
             self.on_updated(self.carrier_data)

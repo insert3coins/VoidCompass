@@ -20,7 +20,7 @@ LIVE_KEYS = ("identity", "speech", "hearing", "vitals", "jumping", "working", "b
 LIT = {"gear": "gear", "hardpoints": "hardpoints", "scoop": "scoop", "lights": "lights", "flight_assist": "flight_assist",
        "silent_running": "silent_running", "night_vision": "night_vision", "analysis_mode": "analysis_mode",
        "drive_assist": "drive_assist", "handbrake": "handbrake", "turret": "turret", "supercruise": "supercruise", "fss": "fss"}
-NOT_FROM_HERE = "Not from this device: choose it in Void Compass on your PC, Settings › Helm › POCKET DECK."
+NOT_FROM_HERE = "These aren't set to work from here. To change that, on your PC: Settings › Helm › POCKET DECK."
 KEYS_FRESH_S = 10.0          # a key changed in Elite's controls shows this soon
 
 
@@ -91,7 +91,7 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
         return {"talk": self._html_watcher_talk(mind).get("talk") or []}
 
     def _pocket_talk(self, text, here=False):
-        """Said to your companion from a device (``here``: from this PC's window). What presses Elite's keys goes by the
+        """Said to your companion from a device (``here``: from this PC). What presses Elite's keys goes by the
         buttons' setting too (_watcher_ship asks), or typing "boost" would get round it."""
         self._pocket_talk_only = not self._pocket_may_press(here)
         try:
@@ -107,17 +107,17 @@ class DashboardPocketMixin(DashboardPocketScreensMixin):
         if server is not None and self.config.get("pocket_window_at_start"):
             server.set_host_value("pocket_window", dict((self.config.get("popout_geometry") or {}).get("pocket-deck") or {}))
 
-    # -- the buttons (6.0.1): Settings › Helm › POCKET DECK has them, their keys and who may press them ("pc", this PC's window
-    # alone; "all"; "off") -------
+    # -- the buttons (6.0.1): Settings › Helm › POCKET DECK has them, their keys and where they can be pressed
+    # (pocket_buttons.who) -------
     def _pocket_may_press(self, here):
-        who = self.config.get("pocket_buttons")
-        return who == "all" or (bool(here) and who != "off")
+        who = pocket_buttons.who(self.config)
+        return who == "all" or (who == "pc" and bool(here))
 
     def _pocket_buttons(self, shown="", here=True):
         """What the row under this screen holds, or None while it's off: each button's key, whether it's lit (from what
         the game says is on, never from a press) and, when it can't be pressed now, why. ``locked``: this device may see
         them, not press them."""
-        if self.config.get("pocket_buttons") == "off":
+        if pocket_buttons.who(self.config) == "off":
             return None
         locked = not self._pocket_may_press(here)
         if shown not in pocket_buttons.SCREENS:

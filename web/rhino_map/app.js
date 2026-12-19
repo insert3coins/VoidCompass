@@ -1,135 +1,49 @@
-// Rhino Map (5.5.18): the ground round you while you work the Rhino, in an
-// overlay of its own. The drawing is /assets/rhino-draw.js, shared with the
-// deck's Rhino page.
-const params = new URLSearchParams(location.search);
-const token = params.get("token") || "";
-const overlay = params.get("overlay") || "rhino-map";
-const root = document.getElementById("rhinomap");
-const map = document.getElementById("map");
-const marks = document.getElementById("marks");
-const ring = document.getElementById("here-ring");
-const regionLabel = document.getElementById("region");
-const viewMode = document.getElementById("view-mode");
-const facts = document.getElementById("facts");
-const Draw = window.VoidCompassRhinoDraw;
+// The Rhino Map overlay's page (redrawn 6.0.1). The app sends its map of the ground round you (overlays/surface_map.py) with the
+// HUD's theme, type and hologram settings; /assets/rhino-map.js draws it and says the line. This joins them.
+const params = new URLSearchParams(location.search), token = params.get("token") || "", overlay = params.get("overlay") || "rhino-map";
+const root = document.getElementById("rhinomap"), still = matchMedia("(prefers-reduced-motion: reduce)");
+const WIDE = {small: 264, standard: 360, large: 500}, SMALL = {standard: 1, large: 1.08, larger: 1.16}, FACES = ["cockpit", "clear", "terminal"], QUIET_MS = 15000, AGAIN_MS = 60000;
+const THEME = {accent: "#00d1ff", orange: "#ff7a18", green: "#4ee59b", yellow: "#ffd166", red: "#ff6075", text: "#dce8ef", muted: "#85939d", dim: "#52616c", bg: "#070b10"};
 
-let model = {};
-let palette = {};
+let data = null, map = null, coming = null, missed = -Infinity, contact = Date.now(), lost = false, worn = "", zoom = 1;
 
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-const ease = (t) => 1 - Math.pow(1 - t, 3);
-
-// You, your heading and the zoom glide between updates (about twice a
-// second) instead of jumping.
-let surfaceView = null;
-let surfaceGlide = 0;
-const SURFACE_GLIDE_MS = 600;
-
-function surfaceTarget(surface) {
-  return {x: number(surface.you?.at?.[0]), y: number(surface.you?.at?.[1]),
-    heading: number(surface.you?.heading), half: Math.max(50, number(surface.half_m, 150))};
-}
-
-function textScale() {
-  return Number(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1;
-}
-
-function drawSurface(surface) {
-  const view = {...(surfaceView || surfaceTarget(surface)), up: surface.up};
-  const drawn = Draw.draw(marks, surface, view, palette, {textScale: textScale()});
-  ring.style.left = `${drawn.youSpot[0]}px`;
-  ring.style.top = `${drawn.youSpot[1]}px`;
-  ring.hidden = false;
-  return drawn;
-}
-
-function glideSurface(surface) {
-  const target = surfaceTarget(surface);
-  cancelAnimationFrame(surfaceGlide);
-  surfaceGlide = 0;
-  const from = surfaceView;
-  const jump = from && Math.hypot(target.x - from.x, target.y - from.y) > target.half;
-  if (!from || jump || root.classList.contains("reduced-motion")) {
-    surfaceView = target;
-    drawSurface(surface);
-    return;
-  }
-  const started = performance.now();
-  const turn = ((target.heading - from.heading + 540) % 360) - 180;
-  const step = (now) => {
-    const t = ease(Math.min(1, (now - started) / SURFACE_GLIDE_MS));
-    surfaceView = {x: from.x + (target.x - from.x) * t, y: from.y + (target.y - from.y) * t,
-      heading: (from.heading + turn * t + 360) % 360,
-      half: Math.exp(Math.log(from.half) + (Math.log(target.half) - Math.log(from.half)) * t)};
-    drawSurface(surface);
-    surfaceGlide = t < 1 ? requestAnimationFrame(step) : 0;
-  };
-  surfaceGlide = requestAnimationFrame(step);
-}
-
-let shownRange = "";
-let rangeFlash = 0;
-
-function drawSurfaceStrip(surface) {
-  const body = String(surface.body || "");
-  regionLabel.textContent = surface.signal != null ? `SIGNAL ${surface.signal}` : surface.vehicle === "RHINO" ? "RHINO MAP" : "GROUND MAP";
-  // Which way is up, and the map's range: it lights up a moment when the
-  // range hotkey changes it.
-  const range = String(surface.range || "YOUR RIGS");
-  viewMode.textContent = `${surface.up === "north" ? "NORTH UP" : "HEADING UP"} · ${range}`;
-  if (shownRange && shownRange !== range) {
-    viewMode.classList.remove("flash");
-    void viewMode.offsetWidth;
-    viewMode.classList.add("flash");
-    window.clearTimeout(rangeFlash);
-    rangeFlash = window.setTimeout(() => viewMode.classList.remove("flash"), 1800);
-  }
-  shownRange = range;
-  const metres = Draw.metres;
-  const parts = [];
-  if (surface.tracing) parts.push(`<span class="route">TRACING · DRIVE BACK TO THE START</span>`);
-  const words = Draw.rigWords(surface);
-  if (words) parts.push(words.tone ? `<span class="${words.tone === "edge" ? "edge" : words.tone}">${words.text}</span>` : words.text);
-  const rigs = surface.rigs || [];
-  const nextRig = rigs.find((rig) => rig.slot === surface.next_rig);
-  if (nextRig && !nextRig.here && !(surface.too_far || []).length) parts.push(`RIG ${nextRig.slot} <b>${metres(number(nextRig.distance))}</b>`);
-  else if (!rigs.length && surface.vehicle === "RHINO" && !surface.next_deposit) parts.push("NO RIGS MARKED");
-  const following = Draw.nextWords(surface);
-  if (following && !rigs.length) parts.push(`<b>${following}</b>`);
-  if (surface.circle) parts.push(number(surface.circle.room) >= 0 ? `CIRCLE <b>${metres(number(surface.circle.room))}</b> LEFT` : `<span class="warn">OUTSIDE CIRCLE ${metres(-number(surface.circle.room))}</span>`);
-  if (surface.survey?.edge) parts.push(`SWEPT <b>${Math.floor(number(surface.survey.percent))}%</b>`);
-  else if (surface.survey) parts.push(surface.survey.edge_ok ? `MARK THE <b>SURVEY EDGE</b> HERE?` : `SURVEY · <b>DRIVE TO ITS EDGE</b>`);
-  if (surface.ship?.distance != null) parts.push(`SHIP <b>${metres(number(surface.ship.distance))}</b>`);
-  if (number(surface.signals) > 0 && surface.signal == null) parts.push(`<b>${number(surface.signals)}</b> MINING SITE${number(surface.signals) === 1 ? "" : "S"}`);
-  // Each fact in one piece: the strip wraps between them, never inside one.
-  facts.innerHTML = parts.map((part) => `<i class="fact">${part}</i>`).join(" · ");
-  root.setAttribute("aria-label", `Rhino map: ${body}`);
-}
+// Laid out at its size's width and zoomed to the window it was really given, so it always shows whole.
+function fit() { zoom = Math.max(.4, Math.min(3, innerWidth / (WIDE[root.dataset.size] || WIDE.standard))) || 1; root.style.zoom = zoom.toFixed(4); }
 
 function draw() {
-  if (!model.you) return;
-  glideSurface(model);
-  drawSurfaceStrip(model);
+  if (!map || !data) return;
+  const {theme = {}, effects = {}, window: box = {}, rhino = {}} = data, type = theme.type || {}, face = FACES.includes(type.face) ? type.face : "cockpit";
+  const palette = Object.fromEntries(Object.entries(THEME).map(([name, plain]) => [name, /^#[0-9a-f]{6}$/i.test(String(theme[name] || "")) ? theme[name] : plain]));
+  const key = JSON.stringify([palette, face, type.labels, type.bright, root.dataset.size, document.documentElement.dataset.skin]);
+  if (key !== worn) {
+    worn = key; root.style.setProperty("--small", String(SMALL[type.labels] || 1)); root.style.setProperty("--still", type.bright ? "var(--text)" : "");
+    map.wear(palette, face);
+  }
+  root.style.setProperty("--glass", String(Math.max(.25, Math.min(1, Number(data.glass) || .8))));
+  map.see(box.visible !== false);
+  map.set({view: rhino.view === "above" ? "above" : "tilted", mode: ["still", "off"].includes(effects.scene) ? effects.scene : "full", calm: Boolean(effects.reduced_motion || still.matches), energy: effects.energy, scale: zoom});
+  map.show(rhino, {lost});
 }
 
-function render(snapshot = {}) {
-  const effects = snapshot.effects || {};
-  palette = window.VoidCompassOverlay.applyTheme(root, snapshot.theme || {}, effects);
-  model = snapshot.rhino || {};
-  // Drawn at another scale than its window was sized for, it fits itself
-  // (overlayfix.md): the square map's design size is its design width.
-  window.VoidCompassOverlay.fitToWindow(root, designSize(), effects);
+// Nothing's loaded until there's a map to show: most flights never land.
+function load() {
+  if (map || coming || performance.now() - missed < AGAIN_MS) return;
+  coming = import("/assets/rhino-map.js").then(({RhinoMap}) => { map = new RhinoMap(root); window.rhinoMap = map; draw(); }, (error) => {
+    missed = performance.now(); console.warn("Rhino Map: its hologram could not load:", error);
+  }).finally(() => { coming = null; });
+}
+
+function render(snapshot) {
+  if (!snapshot || snapshot.schema !== 1) return;
+  data = snapshot; root.dataset.size = WIDE[snapshot.size] ? snapshot.size : "standard"; fit();
+  if (snapshot.window?.visible !== false) load();
   draw();
 }
 
-const designSize = () => number(model.size, 240);
-
-new ResizeObserver(() => draw()).observe(map);
-window.__rhinomap = {model: () => model, frame: () => {
-  if (!model.you) return null;
-  const {turn, scale} = drawSurface(model);
-  return {turn, half: (surfaceView || surfaceTarget(model)).half, scale};
-}};
-// The map and its strip, as tall as at the design width: the window follows.
-window.VoidCompassOverlay.startPolling({token, overlay, render,
-  contentHeight: () => window.VoidCompassOverlay.designHeight(root, designSize()), interval: 500});
+if (token) window.VoidCompassOverlay.startPolling({token, overlay, render, interval: 250, contentHeight: () => Math.ceil(root.offsetHeight || 0), onContact() { contact = Date.now(); }});
+setInterval(() => { const quiet = Boolean(token) && Date.now() - contact > QUIET_MS; if (quiet !== lost) { lost = quiet; draw(); } }, 1000);
+addEventListener("resize", () => { fit(); draw(); });
+still.addEventListener("change", draw);
+const faced = () => { map?.measure(); draw(); }; document.fonts?.addEventListener?.("loadingdone", faced);
+// For the tests and the live debugger.
+window.rhinoMapPage = {render, get data() { return data; }, get map() { return map; }, get zoom() { return zoom; }};

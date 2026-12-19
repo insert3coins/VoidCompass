@@ -1,11 +1,10 @@
 /* Expedition Bridge: field systems and application consoles.
-   This layer is intentionally scoped to its six named workspaces. The
+   This layer is intentionally scoped to its five named workspaces. The
    existing grids, scroll containers and command hooks remain authoritative. */
 
 :is(
   [data-page-name="mining"],
   [data-page-name="powerplay"],
-  [data-page-name="carrier"],
   [data-page-name="settings"],
   [data-page-name="overlay-studio"],
   [data-page-name="about"]
@@ -18,7 +17,6 @@
 :is(
   [data-page-name="mining"],
   [data-page-name="powerplay"],
-  [data-page-name="carrier"],
   [data-page-name="settings"]
 ) .workspace-metrics > article {
   position: relative;
@@ -31,7 +29,6 @@
 :is(
   [data-page-name="mining"],
   [data-page-name="powerplay"],
-  [data-page-name="carrier"],
   [data-page-name="settings"]
 ) .workspace-metrics > article:first-child {
   border-top-color: var(--accent);
@@ -40,7 +37,6 @@
 :is(
   [data-page-name="mining"],
   [data-page-name="powerplay"],
-  [data-page-name="carrier"],
   [data-page-name="settings"]
 ) .workspace-card {
   border-color: var(--systems-line);
@@ -53,7 +49,6 @@
 :is(
   [data-page-name="mining"],
   [data-page-name="powerplay"],
-  [data-page-name="carrier"],
   [data-page-name="settings"]
 ) .workspace-card > header {
   border-bottom-color: var(--systems-line);
@@ -91,54 +86,6 @@
   background: linear-gradient(0deg, color-mix(in srgb, var(--green) 6%, var(--inset)), var(--inset));
 }
 
-/* Carrier Command: route and fuel are primary, with the current carrier
-   selector reading like a real vessel switch rather than a form option. */
-[data-page-name="carrier"] .carrier-switcher button {
-  position: relative;
-  overflow: hidden;
-  border-color: var(--systems-line);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 5%, var(--panel)), var(--inset));
-}
-[data-page-name="carrier"] .carrier-switcher button::after {
-  content: "";
-  position: absolute;
-  width: 88px;
-  height: 88px;
-  right: -29px;
-  top: -10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
-  border-radius: 50%;
-  box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 3%, transparent),
-              inset 0 0 19px color-mix(in srgb, var(--accent) 5%, transparent);
-  pointer-events: none;
-}
-[data-page-name="carrier"] .carrier-switcher button.active {
-  border-color: var(--accent);
-  box-shadow: inset 3px 0 var(--accent), 0 0 17px color-mix(in srgb, var(--accent) 9%, transparent);
-}
-[data-page-name="carrier"] .carrier-switcher button.active::after { border-color: color-mix(in srgb, var(--accent) 37%, transparent); }
-[data-page-name="carrier"] .carrier-expedition-card {
-  border-top: 2px solid var(--accent);
-}
-[data-page-name="carrier"] .carrier-grid > .workspace-card:nth-child(2) { border-top: 2px solid var(--green); }
-[data-page-name="carrier"] .carrier-expedition-card > header {
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, var(--header)), var(--header) 70%),
-    var(--header);
-}
-[data-page-name="carrier"] .carrier-stop {
-  border-bottom-color: var(--systems-line);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 3%, transparent), transparent 68%);
-}
-[data-page-name="carrier"] .carrier-stop.visited { opacity: .7; }
-[data-page-name="carrier"] .carrier-discord-state.configured { border-left-color: var(--green); }
-[data-page-name="carrier"] .carrier-discord-state.offline { border-left-color: var(--yellow); }
-
 @media (max-width: 980px) {
-  [data-page-name="mining"] .mining-current,
-  [data-page-name="carrier"] .carrier-switcher { min-width: 0; }
+  [data-page-name="mining"] .mining-current { min-width: 0; }
 }
-
-/* 5.5.4: removing a carrier you no longer have. */
-.carrier-remove { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: -4px 0 12px; }
-.carrier-remove small { color: var(--dim); font: 10px Consolas, monospace; }

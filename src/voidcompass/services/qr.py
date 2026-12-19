@@ -1,4 +1,4 @@
-"""A QR code for a short text (5.9.1: Pocket Deck's pairing link), as the standard makes one (ISO/IEC 18004): byte
+"""A QR code for a short text (5.9.1: Pocket Deck's address), as the standard makes one (ISO/IEC 18004): byte
 mode, error correction level M, versions 1 to 10 (up to 213 bytes). Reed-Solomon over GF(256), the codewords
 interleaved block by block, placed in the zig-zag, and the mask with the lowest penalty kept.
 

@@ -297,7 +297,7 @@ function wireKeys(host) {
   });
 }
 wireKeys(byId("keys"));
-const LOOK_ONLY = "These only show what's on. To press them from here: Void Compass on your PC, Settings › Helm › POCKET DECK.";
+const LOOK_ONLY = "These aren't set to work from here. To change that, on your PC: Settings › Helm › POCKET DECK.";
 for (const id of ["left", "keys"]) byId(id).addEventListener("click", (event) => {
   const pip = event.target.closest("[data-pip]"); if (!pip || pip.disabled) return;
   if (!pip.dataset.pip) { press({id: "power"}); return; }

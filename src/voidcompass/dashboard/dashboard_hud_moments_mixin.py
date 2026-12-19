@@ -565,6 +565,16 @@ class DashboardHudMomentsMixin:
     _hud_facts_pulled = _hud_facts_fight
 
     # Your work.
+    def _aboard_carrier(self, carrier):
+        """Whether it's that carrier you're docked at."""
+        return bool(getattr(self, "current_docked", False)) and carrier.get("carrier_id") is not None and str(getattr(self, "current_station_market_id", "")) == str(carrier["carrier_id"])
+
+    def _aboard_jump(self, carrier):
+        """Where that carrier's jump has got to with you aboard: "transit", "arrival" or ""."""
+        phase = str(getattr(self, "_navigation_jump_phase", "") or "")
+        hers = str((getattr(self, "_navigation_carrier_schedule", None) or {}).get("carrier_id")) == str(carrier.get("carrier_id"))
+        return phase.removeprefix("carrier_") if hers and phase in ("carrier_transit", "carrier_arrival") else ""
+
     def _hud_facts_carrier(self, tall=False, carrier=None):
         tracker = getattr(self, "carrier_tracker", None)
         carrier = carrier or getattr(tracker, "carrier_data", None) or {}
@@ -575,10 +585,12 @@ class DashboardHudMomentsMixin:
         at = _text(model.get("location"))
         route = [row for row in carrier.get("expedition_route") or () if isinstance(row, dict) and not row.get("visited")]
         departs = carrier.get("jump_departure_time")
+        engine, heir = getattr(self, "specialist_engine", None), getattr(tracker, "cargo_heir", None)
+        stored = engine.carrier_tritium(carrier.get("carrier_id"), heir() if callable(heir) else None) if hasattr(engine, "carrier_tritium") else None
         return {"carrier": {"name": _text(model.get("name")), "callsign": _text(model.get("callsign")), "at": "" if at.startswith("Unknown") else at,
                             "squadron": model.get("carrier_type") == "SQUADRON CARRIER", "status": _text(carrier.get("status") or "idle").lower(),
                             "to": _text(carrier.get("jump_destination")), "departs": _text(departs) or None,
-                            "fuel": model.get("fuel"), "estimated": bool(model.get("fuel_estimated")), "tank": model.get("fuel_capacity") or 1000,
+                            "stored": stored, "fuel": model.get("fuel"), "estimated": bool(model.get("fuel_estimated")), "tank": model.get("fuel_capacity") or 1000,
                             "cargo": model.get("cargo"), "free": model.get("free"), "range": model.get("range"), "at_most": bool(model.get("range_is_max")),
                             "route_name": _text(carrier.get("expedition_name")), "jumps": model.get("route_total"), "orders": int(model.get("orders") or 0), "cancelled": carrier.get("status") == "cooldown_cancel",
                             "cool_s": CARRIER_COOL_S, "route_fuel": int(model.get("remaining_fuel") or 0)},

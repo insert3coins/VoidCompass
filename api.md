@@ -1914,9 +1914,9 @@ Every cockpit overlay can be listed, read, switched on or off, moved and faded, 
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/v1/overlays` | Every overlay: on or off, shown, position, size, opacity, and `on_hud`: whether the Navigation HUD is showing it instead |
+| GET | `/api/v1/overlays` | Every overlay: on or off, `shown` (on the screen now), `hidden` (on, but hidden for now by its own shortcut), position, size, opacity, and `on_hud`: whether the Navigation HUD is showing it instead |
 | GET | `/api/v1/overlays/{id}` | One overlay, with `data`: exactly what its window is showing right now |
-| POST | `/api/v1/overlays/{id}` | Change it: `{"enabled": true, "x": 40, "y": 600, "opacity": 80}` (any of them) |
+| POST | `/api/v1/overlays/{id}` | Change it: `{"enabled": true, "x": 40, "y": 600, "opacity": 80}` (any of them). `"enabled": true` also brings back one its shortcut has hidden |
 | POST | `/api/v1/overlays/{id}/toggle` | Switch it on if it's off, off if it's on |
 | POST | `/api/v1/overlays/hide-all` | Hide every overlay (each keeps its own on/off setting) |
 | POST | `/api/v1/overlays/show-all` | Bring them back |

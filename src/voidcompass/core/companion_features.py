@@ -266,6 +266,14 @@ def _same_ship_symbol(left, right):
     return str(left).casefold() == str(right).casefold()
 
 
+def is_ship(symbol):
+    """A ship of one's own (not a suit, an SRV or the Nomad (lander01), the Rhino (mev_rhino), a fighter or a taxi)."""
+    text = str(symbol or "").casefold()
+    if not text:
+        return False
+    return not any(part in text for part in ("suit", "srv", "testbuggy", "buggy", "lander", "mev_", "fighter", "taxi", "_npc"))
+
+
 def update_active_ship(current, event, raw):
     """Reduce one journal ship event into the active mothership identity."""
     ship = dict(current or {})
@@ -286,14 +294,12 @@ def update_active_ship(current, event, raw):
     if event not in ("Loadout", "LoadGame") and event not in SHIP_CHANGE_EVENTS:
         return ship, False
 
-    # Odyssey reports the active suit through LoadGame's Ship fields when the
-    # commander logs in on foot. It is an avatar, not a mothership change.
-    # Retain the last journal-confirmed ship until a real Loadout/shipyard
-    # event arrives.
-    if event == "LoadGame":
-        load_game_symbol = str(raw.get("Ship") or "").strip().casefold()
-        if "suit" in load_game_symbol:
-            return ship, False
+    # LoadGame's Ship is whatever you logged in in: your suit on foot, or the
+    # SRV, the Rhino or the Nomad you were driving (6.0.1). None of them is
+    # your ship. Retain the last journal-confirmed one until a real
+    # Loadout/shipyard event arrives.
+    if event == "LoadGame" and raw.get("Ship") and not is_ship(raw.get("Ship")):
+        return ship, False
 
     if event in ("ShipyardBuy", "ShipyardSwap"):
         incoming_type = raw.get("ShipType")
@@ -341,6 +347,17 @@ def update_active_ship(current, event, raw):
                 ship[target] = raw.get(source)
 
     return ship, ship != before
+
+
+def own_ship(ship, loadout=None):
+    """``ship`` if it is one, not an SRV an earlier version took for it when you logged in sitting in one (6.0.1). Else your last
+    loadout's, or nothing until Elite names it."""
+    kept = ship if isinstance(ship, dict) else {}
+    if is_ship(kept.get("ship")):
+        return kept
+    if isinstance(loadout, dict) and is_ship(loadout.get("Ship")):
+        return update_active_ship({}, "Loadout", loadout)[0]
+    return {} if kept.get("ship") else kept
 
 
 def _remove_stored_ship(rows, ship_id):

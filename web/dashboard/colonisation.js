@@ -4,8 +4,12 @@
 // SrvSurvey's colonisation features and Raven Colonial's website.
 
 import {plannerChange, plannerClick, renderPlanner, resetPlanner} from "./colonisation-planner.js";
+import {HoloStage} from "./holo-stage.js";
+import {dockModel} from "/assets/holo/words.js";
 
 let view = "projects";
+const stage = new HoloStage();
+let shown = null;      // what the hologram on the page is of
 const VIEWS = [
   ["projects", "PROJECTS"], ["assigned", "ASSIGNED"], ["site", "THIS SITE"], ["carriers", "FLEET CARRIERS"],
   ["markets", "WHERE TO BUY"], ["planner", "SYSTEM PLANNER"], ["nexus", "NEXUS"], ["stats", "RAVEN STATS"],
@@ -116,14 +120,20 @@ function detailView(project, data, ui) {
   const carriers = (project.carriers || []).map((fc) => `<li>${fc.display_name ? `${esc(fc.display_name)} <small>${esc(fc.name)}</small>` : esc(fc.name)}</li>`).join("");
   const linkable = (data.carriers || []).filter((fc) => !(project.carriers || []).some((linked) => String(linked.market_id) === String(fc.market_id)));
   const stats = (data.stats || {})[project.build_id];
-  return `<header class="co-detail-head"><div><p>${esc(project.type)}</p><h3>${project.primary ? "★ " : ""}${esc(project.name)}</h3>
-      <span>${esc(project.system)}${project.body ? ` · ${esc(project.body)}` : ""}${project.faction ? ` · ${esc(project.faction)}` : ""}</span></div>
+  // What's being built, solid as far as it's built and only its lines above that, as the Navigation HUD shows it.
+  const model = dockModel(project.type), known = project.complete || project.progress !== null && project.progress !== undefined, built = project.complete ? 1 : n(project.progress);
+  shown = {stage: "build", form: model, model, built: project.loading ? 1 : built};
+  const trips = (data.projects || []).find((row) => row.build_id === project.build_id)?.trips;
+  const left = project.complete ? "Finished" : `${count(project.remaining)}${project.max_need ? ` of ${count(project.max_need)}` : ""} t still needed${trips ? ` · ${count(trips)} ${trips === 1 ? "trip" : "trips"} in this ship` : ""}`;
+  return `<div class="co-hero holo-hero"><div class="holo-view"></div><div class="holo-said"><header class="co-detail-head"><div><p>${esc(project.type)}</p><h3>${project.primary ? "★ " : ""}${esc(project.name)}</h3>
+      <span>${esc(project.system)}${project.body ? ` · ${esc(project.body)}` : ""}${project.faction ? ` · ${esc(project.faction)}` : ""}</span></div></header>
+      <div class="holo-figure${project.complete ? " go" : ""}"><small>${known ? "Built" : "Still to bring"}</small><strong>${known ? Math.round(built * 100) : count(project.remaining)}<u>${known ? "%" : "t"}</u></strong></div>
+      <div class="co-meter">${known ? bar(built, project.complete ? "done" : "") : ""}<span>${left}</span></div>
       <div class="co-head-actions"><button type="button" data-co-op="open_raven" data-build-id="${id}">OPEN ON RAVEN</button>
       ${project.discord ? `<button type="button" data-co-op="open_link" data-url="${esc(project.discord)}">DISCORD</button>` : ""}
       <button type="button" data-co-op="project_stats" data-build-id="${id}">${stats ? "REFRESH STATS" : "STATS"}</button>
       <button type="button" data-co-view-to="markets" data-co-market-for="${id}">WHERE TO BUY</button>
-      ${project.member ? `<button type="button" data-co-op="leave" data-build-id="${id}">LEAVE</button>` : `<button type="button" class="primary" data-co-op="join" data-build-id="${id}">JOIN PROJECT</button>`}</div></header>
-    <div class="co-meter">${bar(project.max_need ? 1 - project.remaining / project.max_need : 0, project.complete ? "done" : "")}<span>${project.complete ? "COMPLETE" : `${count(project.remaining)} of ${count(project.max_need)} still needed`}</span></div>
+      ${project.member ? `<button type="button" data-co-op="leave" data-build-id="${id}">LEAVE</button>` : `<button type="button" class="primary" data-co-op="join" data-build-id="${id}">JOIN PROJECT</button>`}</div></div></div>
     ${statsPanel(stats, esc)}
     <table class="co-needs"><thead><tr><th>COMMODITY</th><th>NEED</th><th>CARRIERS</th><th>SHIP</th><th>READY</th><th>ASSIGNED</th></tr></thead><tbody>${groups || `<tr><td colspan="6">Nothing left to deliver.</td></tr>`}</tbody></table>
     <div class="co-columns">
@@ -323,8 +333,10 @@ export function renderColonisation(data, ui) {
   if (view === "site" && !data.site) view = "projects";
   const renderers = {projects: projectsView, assigned: assignedView, site: siteView, carriers: carriersView, markets: marketsView,
     planner: renderPlanner, nexus: nexusView, stats: statsView, journal: journalView};
+  shown = null;
   root.innerHTML = `${statusStrip(data, ui)}${tabs(data)}<div class="co-body">${renderers[view](data, ui)}</div>`;
   root.dataset.view = view;
+  stage.show(root.querySelector(".co-hero > .holo-view"), shown);
 }
 
 const snake = (key) => key.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);

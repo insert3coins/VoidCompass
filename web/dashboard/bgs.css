@@ -10,7 +10,7 @@
 }
 #bgs-workspace button { cursor: pointer; }
 #bgs-workspace button.cockpit-button { min-height: 30px; padding: 0 12px; font: 700 10px Consolas, monospace; letter-spacing: .12em; }
-#bgs-workspace input, #bgs-workspace select {
+#bgs-workspace input:where(:not([type="checkbox"], [type="radio"])), #bgs-workspace select {
   min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--border); background: var(--input); color: var(--text);
   font: 12px "Segoe UI", sans-serif; outline: none;
 }

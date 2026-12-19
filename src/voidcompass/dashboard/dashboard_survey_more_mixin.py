@@ -1385,10 +1385,21 @@ class DashboardSurveyMoreMixin:
         self._survey_records_cache = (key, rows)
         return rows
 
-    def _firsts_payload(self):
+    def _sold_last(self, *kinds):
+        """When you last sold (its time), as it was seen live or as your journals have it: sold before Void Compass, or while it was
+        closed, is sold all the same. "" if you never have; None while the journals are still being read."""
         companion = getattr(self, "companion_state", None) or {}
-        last_sale = _sale_time(companion.get("last_exploration_sale"))
-        items = self._survey_all_items()
+        live = {"exploration": companion.get("last_exploration_sale"), "exobiology": companion.get("last_bio_sale")}
+        read = getattr(self, "_cmdr_book", None)
+        book = read() if callable(read) else {}
+        times = [_sale_time(live[kind]) for kind in kinds]
+        times += [str(sale["ts"]) for sale in (book or {}).get("sales") or () if sale["kind"] in kinds]
+        reading = book is None and (getattr(self, "_cmdr_books", None) or {}).get("working")
+        return max(times, default="") or (None if reading else "")
+
+    def _firsts_payload(self):
+        last_sale = self._sold_last("exploration")
+        items = self._survey_all_items() if last_sale is not None else ()
         unsold = {}
         for item in items:
             if item.get("was_discovered") is not False:
@@ -1431,15 +1442,16 @@ class DashboardSurveyMoreMixin:
         watch = self._html_profile_transient("_firsts_watch_state", {"status": "ready", "detail": "", "rows": []})
         return {"unsold": sorted(unsold.values(), key=lambda row: -row["value"]), "left": returns + sorted(left_items.values(), key=lambda r: r["system"]),
                 "records": self._survey_records(), "watch": {k: watch.get(k) for k in ("status", "detail", "rows")},
-                "uploads": bool(self.config.get("edsm_upload_enabled")), "last_sale": last_sale}
+                "uploads": bool(self.config.get("edsm_upload_enabled")), "last_sale": last_sale or "", "reading": last_sale is None}
 
     def _firsts_watch(self):
         """Firsts watch: has anyone else's scan of your unsold first discoveries reached Spansh?"""
         watch = self._html_profile_transient("_firsts_watch_state", {"status": "ready", "detail": "", "rows": []})
-        unsold = self._firsts_payload()["unsold"]
+        payload = self._firsts_payload()
+        unsold = payload["unsold"]
         names = [row["system"] for row in unsold][:200]
         if not names:
-            watch.update(status="ready", detail="No unsold first discoveries.", rows=[])
+            watch.update(status="ready", detail="Still reading your journals: try again in a moment." if payload["reading"] else "No unsold first discoveries.", rows=[])
             self._survey_bump()
             return True
         watch.update(status="working", detail=f"Asking Spansh about {len(names)} systems…")

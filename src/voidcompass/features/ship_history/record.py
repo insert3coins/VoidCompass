@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import math
 
+from voidcompass.core.companion_features import is_ship
 from voidcompass.core.discovery import beacon_read, footfall_open, new_ground, our_first, unclaimed
 from voidcompass.core.ship_names import ship_name
 from voidcompass.mining.tonnes import refined
@@ -53,14 +54,6 @@ def _num(value, default=0.0):
     except (TypeError, ValueError):
         return default
     return number if math.isfinite(number) else default
-
-
-def is_ship(symbol):
-    """A ship of one's own (not a suit, an SRV or the Nomad (lander01), the Rhino (mev_rhino), a fighter or a taxi)."""
-    text = str(symbol or "").casefold()
-    if not text:
-        return False
-    return not any(part in text for part in ("suit", "srv", "testbuggy", "buggy", "lander", "mev_", "fighter", "taxi", "_npc"))
 
 
 def fresh_ship(ship_id, symbol=""):
@@ -427,7 +420,7 @@ class ShipLedger:
         if pos:
             from_sol = math.dist(pos, (0.0, 0.0, 0.0))
             if not ship["furthest"] or from_sol > ship["furthest"]["ly"]:
-                ship["furthest"] = {"ly": round(from_sol, 1), "system": self.state["system"], "at": at}
+                ship["furthest"] = {"ly": round(from_sol, 3), "system": self.state["system"], "at": at}
         landmark = LANDMARKS.get(self.state["system"].casefold())
         if landmark and landmark not in ship["landmarks"]:
             ship["landmarks"][landmark] = at

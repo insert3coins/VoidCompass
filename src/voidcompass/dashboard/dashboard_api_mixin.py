@@ -419,7 +419,7 @@ class DashboardApiMixin(ApiRecordsMixin):
         from voidcompass.dashboard.html_dashboard import _HTML_WORKSPACE_PAGES
 
         return {"data": sorted(_HTML_WORKSPACE_PAGES - API_HIDDEN_PAGES),
-                "open": sorted({"overview", "explore", "map", "records", "operations", "route", "overlay-studio",
+                "open": sorted({"overview", "explore", "map", "records", "route", "overlay-studio",
                                 "settings", "about", "music", *_HTML_WORKSPACE_PAGES})}
 
     def api_page(self, page):
@@ -469,7 +469,7 @@ class DashboardApiMixin(ApiRecordsMixin):
         own = int(record.get("own_opacity") or 0)
         return {
             "id": spec.overlay_id, "studio_id": spec.attr, "name": spec.label,
-            "enabled": bool(record.get("enabled")), "shown": bool(record.get("shown")),
+            "enabled": bool(record.get("enabled")), "shown": bool(record.get("shown")), "hidden": bool(record.get("hidden")),
             "x": record.get("x"), "y": record.get("y"), "width": record.get("width"), "height": record.get("height"),
             "opacity": own or int(self.config.get("overlay_opacity_percent") or 100),
             "own_opacity": bool(own), "hide_on_maps": bool(record.get("hide_on_maps")),
@@ -498,6 +498,8 @@ class DashboardApiMixin(ApiRecordsMixin):
             current = bool(self.config.get(spec.enabled_key, False))
             if wanted != current and not self._html_overlay_toggle(spec.attr):
                 raise ApiError(409, f"{spec.label} couldn't be switched {'on' if wanted else 'off'}")
+            if wanted and current:
+                self._overlay_bring_back(spec.attr)
         if "x" in changes or "y" in changes:
             try:
                 x = int(changes.get("x", self.config.get(spec.x_key, 0)))

@@ -340,6 +340,8 @@ button.watcher-chapter:focus-visible { outline: 1px solid var(--accent); outline
 .watcher-finding .watcher-lore { margin-top: 4px; }
 .watcher-knows-panel { grid-column: 1 / -1; }
 .watcher-subpage .studio-field select { width: auto; min-width: 170px; }
+.page[data-page-name="watcher"] .studio-field select { height: 33px; padding: 0 9px; border: 1px solid var(--border);
+  background: var(--input, var(--inset)); color: var(--text); font: 12px "Segoe UI", sans-serif; cursor: pointer; }
 
 /* The conversation (5.7.4): your companion on the left, you on the right,
    the input always at hand. It keeps its place as the live page updates. */

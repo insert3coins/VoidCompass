@@ -274,6 +274,7 @@
      "name",
      "reference",
      "reserve",
+     "stored",
      "systems"
     ]
    },
@@ -293,6 +294,7 @@
     "payload": [
      "name",
      "reserve",
+     "stored",
      "systems"
     ]
    },
@@ -327,7 +329,8 @@
    "update_route_details": {
     "payload": [
      "name",
-     "reserve"
+     "reserve",
+     "stored"
     ]
    }
   },
@@ -1660,6 +1663,9 @@
      "name"
     ]
    },
+   "site_show": {
+    "payload": []
+   },
    "site_target": {
     "payload": []
    },
@@ -1777,24 +1783,6 @@
    "open_backups": {
     "payload": [],
     "closed": "Plugins don't reach the PC: open_backups opens, saves or fetches files, folders or links"
-   },
-   "pocket_forget": {
-    "payload": [
-     "id"
-    ],
-    "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
-   },
-   "pocket_pair": {
-    "payload": [
-     "id"
-    ],
-    "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
-   },
-   "pocket_pair_stop": {
-    "payload": [
-     "id"
-    ],
-    "closed": "In Settings, plugins change settings (vc.config.set), nothing else"
    },
    "rebuild_cache": {
     "payload": [
@@ -2301,6 +2289,11 @@
     "apply_preset": {
      "payload": [
       "name"
+     ]
+    },
+    "bring_back": {
+     "payload": [
+      "overlay_id"
      ]
     },
     "delete_preset": {

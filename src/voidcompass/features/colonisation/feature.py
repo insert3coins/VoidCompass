@@ -601,14 +601,25 @@ class ColonisationFeature(SystemPlanner, Feature):
         project = colony.project_at(docked.get("system_address"), docked.get("market_id")) if at_site else colony.project(colony.primary_build_id)
         visible = colony.visible_projects()
         project = project or (visible[0] if not at_site and len(visible) == 1 else None) or {}
-        depot = colony.last_depot if at_site else None
-        progress = (depot or {}).get("ConstructionProgress")
+        return {"type": catalogue.build_type_label(project.get("buildType")) if project.get("buildType") else "",
+                "progress": self.project_progress(project, at_site)}
+
+    def project_progress(self, project, here=None):
+        """How far along a project is, 0 to 1: the site's own word for it while you're docked there (``here``), else how much of
+        what it needed has been brought. None when neither says, and for a carrier being loaded, which isn't being built."""
+        docked = self.docked or {}
+        if str(project.get("buildType") or "").casefold() == catalogue.FC_LOADING:
+            return None
+        if here is None:
+            here = bool(docked) and catalogue.is_construction_site(docked.get("station_name"), docked.get("services")) \
+                and self.colony.project_at(docked.get("system_address"), docked.get("market_id")) is project
+        depot = self.colony.last_depot or {}
+        progress = depot.get("ConstructionProgress") if here and str(depot.get("MarketID")) == str(docked.get("market_id")) else None
         if progress is None and project.get("maxNeed"):
             left = project.get("sumNeed")
             left = left if left is not None else sum(int(value or 0) for value in (project.get("commodities") or {}).values())
             progress = 1 - left / project["maxNeed"]
-        return {"type": catalogue.build_type_label(project.get("buildType")) if project.get("buildType") else "",
-                "progress": max(0.0, min(1.0, float(progress))) if progress is not None else None}
+        return max(0.0, min(1.0, float(progress))) if progress is not None else None
 
     def overlay_wanted(self, model):
         """SrvSurvey's rules for showing the panel on its own."""
@@ -725,7 +736,7 @@ class ColonisationFeature(SystemPlanner, Feature):
             "architect_is_me": str(project.get("architectName") or "").casefold() == cmdr.casefold(),
             "time_due": project.get("timeDue"), "time_started": project.get("timestarted") or project.get("timeStarted"),
             "stats": None,
-            "max_need": int(project.get("maxNeed") or 0),
+            "max_need": int(project.get("maxNeed") or 0), "progress": self.project_progress(project),
             "remaining": sum(int(value or 0) for value in (project.get("commodities") or {}).values()),
             "complete": bool(project.get("complete")), "primary": project.get("buildId") == colony.primary_build_id,
             "visible": project.get("buildId") not in set(colony.hidden_ids),

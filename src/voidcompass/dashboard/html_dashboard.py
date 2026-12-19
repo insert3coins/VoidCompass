@@ -246,11 +246,13 @@ def _local_departure_timestamp(value):
                 parsed = None
     if parsed is None:
         raise ValueError(
-            "Use HH:MM, DD/MM HH:MM, DD/MM/YYYY HH:MM or YYYY-MM-DD HH:MM."
+            "Write the time as 18:30, or with the day as 26/12 18:30."
         )
     return int(time.mktime(parsed.timetuple()))
 
 
+# A page popped out into its own window says it's there every 10 seconds.
+POPOUT_SEEN_S = 30
 # How many of the Watcher's thoughts its page lists, newest first.
 WATCHER_LOG_SHOWN = 100
 
@@ -1271,7 +1273,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "bond": {"level": bond, "name": self._WATCHER_BONDS[bond], "progress": round(progress, 3),
                      "next": self._WATCHER_BONDS[bond + 1] if bond < 3 else ""},
             "records": {
-                "far": round(float(records.get("far") or 0), 1),
+                "far": round(float(records.get("far") or 0), 3),
                 "jump": round(float(records.get("jump") or 0), 2),
                 "firsts": int((memory.get("records") or {}).get("firsts") or 0),
                 "systems": int(records.get("systems") or 0),
@@ -2182,7 +2184,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         managed_carriers = tracker.carriers() if tracker is not None else []
         engine = getattr(self, "specialist_engine", None)
         try:
-            specialist = engine.carrier_snapshot(carrier) if engine is not None else {}
+            specialist = engine.carrier_snapshot(carrier, tracker.cargo_heir()) if engine is not None else {}
         except Exception:
             specialist = {}
         route = []
@@ -2196,19 +2198,18 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 "system": _text(row.get("system"), 140),
                 "visited": bool(row.get("visited")),
                 "distance": _number(row.get("distance_ly")),
-                "fuel": _number(row.get("tritium_t") or row.get("fuel_used_t")),
-                "tank_after": _number(row.get("tank_after_t") or row.get("fuel_remaining_t")),
-                "restock": _number(row.get("restock_t")),
-                "body": _text(row.get("body"), 80),
+                "fuel": _number(row.get("fuel_used_t")),
+                "icy": bool(row.get("icy_ring")),
+                "pristine": bool(row.get("pristine")),
+                # A system you asked for, not one on the way there.
+                "stop": bool(row.get("desired_destination", True)),
             })
         tool = self._html_profile_transient(
             "_html_carrier_tool_state",
             {
-                "route_status": "ready", "route_detail": "Carrier route service ready.",
-                "tritium_status": "ready", "tritium_detail": "Search known community ring signals.",
-                "tritium_results": [],
-                "discord_status": "ready",
-                "discord_detail": "Carrier Discord operations ready.",
+                "route_status": "ready", "route_detail": "",
+                "tritium_status": "ready", "tritium_detail": "", "tritium_results": [],
+                "discord_status": "ready", "discord_detail": "",
             },
         )
         carrier_type = _text(carrier.get("carrier_type"), 80)
@@ -2248,6 +2249,12 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 }
                 for row in managed_carriers
             ],
+            # Her moment as the Navigation HUD has it, and the rest of her route (6.0.1).
+            "live": self._hud_facts_carrier(carrier=carrier) if managed_carriers else {},
+            "aboard": self._aboard_carrier(carrier),
+            # Aboard her while she jumps: "transit" in witch space, "arrival" just out of it.
+            "in_jump": self._aboard_jump(carrier),
+            "symbol": _text((getattr(self, "cmdr_ship", None) or {}).get("ship"), 60).casefold(),
             # REMOVE asks twice (5.5.4): the carrier armed by the first press.
             "remove_armed": (getattr(self, "_carrier_remove_armed", None) or (None, 0))[0]
             if time.time() - (getattr(self, "_carrier_remove_armed", None) or (None, 0))[1] < 6 else None,
@@ -2264,17 +2271,26 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 "jump_range": _number(carrier.get("jump_range_curr") or carrier.get("jump_range_max")),
                 "destination": _text(carrier.get("jump_destination"), 140),
                 "departure": _text(carrier.get("jump_departure_time"), 60),
+                # When Elite last gave all of this: Carrier Management opened.
+                "read_at": _text(carrier.get("stats_updated_at"), 50),
                 "balance": _number(carrier.get("balance")),
+                "available": _number(carrier.get("available_balance")),
                 "reserve": _number(carrier.get("reserve_balance")),
+                "taxes": {key: _number(carrier.get(f"tax_{key}")) for key in ("refuel", "repair", "rearm")},
                 "space_total": _number(carrier.get("space_total")),
                 "space_cargo": _number(carrier.get("space_cargo")),
                 "space_free": _number(carrier.get("space_free")),
+                "space_crew": _number(carrier.get("space_crew")),
+                "space_reserved": _number(carrier.get("space_reserved")),
+                "space_packs": (_number(carrier.get("space_ship_packs"), 0) or 0) + (_number(carrier.get("space_module_packs"), 0) or 0),
                 "access": _text(carrier.get("docking_access"), 80),
+                "notorious": bool(carrier.get("allow_notorious")),
                 "squadron": _text(carrier.get("squadron_name"), 120),
             },
             "expedition": {
-                "name": _text(carrier.get("expedition_name") or "Carrier expedition", 140),
+                "name": _text(carrier.get("expedition_name"), 140),
                 "reserve": _integer(carrier.get("expedition_reserve_fuel"), 200),
+                "plotted_at": _text(carrier.get("expedition_plotted_at"), 50),
                 "route": route,
                 "requested": [
                     _text(row, 140) for row in (carrier.get("expedition_requested_destinations") or [])
@@ -2282,11 +2298,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 ],
                 "result_url": _text(carrier.get("expedition_spansh_url"), 500),
             },
-            "readiness": specialist.get("route") or {},
             "inventory": inventory[:500],
-            "inventory_source": _text(specialist.get("inventory_source"), 120),
-            "upkeep": specialist.get("upkeep") or {},
-            "orders": (specialist.get("orders") or {}).get("items") or [],
+            "orders": specialist.get("orders") or [],
             "services": [
                 {
                     "role": _text(row.get("CrewRole") or row.get("Role"), 80),
@@ -2300,9 +2313,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 {
                     "system": _text(row.get("system"), 140),
                     "timestamp": _text(row.get("timestamp"), 50),
-                    "fuel": _number(row.get("fuel_used")),
                 }
-                for row in (carrier.get("jump_history") or [])[-80:] if isinstance(row, dict)
+                for row in carrier.get("jump_history") or [] if isinstance(row, dict)
             ],
             "discord": {
                 "configured": discord_configured,
@@ -2333,6 +2345,12 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             },
         }
 
+
+    def _keep_carrier_tritium(self, tracker, tonnes):
+        """The tritium in her hold as you've typed it, if you have: Elite never says."""
+        engine, count = getattr(self, "specialist_engine", None), _number(tonnes)
+        if engine is not None and count is not None:
+            engine.set_carrier_tritium(tracker.carrier_data.get("carrier_id"), min(60000, count), tracker.cargo_heir())
 
     def _html_achievements_workspace(self):
         engine = getattr(self, "achievement_engine", None)
@@ -2874,7 +2892,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
     def _request_html_dashboard_page(self, page):
         page = _text(page, 40).casefold()
         if page not in {
-            "overview", "explore", "map", "records", "operations", "route", "journal-log",
+            "overview", "explore", "map", "records", "route", "journal-log",
             "overlay-studio", "settings", "about", *_HTML_WORKSPACE_PAGES,
         }:
             return False
@@ -3127,7 +3145,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             # completely out of the boot and ordinary dashboard hot paths.
             # The System Map is a tab of Explore & Survey: its data follows once Explore opens.
             "system_map": self._html_system_map_workspace()
-            if not boot_active and (active_page == "explore" or getattr(self, "_system_map_opened", False)) else None,
+            if not boot_active and (self._html_page_open("explore") or getattr(self, "_system_map_opened", False)) else None,
             "workspace": (
                 {"page": active_page, "ready": False, "deferred": True}
                 if boot_active or active_page not in _HTML_WORKSPACE_PAGES
@@ -3419,11 +3437,18 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             if operation == "select_carrier":
                 changed = tracker.set_active_carrier(requested_carrier_id)
                 if changed:
+                    # What was last said of the other one isn't about her.
+                    tool = self._html_profile_transient("_html_carrier_tool_state", {})
+                    tool.update(discord_status="ready", discord_detail="")
+                    if tool.get("route_status") == "failed":
+                        tool.update(route_status="ready", route_detail="")
                     self._schedule_html_dashboard_publish(immediate=True)
                 return changed
             if requested_carrier_id is not None:
                 tracker.set_active_carrier(requested_carrier_id)
-            index = _integer(payload.get("index"), -1)
+            if operation in {"plot_route", "save_route", "update_route_details"}:
+                self._keep_carrier_tritium(tracker, payload.get("stored"))
+            index = _integer(payload["index"], -1) if payload.get("index") is not None else -1
             if operation == "copy_next":
                 row = tracker.next_expedition_stop()
                 return bool(row and self._html_copy_text(row.get("system")))
@@ -3440,15 +3465,15 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                     _text(row, 140) for row in (payload.get("systems") or [])
                     if _text(row, 140)
                 ]
-                tracker.set_expedition(
-                    _text(payload.get("name") or "Carrier expedition", 140),
-                    systems,
-                    reserve_fuel=max(0, min(25000, _integer(payload.get("reserve"), 200))),
-                )
+                name, reserve = _text(payload.get("name"), 140), max(0, min(25000, _integer(payload.get("reserve"), 200)))
+                if systems:
+                    tracker.set_expedition(name, systems, reserve_fuel=reserve)
+                else:       # nowhere typed: only DELETE ROUTE takes her route away
+                    tracker.update_expedition_details(name, reserve)
                 changed = True
             elif operation == "update_route_details":
                 tracker.update_expedition_details(
-                    _text(payload.get("name") or "Carrier expedition", 140),
+                    _text(payload.get("name"), 140),
                     max(0, min(25000, _integer(payload.get("reserve"), 200))),
                 )
                 changed = True
@@ -3457,7 +3482,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                     return False
                 tracker.clear_expedition()
                 tool = self._html_profile_transient("_html_carrier_tool_state", {})
-                tool.update({"route_status": "ready", "route_detail": "Carrier route deleted."})
+                tool.update({"route_status": "ready", "route_detail": ""})
                 changed = True
             elif operation in {"save_discord_details", "discord_status"}:
                 destination = _text(payload.get("destination"), 240)
@@ -3468,7 +3493,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 if operation == "save_discord_details":
                     tool.update({
                         "discord_status": "ready",
-                        "discord_detail": "Discord destination and operator note saved.",
+                        "discord_detail": "Kept for her next post.",
                     })
                     changed = True
                 else:
@@ -3484,8 +3509,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                     else:
                         sent, error = bool(result), None
                     detail = (
-                        "Carrier status queued for Discord."
-                        if sent else (error or "Carrier Discord webhook is not configured.")
+                        "Her status is on its way to Discord."
+                        if sent else (error or "There’s no webhook yet: paste its address in Settings.")
                     )
                     tool.update({
                         "discord_status": "ready" if sent else "failed",
@@ -3504,17 +3529,18 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 return True
             elif operation in {"plot_route", "import_route"}:
                 carrier = tracker.carrier_data
+                her = carrier.get("carrier_id")
                 profile = get_active_profile(self.config)
                 generation = time.time_ns()
-                name = _text(payload.get("name") or carrier.get("expedition_name") or "Carrier route", 140)
+                name = _text(payload.get("name"), 140)
                 reserve = max(0, min(25000, _integer(payload.get("reserve"), 200)))
                 tool = self._html_profile_transient(
                     "_html_carrier_tool_state", {"route_status": "ready", "route_detail": ""},
                 )
                 tool.update({
                     "route_generation": generation, "route_status": "working",
-                    "route_detail": "Spansh is resolving systems and calculating Carrier jumps…"
-                    if operation == "plot_route" else "Importing the completed Spansh Carrier result…",
+                    "route_detail": "Spansh is working out her jumps…"
+                    if operation == "plot_route" else "Bringing her route in from Spansh…",
                 })
                 self._schedule_html_dashboard_publish(immediate=True)
 
@@ -3525,7 +3551,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                         if _text(row, 140) and _text(row, 140).casefold() != source.casefold()
                     ]
                     if not source or not destinations:
-                        tool.update({"route_status": "failed", "route_detail": "Carrier location and at least one destination are required."})
+                        tool.update({"route_status": "failed", "route_detail": "Say where she’s going first." if source else "Elite hasn’t said where she is yet: open Carrier Management in the game."})
                         self._schedule_html_dashboard_publish(immediate=True)
                         return False
                     total, free = carrier.get("space_total"), carrier.get("space_free")
@@ -3535,32 +3561,25 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                     except (TypeError, ValueError):
                         used = 0
                     engine = getattr(self, "specialist_engine", None)
-                    try:
-                        specialist = engine.carrier_snapshot(carrier) if engine is not None else {}
-                    except Exception:
-                        specialist = {}
-                    inventory = specialist.get("inventory") or {}
-                    tritium = inventory.get("tritium") or {}
-                    stored = _integer(tritium.get("count") if isinstance(tritium, dict) else tritium)
+                    stored = engine.carrier_tritium(carrier.get("carrier_id"), tracker.cargo_heir()) if engine is not None else None
                     try:
                         tank = max(0, min(1000, int(carrier.get("fuel_level"))))
                     except (TypeError, ValueError):
                         tank = None
-                    source_label = str(specialist.get("inventory_source") or "").casefold()
-                    manifest_known = source_label not in {"", "not supplied", "no manifest baseline"}
 
                     def request():
                         return fleet_carrier_route(
                             source, destinations, source_id64=carrier.get("system_address"),
                             used_capacity=used, carrier_type=carrier.get("carrier_type") or "fleet",
-                            calculate_starting_fuel=not (tank is not None and manifest_known),
-                            tritium_fuel=tank or 0, tritium_stored=stored,
+                            # Both known, it's plotted with what she has; else Spansh says what she'd need to start with.
+                            calculate_starting_fuel=tank is None or stored is None,
+                            tritium_fuel=tank or 0, tritium_stored=stored or 0,
                         )
                 else:
                     reference = _text(payload.get("reference"), 500)
                     job = fleet_carrier_job_id(reference)
                     if not job:
-                        tool.update({"route_status": "failed", "route_detail": "Paste a completed Spansh Fleet Carrier result URL or UUID."})
+                        tool.update({"route_status": "failed", "route_detail": "That isn’t a Fleet Carrier result’s link from Spansh."})
                         self._schedule_html_dashboard_publish(immediate=True)
                         return False
 
@@ -3584,7 +3603,11 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                             active.update({"route_status": "failed", "route_detail": detail})
                             self.add_event_feed_entry("CARRIER", f"Carrier route failed: {detail}", severity="WARN")
                         else:
-                            tracker.set_spansh_expedition(name, result, reserve)
+                            # It's hers, whichever carrier you've gone on to look at.
+                            looking = tracker.carrier_data.get("carrier_id")
+                            if her is None or tracker.set_active_carrier(her):
+                                tracker.set_spansh_expedition(name, result, reserve)
+                                tracker.set_active_carrier(looking)
                             jumps = max(0, len(result.get("jumps") or []) - 1)
                             active.update({
                                 "route_status": "ready",
@@ -3607,7 +3630,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 tool = self._html_profile_transient("_html_carrier_tool_state", {})
                 tool.update({
                     "tritium_generation": generation, "tritium_status": "working",
-                    "tritium_detail": f"Searching known Tritium rings within {max_distance:,.0f} LY of {reference}…",
+                    "tritium_detail": f"Looking for rings within {max_distance:,.0f} ly of {reference}…",
                     "tritium_results": [],
                 })
                 self._schedule_html_dashboard_publish(immediate=True)
@@ -3645,7 +3668,8 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                                 })
                             active.update({
                                 "tritium_status": "ready", "tritium_results": clean,
-                                "tritium_detail": f"Found {len(clean):,} known Tritium ring signals near {reference}.",
+                                "tritium_detail": f"Rings within {max_distance:,.0f} ly of {reference}, the nearest first." if clean
+                                else f"Nobody’s found tritium in a ring within {max_distance:,.0f} ly of {reference}.",
                             })
                         self._schedule_html_dashboard_publish(immediate=True)
 
@@ -4086,12 +4110,17 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         self._persist_config()
         return True
 
+    def _html_page_open(self, page):
+        """The main window is on that page, or it's popped out into a window of its own."""
+        seen = (getattr(self, "_html_popout_pages", None) or {}).get(page, 0)
+        return getattr(self, "_html_dashboard_active_page", "") == page or time.time() - seen <= POPOUT_SEEN_S
+
     def _html_popout_workspaces(self, active_page, intelligence=None):
         popped = getattr(self, "_html_popout_pages", None) or {}
         now = time.time()
         out = {}
         for page, seen in list(popped.items()):
-            if now - seen > 30:
+            if now - seen > POPOUT_SEEN_S:
                 popped.pop(page, None)
                 continue
             if page == active_page or page not in _HTML_WORKSPACE_PAGES:
@@ -4107,7 +4136,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         if action == "page_changed":
             page = _text(payload.get("page"), 40).casefold()
             if page not in {
-                "overview", "explore", "map", "records", "operations", "route", "journal-log",
+                "overview", "explore", "map", "records", "route", "journal-log",
                 "overlay-studio", "settings", "about", "music", *_HTML_WORKSPACE_PAGES,
             }:
                 return False
@@ -4186,7 +4215,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         if action in {"save_page_layout", "reset_page_layout"}:
             page = _text(payload.get("page"), 40).casefold()
             allowed_pages = {
-                "explore", "records", "operations", "profile",
+                "explore", "records", "profile",
                 "chronicle", "mission", "ground", "mining",
                 "powerplay", "carrier", "achievements",
                 "settings", "about",
@@ -4304,7 +4333,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 url = RELEASES_URL
             webbrowser.open_new_tab(url)
             return True
-        if target in _HTML_WORKSPACE_PAGES or target in {"explore", "operations"}:
+        if target in _HTML_WORKSPACE_PAGES or target == "explore":
             return self._request_html_dashboard_page(target)
         urls = {
             "github": PROJECT_URL,

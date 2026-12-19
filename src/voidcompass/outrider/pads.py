@@ -13,7 +13,10 @@ Elite never says which way up you are in space, so left and right are always sai
 * A carrier: the end nearest you. Ships sit on its pads facing the tower, with pads 1 and 2 by the engines and 7 and 8 by
   the tower, but you come in from either end, and from the tower end it's all the other way round: on 16 Dec 2026 a
   commander saw pad 5 on their right and pad 6 on their left. Settings has which end you usually meet first, the tower
-  unless it's changed, and the other end is always said too.
+  unless it's changed, and the other end is always shown too.
+
+Read, both are there. Aloud there's only ever one side (19 Dec 2026): a line that went on to the other one, or to where the
+lights are, ended on the wrong side, and that's the one you hear as you fly in.
 
 tests/test_pad_sides_592.py has pads from both, by the side the pilot sees them on."""
 import math
@@ -170,17 +173,20 @@ def where(kind, n, lights="right", end="tower"):
     """Pad n at a station of this layout, or None (no layout, or no such pad). ``lights``: the side the slot's green lights
     are on as you fly in. ``end``: the end of a carrier that's nearest you. {words (shown: "at the back · up on your right"),
     way and note (what that goes by, in two short lines), less (the same two where there's no room), about (in a sentence),
-    say (spoken), map (what the diagrams draw)}, and for a carrier other (the far end nearest, and where the pad is then)."""
+    say (aloud: the one side, never the other), map (what the diagrams draw)}, and for a carrier other (the far end nearest, and where the pad is then)."""
     if kind == "starport":
         lights = lights_side(lights)
         spot = starport_pad(n, lights)
         if not spot:
             return None
         depth, side = DEPTH_WORDS[spot[1]], side_words(spot[0])
+        # The colour it's on is the same whichever way up you go in. Straight above or below there's none.
+        across = SECTORS[spot[0]][0]
+        lit = f"on the {'green' if (across > 0) == (lights == 'right') else 'red'} side" if abs(across) > 0.3 else f"with the green lights on your {lights}"
         return {"words": f"{depth} · {side}", "way": "in through the slot", "note": f"green lights on your {lights}",
                 "less": ["through the slot", f"green lights {lights}"],
                 "about": f"In through the slot, green lights on your {lights}",
-                "say": f"{depth}, {side}, with the green lights on your {lights}",
+                "say": f"{depth}, {side}, {lit}",
                 "map": {"kind": kind, "pad": n, "pads": starport_pads(lights), "lights": lights}}
     if kind in CARRIERS:
         end = carrier_end(end)
@@ -195,7 +201,7 @@ def where(kind, n, lights="right", end="tower"):
                 "less": [f"{called[end][1]} nearest", f"{called[far][3]}: {other[3]}"],
                 "about": f"{called[end][0].capitalize()} nearest you. With {called[far][2]} nearest, it's {other[2]}, {other[0]}",
                 "other": [f"{called[far][0]} nearest", f"{other[1]}, {other[0]}"],
-                "say": f"{said}, {along}, with {called[end][2]} nearest you. From the {called[far][3]}, {other[2]}",
+                "say": f"{said}, {along}, with {called[end][2]} nearest you",
                 "map": {"kind": kind, "pad": n, "end": end, "pads": carrier_boxes(kind, end), "decks": list(carrier_decks(kind, end)),
                         "outline": [[x * turn, y * turn] for x, y in CARRIER_OUTLINE]}}
     return None

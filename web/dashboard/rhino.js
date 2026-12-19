@@ -1,868 +1,582 @@
-// The Rhino page: surface mining in one place.
-// MAP is the working view: the site you're at and the keys as buttons down
-// the left (grouped the way you work a signal), the deposit you picked to set
-// and the deposits here under them; the figures, the big map and its line,
-// and a card for each of the six rigs on the right.
-// SITES is every mining location you've saved: compared on one scale, a list
-// to pick from, and the one picked in full (its runs, what it took and is
-// worth, its deposits) with REPORT to write it up for Discord or a file.
-// DEPOSITS is every deposit you've marked anywhere, worked-out ones first
-// when they're due a look; WHERE TO LAND is this system's Rhino ground.
-// The map is /assets/rhino-draw.js, the same drawing as the Rhino Map overlay.
+// The Rhino page (redrawn 6.0.1): surface mining in one place. The ground round you is the Rhino Map's own hologram
+// (/assets/rhino-map.js), wide, to drag, zoom and pick from, with the line that says what to do now over it and your six rigs
+// beside it. SITES is every mining location you've saved, on one scale, and the one picked with its own ground; DEPOSITS every
+// one you've marked, by world, the worked-out ones first when they're due a look; WHERE TO LAND this system's worlds by what's
+// in their ground. The words and the clocks are the overlay's and the Navigation HUD's (ground-words.js, words.js).
+import {HoloStage} from "./holo-stage.js";
+import {groundOf, oreTint} from "/assets/holo/ground-words.js";
+import {clock, credits, known, metres, num, plural, turnTo} from "/assets/holo/words.js";
+import {LOOKS, lookOf} from "/assets/holo/world-looks.js";
 
 const VIEWS = [["map", "MAP"], ["sites", "SITES"], ["deposits", "DEPOSITS"], ["land", "WHERE TO LAND"]];
-const n = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
-const whole = (value) => Math.round(n(value)).toLocaleString("en-GB");
-const distance = (metres) => n(metres) >= 1000 ? `${(n(metres) / 1000).toFixed(n(metres) >= 10000 ? 0 : 1)} km` : `${Math.round(n(metres))} m`;
+const DOING = {rhino: "In the Rhino", srv: "In an SRV", foot: "On foot", docked: "Docked", field: "In a ring", planet: "In your ship", flight: "In flight"};
 const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+// A worked-out deposit is due a look after two weeks, and its mark comes off a week after that (mining/regrowth.py).
+const HOLD_DAYS = 14, OFF_DAYS = 21, STRIP_RUNS = 12, RETRY_MS = 15000;
+
+let view = "map", last = null, lastUi = null, parts = {}, filter = "";
+let selected = null, rigPicked = null;                 // the deposit picked here, on the map or in the list; or a rig
+let chosenSite = null, askedSite = null, sitePicked = null, renaming = null, reportOpen = null;
+let editing = null, editingIn = "all";                 // a deposit's row opened to edit, and the table it was opened from
+let world = null;                                      // the world picked on WHERE TO LAND
+let confirming = {key: "", until: 0};
+const stage = new HoloStage();
+let scene = null;                                      // what the hologram on a view without a map is of
+
+const n = (value) => Number(value) || 0;
+const far = (m) => metres(n(m)).join(" ");
 const compass = (bearing) => POINTS[Math.floor(((n(bearing) + 22.5) % 360) / 45)];
-const way = (row) => `${distance(row.distance)} ${compass(row.bearing)}`;
-const money = (value) => n(value) >= 1e9 ? `${(n(value) / 1e9).toFixed(2)}B` : n(value) >= 1e6 ? `${(n(value) / 1e6).toFixed(1)}M` : n(value) >= 1e3 ? `${Math.round(n(value) / 1e3)}K` : whole(value);
-const DOING = {rhino: "In the Rhino", srv: "In an SRV", foot: "On foot", docked: "Docked", field: "In a ring", planet: "On a planet", flight: "In flight"};
-const commodityOf = (row) => String(row?.materials || "").split(",")[0].trim() || "Deposit";
-// A body's name without its system's in front: "AB 3 a".
-const shortBody = (system, body) => {
+const DAYS = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", year: "numeric"}), day = (seconds) => n(seconds) ? DAYS.format(n(seconds) * 1000) : "";
+const nth = (k) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] || "th"}`;
+const same = (a, b) => a !== null && a !== undefined && String(a) === String(b);
+// Which way, in the HUD's words, while you're facing somewhere; by the compass when not.
+const aside = (turn) => Math.abs(turn) < 12 ? "ahead" : Math.abs(turn) > 150 ? "behind" : `${turn > 0 ? "right" : "left"} ${Math.round(Math.abs(turn))}°`;
+function wayTo(m, bearing) {
+  if (!known(m)) return "";
+  const heading = last?.map?.you?.heading;
+  return known(bearing) ? known(heading) ? `${far(m)}, ${aside(turnTo(heading, bearing))}` : `${far(m)} ${compass(bearing)}` : far(m);
+}
+const oreOf = (row) => { const name = String(row?.materials || row?.commodity || "").split(",")[0].trim(); return /^unknown$/i.test(name) ? "" : name; };
+const gem = (name) => `<i class="rh-gem"${name ? ` style="--ore:${oreTint(name)}"` : ""}></i>`;
+// A body's name without its system's in front: "3 a".
+function shortBody(system, body) {
   const s = String(system || ""), b = String(body || "");
   return s && b.toLowerCase().startsWith(`${s.toLowerCase()} `) ? b.slice(s.length + 1) : b;
-};
-
-let view = "map";
-let last = null;
-let lastUi = null;
-let selected = null;
-let filter = "";
-let renaming = null;
-// The deposit being edited from SITES or DEPOSITS, and the table it was
-// opened from (it opens under that row).
-let sitesEditing = null;
-let sitesEditingIn = "all";
-// The saved site shown in full on SITES, and whether its report is open.
-let chosenSite = null;
-let reportOpen = null;
-const when = (seconds) => n(seconds) ? new Date(n(seconds) * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "—";
-let confirming = {key: "", until: 0};
-let drawnParts = {};
-// The map's own view, apart from the Rhino Map overlay's range (its hotkey
-// never touches this one). It opens fitted to the mining location being
-// worked: its deposits, rigs, rig plan, the survey area and you, with room
-// round them. The fit holds still while you drive about inside it; it only
-// widens when something lands outside it. The wheel (or + and -) sets the
-// radius in metres, 100 m at the closest, and it stays where you put it.
-// Dragging pans. RECENTRE, a double-click or arriving somewhere new go back
-// to the fit.
-const FIT = {floor: 250, empty: 2500, cap: 15000, reach: 8000, room: 1.3, closest: 100, widest: 50000};
-let mapUp = "north";
-let chosenHalf = null;
-let fitted = null;
-let pan = null;
-let drag = null;
-let lastFrame = null;
-
-function send(ui, operation, extra = {}) {
-  return ui.command("workspace", {page: "rhino", operation, ...extra});
 }
+const bodyName = (system, body) => { const short = shortBody(system, body); return short && short !== String(body || "") ? `Body ${short}` : short; };
+// Where a saved thing is: "Prua Phoe YK-E c26-4, body 3".
+const whereIs = (row) => [row.system, bodyName(row.system, row.body).replace(/^Body /, "body ")].filter(Boolean).join(", ");
 
-function panel(title, body, {note = "", cls = ""} = {}) {
-  return `<section class="rh-panel${cls ? ` ${cls}` : ""}"><header><h4>${title}</h4>${note ? `<span>${note}</span>` : ""}</header>${body}</section>`;
+// ---- Pieces ----------------------------------------------------------------------------------------------------------------------
+const attrs = (extra) => Object.entries(extra).map(([key, value]) => ` data-${key}="${lastUi.escapeHtml(String(value ?? ""))}"`).join("");
+const head = (title, note = "") => `<header><h4>${title}</h4>${note ? `<span>${note}</span>` : ""}</header>`;
+const dim = (text) => `<p class="rh-dim">${text}</p>`;
+// One of the page's actions: `key` is the app's name for the shortcut shown with it, when it has one.
+function act(op, label, {key = "", cls = "", title = "", off = false, ...extra} = {}) {
+  const shortcut = key && last.keys?.[key];
+  return `<button type="button" class="rh-key${cls ? ` ${cls}` : ""}"${title ? ` title="${title}"` : ""} data-rhino-op="${op}"${attrs(extra)}${off ? " disabled" : ""}><b>${label}</b>${shortcut ? `<kbd>${lastUi.escapeHtml(shortcut)}</kbd>` : ""}</button>`;
 }
-
-const empty = (text) => `<p class="rh-dim">${text}</p>`;
-const key = (data, action) => data.keys?.[action] ? `<kbd>${lastUi.escapeHtml(data.keys[action])}</kbd>` : "";
-const attrsOf = (extra) => Object.entries(extra).map(([k, v]) => ` data-${k}="${lastUi.escapeHtml(String(v ?? ""))}"`).join("");
-const tile = (label, value, detail = "", cls = "") => `<div class="rh-tile${cls ? ` ${cls}` : ""}"><span>${label}</span><b>${value}</b>${detail ? `<small>${detail}</small>` : ""}</div>`;
-
-function button(data, op, label, action = "", extra = {}, cls = "") {
-  return `<button type="button" class="rh-key${cls ? ` ${cls}` : ""}" data-rhino-op="${op}"${attrsOf(extra)}><b>${label}</b>${action ? key(data, action) : ""}</button>`;
-}
-
-function confirmButton(id, label, op, extra = {}) {
+// One that can't be undone asks again before it's done.
+function sure(id, label, op, extra = {}) {
   const armed = confirming.key === id && Date.now() < confirming.until;
-  return `<button type="button" class="rh-key rh-danger${armed ? " armed" : ""}" data-rhino-op="${op}" data-confirm-key="${lastUi.escapeHtml(id)}"${attrsOf(extra)}><b>${armed ? "SURE? AGAIN" : label}</b></button>`;
+  return act(op, armed ? "Sure? Press again" : label, {cls: `rh-danger danger-action${armed ? " armed" : ""}`, "confirm-key": id, ...extra});
 }
+const send = (ui, operation, extra = {}) => ui.command("workspace", {page: "rhino", operation, ...extra});
 
-// -- the place bar -------------------------------------------------------------------
-// Where you are, big; then the signal, what you're in, the holds as gauges and the run.
-function statusStrip(data, esc) {
-  const where = data.where || {};
-  const run = data.run;
-  const fact = (label, value, extra = "") => `<div class="rh-fact"><span>${label}</span><b>${value}</b>${extra}</div>`;
+// What you're typing stays through a redraw, until what it was typed over has changed: it's been saved.
+const drafts = new Map(), under = new Map();
+function typed(id, saved) {
+  under.set(id, String(saved ?? "")); if (drafts.get(id)?.over !== under.get(id)) drafts.delete(id);
+  return drafts.has(id) ? drafts.get(id).value : saved ?? "";
+}
+const forget = (start) => { for (const id of [...drafts.keys()]) if (id.startsWith(start)) drafts.delete(id); };
+
+// ---- At the top --------------------------------------------------------------------------------------------------------------------
+function place(data, esc) {
+  const run = data.run, name = bodyName(data.system, data.body);
+  const spot = known(data.signal) ? `Mining location ${esc(data.signal)}` : n(data.signals) ? `${plural(data.signals, "mining site")} found here` : "";
   const holds = (data.holds || []).map((hold) => {
-    const capacity = Math.max(0, n(hold.capacity)), share = capacity ? Math.min(1, n(hold.used) / capacity) : 0;
-    const state = share >= 1 ? "full" : share >= .9 ? "nearly" : "";
-    return fact(`${esc(hold.name)} HOLD`, `${whole(hold.used)} / ${whole(capacity)} t`, `<i class="rh-gauge ${state}"><b style="width:${(share * 100).toFixed(1)}%"></b></i>`);
+    const size = Math.max(0, n(hold.capacity)), share = size ? Math.min(1, n(hold.used) / size) : 0, rhino = hold.name === "RHINO";
+    return `<div class="rh-hold${rhino ? " rhino" : ""}${share >= 1 ? " full" : ""}"><span>${rhino ? "Rhino" : "Ship"}</span><i><b style="width:${(share * 100).toFixed(1)}%"></b></i><em>${num(hold.used)} of ${num(size)} t</em></div>`;
   }).join("");
-  const body = shortBody(data.system, data.body);
-  return `<div class="rh-status">
-    <div class="rh-place"><b>${esc(body || "No planet")}</b><span>${esc(data.system || "Waiting for your location")}</span></div>
-    <div class="rh-facts">
-      ${fact("SIGNAL", data.signal != null ? `Location ${esc(data.signal)}` : n(data.signals) ? `${whole(data.signals)} here` : "—")}
-      ${fact("DOING", esc(DOING[where.mode] || "—"))}
-      ${holds}
-      ${fact("RUN", run ? `${run.active ? "" : "Last · "}${whole(run.refined_t)} t${n(run.tons_per_hour) ? ` · ${n(run.tons_per_hour).toFixed(0)} t/h` : ""}` : "None going", run?.active ? `<em class="rh-live">LIVE</em>` : "")}
-    </div>
-  </div>`;
+  const ran = run ? `<div class="rh-run"><b>${num(run.refined_t)} t</b><span>${run.active ? "this run" : "your last run"}${n(run.tons_per_hour) ? `, ${num(run.tons_per_hour)} t an hour` : ""}</span>${run.active ? "<em>Live</em>" : ""}</div>` : "";
+  return `<div class="rh-place"><b>${esc(name || "Not on a planet")}</b><span>${[spot, DOING[data.where?.mode] || ""].filter(Boolean).join(" · ")}</span></div><div class="rh-now">${holds}${ran}</div>`;
 }
 
-function tabsBar(data) {
-  const depleted = (data.sites || []).filter((row) => row.depleted && row.regrowth?.due).length;
-  const counts = {sites: (data.saved_sites || []).length, deposits: (data.sites || []).length};
-  return `<nav class="co-tabs rh-tabs">${VIEWS.map(([id, label]) => {
-    const count = counts[id] ? `<em>${whole(counts[id])}</em>` : "";
-    const due = id === "deposits" && depleted ? `<em class="due">${whole(depleted)} DUE</em>` : "";
-    return `<button type="button" class="${view === id ? "active" : ""}" data-rhino-op="view" data-view="${id}">${label}${count}${due}</button>`;
-  }).join("")}</nav>`;
+function tabs(data) {
+  const due = (data.sites || []).filter((row) => row.depleted && row.regrowth?.due).length, many = {sites: (data.saved_sites || []).length, deposits: (data.sites || []).length};
+  return VIEWS.map(([id, label]) => `<button type="button" class="${view === id ? "active" : ""}" aria-pressed="${view === id}" data-rhino-op="view" data-view="${id}">${label}${many[id] ? `<em>${num(many[id])}</em>` : ""}${id === "deposits" && due ? `<em class="due">${num(due)} due a look</em>` : ""}</button>`).join("");
 }
 
-// -- MAP: the rail -------------------------------------------------------------------
-// Which run this was at the site, its rate, and the best one before it.
-function historyWords(card) {
-  const history = card.history;
-  if (!history) return "";
-  const nth = (k) => `${k}${["th", "st", "nd", "rd"][(k % 100 >= 11 && k % 100 <= 13) ? 0 : Math.min(k % 10, 4) % 4] || "th"}`;
-  const rate = card.tph ? `${whole(card.tph)} t/h` : "";
-  const best = history.best_tph ? ` · best before: ${whole(history.best_tph)} t/h` : "";
-  return `Your ${nth(history.run)} run here${rate ? ` · ${rate}` : ""}${best}`;
+// Where the planet compass points, and a way to stop it. It clears by itself when you reach what the page sent you to.
+function target(data, esc) {
+  const to = data.target; if (!to) return "";
+  const where = known(to.distance) ? wayTo(to.distance, to.bearing) : to.body ? `on ${esc(to.body)}` : "";
+  return `<span>On your compass</span><b>${esc(to.label)}</b>${where ? `<em>${where}</em>` : ""}${act("target_clear", "Clear it")}`;
 }
 
-// Back in the ship after a Rhino run: what it gave, the rigs going aboard lost, what's next.
-function aboardPanel(data, esc) {
-  const card = data.aboard;
-  if (!card) return "";
-  const taken = (card.taken || []).map((row) => `<li><b>${esc(row.commodity)}</b><em>${whole(row.t)} t</em></li>`).join("");
-  const lost = (card.lost || []).map((rig) => `<p class="rh-out">RIG ${rig.slot} LOST${rig.distance_m != null ? ` · ${distance(rig.distance_m)} OFF` : ""}${rig.commodity ? ` · ${esc(rig.commodity)}` : ""}</p>`).join("");
-  return panel("BACK ABOARD", `<div class="rh-aboard">
-      <div><span>REFINED</span><b>${whole(card.refined_t)} t</b></div><div><span>RIGS LOST</span><b>${(card.lost || []).length || "None"}</b></div>
-      ${card.minutes != null ? `<div><span>RUN</span><b>${whole(card.minutes)} min</b></div>` : ""}
-    </div>${taken ? `<ul class="rh-taken">${taken}</ul>` : ""}${lost}${lost ? `<p class="rh-dim">Going aboard or logging out loses the rigs still out. With a full hold, call your ship, request to board, and move the cargo over without going in.</p>` : ""}
-    ${card.site ? `<p class="rh-sub">Saved as <b>${esc(card.site.name)}</b>${card.site.swept != null ? ` · ${Math.floor(n(card.site.swept))}% swept` : ""}</p>` : ""}
-    ${historyWords(card) ? `<p class="rh-sub">${historyWords(card)}</p>` : ""}
-    <p class="rh-dim">Next: ${esc(card.next)}</p>`, {cls: "rh-aboard-panel"});
+// ---- MAP: the ground ------------------------------------------------------------------------------------------------------------
+// The overlay's own drawing, loaded the first time it's shown. There's one, with an element of its own that goes wherever the page
+// has left room for it: on MAP it's the ground round you, on SITES the picked one's. Each keeps the zoom and the place you left it at.
+const COLOURS = ["bg", "text", "muted", "dim", "accent", "orange", "green", "yellow", "red"], calm = matchMedia("(prefers-reduced-motion: reduce)");
+const sheet = Object.assign(document.createElement("div"), {className: "rh-sheet", ariaLabel: "The ground, from above"}), left = new Map(); sheet.setAttribute("role", "group");
+const look = {view: "tilted", up: "north"};
+try { const kept = JSON.parse(localStorage.getItem("vc-rhino-map") || "{}"); if (kept.view === "above") look.view = "above"; if (kept.up === "heading") look.up = "heading"; } catch { /* nothing kept */ }
+let RhinoMap = null, coming = null, map = null, subject = "", failed = false;
+
+function load() {
+  coming ||= import("/assets/rhino-map.js").then((module) => { RhinoMap = module.RhinoMap; failed = false; drawGround(); }, (error) => {
+    console.warn("Void Compass: the Rhino's map couldn't be loaded", error); failed = true; drawGround(); setTimeout(() => { coming = null; drawGround(); }, RETRY_MS);
+  });
 }
-
-// The keys, in the order you work a signal: the survey, the deposits, the plan.
-function keysPanel(data) {
-  const plan = data.facts?.plan;
-  const rigs = ((data.rigs || {}).rigs || []).length;
-  const group = (label, keys, cls = "") => `<div class="rh-keygroup"><span>${label}</span><div class="rh-keys${cls ? ` ${cls}` : ""}">${keys}</div></div>`;
-  const danger = `${data.facts?.survey ? confirmButton("survey", "CLEAR SURVEY", "survey_clear") : ""}${rigs ? confirmButton("rigs", "FORGET RIGS", "forget_rigs") : ""}`;
-  return panel("KEYS", `${group("SURVEY", `${button(data, "survey_centre", "SURVEY CENTRE", "rhino_survey_centre")}${button(data, "survey_edge", "SURVEY EDGE", "rhino_survey_edge")}`)}
-    ${group("DEPOSIT", button(data, "deposit_mark", "MARK DEPOSIT", "rhino_deposit_mark", {}, "primary"), "one")}
-    ${group("PLAN", `${button(data, "trace", data.tracing ? "CLOSE TRACE" : "TRACE EDGE", "rhino_trace", {}, data.tracing ? "live" : "")}${button(data, "circle", "PLANNING CIRCLE", "rhino_circle")}${plan ? button(data, "trace_forget", "FORGET PLAN") : ""}`)}
-    ${danger ? `<div class="rh-keys rh-keys-danger">${danger}</div>` : ""}
-    <p class="rh-dim">The keys work in the game too (Settings › Shortcuts › Rhino). Rigs drop ${whole(data.settings?.drop_m)} m behind the cockpit and want ${whole(data.settings?.spacing_m)} m between them.</p>`, {cls: "rh-keys-panel"});
+const still = () => calm.matches || document.body.classList.contains("reduced-motion");
+function dress() {
+  const style = getComputedStyle(document.documentElement), read = (name) => style.getPropertyValue(name).trim();
+  // The names on it grow with the deck's text.
+  sheet.style.setProperty("--small", Math.max(parseFloat(read("--text-scale")) || 1, (parseFloat(read("--text-min")) || 0) / 12).toFixed(3));
+  map.wear(Object.fromEntries(COLOURS.map((name) => [name, read(`--${name}`)])), null);
 }
+new MutationObserver(() => { if (map) { dress(); map.set({calm: still()}); } }).observe(document.documentElement, {attributes: true, attributeFilter: ["style", "data-skin"]});
+calm.addEventListener("change", () => map?.set({calm: still()}));
+const watch = new IntersectionObserver((seen) => map?.see(seen.at(-1).isIntersecting));
 
-// The site you're at: its name to type over, and a name you give stays as
-// the site's kept up to date as you work it.
-function siteForm(data) {
-  const esc = lastUi.escapeHtml, here = data.site_here;
-  return `<form class="rh-site-form" data-rhino-form="site-save">
-      <div class="rh-site-head"><span>${here ? "YOU'RE AT" : "THIS SPOT"}</span><em class="${here ? "saved" : ""}">${here ? `SAVED · ${when(here.updated)}` : "NOT SAVED YET"}</em></div>
-      <div class="rh-site-row">
-        <input name="name" value="${esc(here?.name || "")}" maxlength="80" placeholder="Name it (optional)" aria-label="Site name">
-        <button type="submit" class="rh-key${here ? " down" : ""}"><b>${here ? "SAVE NAME" : "SAVE THIS SITE"}</b>${key(data, "rhino_site_save")}</button>
-      </div>
-      <p class="rh-dim">${here ? `It's kept up to date as you work it. <button type="button" class="rh-link" data-rhino-op="site_open" data-id="${esc(here.id)}">See it in SITES</button>` : "A site with a survey or marked deposits is saved as you work it."}</p>
-    </form>`;
-}
-
-function sitePanel(data) {
-  return panel("SITE", siteForm(data), {cls: "rh-site-panel"});
-}
-
-// Where the planet compass is pointing, and a way to stop it. It clears by
-// itself when you reach a deposit or site the page sent you to.
-function targetBar(data, esc) {
-  const target = data.target;
-  if (!target) return "";
-  const where = target.distance != null ? `${distance(target.distance)} ${compass(target.bearing)}` : target.body ? `on ${esc(target.body)}` : "";
-  return `<div class="rh-target"><span>TARGET</span><b>${esc(target.label)}</b>${where ? `<em>${where}</em>` : ""}
-    <button type="button" data-rhino-op="target_clear">CLEAR TARGET</button></div>`;
-}
-
-function rail(data, esc) {
-  if (data.aboard) return `${aboardPanel(data, esc)}${sitePanel(data)}${depositEditor(data, esc)}${depositsList(data, esc)}`;
-  return `${sitePanel(data)}${keysPanel(data)}${depositEditor(data, esc)}${depositsList(data, esc)}`;
-}
-
-// The commodity box: the Rhino's surface commodities first (less the ones
-// hidden in Settings), then every other one.
-function commodityOptions(data, esc) {
-  const list = data.catalogue || {};
-  const rhino = Array.isArray(list) ? list : list.rhino || [];
-  const found = Array.isArray(list) ? [] : list.found || [];
-  const others = Array.isArray(list) ? [] : list.others || [];
-  return [...rhino.map((name) => `<option value="${esc(name)}" label="RHINO">`), ...found.map((name) => `<option value="${esc(name)}" label="YOURS">`),
-    ...others.map((name) => `<option value="${esc(name)}" label="other">`)].join("");
-}
-
-function depositEditor(data, esc, chosen = null) {
-  const rows = data.deposits || [];
-  const row = chosen || rows.find((item) => String(item.id) === String(selected)) || rows[0];
-  if (!row) return panel("DEPOSIT", empty("Drive onto a deposit and press MARK DEPOSIT: it goes on the map with what's being refined round it. Set its rigs, amount and density here."));
-  const choices = (list, value, blank) => `${blank ? `<option value="">${blank}</option>` : ""}${list.map((item) => `<option${String(item) === String(value) ? " selected" : ""}>${esc(item)}</option>`).join("")}`;
-  const rigsChoice = Array.from({length: 13}, (_, index) => `<option value="${index}"${index === n(row.rigs) ? " selected" : ""}>${index || "—"}</option>`).join("");
-  const material = commodityOf(row);
-  const where = row.distance != null ? `${way(row)}${row.n ? ` · #${row.n} to drive` : ""}` : "";
-  const timeline = row.depleted && row.regrowth?.text ? `<p class="rh-regrowth${row.regrowth.due ? " due" : ""}">${esc(row.regrowth.text.toUpperCase())}</p>` : "";
-  const title = `${row.depleted ? "DEPOSIT · MINED OUT" : "DEPOSIT"}${chosen ? ` · ${esc(String(shortBody(row.system, row.body)).toUpperCase())}` : ""}`;
-  return panel(title, `${timeline}<form class="rh-form" data-rhino-form="deposit" data-id="${esc(row.id)}">
-      <label><span>COMMODITY</span><input name="materials" list="rh-commodities" value="${esc(material === "Unknown" || material === "Deposit" ? "" : material)}" placeholder="What it holds"></label>
-      <label><span>RIGS IT TAKES</span><select name="rigs">${rigsChoice}</select></label>
-      <label><span>AMOUNT</span><select name="amount">${choices(data.amounts || [], row.amount, "—")}</select></label>
-      <label><span>DENSITY</span><select name="density">${choices(data.densities || [], row.density, "—")}</select></label>
-      <label class="wide"><span>NOTES</span><input name="notes" value="${esc(row.notes || "")}" placeholder="Anything to remember"></label>
-      <datalist id="rh-commodities">${commodityOptions(data, esc)}</datalist>
-      <div class="rh-actions wide"><button type="submit" class="primary">SAVE</button>
-        ${row.depleted ? `<button type="button" data-rhino-op="deposit_mined_out" data-id="${esc(row.id)}" title="You looked and it's still empty">STILL DEPLETED</button><button type="button" data-rhino-op="deposit_regrown" data-id="${esc(row.id)}" title="It has grown back">REGROWN</button>`
-          : `<button type="button" data-rhino-op="deposit_mined_out" data-id="${esc(row.id)}">MINED OUT</button>`}
-        <button type="button" data-rhino-op="deposit_navigate" data-id="${esc(row.id)}">GO THERE</button>
-        ${confirmButton(`del-${row.id}`, "DELETE", "deposit_delete", {id: row.id})}
-        ${chosen ? `<button type="button" data-rhino-op="sites_edit_done">DONE</button>` : ""}</div>
-    </form>
-    ${where || row.signal != null || row.estimate ? `<p class="rh-dim">${esc(where)}${row.signal != null ? ` · signal ${esc(row.signal)}` : ""}${row.estimate ? ` · ${esc(row.estimate)}` : ""}</p>` : ""}`);
-}
-
-const swatch = (name) => window.VoidCompassRhinoDraw ? `rgb(${window.VoidCompassRhinoDraw.commodityColour(name).join(",")})` : "var(--muted)";
-
-function depositsList(data, esc) {
-  const rows = data.deposits || [];
-  if (!rows.length) return "";
-  const list = rows.map((row) => {
-    const on = String(row.id) === String(selected) ? " on" : "";
-    const worth = (data.map?.deposits || []).find((item) => String(item.id) === String(row.id))?.value;
-    return `<li class="${row.depleted ? "mined" : ""}${on}" data-rhino-op="select" data-id="${esc(row.id)}"><i style="background:${swatch(commodityOf(row))}">${row.n || ""}</i>
-      <b>${esc(commodityOf(row))}</b><span>${row.rigs ? `${row.rigs}R` : ""}${row.amount ? ` · ${esc(row.amount)}` : ""}${worth ? ` · ~${money(worth)}` : ""}</span><em>${row.distance != null ? distance(row.distance) : ""}</em></li>`;
-  }).join("");
-  return panel(`DEPOSITS ON ${esc(String(shortBody(data.system, data.body)).toUpperCase())}`, `<ul class="rh-deposits">${list}</ul>`, {note: "numbered in the order to drive them"});
-}
-
-// -- MAP: the figures, the map, its line and the rigs ------------------------------------------
-// Back aboard: the run, the holds and the rigs that cost.
-function aboardFigures(data) {
-  const card = data.aboard;
-  const hold = (name) => (data.holds || []).find((row) => row.name === name);
-  const ship = hold("SHIP"), rhino = hold("RHINO");
-  const lost = card.lost || [];
-  const kinds = (card.taken || []).length;
-  return `<div class="rh-tiles aboard">
-    ${tile("REFINED", `${whole(card.refined_t)} t`, kinds ? `${kinds} commodit${kinds === 1 ? "y" : "ies"} from your rigs` : "this run")}
-    ${tile("RIGS LOST", lost.length ? `${lost.length}` : "None", lost.length ? `still out as you went aboard: ${lost.map((rig) => rig.slot).join(", ")}` : "none left out")}
-    ${tile("SHIP HOLD", ship ? `${whole(ship.used)} / ${whole(ship.capacity)} t` : "—", ship ? `${whole(ship.free)} t free` : "")}
-    ${tile("RHINO HOLD", rhino ? `${whole(rhino.used)} / ${whole(rhino.capacity)} t` : "—", rhino && n(rhino.used) ? "still aboard the Rhino" : "")}
-    ${tile("RUN", card.minutes != null ? `${whole(card.minutes)} min` : "—", card.site ? `at ${lastUi.escapeHtml(card.site.name)}` : "")}
-  </div>`;
-}
-
-function figures(data) {
-  if (data.aboard) return aboardFigures(data);
-  const rigs = (data.map?.rigs || []);
-  const refined = rigs.reduce((sum, rig) => sum + n(rig.tonnes), 0);
-  const facts = data.facts || {};
-  const rhino = (data.holds || []).find((hold) => hold.name === "RHINO");
-  const value = data.map?.value || {};
-  return `<div class="rh-tiles">
-    ${tile("RIGS DOWN", `${rigs.length} / 6`, refined ? `${whole(refined)} t from them` : "")}
-    ${tile("SWEPT", facts.survey?.edge ? `${Math.floor(n(facts.survey.percent))}%` : "—", facts.survey ? (facts.survey.edge ? `of ${distance(facts.survey.radius_m)} round the centre` : `edge not marked · centre ${distance(facts.survey.centre_m)} away`) : "no survey")}
-    ${tile("RIG PLAN", facts.plan ? `${whole(facts.plan.filled)} / ${whole(facts.plan.pins)}` : "—", facts.plan ? (facts.plan.next ? `P${facts.plan.next.n} ${way(facts.plan.next)}` : "every pin filled") : "trace a deposit's edge")}
-    ${tile("RHINO HOLD", rhino ? `${whole(rhino.used)} / ${whole(rhino.capacity)} t` : "—", rhino ? `${whole(rhino.free)} t free` : "")}
-    ${tile("EST. VALUE", value.credits ? `~${money(value.credits)} CR` : "—", value.per_rig ? `${whole(value.deposits)} deposits · ${whole(value.rigs)}R · a rig gives ~${whole(value.per_rig)} t${value.unpriced ? ` · ${value.unpriced} unpriced` : ""}` : "once a few rigs are worked")}
-  </div>`;
-}
-
-function mapLine(data, esc) {
-  const parts = [];
-  if (data.tracing) parts.push(`<span class="route">TRACING · DRIVE ROUND THE EDGE BACK TO THE START</span>`);
-  if (data.aboard) parts.push(`<span class="green">IN THE SHIP · ${esc(String(data.aboard.next || "").toUpperCase())}</span>`);
-  else if (data.rig_words) parts.push(`<span class="${esc(data.rig_words.tone)}">${esc(data.rig_words.text)}</span>`);
-  const facts = data.facts || {};
-  const following = data.map && window.VoidCompassRhinoDraw ? window.VoidCompassRhinoDraw.nextWords(data.map) : "";
-  if (following) parts.push(`<b>${esc(following)}</b>`);
-  else if (facts.deposits?.next) parts.push(`NEXT DEPOSIT <b>${esc(String(facts.deposits.next.commodity).toUpperCase())}</b> ${way(facts.deposits.next)}`);
-  for (const group of data.map?.groups || []) {
-    parts.push(`<span class="yellow">PATCH ${group.n} · ${group.rigs}R${group.cr_per_h ? ` · ~${money(group.cr_per_h)} CR/H` : ""} · ${way(group)}</span>`);
+// The picked site's ground, as the app last sent it: kept, so another window showing another site doesn't take it away.
+const grounds = new Map(), siteGround = () => grounds.get(String(chosenId(last))) || null;
+function drawGround() {
+  const slot = document.querySelector("#rhino-workspace .rh-map"), sites = view === "sites", model = sites ? siteGround() : last?.map;
+  if (!slot) { sheet.remove(); return; }
+  const ready = Boolean(model && (sites || model.you)); slot.dataset.says = ready ? failed ? "The map couldn’t be drawn: trying again" : "" : sites ? "" : "The ground shows as soon as Elite says where you are"; slot.classList.toggle("bare", !ready);
+  if (!ready) { sheet.remove(); return; }
+  if (sheet.parentElement !== slot) slot.prepend(sheet);
+  if (!RhinoMap) { load(); return; }
+  if (!map) {
+    map = new RhinoMap(sheet, {view: look.view, free: true, onPick: pickedOn}); dress(); watch.observe(sheet);
+    // The rigs beside it count on its beat, so a clock never reads a second apart in the two.
+    map.onDraw = () => { const root = document.getElementById("rhino-workspace"); if (last && root?.offsetParent) live(root); };
+    // Nobody's on a saved site's ground.
+    const names = map.name.bind(map); map.name = () => { const shown = map.stage(); if (shown?.you) shown.you.visible = Boolean(map.data?.you); names(); };
   }
-  if (facts.survey?.next) parts.push(`SWEEP STOP <b>${way(facts.survey.next)}</b>`);
-  if (facts.patch) parts.push(`BEST PATCH <b>${n(facts.patch.distance) < 40 ? "HERE" : way(facts.patch)}</b>`);
-  if (facts.circle) parts.push(n(facts.circle.room) >= 0 ? `CIRCLE <b>${distance(facts.circle.room)}</b> TO ITS EDGE` : `<span class="red">OUTSIDE THE CIRCLE BY ${distance(-n(facts.circle.room))}</span>`);
-  if (data.map?.ship?.distance != null) parts.push(`SHIP <b>${distance(data.map.ship.distance)}</b>`);
-  if (n(data.map?.elsewhere)) parts.push(`<span class="dim">+${whole(data.map.elsewhere)} MARKED ELSEWHERE ON THIS BODY · DEPOSITS</span>`);
-  return parts.map((part) => `<i>${part}</i>`).join("");
+  const now = sites ? `site ${chosenId(last)}` : "here";
+  if (subject !== now) {
+    if (subject) left.set(subject, [map.zoom, map.pan, map.site, map.whole]);
+    [map.zoom, map.pan, map.site, map.whole] = left.get(now) || [1, null, null, false]; subject = now; map.names.replaceChildren(); map.drawn = "";      // the last one's names go with it
+  }
+  const tools = slot.querySelector(".rh-tools"); map.corner = tools ? [slot.clientWidth - tools.offsetLeft + 4, tools.offsetTop + tools.offsetHeight + 4] : null;
+  if (map.view !== look.view || map.calm !== still()) map.set({view: look.view, calm: still()});
+  map.show(model, {ship: model.ship_symbol || "", up: sites ? "north" : look.up});
+  const on = sites ? sitePicked : selected, key = on === null ? null : `deposit ${on}`;
+  if (!String(map.chosen || "").startsWith("rig") && map.chosen !== key) on === null ? map.pick(null) : map.pick("deposit", on);
+}
+// A click on the map: a deposit is the one to set, a rig lights its row, bare ground lets go.
+function pickedOn(hit) {
+  if (view === "sites") sitePicked = hit?.kind === "deposit" ? hit.one.id : null;
+  else { selected = hit?.kind === "deposit" ? hit.one.id : null; rigPicked = hit?.kind === "rig" ? hit.one.slot : null; }
+  if (last) renderRhino(last, lastUi);
+}
+window.__rhinoPageView = () => map ? {...map.state, view: map.view, up: look.up, on: map.chosen, things: map.spots.map(({kind, one, q}) => ({kind, id: one.id ?? one.slot, at: q}))} : null;
+
+// With rigs out the map's on them, or on the whole site: whichever you pressed last.
+const rigsOut = () => view === "map" && (last.map?.rigs || []).length > 0;
+function tools() {
+  const out = rigsOut(), whole = !out || Boolean(map?.whole), frame = (label, all, title) => act("map_centre", label, {cls: out && whole === all ? "live" : "", title, all});
+  return `${act("map_view", look.view === "above" ? "From above" : "Tilted", {title: "Looked at from a little behind, or from straight above"})}${view === "map" ? act("map_up", look.up === "north" ? "North up" : "Your way up", {title: "What’s at the top: north, or the way you’re facing"}) : ""}
+  ${act("map_zoom", "+", {title: "Closer (the wheel does it too)", step: "in"})}${act("map_zoom", "−", {title: "Further out", step: "out"})}${out ? frame("Your rigs", false, "The ground your rigs are on, and where you’re going next") : ""}${frame("Whole site", true, out ? "All of it: the survey and every deposit" : "Back to all of it (a double-click does it too)")}`;
 }
 
-// A rig's clock: how long still to go, or READY, once your rigs have taught
-// how long they take; until then, how long it's been down.
-function rigClock(rig) {
-  // A completed collection counts from its last tonne at the rig.
-  if (rig.collecting) return {text: "COLLECTING", cls: "collecting", sub: `${n(rig.haul)} t so far · refill timed from the last tonne`};
-  const last = n(rig.haul) ? `last ${n(rig.haul)} t` : "";
-  const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-  const down = Math.max(0, Date.now() / 1000 - n(rig.at));
-  if (!n(rig.ready_s)) return {text: clock(down), cls: "learning", sub: ["down so far · learning its time", last].filter(Boolean).join(" · ")};
-  // Filling since it went down, or since you last collected from it.
-  const filling = Math.max(0, Date.now() / 1000 - n(rig.fill_from || rig.at));
-  const left = Math.ceil(n(rig.ready_s) - filling);
-  if (left <= 0) return {text: "READY", cls: "ready", sub: last || "collect it"};
-  return {text: clock(left), cls: "", sub: ["to READY", last].filter(Boolean).join(" · ")};
+// ---- The line, and what else is worth knowing ------------------------------------------------------------------------------------
+const ground = () => groundOf(last.map || {vehicle: last.in_rhino ? "RHINO" : "", holds: last.holds, order: last.rigs?.collect_order, next_rig: last.rigs?.collect_order?.[0], rigs: last.rigs?.rigs || []}, {up: look.up});
+function says() {
+  const card = last.aboard; if (!card) return ground().says;
+  const lost = (card.lost || []).length; return {mood: lost ? "stop" : "plain", words: lost ? `${plural(lost, "rig")} lost` : "Back aboard", note: card.next || "", go: null};
+}
+const call = (said, esc) => `<div class="holo-call ${said.mood === "plain" ? "" : said.mood}"><b>${esc(said.words)}</b><span>${esc(said.note)}</span></div>`;
+
+function facts(data, esc) {
+  const f = data.facts || {}, said = says(), going = said.go?.kind, out = [], add = (words, cls = "") => out.push(`<span${cls ? ` class="${cls}"` : ""}>${words}</span>`), next = f.deposits?.next;
+  if (data.tracing && !/round it/i.test(said.words)) add("Tracing an edge: <b>drive round it, back to the start</b>", "go");
+  if (next && going !== "deposit") add(`Next deposit <b>${esc(next.commodity)}</b> ${wayTo(next.distance, next.bearing)}`);
+  for (const group of data.map?.groups || []) add(`${group.n > 1 ? `Patch ${group.n}` : "Best patch"}: <b>${plural(group.rigs, "rig")}</b>${group.cr_per_h ? `, about <b>${credits(group.cr_per_h)} cr</b> an hour` : ""}, ${wayTo(group.distance, group.bearing)}`, "gold");
+  if (f.survey?.next && going !== "sweep") add(`Sweep next <b>${wayTo(f.survey.next.distance, f.survey.next.bearing)}</b>`);
+  if (f.patch && !(data.map?.groups || []).length) add(`Best patch <b>${n(f.patch.distance) < 40 ? "right here" : wayTo(f.patch.distance, f.patch.bearing)}</b>`);
+  if (f.circle) n(f.circle.room) >= 0 ? add(`<b>${far(f.circle.room)}</b> to your circle’s edge`) : add(`<b>${far(-n(f.circle.room))}</b> outside your circle`, "stop");
+  if (known(data.map?.ship?.distance) && going !== "ship") add(`Ship <b>${wayTo(data.map.ship.distance, data.map.ship.bearing)}</b>`);
+  if (n(data.map?.elsewhere)) add(`<b>${num(data.map.elsewhere)}</b> marked elsewhere on this world`);
+  return out.join("");
 }
 
-// A card for each of the six rigs: out (what it's working, how far and which
-// way, its clock) or free, with its key to put it down or pick it up.
-function rigsGrid(data, esc) {
-  if (data.aboard) return "";   // none can be out: going aboard loses them
-  const rows = new Map(((data.rigs || {}).rigs || []).map((rig) => [n(rig.slot), rig]));
-  const order = (data.rigs?.collect_order || []).map((slot) => `#${slot}`).join(" → ");
+// ---- The rigs ----------------------------------------------------------------------------------------------------------------------
+// One of the map's rigs, from the side: its drum fills as it does, with what it's working at its feet.
+const drum = (slot) => `<svg class="rh-drum" viewBox="0 0 48 54" aria-hidden="true"><path class="legs" d="M16 38 8 50M32 38l8 12M20 40l-3 11M28 40l3 11M24 12V5M18 7h12"/><path class="ore" d="M2 52l4-11 4 11zM8 52l2.500-7 2.500 7zM38 52l4-12 4 12zM35 52l2.500-6 2.500 6z"/>
+  <rect class="shell" x="12" y="12" width="24" height="28" rx="3"/><rect class="load" x="13.500" y="13.500" width="21" height="25" rx="2"/><path class="hoops" d="M12 18h24M12 34h24"/><text x="24" y="31">${slot}</text></svg>`;
+function rigSays(rig) {
+  const gave = rig.haul ? `gave ${num(rig.haul)} t last` : "";
+  return rig.busy ? ["Collecting", rig.haul ? `${num(rig.haul)} t so far` : ""] : rig.ready ? ["Ready", gave] : known(rig.left) ? [clock(rig.left), gave] : [clock(rig.gone), "so far"];
+}
+function rigs(data, esc) {
+  const g = ground(), rows = new Map(g.rigs.map((rig) => [n(rig.slot), rig])), order = (g.order || []).filter((slot) => rows.has(n(slot)));
   const cards = [1, 2, 3, 4, 5, 6].map((slot) => {
-    const rig = rows.get(slot);
-    const toggle = button(data, "rig", rig ? `RIG ${slot} UP` : `RIG ${slot} DOWN`, `rig_${slot}`, {slot}, rig ? "down" : "");
-    if (!rig) return `<div class="rh-rig free"><header><b>${slot}</b><span>FREE</span></header>${toggle}</div>`;
-    const clock = rigClock(rig);
-    const where = rig.here ? "HERE" : `${distance(rig.distance_m)} ${compass(rig.bearing)}`;
-    return `<div class="rh-rig ${clock.cls}"><header><b>${slot}</b><span>${esc(rig.commodity || "Working")}${n(rig.tonnes) ? ` · ${whole(rig.tonnes)} t` : ""}</span><em>${where}</em></header>
-      <strong>${clock.text}</strong><small>${esc(clock.sub)}</small>${toggle}</div>`;
+    const rig = rows.get(slot), toggle = act("rig", `Rig ${slot} ${rig ? "up" : "down"}`, {key: `rig_${slot}`, title: rig ? "It’s picked up, or lost: off the map" : "You’ve just put it down here", slot});
+    if (!rig) return `<li class="rh-rig free">${drum(slot)}<div><strong>Free</strong></div>${toggle}</li>`;
+    const ore = rig.commodity || "";
+    return `<li class="rh-rig" data-rhino-op="rig_show" data-slot="${slot}" style="--ore:${ore ? oreTint(ore) : "var(--muted)"}">${drum(slot)}<div><p><strong data-rig-clock></strong><em data-rig-note></em></p><span><b>${esc(ore || "Working")}</b><span data-rig-gave></span></span><span data-rig-way></span></div>${toggle}</li>`;
   }).join("");
-  return panel("RIGS", `<div class="rh-rigs">${cards}</div>${order ? `<p class="rh-dim">Ready in this order: ${order}</p>` : ""}`,
-    {note: "the keys work in the Rhino", cls: "rh-rigs-panel"});
+  const learning = g.rigs.some((rig) => !rig.busy && !rig.ready && !known(rig.left)), foot = learning ? "Still learning how long your rigs take" : order.length > 1 ? `Rig <b>${num(order[0])}</b> is ready first, then <b>${order.slice(1).map((slot) => num(slot)).join(", ")}</b>` : "";
+  return `${head("YOUR RIGS", "<span data-rigs-note></span>")}<ol class="rh-rigs">${cards}</ol>${foot ? `<p class="rh-order">${foot}</p>` : ""}`;
 }
-
-// The map and the keys are for the Rhino (and, back aboard after a run, the
-// ship's summary); arriving at a planet in the ship, or on foot, the page waits.
-const working = (data) => Boolean(data.in_rhino || data.aboard);
-
-function mapView(data, esc) {
-  if (!working(data)) {
-    const where = data.on_surface ? `You're at ${esc(shortBody(data.system, data.body))}, not in the Rhino. ` : "";
-    const next = data.on_surface ? "Deploy the Rhino" : "Land on a planet and deploy the Rhino";
-    return `${targetBar(data, esc)}<div class="rh-waiting">
-      <div class="rh-waiting-mark" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h3>${data.on_surface ? "Waiting for the Rhino" : "Waiting for you to be on a planet's surface"}</h3>
-      <p>${where}${next}: the map, your keys, your rigs and the deposits round you come up here.</p>
-      <div class="rh-waiting-links"><button type="button" data-rhino-op="view" data-view="sites">SITES · ${whole((data.saved_sites || []).length)} saved</button><button type="button" data-rhino-op="view" data-view="deposits">DEPOSITS · ${whole((data.sites || []).length)} marked</button><button type="button" data-rhino-op="view" data-view="land">WHERE TO LAND</button></div>
-    </div>`;
+// What moves by itself, and the tonnes as they come in, is put in where it stands, so a button's never redrawn under your hand.
+const put = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
+function live(root) {
+  if (view !== "map" || !root.querySelector('[data-part="call"]')) return;
+  const esc = lastUi.escapeHtml; part(root, "call", call(says(), esc)); part(root, "facts", facts(last, esc));
+  for (const node of root.querySelectorAll("[data-way]")) { const row = (last.deposits || []).find((one) => same(one.id, node.dataset.way)); put(node, known(row?.distance) ? wayTo(row.distance, row.bearing) : ""); }
+  const g = ground(), ways = new Map((last.rigs?.rigs || []).map((rig) => [n(rig.slot), rig])), taken = g.rigs.reduce((sum, rig) => sum + n(rig.tonnes), 0);
+  put(root.querySelector("[data-rigs-note]"), g.rigs.length ? `${g.rigs.length} of 6 down${taken ? `, ${num(taken)} t from them` : ""}` : "None down");
+  for (const row of root.querySelectorAll(".rh-rig[data-slot]")) {
+    const slot = n(row.dataset.slot), rig = g.rigs.find((one) => n(one.slot) === slot), at = ways.get(slot); if (!rig) continue;
+    const [big, small] = rigSays(rig); put(row.querySelector("[data-rig-clock]"), big); put(row.querySelector("[data-rig-note]"), small); put(row.querySelector("[data-rig-way]"), rig.here || at?.here ? "Right here" : wayTo(at?.distance_m ?? rig.distance, at?.bearing));
+    put(row.querySelector("[data-rig-gave]"), n(rig.tonnes) ? `, ${num(rig.tonnes)} t` : "");
+    // Just drawn, its drum stands at its level at once; after that it creeps up.
+    const load = row.querySelector(".load"), fresh = !row.risen; if (fresh) { row.risen = true; load.style.transition = "none"; }
+    row.style.setProperty("--fill", (rig.busy ? 0 : rig.fill ?? 0).toFixed(3));
+    for (const [name, on] of [["ready", rig.ready], ["busy", rig.busy], ["learning", !rig.ready && !rig.busy && !known(rig.left)], ["next", slot === n(g.next_rig)], ["on", slot === n(rigPicked)]]) row.classList.toggle(name, Boolean(on));
+    if (fresh) { load.getBoundingClientRect(); load.style.transition = ""; }
   }
-  return `<div class="rh-grid">
-    <div class="rh-rail" data-part="rail">${rail(data, esc)}</div>
-    <div class="rh-main">
-      <div data-part="target">${targetBar(data, esc)}</div>
-      <div data-part="figures">${figures(data)}</div>
-      <section class="rh-mapbox">
-        <canvas id="rh-map-canvas" aria-label="The ground round you"></canvas>
-        <div class="rh-map-controls">
-          <button type="button" data-rhino-op="map_up" title="North up, or the way you're heading">${mapUp === "north" ? "NORTH UP" : "HEADING UP"}</button>
-          <button type="button" data-rhino-op="map_zoom" data-step="in" title="Closer">+</button>
-          <button type="button" data-rhino-op="map_zoom" data-step="out" title="Further">−</button>
-          <button type="button" data-rhino-op="map_centre" title="Back to the whole location, fitted">RECENTRE</button>
-        </div>
-      </section>
-      <div class="rh-line" data-part="line">${mapLine(data, esc)}</div>
-      <div data-part="rigs">${rigsGrid(data, esc)}</div>
-    </div>
-  </div>`;
 }
 
-// -- SITES ---------------------------------------------------------------------------------
+// ---- The keys, in the order you work a site ------------------------------------------------------------------------------------------
+function keys(data) {
+  const out = ((data.rigs || {}).rigs || []).length, set = data.settings || {}, group = (name, buttons) => `<div><span>${name}</span>${buttons}</div>`;
+  return `<div>${act("deposit_mark", "Mark deposit", {key: "rhino_deposit_mark", cls: "primary", title: "Where you are goes on the map, with what’s being refined round it"})}</div>
+    ${group("Survey", `${act("survey_centre", "Survey centre", {key: "rhino_survey_centre", title: "Where you are is the middle of the mining location"})}${act("survey_edge", "Survey edge", {key: "rhino_survey_edge", title: "Drive out to where the location ends, then mark it"})}${data.facts?.survey ? sure("survey", "Clear survey", "survey_clear") : ""}`)}
+    ${group("Plan", `${act("trace", data.tracing ? "Close trace" : "Trace edge", {key: "rhino_trace", cls: data.tracing ? "live" : "", title: "Drive round a deposit and its rigs are placed for you"})}${act("circle", "Planning circle", {key: "rhino_circle", title: "4.5 km round where you are: rig and drive inside it and no rig is left 5 km behind. Again by its middle clears it"})}${data.facts?.plan ? act("trace_forget", "Forget plan") : ""}${out ? sure("rigs", "Forget rigs", "forget_rigs") : ""}`)}
+    <p class="rh-dim">The keys work in the game too: they’re in Settings, under Shortcuts. A rig drops ${num(set.drop_m)} m behind the cockpit, and they want ${num(set.spacing_m)} m between them.</p>`;
+}
+
+// ---- The site you're at, and its deposits ------------------------------------------------------------------------------------------------
+function site(data, esc) {
+  const here = data.site_here, id = `site ${here?.id || ""}`;
+  return `${head(here ? "THE SITE YOU’RE AT" : "THIS SPOT", here ? `Saved ${day(here.updated)}` : "Not saved yet")}<form class="rh-site-form" data-rhino-form="site-save">
+    <input name="name" data-draft="${esc(id)}" data-refresh-on-change value="${esc(typed(id, here?.name || ""))}" maxlength="80" placeholder="Name it, if you like" aria-label="The site’s name">
+    <button type="submit" class="rh-key"><b>${here ? "Save its name" : "Save this site"}</b>${data.keys?.rhino_site_save ? `<kbd>${esc(data.keys.rhino_site_save)}</kbd>` : ""}</button></form>
+    ${dim(here ? `It’s kept up to date as you work it. <button type="button" class="rh-link" data-rhino-op="site_open" data-id="${esc(here.id)}">See it in Sites</button>` : "It’s saved by itself once it has a survey or a deposit marked.")}`;
+}
+function sums(data) {
+  const f = data.facts || {}, v = f.survey, plan = f.plan, worth = data.map?.value || {}, row = (name, words) => `<dt>${name}</dt><dd>${words}</dd>`;
+  return `<dl class="rh-lines">${row("Survey", !v ? "Not begun: stand in its middle and mark the centre" : !v.edge ? `Its centre’s marked${known(v.centre_m) ? `, ${far(v.centre_m)} away` : ""}. Drive out and mark the edge` : `<b>${Math.floor(n(v.percent))}%</b> swept, out to ${far(v.radius_m)}<i class="rh-bar"><b style="width:${Math.min(100, n(v.percent)).toFixed(1)}%"></b></i>`)}
+    ${plan ? row("Rig plan", n(plan.filled) >= n(plan.pins) ? `All <b>${num(plan.pins)}</b> down` : `<b>${num(plan.filled)} of ${num(plan.pins)}</b> down${plan.next ? `, the next is ${wayTo(plan.next.distance, plan.next.bearing)}` : ""}`) : ""}
+    ${row("Worth", worth.credits ? `About <b>${credits(worth.credits)} cr</b>: ${plural(worth.deposits, "deposit")} for ${plural(worth.rigs, "rig")}, at about ${num(worth.per_rig)} t a rig${n(worth.unpriced) ? `, ${num(worth.unpriced)} with no price yet` : ""}` : "Worked out once you’ve collected from a few rigs")}</dl>`;
+}
+
+function list(data, esc) {
+  const rows = data.deposits || []; if (!rows.length) return `${head("DEPOSITS HERE")}${dim("Drive onto one and press Mark deposit: it goes on the map with what’s being refined round it, and you set the rest here.")}`;
+  return `${head(`DEPOSITS HERE`, "numbered in the order to drive them")}<ul class="rh-picks" role="listbox" aria-label="Deposits here">${rows.map((row) => {
+    const worth = (data.map?.deposits || []).find((one) => same(one.id, row.id))?.value, ore = oreOf(row);
+    return `<li class="${row.depleted ? "mined" : ""}" role="option" tabindex="0" aria-selected="${same(row.id, shownDeposit(data)?.id)}" data-rhino-op="select" data-id="${esc(row.id)}"><u>${row.n || ""}</u>${gem(ore)}<div><b>${esc(ore || "Not said yet")}</b><span>${row.depleted ? esc(row.regrowth?.due ? "Due a look" : "Mined out") : [n(row.rigs) ? plural(row.rigs, "rig") : "", row.amount ? `${esc(row.amount.toLowerCase())} amount` : "", worth ? `about ${credits(worth)} cr` : ""].filter(Boolean).join(", ") || "Set its rigs and amount"}</span></div><em data-way="${esc(row.id)}"></em></li>`;
+  }).join("")}</ul>`;
+}
+const shownDeposit = (data) => (data.deposits || []).find((row) => same(row.id, selected)) || (data.deposits || [])[0] || null;
+
+// The commodity box: the Rhino's own first (less the ones hidden in Settings), then yours, then every other.
+function commodities(data, esc) {
+  const kinds = Array.isArray(data.catalogue) ? {rhino: data.catalogue} : data.catalogue || {};
+  return [["rhino", "RHINO"], ["found", "YOURS"], ["others", "other"]].flatMap(([key, label]) => (kinds[key] || []).map((name) => `<option value="${esc(name)}" label="${label}">`)).join("");
+}
+function editor(data, esc, row = null) {
+  const inRow = Boolean(row); row ||= shownDeposit(data); if (!row) return "";
+  const ore = oreOf(row), id = `deposit ${row.id}`, field = (name, saved) => `name="${name}" data-draft="${esc(`${id} ${name}`)}" data-refresh-on-change`, value = (name, saved) => typed(`${id} ${name}`, saved);
+  const choose = (name, list, saved, blank = "—") => { const on = value(name, saved); return `<select ${field(name)}>${blank === null ? "" : `<option value="">${blank}</option>`}${list.map((item) => { const [at, words] = Array.isArray(item) ? item : [item, item]; return `<option value="${esc(at)}"${same(at, on) ? " selected" : ""}>${esc(words)}</option>`; }).join("")}</select>`; };
+  const told = row.depleted && row.regrowth?.text ? `<p class="rh-regrowth${row.regrowth.due ? " due" : ""}">${esc(row.regrowth.text[0].toUpperCase() + row.regrowth.text.slice(1))}</p>` : "";
+  return `${inRow ? "" : head(`${esc((ore || "DEPOSIT").toUpperCase())}${row.depleted ? " · MINED OUT" : ""}`, [known(row.signal) ? `mining location ${esc(row.signal)}` : "", esc(row.estimate || "")].filter(Boolean).join(" · "))}${told}
+    <form class="rh-form" data-rhino-form="deposit" data-id="${esc(row.id)}">
+      <label class="what"><span>What it holds</span><input ${field("materials")} list="rh-commodities" value="${esc(value("materials", ore))}" placeholder="A commodity"></label>
+      <label><span>Rigs it takes</span>${choose("rigs", Array.from({length: 13}, (_, i) => [String(i), i ? String(i) : "—"]), String(n(row.rigs)), null)}</label>
+      <label><span>Amount</span>${choose("amount", data.amounts || [], row.amount || "")}</label>
+      <label><span>Density</span>${choose("density", data.densities || [], row.density || "")}</label>
+      <label class="wide"><span>Notes</span><input ${field("notes")} value="${esc(value("notes", row.notes || ""))}" placeholder="Anything to remember"></label>
+      <datalist id="rh-commodities">${commodities(data, esc)}</datalist>
+      <div class="rh-acts wide"><button type="submit" class="rh-key primary"><b>Save</b></button>${act("deposit_navigate", "Target it", {title: "Puts it on the planet compass", id: row.id})}
+        ${row.depleted ? `${act("deposit_mined_out", "Still depleted", {title: "You looked, and it’s still empty", id: row.id})}${act("deposit_regrown", "Regrown", {title: "It has grown back", id: row.id})}` : act("deposit_mined_out", "Mined out", {key: inRow ? "" : "rhino_deposit_mined_out", id: row.id})}
+        ${sure(`del-${row.id}`, "Delete", "deposit_delete", {id: row.id})}${inRow ? act("sites_edit_done", "Done") : ""}</div></form>`;
+}
+
+// ---- Back aboard: what the run gave, what it cost, what's next ------------------------------------------------------------------------------
+function aboard(data, esc) {
+  const card = data.aboard || {}, taken = card.taken || [], lost = card.lost || [], most = Math.max(...taken.map((row) => n(row.t)), 1), past = card.history, hold = (data.holds || []).find((row) => row.name === "SHIP");
+  const when = [known(card.minutes) ? `${num(card.minutes)} min` : "", card.tph ? `${num(card.tph)} t an hour` : "", past ? `your ${nth(past.run)} run here${past.best_tph ? `, best before ${num(past.best_tph)} t an hour` : ""}` : ""].filter(Boolean).join(", ");
+  return `${head("BACK ABOARD", card.site ? `${esc(card.site.name)}${known(card.site.swept) ? `, ${Math.floor(n(card.site.swept))}% swept` : ""}` : "")}
+    <div class="holo-figure${n(card.refined_t) ? " go" : ""}"><small>Refined this run</small><strong>${num(card.refined_t)}<u>t</u></strong></div>${when ? `<p class="rh-sub">${when[0].toUpperCase()}${when.slice(1)}</p>` : ""}
+    ${taken.length ? `<ul class="rh-taken">${taken.map((row) => `<li style="--ore:${oreTint(row.commodity)}">${gem(row.commodity)}<b>${esc(row.commodity)}</b><em>${num(row.t)} t</em><i><u style="width:${(n(row.t) / most * 100).toFixed(1)}%"></u></i></li>`).join("")}</ul>` : ""}
+    ${lost.length ? `<div class="rh-lost">${lost.map((rig) => `<p><b>Rig ${esc(rig.slot)} lost</b>${[rig.commodity ? esc(rig.commodity) : "", known(rig.distance_m) ? `${far(rig.distance_m)} off` : ""].filter(Boolean).map((words) => `, ${words}`).join("")}</p>`).join("")}<span>Going aboard or logging out loses the rigs still out. With a full hold, call your ship, request to board, and transfer the cargo without going in.</span></div>` : `<p class="rh-sub">No rigs left behind.</p>`}
+    ${hold ? `<p class="rh-sub">${n(hold.free) ? `Your ship has room for <b>${num(hold.free)} t</b> more.` : "Your ship’s hold is <b>full</b>."}</p>` : ""}`;
+}
+
+// ---- Not in the Rhino: what to do, and where else to look ----------------------------------------------------------------------------------------
+const worldOf = (row) => ({stage: "globe", form: row.body, world: {look: lookOf(row.ground || row.class), name: row.body, rings: [], air: "", known: true}, sites: n(row.mining_count)});
+// The Rhino over its own hold, as it was last read; by itself while that isn't known.
+function parked(data) {
+  const hold = (data.holds || []).find((row) => row.name === "RHINO"), size = n(hold?.capacity);
+  return size ? {stage: "hold", form: `rhino|${size}`, craft: "rhino", size, used: n(hold.used), rows: n(hold.used) ? [{t: n(hold.used), how: "orange"}] : []} : {stage: "rhino", form: "waiting", vehicle: "rhino", you: [0, 0], heading: 0, rigs: []};
+}
+function waiting(data, esc) {
+  const best = (data.prospects || [])[0], here = data.on_surface, name = esc(bodyName(data.system, data.body)), ship = data.ship || data.map?.ship_symbol || "", aboard = data.where?.mode === "planet";
+  // In your ship it's her: down, or over the ground looking for somewhere.
+  scene = here && aboard && ship ? data.landed ? {stage: "landed", ship} : {stage: "descent", form: "low", ship, altitude: null} : here || !best ? parked(data) : worldOf(best);
+  const note = "The ground round you, your rigs and the deposits come up here", out = here ? (data.map?.rigs || []).length : 0;
+  // With rigs still out it's the line the map and the HUD have.
+  const [small, big, said] = out ? ["You’re at", name || "The surface", groundOf(data.map).says] : here ? ["You’re at", name || "The surface", {mood: "act", words: aboard && !data.landed ? "Land and deploy the Rhino" : "Deploy the Rhino", note}]
+    : best ? ["The best ground in this system", esc(bodyName(data.system, best.body)), {mood: "act", words: "Land and deploy the Rhino", note: n(best.mining_count) ? `${plural(best.mining_count, "mining site")} found on it: ${best.ground}` : best.ground}]
+      : ["No ground known here yet", "Not on a planet", {mood: "plain", words: "Find some ground", note: "Scan this system’s worlds and the ones worth the Rhino are listed under Where to land"}];
+  return `<header><h4>WAITING FOR THE RHINO</h4><span>${DOING[data.where?.mode] || ""}</span></header><div class="holo-figure"><small>${small}</small><strong class="words">${big}</strong></div>${call(said, esc)}${out && !aboard ? `<p class="rh-sub"><b>${plural(out, "rig")}</b> still out here: take the Rhino to collect.</p>` : ""}`;
+}
+function ways(data, esc) {
+  const sites = data.saved_sites || [], best = sites.filter((row) => n(row.runs?.usual_tph)).sort((a, b) => n(b.runs.usual_tph) - n(a.runs.usual_tph))[0], marked = data.sites || [], due = marked.filter((row) => row.regrowth?.due).length, ground = (data.prospects || [])[0];
+  const way = (to, title, big, small) => `<button type="button" class="rh-way" data-rhino-op="view" data-view="${to}"><small>${title}</small><b>${big}</b><span>${small}</span></button>`;
+  return `${way("sites", "Sites", sites.length ? `${num(sites.length)} saved` : "None saved yet", best ? `${esc(best.name || "Mining location")} pays best: ${num(best.runs.usual_tph)} t an hour` : "Work a site and it’s kept, with its runs")}
+    ${way("deposits", "Deposits", marked.length ? `${num(marked.length)} marked` : "None marked yet", due ? `${num(due)} worked out long enough ago to be worth a look` : marked.length ? `on ${plural(new Set(marked.map((row) => row.body)).size, "world")}` : "Every one you mark is kept")}
+    ${way("land", "Where to land", ground ? esc(bodyName(data.system, ground.body)) : "Nothing scanned yet", ground ? `${esc(ground.materials?.[0]?.material || "")} turns up at ${num(ground.materials?.[0]?.pct)}% of sites on ground like this` : "Scan this system’s worlds to see what’s in their ground")}`;
+}
+
+// ---- Finding one ------------------------------------------------------------------------------------------------------------------------------------------
 const words = () => filter.split(",").map((word) => word.trim().toLowerCase()).filter(Boolean);
-
-function filterBar(data, esc, placeholder) {
-  const wanted = words();
-  const chips = [...(data.catalogue?.rhino || []), ...(data.catalogue?.found || [])].map((name) => {
-    const on = wanted.includes(name.toLowerCase());
-    return `<button type="button" class="rh-chip${on ? " on" : ""}" data-rhino-op="filter_chip" data-name="${esc(name)}" aria-pressed="${on}">${esc(name)}</button>`;
-  }).join("");
-  return `<div class="rh-filterbar"><form class="rh-filter" data-rhino-form="filter"><input name="filter" value="${esc(filter)}" placeholder="${placeholder}"></form>
-    ${chips ? `<div class="rh-chips" role="group" aria-label="Rhino commodities">${chips}</div>` : ""}</div>`;
+const matches = (text, wanted = words()) => !wanted.length || wanted.some((word) => text.toLowerCase().includes(word));
+const find = (data, esc) => `<form class="rh-filter" data-rhino-form="filter"><input name="filter" data-refresh-on-change value="${esc(filter)}" placeholder="${view === "sites" ? "Find a site: its name, system, world or commodity" : "Find a deposit: its system, world or commodity"}; commas mean any of them" aria-label="Find"></form>`;
+function chips(data, esc) {
+  const wanted = words(); return [...(data.catalogue?.rhino || []), ...(data.catalogue?.found || [])].map((name) => { const on = wanted.includes(name.toLowerCase()); return `<button type="button" class="rh-chip${on ? " on" : ""}" style="--ore:${oreTint(name)}" data-rhino-op="filter_chip" data-name="${esc(name)}" aria-pressed="${on}"><i class="rh-gem"></i>${esc(name)}</button>`; }).join("");
 }
 
-// A site's runs as dots on a line, oldest to newest, against ``top`` t/h.
-function runStrip(runs, top, esc, width, height, label) {
-  const pad = 6;
-  const x = (index) => runs.length < 2 ? width / 2 : pad + (index * (width - 2 * pad)) / (runs.length - 1);
-  const y = (tph) => height - pad - (n(tph) / top) * (height - 2 * pad);
-  const line = runs.length > 1 ? `<polyline points="${runs.map((run, index) => `${x(index).toFixed(1)},${y(run.tph).toFixed(1)}`).join(" ")}"/>` : "";
-  const dots = runs.map((run, index) => `<circle cx="${x(index).toFixed(1)}" cy="${y(run.tph).toFixed(1)}" r="4"${index === runs.length - 1 ? ' class="latest"' : ""}><title>${esc(when(run.docked))}: ${whole(run.tph)} t/h · ${whole(run.refined_t)} t in ${whole(run.minutes)} min</title></circle>`).join("");
-  return `<svg class="rh-cmp-strip" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(label)}">${line}${dots}</svg>`;
-}
-
-// Sites compared (5.8.3): each saved site's usual rate as a bar, its best run
-// as a tick on it, and its runs in order as a strip of dots, all on one scale.
-// A row picks that site.
-const STRIP_RUNS = 12;
-function sitesCompared(data, esc) {
-  const sites = (data.saved_sites || []).filter((site) => site.runs && (site.runs.runs || []).some((run) => n(run.tph) > 0))
-    .sort((a, b) => n(b.runs.usual_tph) - n(a.runs.usual_tph));
-  if (!sites.length) return "";
-  const top = Math.max(...sites.map((site) => n(site.runs.best_tph)), 1);
-  const scale = (value) => Math.max(0, Math.min(100, (n(value) / top) * 100));
-  const rows = sites.map((site) => {
-    const runs = (site.runs.runs || []).filter((run) => n(run.tph) > 0).slice(0, STRIP_RUNS).reverse();
-    const usual = n(site.runs.usual_tph);
-    const best = n(site.runs.best_tph);
-    const label = `Usual ${whole(usual)} t/h over ${whole(site.runs.count)} run${site.runs.count === 1 ? "" : "s"}, best ${whole(best)} t/h`;
-    const on = String(site.id) === String(chosenId(data)) ? " on" : "";
-    return `<li class="${site.here ? "here" : ""}${on}" data-rhino-op="site_pick" data-id="${esc(site.id)}">
-      <span class="rh-cmp-name"><b>${esc(site.name || "Mining location")}</b><small>${esc(shortBody(site.system, site.body))}${site.runs.best_commodity ? ` · ${esc(site.runs.best_commodity)}` : ""}</small></span>
-      <span class="rh-cmp-bar" title="${esc(label)}" aria-label="${esc(label)}"><i style="width:${scale(usual).toFixed(1)}%"></i><em style="left:${scale(best).toFixed(1)}%"></em><b style="left:${Math.max(scale(usual), scale(best)).toFixed(1)}%">${whole(usual)}<small> t/h</small></b></span>
-      ${runStrip(runs, top, esc, 132, 26, `Runs at ${site.name}, oldest to newest`)}
-    </li>`;
-  }).join("");
-  const body = `<p class="rh-cmp-key"><span><i class="bar"></i>usual rate</span><span><i class="tick"></i>best run</span><span><i class="dot"></i>each run, oldest to newest (hover for it)</span></p>
-    <ul class="rh-cmp">${rows}</ul>`;
-  return panel("SITES COMPARED · TONNES AN HOUR", body, {note: `${whole(sites.length)} site${sites.length === 1 ? "" : "s"} with runs · pick one to see it`});
-}
-
-function siteMatches(site, wanted) {
-  return !wanted.length || wanted.some((word) =>
-    `${site.name} ${site.note} ${site.system} ${site.body} ${(site.deposits?.commodities || []).join(" ")} ${Object.keys(site.tonnes || {}).join(" ")}`.toLowerCase().includes(word));
-}
-
+// ---- SITES: every one on one scale, and the one picked ---------------------------------------------------------------------------------------------------------
+// The one you're at first, then by what they usually give.
+const rated = (row) => row.runs && (row.runs.runs || []).some((run) => n(run.tph) > 0);
 function shownSites(data) {
-  const wanted = words();
-  return (data.saved_sites || []).filter((site) => siteMatches(site, wanted))
-    .sort((a, b) => Number(Boolean(b.here)) - Number(Boolean(a.here)) || n(b.updated) - n(a.updated));
+  const wanted = words(); return (data.saved_sites || []).filter((row) => matches([row.name, row.note, row.system, row.body, ...(row.deposits?.commodities || []), ...Object.keys(row.tonnes || {})].join(" "), wanted))
+    .sort((a, b) => Number(Boolean(b.here)) - Number(Boolean(a.here)) || n(b.runs?.usual_tph) - n(a.runs?.usual_tph) || n(b.updated) - n(a.updated));
+}
+// Yours if you picked one, else the one you're at, else the best.
+const chosenId = (data) => { const rows = shownSites(data); return (rows.find((row) => same(row.id, chosenSite)) || rows[0])?.id ?? null; };
+const chosen = (data) => (data.saved_sites || []).find((row) => same(row.id, chosenId(data)));
+// Its ground comes with the page's data once it's asked for; only when another's shown, so two windows never argue over it.
+let asking = 0;
+function ask(soon = false) {
+  clearTimeout(asking); const row = view === "sites" && last ? chosen(last) : null; if (!row || same(row.id, askedSite)) return;
+  if (!soon) { asking = setTimeout(() => ask(true), 250); return; }
+  askedSite = row.id; send(lastUi, "site_show", {id: row.id, system: row.system, body: row.body});
 }
 
-// The site shown in full: the one you picked, else the one you're at, else the newest.
-function chosenId(data) {
-  const sites = shownSites(data);
-  return (sites.find((site) => String(site.id) === String(chosenSite)) || sites[0])?.id ?? null;
+// Its runs as dots, oldest to newest, all of them against the best rate on the page. `from` leaves room at the left for a figure.
+function strip(runs, top, esc, label, from = 4) {
+  const shown = runs.filter((run) => n(run.tph) > 0).slice(0, STRIP_RUNS).reverse(), x = (i) => shown.length < 2 ? 50 : from + i * (96 - from) / (shown.length - 1), y = (run) => 88 - n(run.tph) / top * 74, whole = (value) => Math.round(n(value));
+  return `<svg class="rh-strip" role="img" aria-label="${esc(label)}">${shown.slice(1).map((run, i) => `<line x1="${x(i).toFixed(1)}%" y1="${y(shown[i]).toFixed(1)}%" x2="${x(i + 1).toFixed(1)}%" y2="${y(run).toFixed(1)}%"/>`).join("")}${shown.map((run, i) => `<g><circle class="near" cx="${x(i).toFixed(1)}%" cy="${y(run).toFixed(1)}%" r="10"/><circle class="run${i === shown.length - 1 ? " latest" : ""}" cx="${x(i).toFixed(1)}%" cy="${y(run).toFixed(1)}%" r="4"/><title>${day(run.docked)}: ${whole(run.tph)} t an hour, ${whole(run.refined_t)} t in ${whole(run.minutes)} min</title></g>`).join("")}</svg>`;
 }
-
-function siteList(data, esc) {
-  const all = data.saved_sites || [];
-  const sites = shownSites(data);
-  const chosen = chosenId(data);
-  const items = sites.map((site) => {
-    const runs = site.runs;
-    const meta = [runs ? `${whole(runs.count)} run${runs.count === 1 ? "" : "s"}` : "no runs yet", runs?.usual_tph ? `~${whole(runs.usual_tph)} t/h` : "",
-      n(site.earned_total) ? `~${money(site.earned_total)} CR` : ""].filter(Boolean).join(" · ");
-    return `<li class="${String(site.id) === String(chosen) ? "on" : ""}${site.here ? " here" : ""}" data-rhino-op="site_pick" data-id="${esc(site.id)}">
-      <b>${esc(site.name || "Mining location")}</b>${site.here ? `<em>HERE</em>` : ""}
-      <small>${esc(shortBody(site.system, site.body))}${site.signal != null ? ` · signal ${esc(site.signal)}` : ""}</small>
-      <span>${esc(meta)}</span><time>${when(site.updated)}</time></li>`;
+function sites(data, esc) {
+  const all = data.saved_sites || [], rows = shownSites(data), on = chosenId(data), top = Math.max(1, ...rows.map((row) => n(row.runs?.best_tph)));
+  const items = rows.map((row) => {
+    const runs = row.runs, usual = n(runs?.usual_tph), best = n(runs?.best_tph), has = rated(row), said = `Usually ${num(usual)} t an hour over ${plural(runs?.count || 0, "run")}, ${num(best)} at best`;
+    return `<li class="${row.here ? "here" : ""}" role="option" tabindex="0" aria-selected="${same(row.id, on)}" data-rhino-op="site_pick" data-id="${esc(row.id)}">
+      <div><b>${esc(row.name || "Mining location")}</b><small>${row.here ? "<em>You’re here</em>" : ""}${esc(whereIs(row))}</small></div>${has ? strip(runs.runs || [], top, esc, `Runs at ${row.name}, oldest to newest`) : ""}
+      ${has ? `<span class="rh-rate" title="${esc(said)}"><i><b style="width:${(usual / top * 100).toFixed(1)}%"></b><u style="left:${(best / top * 100).toFixed(1)}%"></u></i><strong>${num(usual)}</strong> t an hour</span>` : `<span class="rh-rate none">No runs yet</span>`}</li>`;
   }).join("");
-  const body = sites.length ? `<ul class="rh-site-list">${items}</ul>`
-    : empty(words().length ? "No saved site matches that." : "Press SAVE THIS SITE on the map (or its key) to keep a mining location: its signal, centre, survey, deposits, rig plan and what your rigs took. Leaving a planet with a survey or marked deposits saves it too.");
-  return panel("SAVED MINING LOCATIONS", body, {note: `${whole(sites.length)} of ${whole(all.length)}`, cls: "rh-sites-panel"});
+  if (!rows.length) return dim(words().length ? "No saved site matches that." : "None yet. A mining location is kept by itself once you’ve surveyed it or marked a deposit there, with its ground, its deposits, its rig plan and what your rigs took.");
+  return `${head("SAVED SITES", rows.length < all.length ? `${num(rows.length)} of ${num(all.length)}` : num(all.length))}${rows.some(rated) ? `<p class="rh-legend"><span><i class="bar"></i>usual rate</span><span><i class="tick"></i>best run</span><span><i class="dot"></i>each run, newest bright</span></p>` : ""}<ul class="rh-sites" role="listbox" aria-label="Saved sites">${items}</ul>`;
 }
 
-function siteDetail(data, esc) {
-  const site = (data.saved_sites || []).find((row) => String(row.id) === String(chosenId(data)));
-  if (!site) return "";
-  const ids = {id: site.id, system: site.system, body: site.body};
-  const attrs = attrsOf(ids);
-  const deposits = site.deposits || {};
-  const runs = site.runs;
-  const centre = Array.isArray(site.centre) && site.centre.length === 2 ? ` · ${n(site.centre[0]).toFixed(4)}, ${n(site.centre[1]).toFixed(4)}` : "";
-  const editing = renaming === site.id;
-  const head = editing ? `<form class="rh-form rh-rename" data-rhino-form="site"${attrs}><input name="name" value="${esc(site.name || "")}" maxlength="80" placeholder="Name"><input name="note" value="${esc(site.note || "")}" maxlength="400" placeholder="A note"><button type="submit">KEEP</button></form>`
-    : `<h3>${esc(site.name || "Mining location")}${site.here ? `<em>YOU'RE HERE</em>` : ""}</h3>${site.note ? `<p class="rh-note">${esc(site.note)}</p>` : ""}`;
-  const actions = `<button type="button" data-rhino-op="site_target"${attrs}>TARGET</button>${site.here ? `<button type="button" data-rhino-op="site_resume"${attrs}>RESUME</button>` : ""}<button type="button" data-rhino-op="copy_system" data-system="${esc(site.system)}">COPY SYSTEM</button><button type="button" data-rhino-op="site_rename_open"${attrs}>${editing ? "CANCEL" : "RENAME"}</button><button type="button" class="${reportOpen === site.id ? "on" : ""}" data-rhino-op="site_report"${attrs} aria-expanded="${reportOpen === site.id}">REPORT</button>${confirmButton(`site-${site.id}`, "DELETE", "site_forget", ids)}`;
-  const tiles = `<div class="rh-tiles detail">
-    ${tile("SWEPT", site.swept != null ? `${Math.floor(n(site.swept))}%` : "—", site.swept != null ? (site.edge ? (n(site.radius_m) ? `of ${distance(site.radius_m)} round the centre` : "of the survey") : "edge not marked") : "no survey")}
-    ${tile("DEPOSITS", n(deposits.live) || n(deposits.mined) ? `${whole(deposits.live)} live` : "—", n(deposits.live) || n(deposits.mined) ? [n(deposits.mined) ? `${whole(deposits.mined)} worked out` : "", n(deposits.rigs) ? `${whole(deposits.rigs)} rig spots` : ""].filter(Boolean).join(" · ") || esc((deposits.commodities || []).join(", ")) : "none marked")}
-    ${tile("RUNS", runs ? whole(runs.count) : "—", runs ? `${whole(runs.tonnes)} t in all` : "a run is kept as you dock")}
-    ${tile("RATE", runs?.usual_tph ? `${whole(runs.usual_tph)} t/h` : "—", runs?.best_tph ? `usual · best ${whole(runs.best_tph)} t/h` : "")}
-    ${tile("WORTH", n(site.earned_total) ? `~${money(site.earned_total)} CR` : "—", n(site.earned_total) ? "what it took, at your sale price or the usual one" : "once something's taken", "worth")}
-  </div>`;
-  return `<section class="rh-detail">
-    <header class="rh-detail-head"><div class="rh-detail-title">${head}<p class="rh-where">${esc(site.system)} · ${esc(shortBody(site.system, site.body))}${site.signal != null ? ` · signal ${esc(site.signal)}` : ""}${centre}</p></div>
-      <div class="rh-detail-actions">${actions}</div></header>
-    ${reportPanel(data, esc, site)}
-    ${tiles}
-    <div class="rh-two">${runsPanel(site, esc)}${takenPanel(site, esc)}</div>
-    ${siteDeposits(data, esc, site)}
-    <p class="rh-dim">TARGET puts its centre on the planet compass; RESUME carries its survey on when you're back on its planet; DELETE asks again before it goes (the deposits you marked there stay). Saved ${when(site.saved)}, last updated ${when(site.updated)}.</p>
-  </section>`;
+function detail(data, esc) {
+  const row = chosen(data); if (!row) return "";
+  const ids = {id: row.id, system: row.system, body: row.body}, editing = same(renaming, row.id), at = Array.isArray(row.centre) && row.centre.length === 2 ? `${n(row.centre[0]).toFixed(4)}, ${n(row.centre[1]).toFixed(4)}` : "", id = `rename ${row.id}`;
+  const title = editing ? `<form class="rh-rename" data-rhino-form="site"${attrs(ids)}><input name="name" data-draft="${esc(`${id} name`)}" data-refresh-on-change value="${esc(typed(`${id} name`, row.name || ""))}" maxlength="80" placeholder="Its name" aria-label="Its name"><input name="note" data-draft="${esc(`${id} note`)}" data-refresh-on-change value="${esc(typed(`${id} note`, row.note || ""))}" maxlength="400" placeholder="A note" aria-label="A note"><button type="submit" class="rh-key primary"><b>Keep</b></button></form>`
+    : `<h3>${esc(row.name || "Mining location")}${row.here ? "<em>You’re here</em>" : ""}</h3>${row.note ? `<p class="rh-note">${esc(row.note)}</p>` : ""}`;
+  return `<div class="rh-title">${title}<p class="rh-sub">${esc(whereIs(row))}${known(row.signal) ? ` · mining location ${esc(row.signal)}` : ""}${at ? ` · ${at}` : ""}</p></div>
+    <div class="rh-acts">${act("site_target", "Target it", {cls: "primary", title: "Puts its middle on the planet compass", ...ids})}${row.here ? act("site_resume", "Resume", {title: "Carries its survey on from where you left it", ...ids}) : ""}${act("copy_system", "Copy system", {system: row.system})}${act("site_rename_open", editing ? "Cancel" : "Rename", ids)}${act("site_report", "Report", {cls: same(reportOpen, row.id) ? "live" : "", title: "Writes it up, for Discord or a file", ...ids})}${sure(`site-${row.id}`, "Delete", "site_forget", ids)}</div>`;
+}
+const figure = (name, big, small = "", cls = "") => `<div${cls ? ` class="${cls}"` : ""}><span>${name}</span><b>${big}</b>${small ? `<small>${small}</small>` : ""}</div>`;
+function siteSums(data, esc) {
+  const row = chosen(data); if (!row) return "";
+  const d = row.deposits || {}, runs = row.runs, marked = n(d.live) || n(d.mined);
+  return `${figure("Swept", known(row.swept) ? `${Math.floor(n(row.swept))}%` : "—", known(row.swept) ? row.edge ? n(row.radius_m) ? `out to ${far(row.radius_m)}` : "of its survey" : "its edge isn’t marked" : "no survey")}
+    ${figure("Deposits", marked ? `${num(d.live)} live` : "—", marked ? [n(d.mined) ? `${num(d.mined)} worked out` : "", n(d.rigs) ? `room for ${plural(d.rigs, "rig")}` : ""].filter(Boolean).join(", ") || esc((d.commodities || []).join(", ")) : "none marked")}
+    ${!runs ? figure("Runs", "None yet", "one’s kept each time you dock") : `${figure("Runs", num(runs.count), `${num(runs.tonnes)} t in all`)}${runs.usual_tph ? figure("Usually", `${num(runs.usual_tph)} t`, `an hour, ${num(runs.best_tph)} at best`) : ""}`}
+    ${n(row.earned_total) ? figure("What it took", `${credits(row.earned_total)} cr`, "about, at your price or the usual one", "worth") : ""}`;
+}
+// The site written up, to copy for Discord or keep as a file.
+function report(data, esc) {
+  const row = chosen(data); if (!row || !same(reportOpen, row.id)) return "";
+  const ids = {id: row.id, system: row.system, body: row.body}, text = same(data.report?.id, row.id) ? data.report.text : "";
+  return `<section class="rh-panel rh-report-panel">${head("ITS REPORT", text ? `${num(text.length)} characters, one Discord message` : "")}${text ? `<pre class="rh-report">${esc(text)}</pre>` : dim("Writing it up…")}
+    <div class="rh-acts">${act("site_report_copy", "Copy for Discord", {cls: "primary", off: !text, ...ids})}${act("site_report_save", "Save as a file", {off: !text, title: "A .md file, in a folder you choose", ...ids})}${act("site_report", "Close", ids)}</div></section>`;
+}
+function runsOf(data, esc) {
+  const row = chosen(data), runs = row?.runs; if (!row) return ""; if (!runs) return `${head("ITS RUNS")}${dim("Each Rhino run here is kept as you dock back aboard: how long it took, what it refined and its tonnes an hour.")}`;
+  const list = runs.runs || [], best = n(runs.best_tph);
+  return `${head("ITS RUNS", `best ${num(best)} t an hour${runs.best_commodity ? `, mostly ${esc(runs.best_commodity)}` : ""}`)}${list.filter((run) => n(run.tph) > 0).length > 1 ? `<div class="rh-run-chart"><em>${num(best)}</em>${strip(list, Math.max(best, 1), esc, `Runs at ${row.name}, oldest to newest`, 11)}<span>oldest</span><span>newest</span></div>` : ""}
+    <ul class="rh-runs">${list.map((run) => `<li><b>${day(run.docked)}</b><span>${run.tph ? `<em${n(run.tph) === best ? ' class="best"' : ""}>${num(run.tph)} t an hour</em>, ` : ""}${num(run.refined_t)} t in ${num(run.minutes)} min</span><small>${Object.entries(run.taken || {}).sort((a, b) => n(b[1]) - n(a[1])).map(([name, t]) => `<i class="rh-gem" style="--ore:${oreTint(name)}"></i>${num(t)} t ${esc(name)}`).join(" ")}</small></li>`).join("")}</ul>`;
+}
+function takenOf(data, esc) {
+  const row = chosen(data), rows = row?.earned || []; if (!rows.length) return "";
+  const top = Math.max(1, ...rows.map((one) => n(one.credits)));
+  return `${head("WHAT IT TOOK", n(row.earned_total) ? `worth about ${credits(row.earned_total)} cr` : "")}<ul class="rh-taken">${rows.map((one) => `<li style="--ore:${oreTint(one.commodity)}">${gem(one.commodity)}<b>${esc(one.commodity)}</b><span>${num(one.t)} t</span><em>${one.credits ? `${credits(one.credits)} cr` : "no price yet"}</em><i><u style="width:${(n(one.credits) / top * 100).toFixed(1)}%"></u></i></li>`).join("")}</ul>${dim("At what you’ve been paid for it, else its usual price.")}`;
 }
 
-// REPORT: the site written up, to copy for Discord or save as a file.
-function reportPanel(data, esc, site) {
-  if (reportOpen !== site.id) return "";
-  const ids = attrsOf({id: site.id, system: site.system, body: site.body});
-  const text = data.report?.id === site.id ? data.report.text : "";
-  return panel("REPORT", `${text ? `<pre class="rh-report">${esc(text)}</pre>` : empty("Writing it up…")}
-    <div class="rh-actions"><button type="button" class="primary" data-rhino-op="site_report_copy"${ids}${text ? "" : " disabled"}>COPY FOR DISCORD</button><button type="button" data-rhino-op="site_report_save"${ids}${text ? "" : " disabled"}>SAVE AS A FILE</button><button type="button" data-rhino-op="site_report"${ids}>CLOSE</button></div>
-    <p class="rh-dim">Plain text with bold headings: it pastes straight into a Discord message (one message's worth). SAVE puts it in a folder you choose as a .md file.</p>`, {cls: "rh-report-panel", note: text ? `${whole(text.length)} characters` : ""});
+// ---- DEPOSITS ------------------------------------------------------------------------------------------------------------------------------------------------------
+// A row opens under itself to be edited, in the table it was opened from.
+const opened = (row, where) => same(editing, row.id) && editingIn === where;
+const edit = (row, where) => act(opened(row, where) ? "sites_edit_done" : "sites_edit", opened(row, where) ? "Close" : "Edit", {cls: opened(row, where) ? "live" : "", id: row.id, where});
+const editRow = (data, esc, row, where, columns) => opened(row, where) ? `<tr class="rh-edit-row"><td colspan="${columns}"><div class="rh-editor">${editor(data, esc, row)}</div></td></tr>` : "";
+const status = (row, esc) => !row.depleted ? row.amount ? `${esc(row.amount)} amount` : "" : row.regrowth?.due ? '<b class="rh-due">Due a look</b>' : `Mined out${known(row.regrowth?.age_days) ? `, ${plural(row.regrowth.age_days, "day")} ago` : ""}`;
+// What you've set of it; what you haven't is left out.
+const details = (row, esc) => !row.depleted && !n(row.rigs) && !row.amount && !row.density ? `<td colspan="3" class="unset">Its rigs, amount and density aren’t set yet</td>`
+  : `<td>${n(row.rigs) ? plural(row.rigs, "rig") : ""}</td><td>${status(row, esc)}</td><td>${row.density ? `${esc(row.density)} density` : ""}</td>`;
+const aim = (row) => act("deposit_navigate", "Target", {title: "Puts it on the planet compass", id: row.id}), gone = (row) => sure(`del-${row.id}`, "Delete", "deposit_delete", {id: row.id});
+
+function siteDeposits(data, esc) {
+  const ids = new Set((chosen(data)?.deposits?.ids || []).map(String)), rows = (data.sites || []).filter((row) => ids.has(String(row.id))); if (!rows.length) return "";
+  return `${head("ITS DEPOSITS", num(rows.length))}<table class="rh-table"><tbody>${rows.map((row) => `<tr class="${row.depleted ? "mined" : ""}${same(row.id, sitePicked) ? " on" : ""}" data-rhino-op="site_deposit" data-id="${esc(row.id)}"><td class="what">${gem(oreOf(row))}<b>${esc(oreOf(row) || "Not said yet")}</b>${row.notes ? `<small>${esc(row.notes)}</small>` : ""}</td>${details(row, esc)}
+    <td class="rh-acts">${edit(row, "site")}${aim(row)}</td></tr>${editRow(data, esc, row, "site", 5)}`).join("")}</tbody></table>`;
 }
 
-function runsPanel(site, esc) {
-  const runs = site.runs;
-  if (!runs) return panel("RUNS", empty("Each Rhino run worked here is kept as you dock back aboard: how long, what it refined and its tonnes an hour."));
-  const best = runs.best_tph;
-  const shown = (runs.runs || []).filter((run) => n(run.tph) > 0).slice(0, STRIP_RUNS).reverse();
-  const top = Math.max(n(best), 1);
-  const list = runs.runs.map((run) => {
-    const taken = Object.entries(run.taken || {}).sort((a, b) => n(b[1]) - n(a[1])).map(([name, t]) => `${whole(t)} t ${esc(name)}`).join(" · ");
-    return `<li><b>${when(run.docked)}</b><span>${whole(run.minutes)} min · ${whole(run.refined_t)} t${run.tph ? ` · <em class="${run.tph === best ? "best" : ""}">${whole(run.tph)} t/h</em>` : ""}</span><small>${taken}</small></li>`;
-  }).join("");
-  return panel("RUNS", `${shown.length > 1 ? `<div class="rh-run-chart">${runStrip(shown, top, esc, 320, 54, `Runs at ${site.name}, oldest to newest`)}</div>` : ""}<ul class="rh-runs">${list}</ul>`,
-    {note: `best ${whole(best)} t/h${runs.best_commodity ? ` · most ${esc(runs.best_commodity)}` : ""}`});
-}
-
-function takenPanel(site, esc) {
-  const rows = site.earned || [];
-  if (!rows.length) return panel("TAKEN", empty("What your rigs take here, by commodity, and what it's worth."));
-  const top = Math.max(...rows.map((row) => n(row.credits) || 0), 1);
-  const list = rows.map((row) => `<li><i style="background:${swatch(row.commodity)}"></i><b>${esc(row.commodity)}</b><span>${whole(row.t)} t</span>
-      <strong>${row.credits ? `~${money(row.credits)} CR` : "no price yet"}</strong><u><s style="width:${((n(row.credits) / top) * 100).toFixed(1)}%"></s></u></li>`).join("");
-  return panel("TAKEN", `<ul class="rh-earned">${list}</ul>${n(site.earned_total) ? `<p class="rh-earned-total"><span>WORTH IN ALL</span><b>~${money(site.earned_total)} CR</b></p>` : ""}
-    <p class="rh-dim">At what you've been paid for it, else its usual price.</p>`);
-}
-
-// The deposits saved with the site, from every deposit you've marked.
-function siteDeposits(data, esc, site) {
-  const ids = new Set((site.deposits?.ids || []).map(String));
-  const rows = (data.sites || []).filter((row) => ids.has(String(row.id)));
-  if (!rows.length) return "";
-  const table = `<table class="rh-table"><thead><tr><th>COMMODITY</th><th>RIGS</th><th>AMOUNT</th><th>DENSITY</th><th>NOTES</th><th></th></tr></thead><tbody>${rows.map((row) =>
-    `<tr class="${row.depleted ? "mined" : ""}"><td><i class="rh-swatch" style="background:${swatch(commodityOf(row))}"></i>${esc(commodityOf(row))}</td><td>${row.rigs || "—"}</td><td>${row.depleted ? (row.regrowth?.due ? `<b class="rh-due">Recheck due</b>` : "Worked out") : esc(row.amount || "—")}</td><td>${esc(row.density || "—")}</td><td>${esc(row.notes || "")}</td>
-     <td class="rh-row-actions">${editButton(row, "site")}<button type="button" data-rhino-op="deposit_navigate" data-id="${esc(row.id)}">TARGET</button></td></tr>${editRow(data, esc, row, "site", 6)}`).join("")}</tbody></table>`;
-  return panel("DEPOSITS AT THIS SITE", table, {note: `${whole(rows.length)}`});
-}
-
-function sitesView(data, esc) {
-  const filtered = words().length > 0;
-  return `${targetBar(data, esc)}${filterBar(data, esc, "Find a site: name, system, body or commodity; commas mean any of them")}
-    ${filtered ? "" : sitesCompared(data, esc)}
-    <div class="rh-sites">${siteList(data, esc)}${siteDetail(data, esc)}</div>`;
-}
-
-// -- DEPOSITS ---------------------------------------------------------------------------
-// EDIT on a deposit's row, and its editor under that row while it's open.
-function editButton(row, where) {
-  const open = String(sitesEditing) === String(row.id) && sitesEditingIn === where;
-  return `<button type="button" data-rhino-op="${open ? "sites_edit_done" : "sites_edit"}" data-id="${lastUi.escapeHtml(String(row.id))}" data-where="${where}" aria-expanded="${open}">${open ? "CLOSE" : "EDIT"}</button>`;
-}
-
-function editRow(data, esc, row, where, columns) {
-  if (String(sitesEditing) !== String(row.id) || sitesEditingIn !== where) return "";
-  return `<tr class="rh-edit-row"><td colspan="${columns}"><div class="rh-sites-editor">${depositEditor(data, esc, row)}</div></td></tr>`;
-}
-
-// Worked-out deposits and when to look again: due a look first, then those
-// checked (the mark comes off), then the freshest.
-const REGROWTH_ORDER = {due: 0, expired: 1, unknown: 2, waiting: 3, fresh: 4};
-function depletedPanel(data, esc, wanted) {
-  const all = (data.sites || []).filter((row) => row.depleted);
-  const rows = all.filter((row) => !wanted.length || wanted.some((word) => `${row.system} ${row.body} ${row.materials}`.toLowerCase().includes(word)))
-    .sort((a, b) => (REGROWTH_ORDER[a.regrowth?.state] ?? 9) - (REGROWTH_ORDER[b.regrowth?.state] ?? 9) || n(b.regrowth?.age_days) - n(a.regrowth?.age_days));
+// Worked-out ones and when to look again: due a look first, then those whose mark comes off, then the freshest.
+const ORDER = {due: 0, expired: 1, unknown: 2, waiting: 3, fresh: 4};
+function worked(data, esc) {
+  const all = (data.sites || []).filter((row) => row.depleted), rows = all.filter((row) => matches(`${row.system} ${row.body} ${row.materials}`)).sort((a, b) => (ORDER[a.regrowth?.state] ?? 9) - (ORDER[b.regrowth?.state] ?? 9) || n(b.regrowth?.age_days) - n(a.regrowth?.age_days)), due = all.filter((row) => row.regrowth?.due).length;
   if (!all.length) return "";
-  const due = all.filter((row) => row.regrowth?.due).length;
-  const table = rows.length ? `<table class="rh-table rh-depleted"><thead><tr><th>COMMODITY</th><th>WHERE</th><th>WORKED OUT</th><th>NEXT</th><th></th></tr></thead><tbody>${rows.map((row) => {
-      const info = row.regrowth || {};
-      const next = {due: "Recheck due", expired: "Mark comes off", waiting: `Mark off in ${n(info.off_in_days)} d`, unknown: "Date not known",
-        fresh: `Look in ${Math.max(0, 14 - n(info.age_days))} d`}[info.state] || "—";
-      return `<tr class="${info.due ? "due" : ""}"><td><i class="rh-swatch" style="background:${swatch(commodityOf(row))}"></i>${esc(commodityOf(row))}</td><td>${esc(row.system)}<small>${esc(shortBody(row.system, row.body))}</small></td>
-        <td>${info.age_days != null ? `${whole(info.age_days)} days ago` : "—"}${info.looks ? `<small>checked ${info.looks}×</small>` : ""}</td><td>${esc(next)}</td>
-        <td class="rh-row-actions">${editButton(row, "depleted")}<button type="button" data-rhino-op="deposit_navigate" data-id="${esc(row.id)}">TARGET</button><button type="button" data-rhino-op="deposit_regrown" data-id="${esc(row.id)}">REGROWN</button>${confirmButton(`del-${row.id}`, "DELETE", "deposit_delete", {id: row.id})}</td></tr>${editRow(data, esc, row, "depleted", 5)}`;
-    }).join("")}</tbody></table>` : empty("No worked-out deposit matches that.");
-  return panel("WORKED-OUT DEPOSITS", `${table}<p class="rh-dim">Deposits grow back, nobody knows quite how fast. Two weeks after you work one out it's due a look: MINED OUT on it (or STILL DEPLETED here) if it's still empty, and the mark comes off a week later. A rig refining it again marks it grown back by itself.</p>`,
-    {note: due ? `${whole(due)} due a look` : `${whole(all.length)}`, cls: due ? "rh-due-panel" : ""});
+  const next = (info) => ({due: "Go and look", expired: "Its mark comes off", waiting: `Its mark comes off in ${plural(info.off_in_days || 0, "day")}`, unknown: "Since when isn’t known", fresh: `Look in ${plural(Math.max(0, HOLD_DAYS - n(info.age_days)), "day")}`})[info.state] || "";
+  return `${head("WORKED-OUT DEPOSITS", due ? `${num(due)} due a look` : num(all.length))}${rows.length ? `<table class="rh-table rh-depleted"><tbody>${rows.map((row) => { const info = row.regrowth || {}; return `<tr class="${info.due ? "due" : ""}"><td class="what">${gem(oreOf(row))}<b>${esc(oreOf(row) || "Not said yet")}</b><small>${esc(whereIs(row))}</small></td>
+    <td class="rh-when"><i class="rh-wait"><b style="width:${(Math.min(OFF_DAYS, n(info.age_days)) / OFF_DAYS * 100).toFixed(1)}%"></b><u style="left:${(HOLD_DAYS / OFF_DAYS * 100).toFixed(1)}%"></u></i><span>${known(info.age_days) ? `${plural(info.age_days, "day")} ago` : ""}${n(info.looks) ? `, looked at ${n(info.looks) === 1 ? "once" : `${num(info.looks)} times`}` : ""}</span></td><td class="next">${next(info)}</td>
+    <td class="rh-acts">${edit(row, "depleted")}${aim(row)}${act("deposit_regrown", "Regrown", {title: "It has grown back", id: row.id})}${gone(row)}</td></tr>${editRow(data, esc, row, "depleted", 4)}`; }).join("")}</tbody></table>` : dim("No worked-out deposit matches that.")}
+    ${dim("They grow back, though nobody knows quite how fast. After two weeks one’s due a look: press Mined out again (or Still depleted here) if it’s still empty, and its mark comes off a week later. A rig refining it again marks it regrown by itself.")}`;
+}
+function marked(data, esc) {
+  const all = data.sites || [], rows = all.filter((row) => matches(`${row.system} ${row.body} ${row.materials}`)), here = String(data.body || "").toLowerCase(), worlds = new Map();
+  for (const row of rows) { const key = String(row.body || ""); if (!worlds.has(key)) worlds.set(key, []); worlds.get(key).push(row); }
+  const order = [...worlds].sort(([a], [b]) => Number(b.toLowerCase() === here) - Number(a.toLowerCase() === here));
+  if (!rows.length) return `${head("EVERY DEPOSIT YOU’VE MARKED")}${dim(words().length ? "Nothing marked matches that." : "Deposits you mark show here, whatever world they’re on.")}`;
+  return `${head("EVERY DEPOSIT YOU’VE MARKED", `${rows.length < all.length ? `${num(rows.length)} of ${num(all.length)}` : num(all.length)}, on ${plural(worlds.size, "world")}`)}<table class="rh-table rh-marked">${order.map(([body, group]) => { const on = body.toLowerCase() === here && here; return `<tbody${on ? ' class="here"' : ""}><tr class="rh-world"><th colspan="5"><b>${esc(bodyName(group[0].system, body) || "Somewhere")}</b><span>${esc(group[0].system || "")}${on ? " · you’re here" : ""}</span></th><th class="rh-acts">${act("copy_system", "Copy system", {system: group[0].system})}</th></tr>
+    ${group.map((row) => `<tr class="${row.depleted ? "mined" : ""}"><td class="what">${gem(oreOf(row))}<b>${esc(oreOf(row) || "Not said yet")}</b>${row.notes ? `<small>${esc(row.notes)}</small>` : ""}</td>${details(row, esc)}<td>${known(row.signal) ? `location ${esc(row.signal)}` : ""}</td><td class="rh-acts">${edit(row, "all")}${aim(row)}${gone(row)}</td></tr>${editRow(data, esc, row, "all", 6)}`).join("")}</tbody>`; }).join("")}</table>`;
 }
 
-function depositsView(data, esc) {
-  const wanted = words();
-  const rows = (data.sites || []).filter((row) => !wanted.length || wanted.some((word) =>
-    `${row.system} ${row.body} ${row.materials}`.toLowerCase().includes(word)));
-  const here = String(data.body || "").toLowerCase();
-  const table = rows.length ? `<table class="rh-table"><thead><tr><th>COMMODITY</th><th>SYSTEM</th><th>BODY</th><th>RIGS</th><th>AMOUNT</th><th>DENSITY</th><th>SIGNAL</th><th></th></tr></thead><tbody>${rows.map((row) =>
-    `<tr class="${row.depleted ? "mined" : ""}${String(row.body || "").toLowerCase() === here ? " here" : ""}"><td><i class="rh-swatch" style="background:${swatch(commodityOf(row))}"></i>${esc(commodityOf(row))}</td><td>${esc(row.system)}</td><td>${esc(shortBody(row.system, row.body))}</td><td>${row.rigs || "—"}</td><td>${row.depleted ? `${row.regrowth?.due ? "<b class=\"rh-due\">Recheck due</b>" : "Depleted"}${row.regrowth?.age_days != null ? `<small>${whole(row.regrowth.age_days)} days</small>` : ""}` : esc(row.amount || "—")}</td><td>${esc(row.density || "—")}</td><td>${row.signal ?? "—"}</td>
-     <td class="rh-row-actions">${editButton(row, "all")}<button type="button" data-rhino-op="copy_system" data-system="${esc(row.system)}">COPY SYSTEM</button><button type="button" data-rhino-op="deposit_navigate" data-id="${esc(row.id)}">TARGET</button>${confirmButton(`del-${row.id}`, "DELETE", "deposit_delete", {id: row.id})}</td></tr>${editRow(data, esc, row, "all", 8)}`).join("")}</tbody></table>`
-    : empty(wanted.length ? "Nothing marked matches that." : "Deposits you mark show here, on every planet.");
-  return `${targetBar(data, esc)}${filterBar(data, esc, "Find a deposit: system, body or commodity; commas mean any of them")}
-    ${depletedPanel(data, esc, wanted)}${panel("EVERY DEPOSIT YOU'VE MARKED", table, {note: `${whole(rows.length)} of ${whole((data.sites || []).length)}`})}`;
+// ---- WHERE TO LAND --------------------------------------------------------------------------------------------------------------------------------------------------------
+const shownWorld = (data) => (data.prospects || []).find((row) => row.body === world) || (data.prospects || [])[0] || null;
+const often = (rows, esc) => `<ul class="rh-often">${rows.map((row) => `<li style="--ore:${oreTint(row.material)}">${gem(row.material)}<b>${esc(row.material)}</b><i><u style="width:${Math.min(100, n(row.pct)).toFixed(1)}%"></u></i><strong>${num(row.pct)}%</strong><em>${row.median ? `${num(row.median)} cr a t` : ""}</em></li>`).join("")}</ul>`;
+function land(data, esc) {
+  const row = shownWorld(data), first = row && row === data.prospects[0];
+  scene = row ? worldOf(row) : parked(data);
+  if (!row) return `<header><h4>WHERE TO LAND</h4></header><div class="holo-figure"><strong class="words">Nothing scanned yet</strong></div>${call({mood: "plain", words: "Scan this system", note: "Its worlds you can land on are listed here by what’s in their ground"}, esc)}`;
+  return `<header><h4>${first ? "THE BEST GROUND IN THIS SYSTEM" : "GROUND IN THIS SYSTEM"}</h4><span>${known(row.gravity) ? `${num(row.gravity, 2)} g` : ""}</span></header><div class="holo-figure"><small>${esc(row.ground)}</small><strong class="words">${esc(bodyName(data.system, row.body))}</strong></div>
+    ${call(n(row.mining_count) ? {mood: "go", words: plural(row.mining_count, "mining site"), note: "Your probes found them: aim for one and set down beside it"} : row.mapped ? {mood: "plain", words: "No mining sites", note: "You’ve mapped it, and your probes found none"} : {mood: "act", words: "Map it first", note: "Your probes show where its mining sites are, if it has any"}, esc)}
+    ${often(row.materials || [], esc)}${dim("How often each turns up at a mining site on ground like this, and its usual price.")}`;
+}
+function worlds(data, esc) {
+  const rows = data.prospects || [], on = shownWorld(data); if (!rows.length) return "";
+  return `${head("THIS SYSTEM’S GROUND", "those with mining sites first, then by what their best is likely worth")}<ul class="rh-worlds" role="listbox" aria-label="Worlds you can land on">${rows.map((row) => { const look = LOOKS[lookOf(row.ground)]; return `<li role="option" tabindex="0" aria-selected="${row === on}" data-rhino-op="world_pick" data-body="${esc(row.body)}"><i style="--tint:${look.tint}"></i><div><b>${esc(bodyName(data.system, row.body))}</b><span>${esc(row.ground)}</span></div><p>${(row.materials || []).map((item) => `${gem(item.material)}${esc(item.material)} ${num(item.pct)}%`).join(" ")}</p><em${n(row.mining_count) ? ' class="has"' : ""}>${n(row.mining_count) ? plural(row.mining_count, "mining site") : row.mapped ? "No mining sites" : "Not mapped yet"}</em><strong>${num(row.expected)} <small>cr a t</small></strong></li>`; }).join("")}</ul>`;
+}
+function groundHere(data, esc) {
+  const ground = data.ground; if (!ground) return "";
+  const rows = [...(ground.expected_materials || [])].sort((a, b) => n(b.pct) - n(a.pct)).slice(0, 10);
+  return `${head("THE GROUND YOU’RE AT", `${esc(bodyName(data.system, ground.body))}${known(ground.gravity) ? `, ${num(ground.gravity, 2)} g` : ""}`)}<p class="rh-sub"><b>${esc(ground.ground_label)}</b></p>${often(rows, esc)}${dim("From EDIntel’s ground mining table. A guide, not a promise.")}`;
 }
 
-// -- WHERE TO LAND -------------------------------------------------------------------------
-function landView(data, esc) {
-  const rows = data.prospects || [];
-  const list = rows.length ? `<ul class="rh-prospects">${rows.map((row) => `<li><b>${esc(row.short || row.body)}</b><span>${esc(row.ground)}${row.mining_count ? ` · <em>${row.mining_count} MINING SITES</em>` : ""}</span>
-      <small>${(row.materials || []).map((item) => `${esc(item.material)} ${n(item.pct).toFixed(0)}%`).join(" · ")}</small><strong>${whole(row.expected)} CR a t</strong></li>`).join("")}</ul>`
-    : empty("Scan the system's landable bodies to see which ground is worth the Rhino.");
-  const ground = data.ground;
-  const groundRows = ground ? (ground.expected_materials || []).slice().sort((a, b) => n(b.pct) - n(a.pct)).slice(0, 10) : [];
-  const groundPanel = ground ? panel("THIS GROUND", `<p class="rh-sub"><b>${esc(ground.ground_label)}</b>${ground.gravity != null ? ` · ${n(ground.gravity).toFixed(2)} g` : ""}</p>
-      <ul class="rh-ground">${groundRows.map((row) => `<li><span>${esc(row.material)}</span><i><b style="width:${Math.min(100, n(row.pct)).toFixed(1)}%"></b></i><strong>${n(row.pct).toFixed(0)}%</strong><small>${row.median ? `${whole(row.median)} CR a t` : ""}</small></li>`).join("")}</ul>
-      <p class="rh-dim">How often each turns up at a mining site on this kind of ground, and its usual price: EDIntel's ground mining table. A guide, not a promise.</p>`) : "";
-  return `<div class="rh-two">${panel("RHINO GROUND IN THIS SYSTEM", `${list}<p class="rh-dim">Bodies with mining sites found come first, then by what their best material is likely worth a tonne.</p>`)}${groundPanel}</div>`;
-}
-
-// -- the map canvas -----------------------------------------------------------------------
-function palette() {
-  const style = getComputedStyle(document.documentElement);
-  const read = (name) => style.getPropertyValue(name).trim();
-  return {orange: read("--orange"), green: read("--green"), yellow: read("--yellow"), red: read("--red"),
-    text: read("--text"), accent: read("--accent"), muted: read("--muted")};
-}
-
-// The location's things: deposits, rigs, plan pins and the survey (its
-// centre, and its whole circle once the edge is marked), within 8 km of you.
-function locationPoints(surface) {
-  const you = surface.you.at;
-  const points = [];
-  const add = (at) => { if (at && Math.hypot(n(at[0]) - n(you[0]), n(at[1]) - n(you[1])) <= FIT.reach) points.push([n(at[0]), n(at[1])]); };
-  for (const item of surface.deposits || []) add(item.at);
-  for (const rig of surface.rigs || []) add(rig.at);
-  for (const pin of surface.plan || []) add(pin.at);
-  const survey = surface.survey;
-  if (survey?.at) {
-    const [x, y] = survey.at, r = survey.edge ? n(survey.radius_m) : 0;
-    for (const at of r ? [[x + r, y], [x - r, y], [x, y + r], [x, y - r]] : [[x, y]]) add(at);
-  }
-  return points;
-}
-
-// Round radii, so a view that has to widen does it in a few clear steps.
-const STEPS = [250, 500, 1000, 1500, 2500, 4000, 6000, 8000, 12000, 15000];
-const stepUp = (metres) => STEPS.find((step) => step >= metres) || FIT.cap;
-
-// Centred on the location's things and holding them and you. A survey with
-// only its centre so far gets a location's worth of ground (2.5 km), so
-// driving out to mark the edge doesn't move it.
-function fitView(surface, things, atLeast = 0) {
-  const you = surface.you.at;
-  const xs = things.map((p) => p[0]), ys = things.map((p) => p[1]);
-  const centre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-  const near = Math.hypot(n(you[0]) - centre[0], n(you[1]) - centre[1]) <= FIT.reach ? [you] : [];
-  const spread = Math.max(...[...things, ...near].map((p) => Math.hypot(n(p[0]) - centre[0], n(p[1]) - centre[1])));
-  const onlyCentre = things.length === 1 && surface.survey?.at && !surface.survey.edge;
-  const floor = onlyCentre ? FIT.empty : FIT.floor;
-  return {centre, half: stepUp(Math.max(floor, spread * FIT.room, atLeast))};
-}
-
-// The map holds still while you work: it fits again only when something is
-// added or taken away (a deposit, a rig, the edge), or, if you drive right
-// off it, it widens a step or two round the same middle. Nothing worked here
-// yet: the scanner's ground round you, following you.
-function settledFit(surface) {
-  const place = `${last?.system || ""}|${last?.body || ""}|${last?.signal ?? ""}`;
-  if (fitted && fitted.place !== place) { fitted = null; chosenHalf = null; pan = null; }
-  const things = locationPoints(surface);
-  if (!things.length) return (fitted = {centre: surface.you.at, half: FIT.empty, place, key: ""});
-  const key = `${things.length}|${surface.survey?.edge ? 1 : 0}`;
-  if (fitted && fitted.key === key) {
-    const you = surface.you.at;
-    if (Math.hypot(n(you[0]) - fitted.centre[0], n(you[1]) - fitted.centre[1]) <= fitted.half * .92) return fitted;
-    return (fitted = {...fitView(surface, things, fitted.half * 1.5), place, key});
-  }
-  return (fitted = {...fitView(surface, things), place, key});
-}
-
-function drawMap() {
-  const canvas = document.getElementById("rh-map-canvas");
-  const surface = last?.map;
-  const Draw = window.VoidCompassRhinoDraw;
-  if (!canvas || !surface?.you || !Draw) return;
-  const fit = settledFit(surface);
-  const centre = pan || fit.centre;
-  const view = {x: n(centre[0]), y: n(centre[1]), heading: n(surface.you.heading), up: mapUp, half: chosenHalf || fit.half};
-  const shown = last.aboard ? {...surface, radar: null, next_spot: null} : surface;
-  lastFrame = Draw.draw(canvas, shown, view, palette(), {selected, labelPx: 8.4});
-}
-
-window.__rhinoPageView = () => ({half: chosenHalf || fitted?.half, centre: pan || fitted?.centre, chosen: chosenHalf});
-
-function zoomBy(factor) {
-  const from = chosenHalf || fitted?.half || FIT.empty;
-  chosenHalf = Math.max(FIT.closest, Math.min(FIT.widest, from * factor));
-  drawMap();
-}
-
-function recentre() {
-  pan = null; chosenHalf = null; fitted = null;
-  drawMap();
-}
-
-function renderPart(root, name, markup) {
-  const node = root.querySelector(`[data-part="${name}"]`);
-  if (!node || drawnParts[name] === markup) return;
+// ---- Drawing it ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+const hole = (name, cls = "", tag = "div") => `<${tag}${cls ? ` class="${cls}"` : ""} data-part="${name}"></${tag}>`, box = (name, cls = "") => hole(name, `rh-panel${cls ? ` ${cls}` : ""}`, "section");
+const TOP = `${hole("place", "rh-top")}${hole("tabs", "co-tabs rh-tabs", "nav")}${hole("target", "rh-target")}`, MAP = `<div class="rh-map">${hole("tools", "rh-tools")}</div>`;
+const HERO = (name) => `<section class="rh-panel holo-hero rh-hero"><div class="holo-view"></div>${hole(name, "holo-said")}</section>`, FIND = `<div class="rh-find">${hole("find")}${hole("chips", "rh-chips")}</div>`;
+const BELOW = `<div class="rh-below"><section class="rh-panel">${hole("site")}${hole("sums")}</section>${box("list")}${box("editor")}</div>`;
+// Each view as it stands, and what's written into it. A part is only written again when what it says has changed, and never with
+// your cursor in it or your hand on it.
+const SHAPES = {
+  rhino: [`<section class="rh-panel rh-work">${hole("call")}${MAP}${hole("facts", "rh-facts")}${hole("rigs", "rh-side")}</section>${hole("keys", "rh-keys")}${BELOW}`, {tools, call: (data, esc) => call(says(), esc), facts, rigs, keys, site, sums, list, editor}],
+  aboard: [`<section class="rh-panel rh-work">${hole("call")}${MAP}${hole("facts", "rh-facts")}${hole("aboard", "rh-side rh-aboard")}</section>${BELOW}`, {tools, call: (data, esc) => call(says(), esc), facts, aboard, site, sums, list, editor}],
+  waiting: [`${HERO("waiting")}${hole("ways", "rh-ways")}`, {waiting, ways}],
+  sites: [`${FIND}<div class="rh-two-ways">${box("sites", "rh-scroll")}<div class="rh-detail"><section class="rh-panel rh-one">${hole("detail", "rh-head")}${MAP}${hole("siteSums", "rh-sums")}</section>${hole("report")}<div class="rh-two">${box("runsOf")}${box("takenOf")}</div>${box("siteDeposits")}</div></div>`, {find, chips, sites, detail, tools, siteSums, report, runsOf, takenOf, siteDeposits}],
+  deposits: [`${FIND}${box("worked")}${box("marked")}`, {find, chips, worked, marked}],
+  land: [`${HERO("land")}<div class="rh-two">${box("worlds")}${box("groundHere")}</div>`, {land, worlds, groundHere}],
+};
+let pressed = null;
+function part(root, name, markup) {
+  const node = root.querySelector(`[data-part="${name}"]`); if (!node || parts[name] === markup || node.contains(pressed)) return;
   if (node.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
-  drawnParts[name] = markup;
-  node.innerHTML = markup;
+  const focus = node.contains(document.activeElement) ? document.activeElement : null, again = focus?.dataset.rhinoOp && `[data-rhino-op="${focus.dataset.rhinoOp}"]${focus.dataset.id ? `[data-id="${CSS.escape(focus.dataset.id)}"]` : ""}${focus.dataset.slot ? `[data-slot="${focus.dataset.slot}"]` : ""}`, top = node.scrollTop;
+  parts[name] = markup; node.innerHTML = markup; node.scrollTop = top; if (again) node.querySelector(again)?.focus({preventScroll: true});
 }
 
-export function renderRhino(data, ui, force = false) {
-  const root = ui.byId("rhino-workspace");
-  if (!root) return;
-  last = data || {};
-  lastUi = ui;
-  root.classList.remove("loading-panel");
-  const esc = ui.escapeHtml;
-  if (selected != null && !(last.deposits || []).some((row) => String(row.id) === String(selected))) selected = null;
-  if (reportOpen != null && !(last.saved_sites || []).some((site) => site.id === reportOpen)) reportOpen = null;
-  const skeleton = `${view}|${working(last) ? 1 : 0}|${last.aboard ? 1 : 0}`;
-  // The map keeps its canvas between snapshots: only the parts round it are redrawn.
-  if (root.dataset.skeleton !== skeleton || view !== "map") {
-    const body = {map: mapView, sites: sitesView, deposits: depositsView, land: landView}[view] || mapView;
-    const markup = `<div data-part="status">${statusStrip(last, esc)}</div><div data-part="tabs">${tabsBar(last)}</div><div class="rh-body rh-view-${view}">${body(last, esc)}</div>`;
-    if (!force && view !== "map" && root.dataset.markup === markup) return;
-    if (!force && view !== "map" && root.contains(document.activeElement) && document.activeElement.matches("input")) return;
-    root.dataset.skeleton = skeleton;
-    root.dataset.markup = markup;
-    root.innerHTML = markup;
-    drawnParts = {};
-    bindMap(root);
-  } else {
-    renderPart(root, "status", statusStrip(last, esc));
-    renderPart(root, "tabs", tabsBar(last));
-    renderPart(root, "rail", rail(last, esc));
-    renderPart(root, "target", targetBar(last, esc));
-    renderPart(root, "figures", figures(last));
-    renderPart(root, "line", mapLine(last, esc));
-    renderPart(root, "rigs", rigsGrid(last, esc));
-  }
-  drawMap();
+// The map and the keys are for the Rhino, and the run's summary for the ship after it; till then the page says what it's waiting for.
+const shapeOf = (data) => view !== "map" ? view : data.in_rhino ? "rhino" : data.aboard ? "aboard" : "waiting";
+export function renderRhino(data, ui) {
+  const root = ui.byId("rhino-workspace"); if (!root) return;
+  last = data || {}; lastUi = ui; root.classList.remove("loading-panel"); bind(root); if (last.site_map) grounds.set(String(last.site_map.id), last.site_map.map);
+  if (selected !== null && !(last.deposits || []).some((row) => same(row.id, selected))) selected = null;
+  if (reportOpen !== null && !(last.saved_sites || []).some((row) => same(row.id, reportOpen))) reportOpen = null;
+  const shape = shapeOf(last), [markup, writes] = SHAPES[shape], esc = ui.escapeHtml;
+  if (root.dataset.shape !== shape || !root.querySelector("[data-part]")) { root.dataset.shape = shape; root.innerHTML = `${TOP}${markup}`; parts = {}; scene = null; }
+  for (const [name, write] of Object.entries({place, tabs, target, ...writes})) part(root, name, write(last, esc));
+  live(root); drawGround(); ask(askedSite === null);
+  stage.show(scene && root.querySelector(".holo-hero > .holo-view"), scene);
 }
 
 export function resetRhino() {
-  selected = null; filter = ""; renaming = null; sitesEditing = null; chosenSite = null; reportOpen = null; view = "map";
-  pan = null; chosenHalf = null; fitted = null; drawnParts = {};
-  const root = document.getElementById("rhino-workspace");
-  if (root) { delete root.dataset.skeleton; delete root.dataset.markup; }
+  selected = rigPicked = renaming = editing = chosenSite = askedSite = sitePicked = reportOpen = world = scene = null; filter = ""; view = "map"; parts = {}; drafts.clear(); left.clear(); grounds.clear(); subject = "";
+  if (map) { map.zoom = 1; map.pan = map.site = null; map.whole = false; }
+  const root = document.getElementById("rhino-workspace"); if (root) delete root.dataset.shape;
 }
 
-function bindMap(root) {
-  const canvas = root.querySelector("#rh-map-canvas");
-  if (!canvas) return;
-  new ResizeObserver(() => drawMap()).observe(canvas);
-  canvas.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    zoomBy(event.deltaY > 0 ? 1.25 : 1 / 1.25);
-  }, {passive: false});
-  canvas.addEventListener("pointerdown", (event) => {
-    drag = {x: event.clientX, y: event.clientY, moved: false};
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener("pointermove", (event) => {
-    if (!drag || !lastFrame || !last?.map?.you) return;
-    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    drag.moved = true;
-    const box = canvas.getBoundingClientRect();
-    const middle = [box.width / 2, box.height / 2];
-    pan = lastFrame.back([middle[0] - dx, middle[1] - dy]);
-    drag.x = event.clientX; drag.y = event.clientY;
-    drawMap();
-  });
-  canvas.addEventListener("pointerup", (event) => {
-    const wasDrag = drag?.moved;
-    drag = null;
-    if (wasDrag || !lastFrame) return;
-    const box = canvas.getBoundingClientRect();
-    const x = event.clientX - box.left, y = event.clientY - box.top;
-    const hit = (lastFrame.hits || []).filter((item) => item.kind === "deposit")
-      .find((item) => Math.hypot(item.at[0] - x, item.at[1] - y) <= item.r + 3);
-    if (hit) {
-      selected = hit.id;
-      drawnParts.rail = null;
-      renderRhino(last, lastUi);
-    }
-  });
-  canvas.addEventListener("dblclick", recentre);
+function bind(root) {
+  if (root.dataset.bound) return; root.dataset.bound = "1";
+  root.addEventListener("pointerdown", (event) => { pressed = event.target; });
+  for (const done of ["pointerup", "pointercancel"]) window.addEventListener(done, () => { if (pressed) { pressed = null; setTimeout(() => { if (last && root.offsetParent) renderRhino(last, lastUi); }, 60); } });
+  // The lists are picked from with the keyboard too.
+  root.addEventListener("keydown", (event) => { if ((event.key === "Enter" || event.key === " ") && event.target.matches('[role="option"]')) { event.preventDefault(); event.target.click(); } });
 }
+setInterval(() => { const root = document.getElementById("rhino-workspace"); if (last && root?.offsetParent && !document.hidden) live(root); }, 1000);
+
+// ---- What you press ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+const show = (selector) => lastUi.byId("rhino-workspace")?.querySelector(selector)?.scrollIntoView({block: "nearest"});
+// What only the page itself answers to.
+const OWN = {
+  view: (d) => { view = d.view || "map"; },
+  select: (d) => { selected = d.id; rigPicked = null; forget("deposit "); map?.pick("deposit", d.id); },
+  rig_show: (d) => { rigPicked = same(rigPicked, d.slot) ? null : d.slot; selected = null; rigPicked === null ? map?.pick(null) : map?.pick("rig", d.slot); },
+  map_view: () => { look.view = look.view === "above" ? "tilted" : "above"; keep(); },
+  map_up: () => { look.up = look.up === "north" ? "heading" : "north"; keep(); },
+  map_zoom: (d) => { map?.closer(d.step === "in" ? 1 / 1.4 : 1.4); },
+  map_centre: (d) => { map?.recentre(d.all === "true" && rigsOut()); },
+  site_pick: (d) => { chosenSite = d.id; renaming = sitePicked = null; },
+  site_deposit: (d) => { sitePicked = same(sitePicked, d.id) ? null : Number(d.id) || d.id; },
+  site_open: (d) => { chosenSite = d.id; filter = ""; view = "sites"; },
+  site_rename_open: (d) => { renaming = same(renaming, d.id) ? null : d.id; forget("rename "); },
+  sites_edit: (d) => { editing = d.id; editingIn = d.where || "all"; forget("deposit "); },
+  sites_edit_done: () => { editing = null; forget("deposit "); },
+  world_pick: (d) => { world = d.body; },
+  filter_chip: (d) => {
+    const name = String(d.name || "").toLowerCase(), all = filter.split(",").map((word) => word.trim()).filter(Boolean), rest = all.filter((word) => word.toLowerCase() !== name);
+    filter = (rest.length === all.length ? [...all, d.name] : rest).join(", ");
+  },
+};
+const keep = () => { try { localStorage.setItem("vc-rhino-map", JSON.stringify(look)); } catch { /* it's as you left it till the page is closed */ } };
 
 export function handleRhinoClick(event, ui) {
   if (!event.target.closest?.('[data-page-name="rhino"]')) return false;
-  const control = event.target.closest("[data-rhino-op]");
-  if (!control || control.disabled) return false;
-  event.preventDefault();
-  const op = control.dataset.rhinoOp;
-  if (op === "view") { view = control.dataset.view || "map"; renderRhino(last, ui); return true; }
-  if (op === "select") { selected = control.dataset.id; drawnParts.rail = null; renderRhino(last, ui); return true; }
-  if (op === "map_up") { mapUp = mapUp === "north" ? "heading" : "north"; control.textContent = mapUp === "north" ? "NORTH UP" : "HEADING UP"; drawMap(); return true; }
-  if (op === "map_zoom") { zoomBy(control.dataset.step === "in" ? 1 / 1.4 : 1.4); return true; }
-  if (op === "map_centre") { recentre(); return true; }
-  if (op === "site_pick") {
-    chosenSite = control.dataset.id;
-    renaming = null;
-    renderRhino(last, ui, true);
-    ui.byId("rhino-workspace")?.querySelector(".rh-detail")?.scrollIntoView({block: "nearest"});
+  const control = event.target.closest("[data-rhino-op]"); if (!control || control.disabled) return false;
+  event.preventDefault(); pressed = null;
+  const op = control.dataset.rhinoOp, data = {...control.dataset};
+  if (OWN[op]) {
+    OWN[op](data); if (op === "view" || op === "site_open") askedSite = null; renderRhino(last, ui); if (op === "site_pick") ask(true);
+    if (op === "sites_edit") show(".rh-edit-row"); if (op === "site_pick") show(".rh-one");
     return true;
-  }
-  if (op === "site_open") { chosenSite = control.dataset.id; view = "sites"; renderRhino(last, ui, true); return true; }
-  if (op === "site_report") {
-    // REPORT opens its write-up under the site's name; the deck writes it.
-    reportOpen = reportOpen === control.dataset.id ? null : control.dataset.id;
-    renderRhino(last, ui, true);
   }
   if (op === "site_report_save") {
-    const ids = {id: control.dataset.id, system: control.dataset.system, body: control.dataset.body};
-    (async () => {
-      try {
-        const folder = await window.pywebview?.api?.choose_folder?.();
-        if (folder) send(ui, op, {...ids, path: folder});
-      } catch (error) {
-        console.warn("No folder picker", error);
-      }
-    })();
+    (async () => { try { const path = await window.pywebview?.api?.choose_folder?.(); if (path) send(ui, op, {id: data.id, system: data.system, body: data.body, path}); } catch (error) { console.warn("No folder picker", error); } })();
     return true;
   }
-  if (op === "sites_edit") {
-    sitesEditing = control.dataset.id;
-    sitesEditingIn = control.dataset.where || "all";
-    renderRhino(last, ui, true);
-    ui.byId("rhino-workspace")?.querySelector(".rh-sites-editor")?.scrollIntoView({block: "nearest"});
-    return true;
-  }
-  if (op === "sites_edit_done") { sitesEditing = null; renderRhino(last, ui, true); return true; }
-  if (op === "filter_chip") {
-    // A commodity chip adds itself to the filter, or takes itself off.
-    const name = String(control.dataset.name || "").toLowerCase();
-    const parts = filter.split(",").map((word) => word.trim()).filter(Boolean);
-    const kept = parts.filter((word) => word.toLowerCase() !== name);
-    filter = (kept.length === parts.length ? [...parts, control.dataset.name] : kept).join(", ");
-    renderRhino(last, ui, true);
-    return true;
-  }
-  if (op === "site_rename_open") { renaming = renaming === control.dataset.id ? null : control.dataset.id; renderRhino(last, ui, true); return true; }
-  if (control.dataset.confirmKey) {
-    const id = control.dataset.confirmKey;
+  // Its write-up opens under the site's name; the app writes it.
+  if (op === "site_report") { reportOpen = same(reportOpen, data.id) ? null : data.id; renderRhino(last, ui); }
+  if (data.confirmKey) {
+    const id = data.confirmKey;
     if (confirming.key !== id || Date.now() > confirming.until) {
-      confirming = {key: id, until: Date.now() + 4000};
-      drawnParts = {};
-      renderRhino(last, ui, true);
-      setTimeout(() => { if (confirming.key === id) { drawnParts = {}; renderRhino(last, lastUi, true); } }, 4100);
-      return true;
+      confirming = {key: id, until: Date.now() + 4000}; renderRhino(last, ui); setTimeout(() => { if (confirming.key === id) renderRhino(last, lastUi); }, 4100); return true;
     }
     confirming = {key: "", until: 0};
   }
-  const extra = {};
-  for (const [name, value] of Object.entries(control.dataset)) {
-    if (!["rhinoOp", "confirmKey"].includes(name)) extra[name.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`)] = value;
-  }
-  if (control.dataset.confirmKey) extra.confirmed = true;
-  send(ui, op, extra);
+  const extra = Object.fromEntries(Object.entries(data).filter(([name]) => !["rhinoOp", "confirmKey", "draft"].includes(name)).map(([name, value]) => [name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), value]));
+  send(ui, op, data.confirmKey ? {...extra, confirmed: true} : extra);
   return true;
 }
 
 export function handleRhinoSubmit(event, ui) {
-  const form = event.target.closest?.("[data-rhino-form]");
-  if (!form || !ui.byId("rhino-workspace")?.contains(form)) return false;
-  event.preventDefault();
-  if (form.dataset.rhinoForm === "filter") return true;
-  if (form.dataset.rhinoForm === "site-save") {
-    send(ui, "site_save", {name: String(form.elements.name?.value || "").trim()});
-    document.activeElement?.blur?.();
-    return true;
-  }
-  const values = {id: form.dataset.id};
-  for (const element of form.elements) if (element.name) values[element.name] = element.value;
-  if (form.dataset.rhinoForm === "site") {
-    renaming = null;
-    send(ui, "site_rename", {...values, system: form.dataset.system, body: form.dataset.body});
-  } else send(ui, "deposit_save", values);
-  document.activeElement?.blur?.();
+  const form = event.target.closest?.("[data-rhino-form]"); if (!form || !ui.byId("rhino-workspace")?.contains(form)) return false;
+  event.preventDefault(); const kind = form.dataset.rhinoForm; if (kind === "filter") return true;
+  const values = {}; for (const field of form.elements) if (field.name) values[field.name] = field.value;
+  if (kind === "site-save") send(ui, "site_save", {name: String(values.name || "").trim()});
+  else if (kind === "site") { renaming = null; forget("rename "); send(ui, "site_rename", {id: form.dataset.id, ...values, system: form.dataset.system, body: form.dataset.body}); }
+  else send(ui, "deposit_save", {id: form.dataset.id, ...values});
+  document.activeElement?.blur?.(); if (kind === "site") renderRhino(last, ui);
   return true;
 }
 
 export function handleRhinoInput(event, ui) {
-  const form = event.target.closest?.("[data-rhino-form='filter']");
-  if (!form || !ui.byId("rhino-workspace")?.contains(form)) return false;
-  filter = event.target.value || "";
-  const caret = event.target.selectionStart;
-  const root = ui.byId("rhino-workspace");
-  renderRhino(last, ui, true);
-  const input = root.querySelector(".rh-filter input");
-  if (input) { input.focus(); input.setSelectionRange(caret, caret); }
-  return true;
+  const field = event.target; if (!field.closest?.("[data-rhino-form]") || !ui.byId("rhino-workspace")?.contains(field)) return false;
+  if (field.dataset.draft) {
+    drafts.set(field.dataset.draft, {value: field.value, over: under.get(field.dataset.draft) ?? ""});
+    // The nearest one is there to set till you pick another; once you've begun on it, it stays.
+    const form = field.closest('[data-rhino-form="deposit"]'); if (form && view === "map") selected = form.dataset.id;
+    return true;
+  }
+  if (field.name !== "filter") return false;
+  filter = field.value || ""; renderRhino(last, ui); return true;
 }

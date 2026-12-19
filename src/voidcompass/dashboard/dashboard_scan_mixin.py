@@ -976,6 +976,8 @@ class DashboardScanMixin:
         )
         if vehicle_state_changed and getattr(self, "rig_tracker_hud", None) is not None:
             self.features.of("mining")._rig_update_overlay()  # into the Rhino, or out of it
+        if self.on_planet and getattr(self, "current_in_srv", False) or vehicle_state_changed or on_planet_changed:
+            self.features.of("mining")._rhino_ship_listen()
         if moved and self.on_planet and getattr(self, "current_in_srv", False):
             self.features.of("mining")._rhino_ship_watch()
             # 5.7.6: the survey covers what the scanner reaches as you drive.

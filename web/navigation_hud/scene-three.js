@@ -383,7 +383,7 @@ export class ThreeSurface {
   ready(state, palette) { if (!this.renderer || this.failed) return; const stage = buildStage({clock: 0, data: {}, ...state}, palette, this.texture); this.kept.push(stage); this.renderer.compileAsync(stage.root, this.camera, this.scene).catch(() => {}); }
   // Back the camera off along the shot's direction until its frame fits the deck.
   frame(shot) {
-    if (this.alone) shot = {...shot, at: [shot.at[0] + MIDDLE, shot.at[1], shot.at[2]], width: 7.4};
+    if (this.alone) shot = {...shot, at: [shot.at[0] + (shot.middle ?? MIDDLE), shot.at[1], shot.at[2]], width: 7.4};      // `middle`: a scene that has it somewhere else
     const half = THREE.MathUtils.degToRad(shot.fov / 2), aspect = this.W / Math.max(1, this.H);
     const distance = Math.max(shot.height / 2 / Math.tan(half), shot.width / 2 / (Math.tan(half) * aspect));
     const at = new THREE.Vector3(...shot.at), from = new THREE.Vector3(...shot.from).normalize();
@@ -396,7 +396,9 @@ export class ThreeSurface {
     try {
       for (const stage of this.cache.values()) stage.root.visible = false;
       VIEW.value.set(this.W * this.ratio, this.H * this.ratio); RATIO.value = this.ratio;
-      const staged = layers.map((layer) => ({...layer, stage: this.safely(layer.state, () => this.get(layer.state, palette))})).filter(({stage}) => stage);
+      let staged = layers.map((layer) => ({...layer, stage: this.safely(layer.state, () => this.get(layer.state, palette))})).filter(({stage}) => stage);
+      // Two views through different lenses (out in space, and in the tunnel) can't share a picture: the new one has it to itself.
+      const lens = staged.at(-1)?.stage.shot.fov; if (staged.some(({stage}) => stage.shot.fov !== lens)) staged = [{...staged.at(-1), alpha: 1}];
       this.frame(staged.at(-1)?.stage.shot || SHOT);
       for (const {state, alpha, fold, stage} of staged) this.safely(state, () => { stage.root.visible = true; if (overlays.settled) this.settle(stage, state); stage.update(state, alpha, fold); return true; }) || (stage.root.visible = false);
       this.shown = staged.at(-1)?.stage;

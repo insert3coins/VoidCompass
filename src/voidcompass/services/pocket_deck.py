@@ -8,8 +8,8 @@ a home name (a website can't point its own name here and read it), and a POST fr
 sites' pages from reading the answers.
 
 It reads (a screen for what you're doing: on foot, in the Rhino, among asteroids, flying; and the system), shows your
-companion's face as the deck's header has it, and talks to them. Its buttons press Elite's keys: from this PC's window, and
-from other devices only once that's chosen (``pocket_buttons``: "pc", "all" or "off"); the deck decides, told which it is
+companion's face as the deck's header has it, and talks to them. Its buttons press Elite's keys from any device it's open to,
+or from this PC only, or not at all (core/pocket_buttons.py ``who``); the deck decides, told whether it's this PC
 (``here``). The page's files are the app's own (web/pocket); its data comes from the deck's own methods, called on the
 app's thread through the Local API's call (run whether or not the API is switched on).
 """
@@ -27,7 +27,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
-from voidcompass.core.static_assets import asset_type, read_asset
+from voidcompass.core.static_assets import HOLO_FILES, HUD_FILES, SHIP_MODEL, asset_type, read_asset
 from voidcompass.services import qr
 
 DEFAULT_PORT = 7390
@@ -45,14 +45,8 @@ STATIC = {
     "screens.js": "pocket/screens.js",
     "survey.js": "pocket/survey.js",
 }
-# 6.0.1: the words its screens say and the holograms on them (our own renderer and models), shared with the Navigation
-# HUD: at the same paths under /pocket/ as under the deck's root, so their imports of each other resolve.
-HOLO_FILES = tuple(f"assets/holo/{name}.js" for name in ("words", "holo", "ships", "suits", "mining-models", "flight-models",
-                                                            "craft-models", "built-models", "station-models", "life-colours", "life-models", "world-looks", "worlds"))
-# The Survey screen has the Survey overlay's own words and holograms, and the HUD's engine to draw them.
-HUD_FILES = (*(f"navigation_hud/{name}.js" for name in ("says", "survey-says", "own-says", "scene", "scene-three", "kit-three", "moments", "suns",
-                                                          "survey-scenes", "own-scenes", "chart")), "galactic_map/flat-map.js", "galactic_map/regions.js",
-             "galactic_map/galaxy-paint.js", "galactic_map/galaxy-light.js")
+# 6.0.1: the words its screens say and the holograms on them (HOLO_FILES), and the Survey overlay's own words, holograms and
+# the HUD's engine that draws them (HUD_FILES), at the same paths under /pocket/ as under web/, so their imports resolve.
 # Your companion's face: the deck header's own (console-face.js) and the displays it draws, the same way.
 FACE_FILES = (
     "dashboard/console-face.js", "dashboard/companion-ui.js", "assets/companion-colours.js",
@@ -69,7 +63,6 @@ SPRITE_NAME = re.compile(r"^[a-z0-9-]{1,40}\.(?:webp|json)$")
 # 6.0.1: the skins' fonts (the page wears the deck's theme), and a ship's model and picture by its symbol.
 FONT_NAME = re.compile(r"^fonts/[A-Za-z0-9-]{1,60}\.ttf$")
 SHIP_ART = re.compile(r"^ship-art/[a-z0-9_]{1,40}\.webp$")
-SHIP_MODEL = re.compile(r"^assets/holo/ships/[a-z0-9_]{1,40}\.bin$")
 # GET /pocket/api/<view> -> the deck's method (its answer, as JSON). "deck" takes the screen wanted.
 VIEWS = {"deck": "_pocket_deck", "talk": "_pocket_talk_log"}
 PAGE_POLICY = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; "
@@ -125,6 +118,14 @@ def at_home(client, host):
         return True
     except ValueError:
         return bool(re.fullmatch(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*", name)) and ("." not in name or name.endswith(HOME_NAMES))
+
+
+def _this_pc(handler):
+    """Whether it's a browser on this PC, whichever of its addresses it used: both ends of the connection have the one address."""
+    try:
+        return handler.client_address[0] == handler.connection.getsockname()[0]
+    except (AttributeError, IndexError, OSError, TypeError):
+        return False
 
 
 class _Server(ThreadingHTTPServer):
@@ -215,7 +216,7 @@ class PocketDeck:
         relative = STATIC.get(name)
         if relative is None:
             folder, _, leaf = name.rpartition("/")
-            if folder in SPRITE_FOLDERS and SPRITE_NAME.match(leaf) or SHIP_MODEL.match(name):
+            if folder in SPRITE_FOLDERS and SPRITE_NAME.match(leaf) or SHIP_MODEL.fullmatch(name):
                 relative = name
             elif FONT_NAME.match(name):
                 relative = f"assets/{name}"
@@ -315,14 +316,14 @@ class PocketDeck:
     def _api(self, handler, method, name, query, local=None):
         if local is not None and not local:
             raise PocketError(401, "Open Pocket Deck from Void Compass")
-        here = local is not None
+        here = local is not None or _this_pc(handler)
         if name == "talk" and method == "POST":
             text = " ".join(str(self._body(handler).get("text") or "").split())[:300]
             if not text:
                 raise PocketError(400, "Say something")
             return self._json(handler, 200, {"ok": bool(self.api._call("_pocket_talk", text, here))})
         if name == "press" and method == "POST":
-            # 6.0.1: one of its buttons. The deck refuses it where they're switched off.
+            # 6.0.1: one of its buttons. The deck refuses it where they're kept to this PC, or off.
             body = self._body(handler)
             pips = body.get("pips") if isinstance(body.get("pips"), list) else None
             return self._json(handler, 200, self.api._call("_pocket_press", str(body.get("id") or "")[:40], pips, here))

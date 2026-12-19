@@ -1,13 +1,16 @@
 // Mining (5.5.12): asteroid and Rhino mining on one page. The live run
 // changes with what you're mining in; FIND looks for rings and Rhino ground,
 // SELL prices your haul, RECORD is all your mining from the journals.
+import {HoloStage} from "./holo-stage.js";
+import {plural, rockForm, rockSays, rockShare} from "/assets/holo/words.js";
 
 // An arrowhead, not a triangle: an equilateral ▲ turned 60° reads as ▼.
 const ARROW = '<svg viewBox="0 0 20 20"><path d="M10 1.5 L15.5 17.5 L10 13.5 L4.5 17.5 Z"/></svg>';
 const VIEWS = [["live", "LIVE RUN"], ["find", "FIND"], ["sell", "SELL"], ["record", "RECORD"]];
 // Ship and Rhino, wherever they're charted: the deck's validated pair (trading.css).
 const SHIP = "var(--mn-s1)", RHINO = "var(--mn-s2)";
-const DECISIONS = {MINE: "go", CORE: "go", OPTIONAL: "maybe", SKIP: "stop", ASSESS: "wait"};
+// A rock's verdict, in the Navigation HUD's words.
+const DECISIONS = {MINE: "Mine it", CORE: "Crack it", OPTIONAL: "Leave it", SKIP: "Leave it", ASSESS: "Your call"};
 const DOING = {
   rhino: "In the Rhino", srv: "In an SRV", foot: "On foot", docked: "Docked", field: "In a ring",
   planet: "On a planet", flight: "In flight",
@@ -74,6 +77,8 @@ let last = null;
 let drawn = "";
 let lastUi = null;
 let tips = [];
+const stage = new HoloStage();
+let shown = null;      // what the hologram at the top of the live run is of
 let confirming = {key: "", until: 0};
 // Form drafts survive a redraw until they are sent.
 const drafts = {};
@@ -209,7 +214,7 @@ function gradeChart(prospects, minimum, target) {
     const low = !row.motherlode && value < n(minimum);
     const height = value > 0 ? Math.max(1, y(0) - y(value)) : 3;
     marks.push(`<rect class="${low ? "low" : ""}" x="${x.toFixed(1)}" y="${(y(0) - height).toFixed(1)}" width="${bar.toFixed(1)}" height="${height.toFixed(1)}" rx="${Math.min(4, bar / 3, height / 2).toFixed(1)}" style="fill:${SHIP}"/>`);
-    tips.push({head: row.decision || "ASSESS", lines: [["", row.motherlode ? `Motherlode: ${row.motherlode}` : `${row.target || target || "Target"} ${percent(row.target_percent)}`],
+    tips.push({head: DECISIONS[row.decision] || DECISIONS.ASSESS, lines: [["", row.motherlode ? `Motherlode: ${row.motherlode}` : `${row.target || target || "Target"} ${percent(row.target_percent)}`],
       ["", low ? `Below your ${percent(minimum, 0)} minimum` : `${tonnes(row.refined)} refined after it`]]});
     marks.push(`<rect class="hit" data-tip="${offset + index}" x="${(L + index * slot).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${H - T - B}"/>`);
   });
@@ -272,23 +277,34 @@ function planPanel(data, esc) {
 }
 
 // -- LIVE: asteroids ------------------------------------------------------------------
-function rockPanel(data, esc) {
-  const current = (data.session || {}).current || {};
-  const plan = data.plan || {};
-  const decision = String(current.decision || "ASSESS").toUpperCase();
-  const materials = (current.materials || []).slice().sort((a, b) => n(b.percent) - n(a.percent));
-  const minimum = n(plan.minimum);
-  const bars = materials.map((row) => {
-    const isTarget = plan.target && String(row.name).toLowerCase() === String(plan.target).toLowerCase();
-    return `<li class="${isTarget ? "target" : ""}"><span>${esc(row.name)}${isTarget ? " <em>TARGET</em>" : ""}</span><i><b style="width:${Math.min(100, n(row.percent)).toFixed(1)}%"></b>${isTarget && minimum ? `<u style="left:${Math.min(100, minimum)}%"></u>` : ""}</i><strong>${percent(row.percent)}</strong></li>`;
+// The top of a live run: what you're at as the Navigation HUD shows it, the number that matters, and what to do about it.
+function hero({title, note = "", label, figure, unit = "", mood = "", call, callMood = mood, why = "", more = ""}) {
+  return `<section class="mn-panel holo-hero"><div class="holo-view"></div><div class="holo-said"><header><h4>${title}</h4>${note ? `<span>${note}</span>` : ""}</header>
+    <div class="holo-figure ${mood}"><small>${label}</small><strong${unit ? "" : ' class="words"'}>${figure}${unit ? `<u>${unit}</u>` : ""}</strong></div>
+    ${call ? `<div class="holo-call ${callMood}"><b>${call}</b>${why ? `<span>${why}</span>` : ""}</div>` : ""}${more}</div></section>`;
+}
+
+// The rock by the HUD's own facts (data.rock) and its own sums (words.js), so the two never disagree.
+function rockHero(data, esc) {
+  const d = data.rock || {}, rock = d.rock, r = rockShare(d), said = rockSays(d, r), want = d.wanted || "";
+  const spots = (d.hotspots || []).slice(0, 2).map((row) => plural(row.count, `${row.name} hotspot`)).join(", ");
+  const note = [data.where?.field_name, spots].filter(Boolean).map(esc).join(" · ");
+  if (!rock) {
+    shown = {stage: "field", ship: data.readiness?.symbol || ""};
+    return hero({title: "THIS ROCK", note, label: data.plan?.target ? `After ${esc(data.plan.target)}` : "Among the rocks", figure: "Not prospected",
+      call: "Prospect one", why: "What's in it, and whether it's worth it, shows here."});
+  }
+  shown = {stage: "rock", ...rockForm(d.seed, r.share)};
+  const bars = (rock.ores || []).map(([name, share]) => {
+    const target = name === want && known(d.least);
+    return `<li class="${name === want ? "target" : ""}"><span>${esc(name)}${target ? " <em>TARGET</em>" : ""}</span><i><b style="width:${Math.min(100, n(share)).toFixed(1)}%"></b>${target && n(d.least) ? `<u style="left:${Math.min(100, n(d.least))}%"></u>` : ""}</i><strong>${percent(share)}</strong></li>`;
   }).join("");
-  const content = String(current.content || "").replace(/^Material Content:\s*/i, "");
-  const body = materials.length || current.motherlode
-    ? `<div class="mn-verdict ${DECISIONS[decision] || "wait"}"><b>${esc(decision === "CORE" ? "CRACK IT" : decision)}</b><span>${esc(current.motherlode ? `${current.motherlode} motherlode` : current.target ? `${current.target} ${percent(current.target_percent)}` : "No target set: judge it yourself")}</span></div>
-       <div class="mn-facts"><span>CONTENT <b>${esc(content || "—")}</b></span><span>LEFT <b>${known(current.remaining) ? percent(current.remaining, 0) : "—"}</b></span><span>SINCE <b>${tonnes(current.refined_since_prospect)}</b></span></div>
-       <ul class="mn-grades">${bars}</ul>`
-    : empty("Fire a prospector limpet at a rock: what's in it, and whether it's worth it, shows here.");
-  return panel("THIS ROCK", body, {cls: "mn-rock"});
+  const why = rock.core ? said.small : known(rock.remaining) && rock.remaining < 1 ? said.small : r.good === null ? "Set what you're after in the plan and this says"
+    : r.good ? `Over your ${percent(d.least, 0)}` : r.share ? `Under your ${percent(d.least, 0)}` : said.note;
+  const content = {HIGH: "High", MED: "Medium", LOW: "Low"}[rock.content] || "—";
+  return hero({title: "THIS ROCK", note, label: rock.core ? "A core of" : esc(want || "Nothing in it"), figure: rock.core ? esc(rock.core) : n(r.share).toFixed(1), unit: rock.core ? "" : "%",
+    mood: r.good || rock.core ? "go" : r.good === false ? "stop" : "", call: esc(said.words), callMood: said.mood === "plain" ? "" : said.mood, why: esc(why),
+    more: `${bars ? `<ul class="mn-grades">${bars}</ul>` : ""}<div class="mn-facts"><span>CONTENT <b>${content}</b></span><span>LEFT <b>${known(rock.remaining) ? percent(rock.remaining, 0) : "—"}</b></span><span>REFINED FROM IT <b>${tonnes(rock.refined)}</b></span>${r.best ? "<span><b>The best rock of this run</b></span>" : ""}</div>`});
 }
 
 function runTiles(data) {
@@ -298,21 +314,22 @@ function runTiles(data) {
   const rate = n(session.tons_per_hour);
   const free = n(ship.free);
   const fullIn = rate > 0 && free > 0 ? `full in ~${clock(free / rate * 3600)}` : free === 0 && ship.capacity ? "hold full" : "";
-  const value = (session.yield || []).reduce((sum, row) => sum + Math.max(0, n(row.count)) * priceOf(data, row.name), 0);
+  const haul = (session.yield || []).filter((row) => n(row.count) > 0), value = haul.reduce((sum, row) => sum + n(row.count) * priceOf(data, row.name), 0);
   return `<div class="mn-tiles">
     ${tile("TIME", runClock(session, data.active), data.active ? "running" : "last run")}
     ${tile("REFINED", tonnes(session.refined_t), rate ? `${rate.toFixed(1)} t an hour` : "")}
     ${tile("ROCKS", whole(session.prospected), known(session.hit_rate) ? `${percent(session.hit_rate, 0)} had your target` : "")}
     ${tile("LIMPETS", whole(data.limpets), session.limpets?.limpets_per_tonne ? `${n(session.limpets.limpets_per_tonne).toFixed(2)} a tonne` : "in the hold")}
     ${tile("HOLD", ship.capacity ? `${whole(ship.used)} / ${whole(ship.capacity)} t` : "—", fullIn)}
-    ${tile("WORTH ABOUT", value ? cr(value) : "—", value ? "at what you've been paid" : "")}
+    ${tile("WORTH ABOUT", value ? cr(value) : "—", value ? haul.every((row) => sold(data, row.name)) ? "at what you've been paid" : "at a typical price" : "")}
   </div>`;
 }
 
+// What you've been paid for it, each; 0 if you've sold none.
+const sold = (data, name) => n((data.income?.prices || []).find((row) => String(row.name).toLowerCase() === String(name || "").toLowerCase())?.avg);
 function priceOf(data, name) {
   const key = String(name || "").toLowerCase();
-  const mine = (data.income?.prices || []).find((row) => String(row.name).toLowerCase() === key);
-  if (mine?.avg) return n(mine.avg);
+  if (sold(data, name)) return sold(data, name);
   const haul = (data.haul || []).find((row) => String(row.name).toLowerCase() === key);
   return n(haul?.each);
 }
@@ -339,16 +356,31 @@ function shipPanel(data, esc) {
 
 function asteroidLive(data, esc) {
   const session = data.session || {};
-  return `<div class="mn-grid">${rockPanel(data, esc)}${panel("THIS RUN", runTiles(data))}</div>
+  return `${rockHero(data, esc)}${panel("THIS RUN", runTiles(data), {wide: true})}
     ${panel("THE LAST ROCKS", gradeChart(session.prospects, data.plan?.minimum, data.plan?.target), {note: `oldest on the left${n(data.plan?.minimum) ? ` · dashed line: your ${percent(data.plan.minimum, 0)} minimum` : ""}`, wide: true})}
     <div class="mn-grid">${yieldPanel(data, esc)}${planPanel(data, esc)}</div>
     ${shipPanel(data, esc)}`;
 }
 
 // -- LIVE: the Rhino --------------------------------------------------------------------
+// The hold of what you're in, filled with what's aboard. The rigs, deposits, survey, rig plan and prospects are the Rhino page's.
+function rhinoHero(data, esc) {
+  const holds = data.holds || [], rhino = holds.find((row) => row.name === "RHINO"), ship = holds.find((row) => row.name === "SHIP"), hold = rhino || ship;
+  const key = rhino ? "rhino" : "ship", size = n(hold?.capacity), used = n(hold?.used), free = Math.max(0, size - used), full = Boolean(size) && !free;
+  const rows = (data.haul || []).filter((row) => n(row[key])).sort((a, b) => n(b[key]) - n(a[key])).map((row) => ({t: n(row[key]), how: "accent"}));
+  shown = {stage: "hold", form: `${key}|${size}`, ship: rhino ? "" : data.readiness?.symbol || "", craft: key, size, used, rows};
+  // What the HUD and the Rhino Map say of a full hold.
+  const both = Boolean(ship?.capacity) && !ship.partial && n(ship.free) <= 0, there = data.ship_there;
+  const call = !hold ? "" : !full ? `Room for ${tonnes(free)}` : !rhino ? "The hold's full" : both ? "Both holds full" : there ? "Transfer to your ship" : "Call your ship";
+  const why = !full ? "" : !rhino ? "Sell some before you load more" : both ? "No room in the ship either" : there ? "Request to board first" : "Then transfer the cargo";
+  return hero({title: "RHINO MINING", note: esc(data.where?.body || ""), label: rhino ? "In the Rhino" : "In the ship", figure: hold ? whole(used) : "Not read yet", unit: hold ? `of ${whole(size)} t` : "",
+    mood: full ? "stop" : "", call, why,
+    more: `${rhino && ship ? holdBar(ship, esc) : ""}<p class="mn-sub">Your rigs, marked deposits, the survey and the rig plan are on the Rhino page, round a big map of the ground.</p>
+      <div class="mn-actions"><button type="button" class="primary" data-page="rhino">OPEN THE RHINO PAGE</button></div>`});
+}
+
 function rhinoLive(data, esc) {
   const session = data.session || {};
-  const holds = (data.holds || []).map((hold) => holdBar(hold, esc)).join("");
   const tiles = `<div class="mn-tiles">
     ${tile("TIME", runClock(session, data.active), data.active ? "running" : "last run")}
     ${tile("HAULED", tonnes(session.refined_t), n(session.tons_per_hour) ? `${n(session.tons_per_hour).toFixed(1)} t an hour` : "")}
@@ -356,20 +388,17 @@ function rhinoLive(data, esc) {
     ${data.srv_fuel ? tile("FUEL", known(data.srv_fuel.percent) ? `${Math.round(n(data.srv_fuel.percent))}%` : known(data.srv_fuel.tonnes) ? `${n(data.srv_fuel.tonnes).toFixed(2)} t` : "—",
       known(data.srv_fuel.percent) ? (n(data.srv_fuel.percent) <= 25 ? "low: head for the ship" : "in the Rhino's tank") : "learning the tank's size") : ""}
   </div>`;
-  // The rigs, deposits, survey, rig plan and prospects are the Rhino page's.
-  const across = panel("RHINO MINING", `<p class="mn-sub">Your rigs, marked deposits, the survey, the rig plan and the planning circle are on the Rhino page, round a big map of the ground.</p>
-    <div class="mn-actions"><button type="button" class="primary" data-page="rhino">OPEN THE RHINO PAGE</button></div>`);
-  return `<div class="mn-grid">${across}${panel("HOLDS", `${holds || empty("Waiting for your cargo.")}${tiles}`)}</div>
+  return `${rhinoHero(data, esc)}${panel("THIS RUN", tiles, {wide: true})}
     <div class="mn-grid">${yieldPanel(data, esc)}${planPanel(data, esc)}</div>`;
 }
 
 function standby(data, esc) {
-  const history = data.history || [];
-  const lastRun = history[0];
-  const lastText = lastRun ? `<p class="mn-sub">Last run: <b>${esc(lastRun.system || "somewhere")}</b> · ${tonnes(lastRun.refined)} in ${clock(lastRun.duration)}${lastRun.tons_per_hour ? ` · ${n(lastRun.tons_per_hour).toFixed(1)} t an hour` : ""} · ${ago(n(lastRun.ended || lastRun.started) / 1000)}</p>` : "";
+  const run = (data.history || [])[0];
+  shown = {stage: "field", ship: data.readiness?.symbol || ""};
   const how = `<div class="mn-how"><div><b>IN A RING</b><span>Prospect a rock and this page reads it: what's in it, whether it beats your minimum, how fast you're filling up.</span></div>
     <div><b>IN THE RHINO</b><span>Deploy the Rhino and this page follows the run and both holds; the Rhino page has the map, your rigs and deposits.</span></div></div>`;
-  return `${panel("NO RUN GOING", `${lastText}${how}`, {wide: true})}<div class="mn-grid">${planPanel(data, esc)}${shipPanel(data, esc)}</div>`;
+  return `${hero({title: "NO RUN GOING", note: run ? ago(n(run.ended || run.started) / 1000) : "", label: run ? "Your last run" : "Your first run", figure: run ? whole(run.refined) : "Ready when you are", unit: run ? "t" : "",
+    more: `${run ? `<p class="mn-sub"><b>${esc(run.system || "Somewhere")}</b> · in ${clock(run.duration)}${run.tons_per_hour ? ` · ${n(run.tons_per_hour).toFixed(1)} t an hour` : ""}</p>` : ""}${how}`})}<div class="mn-grid">${planPanel(data, esc)}${shipPanel(data, esc)}</div>`;
 }
 
 function liveView(data, esc) {
@@ -541,14 +570,17 @@ export function renderMining(data, ui) {
   const tabs = `<nav class="co-tabs mn-tabs">${VIEWS.map(([id, label]) => `<button type="button" class="${view === id ? "active" : ""}" data-mine-op="view" data-view="${id}">${label}${id === "live" && last.active ? " <small>●</small>" : ""}</button>`).join("")}</nav>`;
   const body = {live: liveView, find: findView, sell: sellView, record: recordView}[view] || liveView;
   tips = [];
+  shown = null;
   const markup = `${statusStrip(last, esc)}${tabs}<div class="mn-body">${body(last, esc)}</div>`;
   // Only redraw what changed to the eye: a redraw closes an open dropdown,
   // drops a chart's tooltip and can swallow a click.
-  if (markup === drawn && root.isConnected && root.firstElementChild) return;
-  drawn = markup;
-  root.innerHTML = markup;
-  bindCharts(root);
-  tick();
+  if (markup !== drawn || !root.isConnected || !root.firstElementChild) {
+    drawn = markup;
+    root.innerHTML = markup;
+    bindCharts(root);
+    tick();
+  }
+  stage.show(shown && root.querySelector(".holo-hero > .holo-view"), shown);
 }
 
 const snake = (key) => key.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);

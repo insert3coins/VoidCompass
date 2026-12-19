@@ -134,8 +134,7 @@ class DashboardOverlayMomentsMixin:
         carrier = self.carrier_tracker.display_carrier() if getattr(self, "carrier_tracker", None) is not None else {}
         if not any(carrier.get(key) for key in ("carrier_id", "callsign", "name")):
             return {}
-        aboard = bool(getattr(self, "current_docked", False)) and carrier.get("carrier_id") is not None and str(getattr(self, "current_station_market_id", "")) == str(carrier["carrier_id"])
-        return {**self._hud_facts_carrier(True, carrier), "aboard": aboard}
+        return {**self._hud_facts_carrier(True, carrier), "aboard": self._aboard_carrier(carrier)}
 
     def _own_carrier_state(self):
         """How far along her jump is, with you aboard: the HUD's own word for it, and her clock."""
