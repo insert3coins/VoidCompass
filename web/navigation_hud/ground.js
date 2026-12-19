@@ -20,6 +20,7 @@ const GROUND_FS = `
 precision highp float;
 varying vec2 vAt;
 uniform float uOpacity, uClock, uTurn, uUnit, uBit, uStep, uRing, uSpacing, uZone, uLit, uHas, uEdge, uWay, uStop, uTight;
+uniform int uSix;
 uniform vec2 uMe, uMid, uSurvey, uTo, uSize;
 uniform vec3 uTint, uStone, uPale, uBad, uInk, uDeep;
 uniform vec3 uRigs[${RIGS}];
@@ -42,7 +43,11 @@ void main() {
   float c = cos(uTurn), s = sin(uTurn); vec2 r = vAt * uUnit, en = vec2(r.x * c - r.y * s, -r.x * s - r.y * c), w = uMid + en, own = en - uMe; float far = length(own);
   // The stone looks the same however far in you are: two sizes of it, one fading into the next.
   float zoom = log2(uBit / 6.), whole = floor(zoom), part = zoom - whole, k = exp2(whole) * 14.; vec2 e = vec2(.07 * k, 0.);
-  float h = mix(land(w / k), land(w / (k * 2.)), part), hx = mix(land((w + e.xy) / k), land((w + e.xy) / (k * 2.)), part), hy = mix(land((w + e.yx) / k), land((w + e.yx) / (k * 2.)), part);
+  // The land here and a step either way, in both sizes. Gone round as many times as it's told: written out, or with the number where
+  // Windows can see it, its compiler takes half a second over this.
+  vec3 fine = vec3(0.), broad = vec3(0.);
+  for (int i = 0; i < uSix; i++) { int n = i % 3; vec2 q = w + (n == 1 ? e.xy : n == 2 ? e.yx : vec2(0.)); float one = land(q / (i < 3 ? k : k * 2.)); vec3 at = vec3(n == 0, n == 1, n == 2) * one; if (i < 3) fine += at; else broad += at; }
+  vec3 high = mix(fine, broad, part); float h = high.x, hx = high.y, hy = high.z;
   float light = clamp(.5 + (h - hx) * 3.6 + (hy - h) * 2.8, 0., 1.), alpha = .94;
   vec3 col = uDeep * .9 + mix(uStone, uTint, .55) * (.020 + .150 * light * light + .020 * h);
   // The grid, and how far from you.
@@ -164,7 +169,7 @@ const waiting = (d) => (d.plan || NONE).filter((pin) => pin.n && !pin.filled);
 STAGES.ground = function ground(s) {
   const first = s.state.data, above = first.view === 'above', size = above ? .92 : 1; s.shot = shotOf(first.view);
   const unit = {value: 30}, shrink = {value: 1}, me = [0, 0], mid = [0, 0], two = () => ({value: new THREE.Vector2()}), one = (value) => ({value}), cover = {key: '', map: null};
-  const uniforms = {uOpacity: one(1), uClock: one(0), uTurn: one(0), uUnit: one(30), uBit: one(30), uStep: one(50), uRing: one(100), uSpacing: one(0), uZone: one(0), uLit: one(0), uHas: one(0), uEdge: one(1), uWay: one(0), uStop: one(0), uTight: RATIO, uMe: two(), uMid: two(), uSurvey: two(), uTo: two(), uSize: VIEW,
+  const uniforms = {uSix: one(6), uOpacity: one(1), uClock: one(0), uTurn: one(0), uUnit: one(30), uBit: one(30), uStep: one(50), uRing: one(100), uSpacing: one(0), uZone: one(0), uLit: one(0), uHas: one(0), uEdge: one(1), uWay: one(0), uStop: one(0), uTight: RATIO, uMe: two(), uMid: two(), uSurvey: two(), uTo: two(), uSize: VIEW,
     uTint: one(s.tone('state')), uStone: one(new THREE.Color(LOOKS[lookOf(first.ground)]?.tint || LOOKS.rock.tint)), uPale: one(s.tone('white')), uBad: one(s.tone('gold')), uInk: one(s.tone('state')), uDeep: one(new THREE.Color(s.palette.bg || '#05080c')), uRigs: one(Array.from({length: RIGS}, () => new THREE.Vector3())), uCover: one(null)};
   // A pale theme lights the ground you've swept less, or the names on it would be lost.
   const pale = ((c) => .2126 * c.r + .7152 * c.g + .0722 * c.b)(uniforms.uTint.value), glow = clamp(1.75 - 1.5 * pale, .5, 1);
@@ -207,11 +212,11 @@ STAGES.ground = function ground(s) {
     // The HUD's scan band would catch everything on a flat map at once.
     s.sweep.value = -99; for (const k of s.kits) k.sweep.value = -99;
     const d = st.data, real = last === null ? 0 : clamp(st.clock - last, 0, .12), dt = d.calm ? Infinity : real, spot = d.you?.at || [0, 0], want = Number(d.half) || 150, course = Number(d.you?.heading) || 0, face = d.up === 'north' ? 0 : course; last = st.clock;
-    // It glides between readings, which come two to four times a second.
-    if (!at || Math.hypot(spot[0] - at[0], spot[1] - at[1]) > want * 1.5) { at = [...spot]; before = [...spot]; half = want; heading = face; nose = course - face; }
+    // It glides between readings, which come two to four times a second; `fresh`, it has been out of sight, and is there at once.
+    if (!at || d.fresh || Math.hypot(spot[0] - at[0], spot[1] - at[1]) > want * 1.5) { at = [...spot]; before = [...spot]; half = want; heading = face; nose = course - face; }
     at = at.map((v, i) => ease(v, spot[i], dt, .42)); half = Math.exp(ease(Math.log(half), Math.log(want), dt, .55)); heading += swing(heading, face) * (1 - Math.exp(-dt / .3)); nose += swing(nose, course - face) * (1 - Math.exp(-dt / .3));
     if (real) { pace = ease(pace, Math.hypot(at[0] - before[0], at[1] - before[1]) / real, real, .3); before = [...at]; } me[0] = at[0]; me[1] = at[1];
-    const aim = d.look || at; look = !look || !d.look || Math.hypot(aim[0] - look[0], aim[1] - look[1]) > want * 3 ? [...aim] : look.map((v, i) => ease(v, aim[i], dt, .12)); mid[0] = look[0]; mid[1] = look[1];
+    const aim = d.look || at; look = !look || !d.look || d.fresh || Math.hypot(aim[0] - look[0], aim[1] - look[1]) > want * 3 ? [...aim] : look.map((v, i) => ease(v, aim[i], dt, .12)); mid[0] = look[0]; mid[1] = look[1];
     // Things keep one size on the screen whatever the width of the picture, and get a little smaller as you see more ground.
     const across = Number(d.across) || 360, grow = Math.min(1, 460 / across), up = (across < 300 ? 1.3 : 1) * size * grow, k = clamp((320 / half) ** .36, .5, 1), u = half / SIDE, turn = heading * Math.PI / 180, set = (name, p) => uniforms[name].value.set(p[0], p[1]);
     unit.value = u; shrink.value = k * up; you.scale.setScalar(lerp(1, k, .55) * up); you.rotation.y = -nose * Math.PI / 180; you.position.set((me[0] - mid[0]) / u, 0, -(me[1] - mid[1]) / u).applyAxisAngle(UP, turn); world.scale.setScalar(1 / u); world.rotation.y = turn; world.position.set(-mid[0] / u, 0, mid[1] / u).applyAxisAngle(UP, turn);

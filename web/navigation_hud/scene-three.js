@@ -380,7 +380,15 @@ export class ThreeSurface {
   }
   // What a scene is drawn with, compiled in the background before it's wanted: Windows can take half a second over a new kind of
   // world. The stage is never shown, and it's kept, since three.js drops a program nobody has any more.
-  ready(state, palette) { if (!this.renderer || this.failed) return; const stage = buildStage({clock: 0, data: {}, ...state}, palette, this.texture); this.kept.push(stage); this.renderer.compileAsync(stage.root, this.camera, this.scene).catch(() => {}); }
+  ready(state, palette) { if (!this.renderer || this.failed) return; const stage = buildStage({clock: 0, data: {}, ...state}, palette, this.texture); this.kept.push(stage); this.compiled(stage); }
+  // A scene built before its first picture: drawn straight off, the page stands still for as long as Windows takes over its
+  // programs. Done once it can be drawn without that.
+  prepare(state, palette) { const stage = this.renderer && !this.failed && this.safely(state, () => this.get(state, palette)); return stage ? this.compiled(stage) : Promise.resolve(); }
+  // Its programs, compiled side by side in the background (a material seen from both sides has two).
+  compiled(stage) {
+    let left; try { left = this.renderer.compile(stage.root, this.camera, this.scene); } catch { return Promise.resolve(); }
+    return new Promise((done) => { const look = () => { if (this.gone || this.failed) { done(); return; } for (const material of left) if ([...(this.renderer.properties.get(material).programs?.values() || [])].every((program) => program.isReady())) left.delete(material); if (left.size) setTimeout(look, 10); else done(); }; look(); });
+  }
   // Back the camera off along the shot's direction until its frame fits the deck.
   frame(shot) {
     if (this.alone) shot = {...shot, at: [shot.at[0] + (shot.middle ?? MIDDLE), shot.at[1], shot.at[2]], width: 7.4};      // `middle`: a scene that has it somewhere else

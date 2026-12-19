@@ -94,7 +94,7 @@ The introduction and choice stay in Aster's own commander memory. Heard passages
 
 ## Memory and switching
 
-Each commander keeps a separate `aster_memory.json` beside their existing `watcher_memory.json`. These are runtime story files, not development notes. Development notes for this feature are indexed in `C:/Users/Jeff/.claude/projects/d--Programming-Elite-SurveyAnalysis/memory/project_aster_574.md`.
+Each commander keeps a separate `aster_memory.json` beside their existing `watcher_memory.json`.
 
 Switching saves the outgoing mind and pauses its clock; it does not convert or reset The Watcher’s memory. Aster’s humour, frequency, voice and display preferences belong to the commander profile. Reset affects the selected companion and backs up its memory first.
 

@@ -215,6 +215,11 @@ def install_runtime(root):
     install_ui_freeze_watchdog(root)
 
 
+def stop_watching():
+    """The UI thread has finished. What's left of closing isn't a freeze: the backup can take longer than one is given (6.0.1)."""
+    _WATCHDOG_STOP.set()
+
+
 def close():
     global _CRASH_FILE
     try:

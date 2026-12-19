@@ -26,10 +26,23 @@ class FilesError(Exception):
         self.status, self.message = status, message
 
 
+def _put(part, path):
+    """``part`` in the place of ``path``. Windows refuses while anything has that open: a virus check, or a backup, lets go in a moment."""
+    for wait in (.05, .1, .2, .4):
+        try:
+            return os.replace(part, path)
+        except PermissionError:
+            time.sleep(wait)
+    os.replace(part, path)
+
+
 class PluginFiles:
+    # Reading and writing take turns, for every plugin: each call makes one of these, and a plugin's page and its overlay can both be
+    # at the same file (6.0.1).
+    lock = threading.Lock()
+
     def __init__(self, folder):
         self.folder = Path(folder)
-        self.lock = threading.Lock()
 
     def path(self, name):
         name = str(name or "").replace("\\", "/").strip()
@@ -57,14 +70,15 @@ class PluginFiles:
             path.parent.mkdir(parents=True, exist_ok=True)
             part = path.with_name(path.name + ".part")
             part.write_bytes(data)
-            os.replace(part, path)
+            _put(part, path)
         return {"name": self._name(path), "bytes": len(data)}
 
     def read(self, name):
         path = self.path(name)
-        if not path.is_file():
-            raise FilesError(404, f"No file {name!r}")
-        return path.read_bytes()
+        with self.lock:
+            if not path.is_file():
+                raise FilesError(404, f"No file {name!r}")
+            return path.read_bytes()
 
     def remove(self, name):
         path = self.path(name)

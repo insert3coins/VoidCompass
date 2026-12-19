@@ -229,6 +229,7 @@ PROFILE_TEXT_SETTINGS = (
     "edsm_game_version",
     "edsm_game_build",
     "carrier_discord_webhook_url",
+    "carrier_discord_pictures",
     "screenshots_path",
     "ui_theme_name",
     "hud_crt_intensity",
@@ -1161,6 +1162,7 @@ def apply_profile_config(config, profile_key=None):
         "edsm_game_version": "",
         "edsm_game_build": "",
         "carrier_discord_webhook_url": "",
+        "carrier_discord_pictures": True,       # her posts are pictures in your theme; off, they're text
         "screenshots_path": default_screenshot_path(config.get("journal_path")),
         "ui_theme_name": _themes.DEFAULT_THEME_NAME,
         "hud_crt_intensity": "Subtle",

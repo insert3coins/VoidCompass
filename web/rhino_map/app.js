@@ -20,12 +20,13 @@ function draw() {
     map.wear(palette, face);
   }
   root.style.setProperty("--glass", String(Math.max(.25, Math.min(1, Number(data.glass) || .8))));
-  map.see(box.visible !== false);
-  map.set({view: rhino.view === "above" ? "above" : "tilted", mode: ["still", "off"].includes(effects.scene) ? effects.scene : "full", calm: Boolean(effects.reduced_motion || still.matches), energy: effects.energy, scale: zoom});
-  map.show(rhino, {lost});
+  const on = box.visible !== false, {soon} = data; if (!on) map.see(false, Boolean(soon));
+  map.set({view: ((on ? null : soon) || rhino).view === "above" ? "above" : "tilted", mode: ["still", "off"].includes(effects.scene) ? effects.scene : "full", calm: Boolean(effects.reduced_motion || still.matches), energy: effects.energy, scale: zoom});
+  map.show(rhino, {lost}); if (on) map.see(true); else if (soon) map.prepare(soon);
 }
 
-// Nothing's loaded until there's a map to show: most flights never land.
+// Nothing's loaded until there's a map to show, or there'll be one before long (`soon`: you've landed with the Rhino aboard). Most
+// flights never land.
 function load() {
   if (map || coming || performance.now() - missed < AGAIN_MS) return;
   coming = import("/assets/rhino-map.js").then(({RhinoMap}) => { map = new RhinoMap(root); window.rhinoMap = map; draw(); }, (error) => {
@@ -36,7 +37,7 @@ function load() {
 function render(snapshot) {
   if (!snapshot || snapshot.schema !== 1) return;
   data = snapshot; root.dataset.size = WIDE[snapshot.size] ? snapshot.size : "standard"; fit();
-  if (snapshot.window?.visible !== false) load();
+  if (snapshot.window?.visible !== false || snapshot.soon) load();
   draw();
 }
 

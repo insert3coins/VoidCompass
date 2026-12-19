@@ -26,7 +26,7 @@ python -m pip install -e .
 python VoidCompass.py
 ```
 
-The former experimental Linux build has been retired while Void Compass moves to one HTML/WebView2 presentation architecture. Run `python tools/build.py` on Windows to create the executable, public ZIP and SHA-256 checksum.
+Void Compass runs on Windows only: its deck and overlays are WebView2 windows. The packaged app is on the [releases page](https://github.com/insert3coins/VoidCompass/releases).
 
 Create a branch from `master` and keep each change focused. Do not commit generated builds, local databases, commander profiles, configuration, logs, journal files, voice caches, or credentials.
 
@@ -42,13 +42,7 @@ Small, redacted journal excerpts are preferred over full journals. Describe the 
 
 ## Testing
 
-Run the automated test suite before submitting a pull request:
-
-```powershell
-python -m unittest discover -s tests -t . -p "test_*.py"
-```
-
-Also launch the application for changes that affect startup, profiles, themes, overlays, journals, audio, or settings. Building the packaged application with `python tools/build.py` is useful for release-sensitive changes but is not required for every contribution.
+The automated test suite isn't in this repository, so before you send a change, start the application and try what you changed and what's near it: another theme, a resized window, and more than one commander profile where that matters. Say in the pull request what you tried and what you saw.
 
 ## Pull requests
 
@@ -56,7 +50,7 @@ A good pull request:
 
 - Explains the player-facing problem and the chosen solution.
 - Links the relevant issue when one exists.
-- Lists the tests and manual checks performed.
+- Lists the checks you made.
 - Calls out migrations, configuration changes, new dependencies, network behaviour, and profile-state implications.
 - Avoids unrelated formatting or generated-file changes.
 - Updates documentation or release notes when behaviour visible to commanders changes.

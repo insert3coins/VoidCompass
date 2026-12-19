@@ -40,6 +40,9 @@ DASHBOARD_BROWSER_ARGUMENTS = (
     "--disable-features=ElasticOverscroll,AudioServiceOutOfProcess "
     "--autoplay-policy=no-user-gesture-required"
 )
+# 6.0.1: watching the page's requests also had the browser keep the text of every reply, in case a tool asked to read
+# one. The deck's updates come several a second, so its page grew by about 40 MB a minute. Nothing here reads them.
+NETWORK_WATCH = '{"maxTotalBufferSize":0,"maxResourceBufferSize":0}'
 
 
 def configure_browser_arguments(environ=None):
@@ -522,7 +525,7 @@ class DashboardHost:
             core.GetDevToolsProtocolEventReceiver(event).DevToolsProtocolEventReceived += handler
         # pythonnet delegates must outlive this call.
         self._network_handlers = handlers
-        core.CallDevToolsProtocolMethodAsync("Network.enable", "{}")
+        core.CallDevToolsProtocolMethodAsync("Network.enable", NETWORK_WATCH)
         return True
 
     def monitor(self):

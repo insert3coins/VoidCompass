@@ -56,6 +56,8 @@ export class NavigationScene {
     if (this.mode === 'still' && !this.transition) this.state.clock = STILL_CLOCK;
     this.schedule(); this.repaint(rescaled || changed);
   }
+  // Gets what `update` will draw ready, without drawing it or holding up the page.
+  prepare(input = {}) { this.palette = {...this.palette, ...(input.palette || {})}; return this.surface ? this.surface.prepare(this.read(input), this.palette) : Promise.resolve(); }
   read(input) {
     const d = readingsOf(input.dynamics), key = String(input.stage || 'cruise'), text = (value) => String(value || ''), shipKey = text(input.shipKey).toLowerCase(), targetKey = text(input.targetShipKey).toLowerCase();
     return {key, shipKey, targetKey, d, data: input.data || {}, c: this.palette.state || this.palette.hud, identity: [key, shipKey, targetKey, ['world', 'glide'].includes(key) ? bodyKey(d.body) : '', input.form ?? ''].join('|'),

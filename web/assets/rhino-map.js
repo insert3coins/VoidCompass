@@ -8,7 +8,7 @@ import {SIDE, shotOf} from '../navigation_hud/ground.js';
 import {esc, num, known, clock, metres, credits} from './holo/words.js';
 import {groundOf, oreTint} from './holo/ground-words.js';
 
-const FREE = {x: 50, t: 76, b: 34}, TICK_MS = 500, REST_MS = 240000, LATE_MS = 1500, NEAR_M = 320, SITE_M = 8000, CIRCLE = Array.from({length: 16}, (_, i) => [Math.sin(i / 8 * Math.PI), Math.cos(i / 8 * Math.PI)]);
+const FREE = {x: 50, t: 76, b: 34}, TICK_MS = 500, REST_MS = 240000, LATE_MS = 1500, SOON_MS = 50, NEAR_M = 320, SITE_M = 8000, CIRCLE = Array.from({length: 16}, (_, i) => [Math.sin(i / 8 * Math.PI), Math.cos(i / 8 * Math.PI)]);
 const svg = (inside) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">${inside}</svg>`;
 const ICONS = {yes: svg('<circle cx="10" cy="10" r="8"/><path d="M6.4 10.4l2.5 2.5 4.8-5.2"/>'), wait: svg('<circle cx="10" cy="10" r="8"/><path d="M10 5.6V10l3 2"/>'), no: svg('<path d="M10 2.6l8 14.2H2z"/><path d="M10 8v4.4M10 14.4v.4"/>')};
 const arrow = (turn) => `<svg viewBox="0 0 20 20" fill="currentColor"><path transform="rotate(${Math.round(turn)} 10 10)" d="M10 1.5l6.6 16L10 13.8 3.4 17.5z"/></svg>`;
@@ -19,7 +19,7 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), meet = (a, b) =>
 
 export class RhinoMap {
   constructor(host, {view = 'tilted', free = false, onPick = null} = {}) {
-    Object.assign(this, {host, view, free, onPick, mode: 'full', calm: false, energy: 1, scale: 1, seen: true, palette: {}, told: null, data: null, scene: null, chosen: null, zoom: 1, pan: null, site: null, held: null, range: null, drawn: '', widths: new Map(), spots: []});
+    Object.assign(this, {host, view, free, onPick, mode: 'full', calm: false, energy: 1, scale: 1, seen: true, kept: true, palette: {}, told: null, data: null, scene: null, warm: false, fresh: null, chosen: null, zoom: 1, pan: null, site: null, held: null, range: null, drawn: '', widths: new Map(), spots: []});
     host.classList.add('rm'); if (free) host.dataset.free = 'true';
     host.innerHTML = free ? '<section class="rm-map"><canvas></canvas><div class="rm-names"></div></section>' : `<section class="rm-map" data-window-shape><canvas></canvas><svg class="rm-cut" viewBox="0 0 22 22"><path d="M1 21V15L15 1H21"/></svg><i class="rm-tick"></i><div class="rm-names"></div><div class="rm-reach"></div>
       <div class="rm-top"><div class="rm-state"><i></i><b>Rhino map</b></div><div class="rm-where"><b></b><span></span></div></div></section><section class="rm-call" data-window-shape><i></i><strong></strong><span></span></section><section class="rm-foot" data-window-shape></section>`;
@@ -33,23 +33,46 @@ export class RhinoMap {
   set(options = {}) { if (options.view && options.view !== this.view) this.site = this.held = null; for (const key of ['view', 'mode', 'calm', 'energy', 'scale']) if (options[key] !== undefined) this[key] = options[key]; this.draw(); }
   // The app's own model; which way is up when it isn't the model's to say. `lost`: the app's gone quiet.
   show(model, {ship = '', up = '', lost = false} = {}) { this.told = {model: model || {}, ship: String(ship || model?.ship_symbol || '').toLowerCase(), up, lost}; this.draw(); }
-  see(on) { if (on === this.seen) return; this.seen = on; clearTimeout(this.resting); if (on) { this.draw(); return; } clearTimeout(this.beat); this.scene?.update({...this.last, visible: false}); this.resting = setTimeout(() => this.rest(), REST_MS); }
+  // `soon`: out of sight, but wanted before long.
+  see(on, soon = false) {
+    const kept = on || soon; if (kept !== this.kept) { this.kept = kept; clearTimeout(this.resting); if (!kept) this.resting = setTimeout(() => this.rest(), REST_MS); }
+    if (on === this.seen) return; this.seen = on; if (on) { this.fresh = this.scene?.frames ?? 0; this.draw(); return; } clearTimeout(this.beat); if (this.last) this.scene?.update({...this.last, visible: false});
+  }
   // Out of sight a while: its graphics go, and come back with it.
-  rest() { if (this.seen || !this.scene) return; this.scene.dispose(); this.scene = null; const old = this.canvas; old.replaceWith(old.cloneNode()); }
-  dispose() { this.gone = true; clearTimeout(this.beat); clearTimeout(this.resting); this.room.disconnect(); this.scene?.dispose(); this.scene = null; this.host.replaceChildren(); }
+  rest() { if (this.kept || !this.scene) return; this.scene.dispose(); this.scene = null; this.warm = false; this.sheet.classList.remove('rm-in'); const old = this.canvas; old.replaceWith(old.cloneNode()); }
+  dispose() { this.gone = true; for (const one of [this.beat, this.early, this.wait, this.resting]) clearTimeout(one); this.room.disconnect(); this.scene?.dispose(); this.scene = null; this.host.replaceChildren(); }
 
   draw() {
     // (Off the page for a moment it has no size: fitted to that, it would come back at another zoom.)
-    clearTimeout(this.beat); if (!this.told || !this.seen || this.gone || !this.sheet.clientWidth) return; const {model, ship, up, lost} = this.told, now = performance.now();
-    // Your ship's drawing may still be on its way: it's waited for a moment, so a stand-in doesn't flash up first.
-    const late = Boolean(ship) && !Ships.ship(ship) && Ships.coming(ship); this.since = late ? this.since || now : 0; if (late && now - this.since < LATE_MS) { this.beat = setTimeout(() => this.draw(), 90); return; }
+    clearTimeout(this.beat); if (!this.told || !this.seen || this.gone || !this.sheet.clientWidth) return; const {model, ship, up, lost} = this.told;
     const d = this.data = groundOf(model, {up}); if (lost) d.says = {icon: 'no', mood: 'stop', words: 'No word from the app', note: 'These readings are old', go: null};
-    Object.assign(d, {view: this.view, wide: this.free, across: this.sheet.clientWidth || 360, calm: this.calm || this.mode !== 'full', picked: this.picked()}); this.free ? this.hold(d) : this.reach(d);
-    if (!this.scene) { this.scene = new NavigationScene({deck: this.canvas}); this.scene.drawn = () => this.name(); }
-    // With the HUD's hologram off, or with Still, the map's drawn as each reading comes and stands still between them.
-    this.last = {stage: 'ground', shipKey: ship, data: d, form: [this.view, d.vehicle, d.ground, Boolean(Ships.ship(ship))].join('|'), palette: {...this.palette, hud: this.palette.accent, state: this.palette.accent}, mode: this.mode === 'full' ? 'full' : 'still', reduced: this.calm, energy: this.energy, textScale: this.scale, visible: true};
-    this.scene.update(this.last); if (!this.free) this.words(d); if (this.scene.renderer === 'unavailable') this.plain();
-    if (d.rigs.length || late) this.beat = setTimeout(() => this.draw(), TICK_MS); this.onDraw?.();
+    if (this.fresh !== null && this.scene?.frames > this.fresh) this.fresh = null;
+    Object.assign(d, {view: this.view, wide: this.free, across: this.sheet.clientWidth || 360, calm: this.calm || this.mode !== 'full', fresh: this.fresh !== null, picked: this.picked()}); this.free ? this.hold(d) : this.reach(d);
+    // What it says doesn't wait for the picture.
+    if (!this.free) this.words(d); const late = this.late(ship), last = this.input(d, ship);
+    if (late && performance.now() - this.since < LATE_MS) this.beat = setTimeout(() => this.draw(), 90);
+    else if (this.warm) { this.last = last; this.scene.update(last); if (this.scene.renderer === 'unavailable') this.plain(); if (d.rigs.length || late) this.beat = setTimeout(() => this.draw(), TICK_MS); }
+    else { this.start(last); if (d.rigs.length) this.beat = setTimeout(() => this.draw(), TICK_MS); }
+    this.onDraw?.();
+  }
+  // Your ship's drawing may still be on its way: it's waited for a moment, so a stand-in doesn't flash up first.
+  late(ship) { const late = Boolean(ship) && !Ships.ship(ship) && Ships.coming(ship); this.since = late ? this.since || performance.now() : 0; return late; }
+  // With the HUD's hologram off, or with Still, the map's drawn as each reading comes and stands still between them.
+  input(d, ship) { return {stage: 'ground', shipKey: ship, data: d, form: [this.view, d.vehicle, d.ground, Boolean(Ships.ship(ship))].join('|'), palette: {...this.palette, hud: this.palette.accent, state: this.palette.accent}, mode: this.mode === 'full' ? 'full' : 'still', reduced: this.calm, energy: this.energy, textScale: this.scale, visible: true}; }
+  // Starts its 3D: a second's work, and more with the game running. The words are given a moment to get onto the screen, the ground is
+  // built and its programs compiled in the background, and it's drawn when they're done.
+  start(last) {
+    if (this.scene || this.early) return;
+    this.early = setTimeout(() => {
+      this.early = 0; if (this.gone || this.scene) return; const scene = this.scene = new NavigationScene({deck: this.canvas}); scene.drawn = () => this.name();
+      scene.prepare(last).then(() => { if (scene !== this.scene) return; this.warm = true; if (!this.seen) { scene.update({...last, visible: false}); return; } this.sheet.classList.toggle('rm-in', !this.calm); this.draw(); });
+    }, SOON_MS);
+  }
+  // Ahead of time, while it's out of sight: `model` is as much of the app's as says what'll be on it.
+  prepare(model) {
+    clearTimeout(this.wait); if (this.scene || this.early || this.seen || this.gone || !this.sheet.clientWidth) return; const ship = String(model?.ship_symbol || '').toLowerCase();
+    if (this.late(ship) && performance.now() - this.since < LATE_MS) { this.wait = setTimeout(() => this.prepare(model), 90); return; }
+    this.start(this.input(Object.assign(groundOf(model), {view: this.view, wide: this.free, across: this.sheet.clientWidth, calm: true, half: 150}), ship));
   }
   // No 3D on this PC: what's where is still worked out, so its names, numbers and distances stand on a bare map.
   plain() { const {form, palette, data} = this.last; if (this.bare?.form !== form) { const state = {key: 'ground', shipKey: this.last.shipKey, data: {...data, calm: true}, c: palette.state, d: {}, clock: 0}, stage = new Stage(state, palette, null); STAGES.ground(stage); this.bare = {form, stage, state}; } Object.assign(this.bare.state, {data: {...data, calm: true}}); this.bare.stage.update(this.bare.state); this.bare.stage.root.updateMatrixWorld(true); this.name(); }

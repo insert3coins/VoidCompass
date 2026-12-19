@@ -8,9 +8,8 @@ Describe the player-facing problem and the result of this change.
 
 ## Validation
 
-List automated tests and manual checks performed, including the Elite Dangerous journal sequence used when relevant.
+List the checks you made, including the Elite Dangerous journal sequence used when relevant.
 
-- [ ] `python -m unittest discover -s tests -p "test_*.py"`
 - [ ] The affected workflow was checked manually.
 - [ ] UI changes were checked with a non-default theme and a resized window.
 - [ ] Overlay changes were checked for position persistence and mouse passthrough.

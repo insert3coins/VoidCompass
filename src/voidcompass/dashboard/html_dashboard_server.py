@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from voidcompass.core.loopback import bind_loopback
 from voidcompass.core.static_assets import HOLO_FILES, HUD_FILES, SHIP_MODEL, asset_tag, asset_type, read_asset, unchanged
 from voidcompass.exploration.galactic_regions import regions_file
+from voidcompass.services.carrier_posts import PictureDesk
 
 
 # Engineering build exports can carry a complete outfitting document.  Keep a
@@ -27,6 +28,8 @@ MAX_COMMAND_BYTES = 2 * 1024 * 1024
 # A postcard drawn in the editor (5.6.3), as a PNG in base64.
 MAX_POSTCARD_BYTES = 48 * 1024 * 1024
 MAX_PLUGIN_ZIP_BYTES = 64 * 1024 * 1024      # 5.8.7: a plugin's zip, from Settings › Plugins
+MAX_PICTURE_BYTES = 8 * 1024 * 1024          # 6.0.1: a post for Discord, drawn by the page
+_PICTURE_PATH = re.compile(r"/api/picture/([0-9a-f]{16})")
 # Music streams in the slices the player asks for; a file is never read whole.
 MEDIA_CHUNK_BYTES = 64 * 1024
 _MEDIA_ID = re.compile(r"[0-9a-f]{16}")
@@ -170,6 +173,9 @@ class HtmlDashboardServer:
         self.data_provider = None
         # Pocket Deck (services/pocket_deck.PocketDeck, 6.0.1): its page under /pocket/, for a window on this PC.
         self.pocket = None
+        # Pictures the app wants drawn (carrier_posts.PictureDesk, 6.0.1): the deck's page hears of them with its next event,
+        # fetches what to draw at /api/picture/<id> and posts the PNG back there.
+        self.pictures = PictureDesk(self._wake_pages)
         # The atlas receives a random loopback port after the journal backend
         # is constructed. The parent still supplies the exact private URL and
         # the atlas independently restricts its frame ancestor to this deck.
@@ -226,6 +232,12 @@ class HtmlDashboardServer:
             self._revision += 1
             self._condition.notify_all()
             return self._revision
+
+    def _wake_pages(self):
+        """Every page waiting for its next event gets it now."""
+        with self._condition:
+            self._revision += 1
+            self._condition.notify_all()
 
     def request_shutdown(self):
         with self._condition:
@@ -484,6 +496,12 @@ class HtmlDashboardServer:
                 })
             return
 
+        picture = _PICTURE_PATH.fullmatch(path)
+        if picture:
+            post = self.pictures.post(picture[1]) if self._authorised(handler, parsed) else None
+            self._send_json(handler, post or {"error": "not wanted"}, 200 if post else 404)
+            return
+
         if path.startswith("/api/data/"):
             if not self._authorised(handler, parsed):
                 self._send_json(handler, {"error": "unauthorised"}, 403)
@@ -651,6 +669,20 @@ class HtmlDashboardServer:
         answer = answer or {"ok": False, "error": "not saved"}
         self._send_json(handler, answer, 200 if answer.get("ok") else 400)
 
+    def _take_picture(self, handler, name):
+        """A picture the page has drawn (a PNG's bytes), or nothing when it couldn't."""
+        origin = str(handler.headers.get("Origin") or "")
+        try:
+            length = int(handler.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if origin and origin != f"http://127.0.0.1:{self.port}" or not 0 <= length <= MAX_PICTURE_BYTES:
+            self._send_json(handler, {"ok": False}, 403 if 0 <= length <= MAX_PICTURE_BYTES else 413)
+            return
+        png = handler.rfile.read(length) if length else b""
+        _body_read(handler)
+        self._send_json(handler, {"ok": self.pictures.deliver(name, png)})
+
     def _install_plugin(self, handler, parsed):
         """5.8.7: a plugin's zip (its bytes), from Settings › Plugins › INSTALL FROM ZIP; ?replace=1 updates it."""
         origin = str(handler.headers.get("Origin") or "")
@@ -767,7 +799,8 @@ class HtmlDashboardServer:
                 self._condition.wait(timeout=wait)
             revision = self._revision
             closing = self._closing
-        self._send_json(handler, {"revision": revision, "closing": closing})
+        wanted = self.pictures.wanted()
+        self._send_json(handler, {"revision": revision, "closing": closing, **({"pictures": wanted} if wanted else {})})
 
     def _handle_post(self, handler):
         parsed = urlparse(handler.path)
@@ -779,6 +812,10 @@ class HtmlDashboardServer:
             return
         if parsed.path == "/api/plugin-install" and self._authorised(handler, parsed):
             self._install_plugin(handler, parsed)
+            return
+        picture = _PICTURE_PATH.fullmatch(parsed.path)
+        if picture and self._authorised(handler, parsed):
+            self._take_picture(handler, picture[1])
             return
         if parsed.path != "/api/command" or not self._authorised(handler, parsed):
             self._send_json(handler, {"error": "unauthorised"}, 403)

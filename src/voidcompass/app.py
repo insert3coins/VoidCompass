@@ -230,6 +230,7 @@ def main():
 
         root.call_later(0, begin_startup)
         root.run()
+        crash_reporter.stop_watching()
         # Closed as asked (not a crash): everything is written by now, so this is the moment for the backup.
         app = getattr(root, "_voidcompass_app", None)
         if app is not None and getattr(app, "_closing", False):

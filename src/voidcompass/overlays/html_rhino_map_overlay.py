@@ -33,7 +33,7 @@ class HtmlRhinoMapBridge(HudPage, HtmlModelOverlayBridge):
     def _snapshot(self):
         page = self._html_base_model()
         return {**{key: page[key] for key in ("schema", "size", "theme", "effects", "window")}, "kind": self.template, "name": self.overlay_id,
-                "glass": hud_glass(self.config) / 100.0, self.snapshot_key: _json_safe(self._model())}
+                "glass": hud_glass(self.config) / 100.0, self.snapshot_key: _json_safe(self._model()), "soon": _json_safe(getattr(self.overlay, "soon", None)) or None}
 
     def _quick_fingerprint(self):
         return repr(self._snapshot())

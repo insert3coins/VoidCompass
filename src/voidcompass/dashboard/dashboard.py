@@ -9791,6 +9791,10 @@ class MainDashboard(
             if ship_id is not None and isinstance(raw.get("Modules"), list):
                 state.setdefault("fleet_loadouts", {})[str(ship_id)] = dict(kept)
             changed = True
+            if getattr(self, "rhino_map_hud", None) is not None:
+                # What's fitted says whether the Rhino could come out, for its map to get ready (6.0.1). Logged in landed, you're down
+                # before Elite has written this, and nothing else asks again while you sit there.
+                self._ui_post(self.features.of("mining")._update_rhino_map, key="surface-minimap")
 
         elif ev == "EngineerCraft":
             # The game writes no Loadout after engineering (5.9.1): the craft goes into the ship's kept one (the two share

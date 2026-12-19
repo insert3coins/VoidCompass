@@ -6,7 +6,7 @@ Void Compass is a companion app for *Elite Dangerous*. It reads the journal and 
 
 [Download a release](https://github.com/insert3coins/VoidCompass/releases) · [Report a problem](https://github.com/insert3coins/VoidCompass/issues/new/choose)
 
-Choose **The Watcher** or **Aster**, an officer with dry wit, an original six-chapter story, a separate Piper voice and a Three.js instrument overlay. [Aster setup and examples](docs/ASTER_COMPANION.md).
+You don't fly alone. **The Watcher**, **Aster**, **Axiom**, **Meridian** and **Lyra** are aboard from the start, with one more to meet on your travels, and you choose who's on watch. Each has a face, a voice and a story of their own. [Meet the crew](docs/CREW_COMPANIONS.md).
 
 ## What's in it
 
@@ -37,7 +37,7 @@ The command deck has a tab for each part of the game:
   - Sites and Deposits: every mining location you've worked, with its own ground and its runs, and every deposit you've marked, with when a worked-out one is worth another look.
   - Where to land: this system's worlds by what's likely in their ground.
 - **Commander Record**: your ranks, history and achievements. The CMDR tabs add your money and ranks, every ship and stored module, missions soonest first, sessions, and earnings by kind and month; History (on Explore & Survey) has a row per session, trips from sale to sale, your top 25 finds, exports and your EDSM flight log.
-- **Carrier Command**: your own carrier and your squadron's, with the countdown to her next jump, what's in her hold, and a route that says whether she has the tritium to finish it.
+- **Carrier Command**: your own carrier and your squadron's, with the countdown to her next jump, what's in her hold, and a route that says whether she has the tritium to finish it. Her jumps can go to your Discord by themselves, as pictures in your theme.
 - **Colonisation**: your construction projects, shared with your team through [Raven Colonial](https://ravencolonial.com).
   - Track what each site still needs and what your ship and carriers hold, and find where to buy it.
   - Plan a whole system's sites with Raven Colonial's own economy and score model.
@@ -65,7 +65,7 @@ The Watcher can also work Elite's controls when you ask: open or close maps and 
 
 Overlays sit on top of the game. Each one can be switched on and off, moved and themed on its own:
 
-Navigation HUD, Survey, Jump Info, Deep Space Contact Scope, Construction Needs, Trade Route, Cargo Manifest, Fleet/Squadron Carrier, Prospector Analysis, Rig Tracker, Rhino Map, Planet Materials, Planet Waypoint Navigation, Powerplay Operations, Station Information, Gravity Warning, Cockpit Notifications, Achievements, Journal Heartbeat (the Watcher), Galaxy Minimap, Postcards, Galnet Ticker and Music Player.
+Navigation HUD, Survey, Jump Info, Deep Space Contact Scope, Expedition, Construction Needs, Trade Route, Cargo Manifest, Fleet/Squadron Carrier, Prospector Analysis, Rig Tracker, Rhino Map, Planet Materials, Planet Waypoint Navigation, Powerplay Operations, Station Information, Gravity Warning, Cockpit Notifications, Achievements, your companion, Crew Orders, Galaxy Minimap, Postcards, Galnet Ticker, Stream Chat and Music Player.
 
 The **Rig Tracker** is for Rhino mining: press a hotkey as you deploy each mining rig and it points the way back to every one, with how far and how long it's been down, and how full your holds are. The **Rhino Map** is the ground round you as a hologram: your rigs as they fill, with how long each has left, your ship, the deposits you've marked, your survey and your rig plan, and a line that says what to do next. It closes in or draws back to fit what you're doing.
 
@@ -75,7 +75,7 @@ The **Survey** overlay comes up beside it when you start scanning a system, and 
 
 Jump Info, Deep Space Contacts, Expedition, Construction Needs, Trade Route, Cargo, the carrier, Prospector, Rig Tracker, Planet Materials, Planet Waypoint, Powerplay, Station Information and Gravity Warning are drawn the same way, each with a size of its own: Slim, Compact, Standard or Tall. Have one in its own window, or switch it off and the Navigation HUD shows it when it matters. Notifications and achievements come with a small hologram of what they're about.
 
-The boot screen centres the Watcher's eye beneath the Void Compass title, with real journal catch-up counts, commander and ship details, independent system readiness, an update-check indicator and expandable startup details. Three.js modules preload during boot. The composition overlay host creates its windows together and applies each manifest in one UI pass, keeping its DPI and text-fit rules. Hidden pages still wait for fresh rendered content before appearing. The Watcher's voice starts only after the boot screen closes.
+A picture of the galaxy is up the moment you double-click, then the boot screen: the galaxy round where you last were, your companion in the middle with the startup's progress round them, one line saying what's happening, and cards for who's flying, the journal catching up and what's starting.
 
 **Overlay Studio** lays them out on your actual monitors. It also has their opacity, a frame-rate cap and per-overlay options. Overlays can hide themselves while the galaxy or system map is open, or in the game's menus, and come and go together. The switches along the top of the deck turn any of them on or off quickly. OBS can capture each overlay as its own window.
 
@@ -106,7 +106,7 @@ Some features talk to community services, and you can switch any of them off in 
 - **EDCD tick service**: when the BGS tick happened.
 - **Spansh**: only when you ask for a search, including trade routes, prices, rings and planets for mining.
 - **Inara**: keeping your Inara profile up to date. Only used once you've added your own API key and switched it on.
-- **Discord**: carrier announcements, if you add a webhook.
+- **Discord**: your carrier's jumps and updates, if you add a webhook.
 
 Your own tools can work with Void Compass too. Its **Local API** (off until you switch it on in Settings › Integrations) lets scripts, Stream Deck buttons, stream widgets and bots read your commander, journal, overlays and command deck (your mining record, rigs, routes and more), and drive them: overlays, waypoints, rig keys, the Watcher's thoughts and voice, the theme and the music. It's plain HTTP and JSON on your own PC; see [api.md](api.md).
 
@@ -145,11 +145,7 @@ To diagnose the Watcher renderer, close the app and set `"watcher_renderer_loggi
 
 ## Contributing
 
-Bug reports, journal snippets that show a problem, and focused fixes are all welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and run the tests before sending a change:
-
-```powershell
-python -m unittest discover -s tests -t .
-```
+Bug reports, journal snippets that show a problem, and focused fixes are all welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 Before you share a log or journal excerpt, take out your commander name, Frontier ID, API keys and webhooks.
 

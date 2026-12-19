@@ -611,7 +611,7 @@ def build_field_intelligence(app, tracker_snapshot=None, route=None, codex_rows=
         for row in loadout.get("Modules") or () if isinstance(row, dict)
     )
     srv_available = None if not loadout else any(
-        marker in module_text for marker in ("vehiclebay", "planetary vehicle")
+        marker in module_text for marker in ("buggybay", "planetary vehicle")
     )
     endurance = route_endurance_monitor(
         forecast, loadout, raw_materials, hull_percent=hull,

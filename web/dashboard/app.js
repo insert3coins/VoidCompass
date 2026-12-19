@@ -3520,7 +3520,7 @@ function settingsSectionBody(id, data) {
       + settingGroup("EDDN", `${settingSwitch({key: "eddn_market_upload_enabled", label: "Share markets on EDDN", detail: "Publish the markets you visit to the community network.", checked: value.eddn_market_upload_enabled})}${settingNote(`${numeric(data.eddn?.uploads)} uploads this session${data.eddn?.last_error ? ` · last error: ${data.eddn.last_error}` : ""}`)}`)
       + settingGroup("LOCAL API", `${settingSwitch({key: "api_enabled", label: "Local API", detail: "Let your own tools read Void Compass and drive it: scripts, Stream Deck buttons, OBS scenes and widgets, Discord bots. No key needed: it answers this PC only, and web pages only when they're files on this PC (OBS browser sources too).", checked: value.api_enabled})}${settingText({key: "api_port", id: "setting-api-port", label: "Port", detail: "Where it listens, 1024 to 65535. Keep 7380 unless another program uses it.", value: String(value.api_port ?? 7380), status: apiStatus(data.api, value)})}${settingSwitch({key: "api_allow_control", label: "Allow control", detail: "Let tools change things: overlays, deck pages, the theme, your companion's thoughts and voice, music. Off, the API only reads.", checked: value.api_allow_control !== false})}${settingSwitch({key: "api_allow_lan", label: "Allow other devices", detail: "Answer other computers, tablets and phones on your network, not only this PC. There's no key, so anyone on the network can use it: only on a network you trust.", checked: value.api_allow_lan})}${settingActions(`<button type="button" data-ws-page="settings" data-ws-op="api_open_docs">API DOCS</button>`, "local api port docs stream deck obs scripts bot")}`)
       + settingGroup("STREAM CHAT", streamChatSettings(value, data.stream || {}))
-      + settingGroup("DISCORD", `${settingText({key: "carrier_discord_webhook_url", id: "setting-discord", label: "Carrier webhook", detail: "One webhook for your personal and Squadron Carrier: status, jumps and expedition updates.", value: value.carrier_discord_webhook_url, secret: true})}${settingActions(`<button type="button" data-ws-page="settings" data-ws-op="test_discord">SEND TEST</button><button type="button" data-page="carrier">CARRIER COMMAND</button>`, "test discord carrier")}`)
+      + settingGroup("DISCORD", `${settingText({key: "carrier_discord_webhook_url", id: "setting-discord", label: "Carrier webhook", detail: "One webhook for your personal and Squadron Carrier: status, jumps and expedition updates.", value: value.carrier_discord_webhook_url, secret: true})}${settingSwitch({key: "carrier_discord_pictures", label: "Post as pictures", detail: "Your carrier in your theme, with a line of text over her: where she is and where she’s going, to click, and the time in each reader’s own clock. Off, the whole post is text.", checked: value.carrier_discord_pictures !== false})}${settingActions(`<button type="button" data-ws-page="settings" data-ws-op="test_discord">SEND TEST</button><button type="button" data-page="carrier">CARRIER COMMAND</button>`, "test discord carrier")}`)
 ;
   }
   if (id === "updates") {
@@ -4440,11 +4440,25 @@ function queueGroundTargetRefresh() {
   }, 90);
 }
 
+// The app wants a post for Discord drawn (carrier-picture.js): the deck's main page does it, whatever's on it, once each.
+const picturesAnswered = new Set();
+function drawPictures(ids) {
+  if (SOLO_PAGE) return;
+  for (const id of ids) if (!picturesAnswered.has(id)) {
+    picturesAnswered.add(id);
+    import("./carrier-picture.js").then(({answer}) => answer(id, apiUrl)).catch((error) => {
+      reportClientError(error, "picture");
+      fetch(apiUrl(`/api/picture/${id}`), {method: "POST", body: new Uint8Array()}).then((reply) => reply.arrayBuffer()).catch(() => null);
+    });
+  }
+}
+
 async function eventLoop() {
   while (true) {
     try {
       const event = await getJson(`/api/events?since=${revision}&wait=12`);
       if (event.closing) return;
+      if (event.pictures) drawPictures(event.pictures);
       const nextRevision = number(event.revision, -1);
       if (nextRevision !== revision) {
         // Commit the revision only after its snapshot has fetched and rendered.

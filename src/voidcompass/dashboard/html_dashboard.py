@@ -48,6 +48,7 @@ from voidcompass.core.config import get_active_profile, get_profile_dir
 from voidcompass.exploration.exploration_intelligence import body_completion
 from voidcompass.exploration.survey_model import body_codex_flag
 from voidcompass.core.diagnostic_logs import application_base_dir
+from voidcompass.services import carrier_posts
 from voidcompass.core import deck_sounds
 from voidcompass.exploration.galactic_regions import find_region
 from voidcompass.exploration.route_stars import is_scoopable
@@ -172,7 +173,7 @@ SETTINGS_FIELDS = {
     "orders_kind_exobiology": bool, "orders_kind_exploration": bool, "orders_kind_travel": bool, "orders_kind_trade": bool, "orders_kind_colonisation": bool, "orders_kind_powerplay": bool,
     "orders_watcher": bool, "orders_copy_target": bool, "orders_open_map": bool,
     "eddn_market_upload_enabled": bool,
-    "carrier_discord_webhook_url": str,
+    "carrier_discord_webhook_url": str, "carrier_discord_pictures": bool,
     "runtime_trace_enabled": bool, "crash_reporting_enabled": bool,
     "recovery_safe_mode_enabled": bool,
     "edsm_backfill_on_cache_rebuild": bool,
@@ -333,11 +334,25 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
         attach_album = getattr(self, "_attach_postcard_album", None)
         if callable(attach_album):
             attach_album(runtime)
+        tracker = getattr(self, "carrier_tracker", None)
+        if tracker is not None and getattr(server, "pictures", None) is not None:
+            tracker.places = getattr(self, "_survey_coords_of", None)
+            tracker.picture = lambda event, carrier: self._carrier_picture(server.pictures, event, carrier)
         runtime.attach_app(self)
         self._html_dashboard_publish_job = None
         self._html_dashboard_last_payload = None
         self._schedule_html_dashboard_publish(immediate=True)
         return True
+
+    def _carrier_post(self, event, carrier, places=None):
+        """What a Discord post about her is drawn from (services/carrier_posts.py), with your ship on her deck when it's there."""
+        ship = (getattr(self, "cmdr_ship", None) or {}).get("ship") if self._aboard_carrier(carrier) else ""
+        return carrier_posts.facts(event, carrier, ship=ship or "", places=places)
+
+    def _carrier_picture(self, desk, event, carrier):
+        """(the post, its picture from the deck or None). Called on the sender's own thread, which waits for it."""
+        post = self._carrier_post(event, carrier, self.carrier_tracker.places)
+        return post, desk.ask({**post, "now": int(time.time() * 1000)})
 
     def _schedule_html_dashboard_publish(self, immediate=False):
         if not getattr(self, "is_running", False):
@@ -2321,6 +2336,9 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 "carrier_kind": "SQUADRON CARRIER" if is_squadron else "PERSONAL FLEET CARRIER",
                 "destination_note": _text(carrier.get("destination_note"), 240),
                 "operator_note": _text(carrier.get("notes"), 500),
+                # What POST IT NOW would send, for the page to draw (6.0.1).
+                "pictures": self.config.get("carrier_discord_pictures", True) is not False,
+                "post": self._carrier_post("status_update", carrier) if managed_carriers else None,
                 "events": [
                     {
                         "label": label,
@@ -2480,7 +2498,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             "orders_enabled", "orders_frequency", "orders_campaigns", "orders_watcher",
             "orders_kind_exobiology", "orders_kind_exploration", "orders_kind_travel", "orders_kind_trade", "orders_kind_colonisation", "orders_kind_powerplay",
             "orders_copy_target", "orders_open_map",
-            "eddn_market_upload_enabled", "carrier_discord_webhook_url",
+            "eddn_market_upload_enabled", "carrier_discord_webhook_url", "carrier_discord_pictures",
             "runtime_trace_enabled", "crash_reporting_enabled",
             "recovery_safe_mode_enabled", "edsm_backfill_on_cache_rebuild",
             "automatic_profile_backups_enabled", "app_backups_on_close",
@@ -3860,7 +3878,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                             ok, error = tracker.send_test_discord(url)
                             if not ok:
                                 raise RuntimeError(error or "Discord rejected the preview.")
-                            detail = "Discord accepted the themed Carrier preview."
+                            detail = "It’s in your channel."
                         error = None
                     except Exception as exc:
                         detail, error = str(exc), exc

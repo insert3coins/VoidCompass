@@ -1,7 +1,7 @@
 """
 carrier_tracker.py — Personal and squadron carrier state from Elite Dangerous journal events.
 Implements the EDCM status state machine.
-Discord webhooks use requests only — no discord.py dependency.
+Discord webhooks use requests only — no discord.py dependency. What goes out is a picture since 6.0.1 (carrier_posts.py), or text.
 State is persisted to carrier_state.json so it survives app restarts.
 """
 import json
@@ -17,6 +17,7 @@ from urllib.parse import quote_plus
 from voidcompass.core.journal_files import journal_sort_key
 from voidcompass.core.persistence_queue import persistence_queue
 from voidcompass.core import themes
+from voidcompass.services import carrier_posts
 
 CARRIER_STATE_FILE = "carrier_state.json"
 
@@ -53,6 +54,7 @@ _PERSIST_KEYS = {
 }
 
 _COOLDOWN_SECS = 290  # 4m50s post-departure cooldown window
+_ARRIVAL_WAIT_S = 20  # for Elite to write where she came out, before her arrival is posted
 _JUMPS_KEPT = 60
 
 _DISCORD_EVENT_STYLES = {
@@ -286,6 +288,9 @@ class CarrierTracker:
         self.on_updated = None          # callback(carrier_data) — grabbed by CarrierWindow
         self.on_panel_updated = None    # callback(carrier_data) — persistent, used by dashboard panel
         self.on_status_changed = None   # callback(old, new, carrier_data)
+        # 6.0.1: picture(event, carrier) -> (its facts, the PNG or None): the deck draws her posts (html_dashboard.py sets it).
+        self.picture = None
+        self.places = None              # places(system) -> where it is, if you've been there: so it's a system, and can be a link
 
     def set_config(self, config):
         with self._profile_lock:
@@ -952,6 +957,7 @@ class CarrierTracker:
 
     def _handle_jump_cancelled(self, raw):
         cd = self.carrier_data
+        cd["_runtime_cancelled_to"] = cd.get("jump_destination")      # the post says where she isn't going
         cd["jump_destination"] = None
         cd["jump_destination_address"] = None
         cd["jump_body"] = None
@@ -1582,15 +1588,25 @@ class CarrierTracker:
         if not self._config.get(f"carrier_discord_{event_type}", True):
             return
 
+        record = carrier_data if isinstance(carrier_data, dict) else self.carrier_data
         with self._profile_lock:
-            snapshot = deepcopy(
-                carrier_data if isinstance(carrier_data, dict) else self.carrier_data
-            )
+            snapshot = deepcopy(record)
         threading.Thread(
-            target=self._send_discord,
-            args=(url, event_type, snapshot),
+            target=self._post_to_discord,
+            args=(url, event_type, snapshot, record),
             daemon=True,
         ).start()
+
+    def _post_to_discord(self, url, event_type, snapshot, record):
+        # The clock says she's gone a second or two before Elite writes where she is: that's waited for, so her arrival is
+        # posted from there, with the tritium it took.
+        if event_type == "jump_completed" and snapshot.get("jump_destination"):
+            end = time.monotonic() + _ARRIVAL_WAIT_S
+            while record.get("jump_destination") and time.monotonic() < end:
+                time.sleep(0.5)
+            with self._profile_lock:
+                snapshot = deepcopy(record)
+        return self._send_discord(url, event_type, snapshot)
 
     def _discord_color(self, event_type):
         """Resolve webhook colour from the active commander's UI theme."""
@@ -1633,16 +1649,10 @@ class CarrierTracker:
                     "inline": bool(inline),
                 })
 
-        location_links = event_type != "jump_plotted"
-        current = _discord_location(
-            cd.get("system"), cd.get("body"), link=location_links,
-        )
-        target = _discord_location(
-            cd.get("jump_destination"), cd.get("jump_body"), link=location_links,
-        )
-        previous = _discord_location(
-            cd.get("previous_system"), cd.get("previous_body"), link=location_links,
-        )
+        going_to = cd.get("_runtime_cancelled_to") if event_type == "jump_cancelled" else cd.get("jump_destination")
+        current = _discord_location(cd.get("system"), cd.get("body"))
+        target = _discord_location(going_to, cd.get("jump_body"))
+        previous = _discord_location(cd.get("previous_system"), cd.get("previous_body"))
         if event_type == "jump_plotted":
             add_field("CURRENT SYSTEM", current, True)
             add_field("JUMP TARGET", target, True)
@@ -1652,7 +1662,7 @@ class CarrierTracker:
             add_field("DEPARTED FROM", previous, True)
         elif event_type == "jump_cancelled":
             add_field("REMAINING AT", current, True)
-            if cd.get("jump_destination"):
+            if going_to:
                 add_field("CANCELLED TARGET", target, True)
         else:
             add_field("CURRENT SYSTEM", current, True)
@@ -1805,9 +1815,9 @@ class CarrierTracker:
             if service_lines:
                 add_field("CARRIER SERVICES", "\n".join(service_lines))
 
-            destination_note = _discord_escape(cd.get("destination_note"))
-            if destination_note:
-                add_field("PLANNED DESTINATION", destination_note)
+            headed, system = carrier_posts.headed(cd, self.places)
+            if headed:
+                add_field("PLANNED DESTINATION", _discord_location(headed, link=system))
             note = _discord_escape(cd.get("notes"))
             if note:
                 add_field("OPERATOR NOTE", note)
@@ -1849,7 +1859,7 @@ class CarrierTracker:
             "footer": {"text": footer_text},
         }
         link_url = _edsm_system_url(link_system)
-        if link_url and event_type != "jump_plotted":
+        if link_url:
             embed["url"] = link_url
         return {
             "username": "Void Compass",
@@ -1857,7 +1867,36 @@ class CarrierTracker:
             "embeds": [embed],
         }
 
+    def _send_picture(self, url, event_type, cd):
+        """Post it as a picture: whether it went. Nothing's lost when it can't be drawn or Discord won't have it: it goes as text."""
+        if not callable(self.picture) or not self._config.get("carrier_discord_pictures", True):
+            return False
+        try:
+            import requests
+            post, png = self.picture(event_type, cd)
+            if not png:
+                return False
+            payload = {
+                "username": "Void Compass",
+                "allowed_mentions": {"parse": []},
+                "content": carrier_posts.line(post),
+                "flags": 4,                                   # no previews of the links under it
+                "attachments": [{"id": 0, "filename": "carrier.png", "description": carrier_posts.spoken(post)}],
+            }
+            response = requests.post(
+                url, data={"payload_json": json.dumps(payload)},
+                files={"files[0]": ("carrier.png", png, "image/png")}, timeout=30,
+            )
+            if response.status_code not in (200, 204):
+                raise RuntimeError(f"Discord returned HTTP {response.status_code}")
+            return True
+        except Exception as exc:
+            self._warn_throttled("discord-picture", "Carrier picture not posted, sending text: %s", _discord_error_detail(exc), interval_s=300.0)
+            return False
+
     def _send_discord(self, url, event_type, cd):
+        if self._send_picture(url, event_type, cd):
+            return True, None
         try:
             import requests
             response = requests.post(

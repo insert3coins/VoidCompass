@@ -107,3 +107,9 @@
 .fc-been li.here::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
 .fc-been b { color: var(--text); font: 600 13px "Segoe UI", sans-serif; }
 .fc-been span { color: var(--dim); font: 11.5px "Segoe UI", sans-serif; }
+
+/* What goes to Discord, and the picture of it beside the form. */
+.fc-post { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px); gap: 12px; align-items: start; }
+@container (max-width: 1040px) { .fc-post { grid-template-columns: minmax(0, 1fr); } }
+.fc-picture { max-width: 600px; min-height: 120px; }
+.fc-picture canvas { display: block; width: 100%; height: auto; }

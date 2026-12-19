@@ -20,6 +20,8 @@ def rhino_map_size(config):
 class RhinoMapHUD(ColonyNeedsHUD):
     """Native window proxy for the Rhino Map page: shown while it has ground to map."""
 
+    soon = None         # what it'll have on it before long, for its page to get ready with (rigs.py's _rhino_map_soon)
+
     def _position(self):
         return (_integer(self.config.get("rhino_map_hud_x"), 612),
                 _integer(self.config.get("rhino_map_hud_y"), 660))

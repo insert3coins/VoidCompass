@@ -4,6 +4,8 @@
 .rm, .rm * { box-sizing: border-box; } .rm :is(b, i, em, strong, p, small, span, u, s) { margin: 0; padding: 0; }
 .rm-map { position: relative; overflow: hidden; }
 .rm-map canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* Its picture, when the words were up before it. */
+.rm-map.rm-in :is(canvas, .rm-names) { animation: rm-in .35s ease-out; } @keyframes rm-in { from { opacity: 0; } }
 .rm[data-free="true"] { width: 100%; height: 100%; } .rm[data-free="true"] .rm-map { height: 100%; cursor: grab; touch-action: none; } .rm[data-free="true"] .rm-map:active { cursor: grabbing; }
 
 /* ---- The names on it ---- */

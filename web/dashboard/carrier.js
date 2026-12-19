@@ -6,9 +6,9 @@ import {carrierSays, credits, known, num, plural} from "/assets/holo/words.js";
 
 const VIEWS = [["route", "HER ROUTE"], ["tritium", "FIND TRITIUM"], ["hold", "HER HOLD"], ["crew", "CREW & MONEY"], ["discord", "DISCORD"], ["jumps", "JUMPS"]];
 const STATE = {jumping: "getting ready to jump", cooldown: "her drive’s cooling", cooldown_cancel: "jump cancelled"};
-const ACCESS = {all: "Everyone", none: "Nobody", friends: "Friends", squadron: "Squadron", squadronfriends: "Squadron and friends"};
+export const ACCESS = {all: "Everyone", none: "Nobody", friends: "Friends", squadron: "Squadron", squadronfriends: "Squadron and friends"};
 // Her services, as Elite names them in the game.
-const SERVICE = {Captain: "Captain", Commodities: "Commodity market", Refuel: "Refuel", Repair: "Repair", Rearm: "Rearm", VoucherRedemption: "Redemption office", Exploration: "Universal Cartographics",
+export const SERVICE = {Captain: "Captain", Commodities: "Commodity market", Refuel: "Refuel", Repair: "Repair", Rearm: "Rearm", VoucherRedemption: "Redemption office", Exploration: "Universal Cartographics",
   VistaGenomics: "Vista Genomics", Outfitting: "Outfitting", Shipyard: "Shipyard", BlackMarket: "Secure warehouse", CarrierFuel: "Tritium depot", PioneerSupplies: "Pioneer Supplies", Bartender: "Bar"};
 
 let view = "route", last = null, lastUi = null, drawn = "", tips = [];
@@ -161,12 +161,33 @@ function remove(data, esc) {
 
 // ---- Discord, and where she's been ---------------------------------------------------------------------------------------------------
 function discordView(data, esc) {
-  const d = data.discord || {}, on = d.configured, k = data.live.carrier;
-  return panel("TELL YOUR DISCORD", `<div class="holo-call ${on ? "go" : ""}"><b>${on ? "Linked" : "Not linked"}</b><span>${on ? "Posts as your webhook, for either carrier" : "Paste a webhook’s address in Settings and she posts her jumps by herself"}</span></div>
+  const d = data.discord || {}, on = d.configured, k = data.live.carrier, pictures = d.pictures !== false && d.post;
+  const form = panel("TELL YOUR DISCORD", `<div class="holo-call ${on ? "go" : ""}"><b>${on ? "Linked" : "Not linked"}</b><span>${on ? "Posts as your webhook, for either carrier" : "Paste a webhook’s address in Settings and she posts her jumps by herself"}</span></div>
     <div class="fc-chips">${(d.events || []).map((row) => `<span class="${row.enabled && on ? "on" : ""}">${row.enabled && on ? "✓" : "✕"} ${esc(String(row.label).toLowerCase().replace(/^./, (c) => c.toUpperCase()))}</span>`).join("")}</div>
     <div class="fc-plan"><label>WHERE SHE’S HEADED<input id="carrier-discord-destination" value="${esc(typed("carrier-discord-destination", d.destination_note || ""))}" placeholder="Shown in the post"></label><label>LEAVES AT, YOUR TIME<input id="carrier-discord-departure" value="${esc(typed("carrier-discord-departure", "", k.at))}" placeholder="18:30, or 26/12 18:30"></label><label class="wide">A NOTE<textarea id="carrier-discord-note" rows="3" placeholder="Anything your crew should know">${esc(typed("carrier-discord-note", d.operator_note || ""))}</textarea></label>
     <div class="mn-actions wide">${button("discord_status", "POST IT NOW", {cls: "primary", off: !on})}${button("save_discord_details", "KEEP THIS FOR LATER")}<button type="button" data-page="settings" data-settings-section="integrations">THE WEBHOOK</button></div>${told(d.status, d.detail, esc)}</div>`);
+  return !pictures ? form : `<div class="fc-post">${form}${panel("WHAT IT LOOKS LIKE", `<div class="fc-picture"></div>${empty("Over it goes a line of text with both systems to click, and her time in each reader’s own clock. Her jumps are posted the same way, by themselves.")}`)}</div>`;
 }
+// The picture POST IT NOW would send, as you've typed it: drawn again a moment after you stop.
+let picture = null, pictured = "", pausing = 0, drawing = false;
+const draft = (id, saved) => drafts.get(id)?.value ?? saved ?? "";
+// "18:30", or "26/12 18:30", in your own time, as html_dashboard.py reads it.
+function typedTime(words) {
+  const [, date, month, hours, minutes] = /^\s*(?:(\d{1,2})\/(\d{1,2})(?:\/\d{4})?\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*$/.exec(words) || []; if (hours === undefined) return null;
+  const now = new Date(); return new Date(now.getFullYear(), date ? month - 1 : now.getMonth(), date || now.getDate(), hours, minutes).getTime();
+}
+function showPicture() {
+  const host = document.querySelector("#carrier-workspace .fc-picture"), d = last?.discord; if (!host || !d?.post) return;
+  if (picture && picture.parentElement !== host) host.replaceChildren(picture);
+  const post = {...d.post, headed: draft("carrier-discord-destination", d.destination_note).trim(), note: draft("carrier-discord-note", d.operator_note).trim(), planned: typedTime(draft("carrier-discord-departure")) ?? d.post.planned};
+  const root = document.documentElement, key = JSON.stringify([post, root.dataset.skin, root.getAttribute("style")]); if (key === pictured || drawing) return;
+  clearTimeout(pausing); pausing = setTimeout(async () => {
+    drawing = true; pictured = key;
+    try { const {paint} = await import("./carrier-picture.js"); picture = await paint(post); picture.setAttribute("role", "img"); picture.setAttribute("aria-label", "The picture that goes to Discord"); } catch (error) { console.warn("Void Compass: the post couldn't be drawn", error); }
+    drawing = false; showPicture();
+  }, picture ? 300 : 0);
+}
+new MutationObserver(showPicture).observe(document.documentElement, {attributes: true, attributeFilter: ["style", "data-skin"]});
 function jumpsView(data, esc) {
   const rows = data.jump_history || [], here = data.live.carrier.at;
   return panel("WHERE SHE’S BEEN", rows.length || here ? `<ol class="fc-been">${here ? `<li class="here"><b>${esc(here)}</b><span>${rows[0]?.timestamp ? `since ${esc(day(rows[0].timestamp))}` : "now"}</span></li>` : ""}${rows.map((row) => `<li><b>${esc(row.system)}</b><span>${row.timestamp ? `left ${esc(day(row.timestamp))}` : ""}</span></li>`).join("")}</ol>` : empty("Her jumps are kept here once she makes one."), {note: rows.length ? plural(rows.length, "jump") : ""});
@@ -188,7 +209,7 @@ export function renderCarrier(data, ui) {
     // The list opens at the jump she's making next, and stays where you've scrolled it.
     const list = root.querySelector(".fc-stops"), next = list?.querySelector("tr.next"); if (list) list.scrollTop = at ?? (next ? Math.max(0, next.offsetTop - 110) : 0);
   }
-  stage.show(root.querySelector(".holo-hero > .holo-view"), s && scene(says()));
+  stage.show(root.querySelector(".holo-hero > .holo-view"), s && scene(says())); showPicture();
 }
 export function handleCarrierClick(event) {
   const tab = event.target.closest?.("#carrier-workspace [data-fc-view]"); if (!tab) return false;
@@ -196,7 +217,7 @@ export function handleCarrierClick(event) {
 }
 export function handleCarrierInput(event) {
   const {id, value} = event.target; if (!under.has(id)) return false;
-  drafts.set(id, {value, over: under.get(id)}); return true;
+  drafts.set(id, {value, over: under.get(id)}); if (id.startsWith("carrier-discord")) showPicture(); return true;
 }
 export function resetCarrier() { view = "route"; last = null; drawn = ""; drafts.clear(); }
 // Her countdown moves between one look at the deck and the next.

@@ -1510,6 +1510,19 @@ class RigsPart:
         return sections_model(surface, keys=keys, holds=self._rig_holds(), gravity=self._rhino_gravity(),
                               threshold=threshold, options=options, prices=self._rhino_prices(), facts={"ship_there": self._rhino_ship_now()["there"]})
 
+    def _rhino_map_soon(self):
+        """What the map will have on it, once you're down with a bay the Rhino could come out of: its page gets ready out of sight,
+        since starting its 3D takes a second, and more with the game running. None while there's no need."""
+        from voidcompass.overlays.surface_map import surface_options
+        surface, options = self.core.surface(), surface_options(self.core.config)
+        if not surface["on_planet"] or not (surface["landed"] or surface["in_srv"] or surface["on_foot"]):
+            return None
+        fitted = [str(row.get("Item") or "").casefold() for row in (self.core.records().get("loadout") or {}).get("Modules") or () if isinstance(row, dict)]
+        rhino = not fitted or any("largebuggybay" in item for item in fitted)
+        if not rhino and not (options["mode"] == "srv" and any("buggybay" in item for item in fitted)):
+            return None
+        return {"vehicle": "RHINO" if rhino else "SRV", "view": options["view"], "ground": self.core.here().get("planet_class"), "ship_symbol": self.core.ship().get("ship")}
+
     def _update_rhino_map(self):
         hud = self.core.overlay("rhino_map_hud")
         rigs = self.core.overlay("rig_tracker_hud")
@@ -1518,6 +1531,8 @@ class RigsPart:
         try:
             model = self._surface_map_model()
             self._rhino_surface_last = (time.monotonic(), model) if model else None
+            if hud is not None:
+                hud.soon = None if model else self._rhino_map_soon()
             shown = hud.update(model) if hud is not None else False
             if rigs is not None:
                 self._rig_update_overlay(surface=model)
