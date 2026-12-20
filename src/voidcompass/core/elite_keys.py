@@ -19,6 +19,8 @@ HOLD_S = 0.08         # Elite reads input once a frame: a key held this long is 
 MODIFIER_LEAD_S = 0.03
 FOCUS_WAIT_S = 0.6
 SETTLE_S = 0.25       # the game, just brought forward, before it reads the keyboard
+RESTORE_WAIT_S = 2.0  # back from the taskbar, where a fullscreen game goes when it loses focus
+RESTORE_SETTLE_S = 1.0
 
 # Elite's key names (after "Key_", any case) -> (scancode, extended).
 SCANCODES = {}
@@ -158,6 +160,7 @@ def keyboard_shortcut(value):
 _KEYEVENTF_EXTENDEDKEY = 0x0001
 _KEYEVENTF_KEYUP = 0x0002
 _KEYEVENTF_SCANCODE = 0x0008
+_INPUT_MOUSE = 0
 _INPUT_KEYBOARD = 1
 
 
@@ -187,6 +190,7 @@ class GameWindow:
 
     def __init__(self):
         self.handle = 0
+        self.why = ""           # what was in front, the last time Elite wouldn't come
         self._user32 = self._kernel32 = None
         if sys.platform == "win32":
             from ctypes import wintypes
@@ -201,6 +205,10 @@ class GameWindow:
             self._user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
             self._user32.SetForegroundWindow.argtypes = [wintypes.HWND]
             self._user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+            self._user32.IsHungAppWindow.argtypes = [wintypes.HWND]
+            self._user32.SendInput.argtypes = [wintypes.UINT, ctypes.c_void_p, ctypes.c_int]
+            self._user32.SendInput.restype = wintypes.UINT
+            self._kernel32.GetCurrentThreadId.restype = wintypes.DWORD
             self._kernel32.OpenProcess.restype = wintypes.HANDLE
             self._kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
             self._kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
@@ -249,35 +257,64 @@ class GameWindow:
         return bool(self.handle) and self._user32 is not None and self._user32.GetForegroundWindow() == self.handle
 
     def bring_forward(self):
-        """Elite to the front (a command typed on the deck). True once it is."""
+        """Elite to the front, for keys asked for on the deck or Pocket Deck: True once it is. 6.0.2: Windows lets
+        only the program that had the last input choose the window in front, and a click on the deck's window or
+        Pocket Deck's is their process's, never this one's, so a plain ask is refused. An input event that does
+        nothing, sent first, makes this process the last to give input; failing that, the front window's input is
+        joined to ours and to the game's while it asks (AutoHotkey's way). Both measured on Windows 11."""
+        self.why = ""
         if not self.find():
+            self.why = "not running"
             return False
         if self.in_front():
             return True
-        user32, kernel32 = self._user32, self._kernel32
+        user32 = self._user32
+        restored = False
         try:
             if user32.IsIconic(self.handle):
                 user32.ShowWindow(self.handle, 9)  # SW_RESTORE
-            front = user32.GetForegroundWindow()
-            theirs = user32.GetWindowThreadProcessId(front, None) if front else 0
-            ours = kernel32.GetCurrentThreadId()
-            # Windows lets a window come forward from the thread whose input it shares.
-            attached = bool(theirs and theirs != ours and user32.AttachThreadInput(ours, theirs, True))
-            try:
-                user32.SetForegroundWindow(self.handle)
-            finally:
-                if attached:
-                    user32.AttachThreadInput(ours, theirs, False)
+                restored = True
+            for ask in (self._ask_after_input, self._ask_joined):
+                if ask() and self._wait_front(RESTORE_WAIT_S if restored else FOCUS_WAIT_S):
+                    time.sleep(RESTORE_SETTLE_S if restored else SETTLE_S)
+                    return True
         except OSError:
             logging.exception("Couldn't bring Elite to the front")
-            return False
-        end = time.monotonic() + FOCUS_WAIT_S
-        while time.monotonic() < end:
-            if self.in_front():
-                time.sleep(SETTLE_S)
-                return True
-            time.sleep(0.03)
+        front = user32.GetForegroundWindow()
+        self.why = ("in front: " + (self._exe(front) or "unknown")) if front else "nothing in front"
+        if restored:
+            self.why += ", Elite was minimized"
+        logging.warning("Elite wouldn't come to the front (%s)", self.why)
         return False
+
+    def _ask_after_input(self):
+        nothing = _input_types()[1](type=_INPUT_MOUSE)   # no movement, no button
+        self._user32.SendInput(1, ctypes.byref(nothing), ctypes.sizeof(nothing))
+        return bool(self._user32.SetForegroundWindow(self.handle))
+
+    def _ask_joined(self):
+        user32 = self._user32
+        if user32.IsHungAppWindow(self.handle):
+            return False    # joined to a game that isn't answering, the window in front would stop answering too
+        front = user32.GetForegroundWindow()
+        theirs = user32.GetWindowThreadProcessId(front, None) if front else 0
+        pairs = ((self._kernel32.GetCurrentThreadId(), theirs),
+                 (theirs, user32.GetWindowThreadProcessId(self.handle, None)))
+        joined = [(one, other) for one, other in pairs
+                  if one and other and one != other and user32.AttachThreadInput(one, other, True)]
+        try:
+            return bool(user32.SetForegroundWindow(self.handle))
+        finally:
+            for one, other in reversed(joined):
+                user32.AttachThreadInput(one, other, False)
+
+    def _wait_front(self, seconds):
+        end = time.monotonic() + seconds
+        while not self.in_front():
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.03)
+        return True
 
 
 class KeyPresser:

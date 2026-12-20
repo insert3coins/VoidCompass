@@ -127,6 +127,17 @@ class DashboardShipControlMixin:
             game = self._ship_game_window = elite_keys.GameWindow()
         return game
 
+    def _ship_forward(self):
+        """Elite to the front before a command's keys. 6.0.2: when it won't come, what was in front goes in the
+        runtime trace, so a diagnostic bundle shows it."""
+        game = self._ship_game()
+        if game.bring_forward():
+            return True
+        bump = getattr(self, "_trace_bump", None)
+        if callable(bump):
+            bump("ship_focus_failed:" + (getattr(game, "why", "") or "unknown"))
+        return False
+
     def _ship_presser(self):
         presser = getattr(self, "_ship_key_presser", None)
         if presser is None:
@@ -422,7 +433,7 @@ class DashboardShipControlMixin:
                 return "cancelled"
             if self._ship_recording():
                 return "cancelled"
-            if not self._ship_game().bring_forward():
+            if not self._ship_forward():
                 return "focus_failed"
             flags, actual_place, focus = self._ship_live_status()
             if actual_place != where:
@@ -510,7 +521,7 @@ class DashboardShipControlMixin:
                 return "cancelled"
             if self._ship_recording():
                 return "cancelled"
-            if not self._ship_game().bring_forward():
+            if not self._ship_forward():
                 return "focus_failed"
             presser = self._ship_presser()
             plan = list(steps)
