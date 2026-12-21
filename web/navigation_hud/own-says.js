@@ -54,11 +54,11 @@ function ahead(c) {
 
 // ---- The rock you last prospected ----------------------------------------------------------------------------------------------
 function prospected(c) {
-  const m = rock(c), d = c.f.rock || {}, k = d.rock || {}, want = d.wanted, left = known(k.remaining) ? Number(k.remaining) : null, got = c.f.refined || [], others = (k.ores || []).filter(([name]) => name !== want);
+  const m = rock(c), d = c.f.rock || {}, k = d.rock || {}, r = W.rockShare(d), want = r.lead, left = known(k.remaining) ? Number(k.remaining) : null, got = c.f.refined || [], others = (k.ores || []).filter(([name]) => name !== want);
   return {...m, state: 'Prospected', facts: [], about: [], where: c.f.place?.ring || c.system, strips: [['words', {name: others.length && want ? 'With it' : 'In it', parts: (others.length ? others : k.ores || []).slice(0, 4).map(([name, part]) => `${esc(name)} ${b(`${num(part, 1)}%`)}`)}], known(left) ? ['bar', {name: 'Left in it', v: left, fill: left < 10 ? 'red' : 'green', words: `${num(left)}%`, note: got.length ? `${num(got.reduce((sum, x) => sum + x.t, 0))} t out of it` : ''}] : ['words', {name: 'Left in it', words: 'Not said'}]],
     foot: parts(known(d.limpets) ? {name: 'Limpets', words: num(d.limpets), tone: d.limpets <= 5 ? 'bad' : ''} : null, {name: 'This run', words: `${num(d.refined || 0)} t${d.rocks?.length > 1 ? `, ${num(d.rocks.length)} rocks` : ''}`}), chips: [],
     // How much is in it and how much is left are above.
-    list: m.list && {...m.list, rows: m.list.rows.filter((x) => !['Content', 'Refined from it'].includes(x.name))}, also: [got.length > 1 ? {title: 'Out of it so far', rows: got.map((x) => row(x.name, `${num(x.t)} t`, '', 'go'))} : null], scene: rockForm(d.seed, W.rockShare(d).share)};
+    list: m.list && {...m.list, rows: m.list.rows.filter((x) => !['Content', 'Refined from it'].includes(x.name))}, also: [got.length > 1 ? {title: 'Out of it so far', rows: got.map((x) => row(x.name, `${num(x.t)} t`, '', 'go'))} : null], scene: rockForm(d.seed, r.leadShare)};
 }
 
 // ---- What's in the ground -------------------------------------------------------------------------------------------------------

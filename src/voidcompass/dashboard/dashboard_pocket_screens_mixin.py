@@ -472,10 +472,14 @@ class DashboardPocketScreensMixin:
             logging.debug("Pocket Deck: the haul skipped", exc_info=True)
         if not limpets and not getattr(self, "last_cargo_event_ts", 0):
             limpets = None   # Elite hasn't said what's aboard yet: not "none left"
-        # What you're after: the plan's material, else the best seller this run's rocks have shown.
-        wanted = target or max((row["name"] for row in (rock or {}).get("materials") or ()), key=lambda name: prices.get(name, 0), default="")
+        # What you're after: the plan's material, else the best seller in this rock.
+        best = max((row["name"] for row in (rock or {}).get("materials") or ()), key=lambda name: prices.get(name, 0), default="")
+        wanted = target or best
+        # 6.0.2: the figure is the rock you've just prospected. What you're after leads it when it's in there; when it isn't
+        # (a core's own material never is), the best seller in it does, and the call still goes by what you're after.
+        lead = best if rock and target and target not in {row["name"] for row in rock["materials"]} else wanted
         answer = {
-            "active": bool(session), "target": target, "wanted": wanted, "least": least if target else None,
+            "active": bool(session), "target": target, "wanted": wanted, "lead": lead, "least": least if target else None,
             "rock": None, "seed": 0, "limpets": limpets, "minutes": round(_num(session.get("duration_s") or 0) / 60),
             "refined": int(session.get("refined_t") or 0),
             # A rate only once a run is long enough to have one.

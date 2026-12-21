@@ -50,6 +50,8 @@ export const tile = ({name, value, unit = "", bar, note = "", bad = false, word 
   `<div class="vital" data-alarm="${bad}"><small>${esc(name)}</small><strong class="${word ? "word" : ""}">${known(value) ? esc(value) : "—"}${known(value) && unit ? `<u>${esc(unit)}</u>` : ""}</strong>${known(bar) && known(value) ? gauge(bar) : ""}${note ? `<p>${esc(note)}</p>` : ""}</div>`;
 export const big = (label, value, unit = "", fill = null, name = "", note = "", at = null) =>
   `<div class="near"><small>${esc(label)}</small><strong><span>${esc(value)}</span><u>${esc(unit)}</u></strong></div>${fill === null ? "" : `<div class="need"><span class="need-bar"><i data-w="${Math.max(0, Math.min(100, fill))}"></i>${at === null ? "" : `<u data-left="${Math.min(100, at)}"></u>`}</span><p><span>${esc(name)}</span><b>${esc(note)}</b></p></div>`}`;
+// The big reading when it's a name, not a number: smaller, and it may take two lines.
+const named = (label, name) => `<div class="near"><small>${esc(label)}</small><strong class="named"><span>${esc(name)}</span></strong></div>`;
 export const list = (rows) => `<ul class="list">${rows.filter(([, value]) => known(value)).map(([name, value, tone]) => `<li class="${tone || ""}"><span>${esc(name)}</span><b>${esc(value)}</b></li>`).join("")}</ul>`;
 const twos = (rows) => `<ul class="twos">${rows.filter(([, value]) => known(value)).map(([name, value, tone]) => `<li data-tone="${tone || ""}"><span>${esc(name)}</span><b>${esc(value)}</b></li>`).join("")}</ul>`;
 const total = (value, unit, note) => `<div class="carry-total"><strong>${esc(value)}<u>${esc(unit)}</u></strong><span>${esc(note)}</span></div>`;
@@ -316,7 +318,8 @@ function armed() {
   if (!batteries.length) put("calls", "");
 }
 function showRock(d) {
-  const s = ship(), want = d.wanted || "", rock = d.rock, worth = W.rockShare(d), {share, least, good} = worth, low = known(d.limpets) && d.limpets > 0 && d.limpets <= 5, none = d.limpets === 0;
+  const s = ship(), want = d.wanted || "", rock = d.rock, worth = W.rockShare(d), {share, least, good, lead, leadShare, missing} = worth, low = known(d.limpets) && d.limpets > 0 && d.limpets <= 5, none = d.limpets === 0;
+  const judged = known(least) && !missing;     // the figure's what you're after, so your least goes with it
   leftShip(false);
   put("vitals", tile({name: "Hold", value: known(s.hold) ? num(s.hold) : null, unit: `of ${num(s.hold_size)} t`, bar: s.hold_size ? s.hold / s.hold_size * 100 : null, bad: s.hold_size && s.hold >= s.hold_size})
     + tile({name: "Limpets", value: known(d.limpets) ? num(d.limpets) : null, unit: "left", bad: low || none, note: "In the hold"})
@@ -325,10 +328,10 @@ function showRock(d) {
     + tile({name: "Worth", value: d.worth ? credits(d.worth) : null, unit: "cr", note: d.worth ? d.worth_from === "yours" ? "At your own prices" : "At a typical price" : "Nothing mined aboard"}));
   alarm(none ? "No limpets left" : low ? `${plural(d.limpets, "limpet")} left` : "", none ? "Nothing more can be prospected or collected." : "Make this rock the last one, or buy more.", "note");
   title(want || "Asteroids", d.target ? "What you're after in this ring" : want ? "The best seller in this rock" : "Prospect a rock and it shows here", rock ? chip("Material content", sentence(rock.content.toLowerCase().replace("med", "medium"))) : "", false);
-  view("rock", want && rock ? `<i></i>${esc(want)}. The rock's shape is made up` : "The rock's shape is made up");
+  view("rock", lead && rock ? `<i></i>${esc(lead)}. The rock's shape is made up` : "The rock's shape is made up");
   const top = Math.max(50, ...(rock?.ores || []).map(([, part]) => part)) * 1.15;
   if (!rock) put("read", '<p class="none">Nothing prospected yet. Send a prospector limpet at a rock.</p>');
-  else put("read", big(`${want || "Nothing"} in this rock`, num(share, 1), "%", share / top * 100, known(least) ? "Worth mining from" : "Best of what's in it", known(least) ? `${num(least)}%` : "", known(least) ? least / top * 100 : null)
+  else put("read", (rock.core ? named("A core of", rock.core) : big(`${lead || "Nothing"} in this rock`, num(leadShare, 1), "%", leadShare / top * 100, judged ? "Worth mining from" : "Best of what's in it", judged ? `${num(least)}%` : "", judged ? least / top * 100 : null))
       + `<ul class="ores">${(rock.ores || []).slice(0, 5).map(([name, part]) => `<li class="${name === want ? "want" : ""}"><span>${esc(name)}</span><span class="bar"><i data-w="${(part / top * 100).toFixed(1)}"></i></span><b>${num(part, 1)}%</b></li>`).join("")}</ul>`);
   verdict(W.rockSays(d, worth));
   const rocks = d.rocks || [], hits = known(least) ? rocks.filter((p) => p >= least).length : null;
@@ -590,7 +593,7 @@ function drawView(t) {
     drawHull(s, m, M.chain(M.ry(-.6 + t * .16 + turn), M.rz(sway(.4, .05, t))), {colours: paint.alarm, scan: frozen ? -1 : (t * .3) % 1.4, burn: .7}); return;
   }
   if (kind === "rock") {
-    const d = deck.rock || {}, share = d.rock ? Number((d.rock.ores || []).find(([name]) => name === d.wanted)?.[1] || 0) : 0, far = Math.max(3.5 / (SPAN * w / h), 2.7 / SPAN) + .9, seed = (d.seed || 1) % 40 + 1;
+    const d = deck.rock || {}, share = W.rockShare(d).leadShare || 0, far = Math.max(3.5 / (SPAN * w / h), 2.7 / SPAN) + .9, seed = (d.seed || 1) % 40 + 1;
     s.begin({width: w, height: h, ratio: r, eye: [0, .35, far], at: [0, 0, 0], fov: FOV, colours: paint.calm, time: t, sweep: still ? -99 : ((t * .2) % 1.7) * 2.4 - 1.4});
     // One rock kept at a time: a run prospects hundreds.
     const name = `rock ${seed} ${share}`; if (s.rock && s.rock !== name) s.drop(s.rock); s.rock = name;

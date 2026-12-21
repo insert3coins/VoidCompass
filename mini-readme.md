@@ -4,6 +4,7 @@
 **Release Date:** 21 DEC 3312 *(Galactic Standard Time)*
 
 * **Pocket Deck's buttons reach Elite.** Elite only takes keys while it's the window in front, so a button brings it there first. From Pocket Deck's window on your PC that was refused, and your companion said they couldn't bring Elite to the front and pressed nothing. The same could happen to a command you typed to them on the deck, or to a button on your tablet while another window was in front on your PC. Windows lets only the program you last clicked choose the window in front, and Void Compass presses Elite's keys from a part of itself you never click. It's let through now, and the keys go to Elite. If the game has dropped to the taskbar, as a fullscreen one does when you click on another screen, it's brought back up and given a second before the keys.
+* **The rock you've just prospected is what you see.** Its big number was what you're after in it, from the plan on the Mining page, even when there was none of it in the rock. A plan after a core-only material, Rhodplumsite say, made every rock read 0.0%. Now what you're after is the number when it's in the rock; when it isn't, the best seller in it is, and the call still says to leave it, with no Rhodplumsite in it. A rock with none of what you're after is no longer "the best rock of this run" either. This is the same on Pocket Deck, the Navigation HUD, the Prospector overlay and the Mining page. On Pocket Deck a core now reads "A core of" with its name, as it already did everywhere else.
 
 ## Earlier releases
 

@@ -151,10 +151,13 @@ export function rhinoSays(d, r = rigRound(d), press = "With your rig key") {
   return say("wait", "plain", d.full ? "All rigs down" : "Rigs filling", next?.ready_s ? `Rig ${next.n} next, ${clock(r.left)}` : "", spotWay ? `Room for another: ${spotWay.m} ${spotWay.u}, ${spotWay.words.toLowerCase()}` : "");
 }
 
-// A rock against what you're after in this ring.
+// A rock against what you're after in this ring. `lead`, `leadShare`: what its figure shows (6.0.2), which is the best seller
+// in it when what you're after isn't in it (`missing`). None of it in the rock is never good, and never the run's best.
 export function rockShare(d) {
-  const share = d.rock ? Number((d.rock.ores || []).find(([name]) => name === (d.wanted || ""))?.[1] || 0) : null, least = d.least, rocks = d.rocks || [];
-  return {share, least, good: known(least) ? share >= least : null, best: rocks.length > 1 && share >= Math.max(...rocks)};
+  const part = (name) => d.rock ? Number((d.rock.ores || []).find(([ore]) => ore === name)?.[1] || 0) : null;
+  const share = part(d.wanted || ""), least = d.least, rocks = d.rocks || [], lead = d.lead ?? d.wanted ?? "";
+  return {share, least, good: known(least) ? share > 0 && share >= least : null, best: rocks.length > 1 && share > 0 && share >= Math.max(...rocks),
+    lead, leadShare: part(lead), missing: Boolean(d.rock) && lead !== (d.wanted || "")};
 }
 export function rockSays(d, r = rockShare(d)) {
   const want = d.wanted || "", rock = d.rock;

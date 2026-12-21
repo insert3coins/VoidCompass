@@ -728,7 +728,7 @@ class MiningPart:
             facts = ask({"raw": {"Materials": [{"Name": row.get("name"), "Proportion": row.get("percent")} for row in kept.get("materials") or ()],
                                  "Content_Localised": kept.get("content"), "Remaining": kept.get("remaining"), "MotherlodeMaterial": kept.get("motherlode")},
                          "refined": {"since": kept.get("refined_since_prospect")}})
-        return {key: facts[key] for key in ("wanted", "least", "rock", "rocks", "seed", "hotspots")}
+        return {key: facts[key] for key in ("wanted", "lead", "least", "rock", "rocks", "seed", "hotspots")}
 
     def _mining_command(self, operation, payload):
         """The Mining page's buttons: the record's own, then the live run's (the specialist engine)."""

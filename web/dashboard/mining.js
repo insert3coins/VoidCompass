@@ -294,7 +294,7 @@ function rockHero(data, esc) {
     return hero({title: "THIS ROCK", note, label: data.plan?.target ? `After ${esc(data.plan.target)}` : "Among the rocks", figure: "Not prospected",
       call: "Prospect one", why: "What's in it, and whether it's worth it, shows here."});
   }
-  shown = {stage: "rock", ...rockForm(d.seed, r.share)};
+  shown = {stage: "rock", ...rockForm(d.seed, r.leadShare)};
   const bars = (rock.ores || []).map(([name, share]) => {
     const target = name === want && known(d.least);
     return `<li class="${name === want ? "target" : ""}"><span>${esc(name)}${target ? " <em>TARGET</em>" : ""}</span><i><b style="width:${Math.min(100, n(share)).toFixed(1)}%"></b>${target && n(d.least) ? `<u style="left:${Math.min(100, n(d.least))}%"></u>` : ""}</i><strong>${percent(share)}</strong></li>`;
@@ -302,8 +302,9 @@ function rockHero(data, esc) {
   const why = rock.core ? said.small : known(rock.remaining) && rock.remaining < 1 ? said.small : r.good === null ? "Set what you're after in the plan and this says"
     : r.good ? `Over your ${percent(d.least, 0)}` : r.share ? `Under your ${percent(d.least, 0)}` : said.note;
   const content = {HIGH: "High", MED: "Medium", LOW: "Low"}[rock.content] || "—";
-  return hero({title: "THIS ROCK", note, label: rock.core ? "A core of" : esc(want || "Nothing in it"), figure: rock.core ? esc(rock.core) : n(r.share).toFixed(1), unit: rock.core ? "" : "%",
-    mood: r.good || rock.core ? "go" : r.good === false ? "stop" : "", call: esc(said.words), callMood: said.mood === "plain" ? "" : said.mood, why: esc(why),
+  // 6.0.2: what's in the rock leads; with none of what you're after in it, its best seller does, and only the call says so.
+  return hero({title: "THIS ROCK", note, label: rock.core ? "A core of" : esc(r.lead || "Nothing in it"), figure: rock.core ? esc(rock.core) : n(r.leadShare).toFixed(1), unit: rock.core ? "" : "%",
+    mood: rock.core || (r.good && !r.missing) ? "go" : r.good === false && !r.missing ? "stop" : "", call: esc(said.words), callMood: said.mood === "plain" ? "" : said.mood, why: esc(why),
     more: `${bars ? `<ul class="mn-grades">${bars}</ul>` : ""}<div class="mn-facts"><span>CONTENT <b>${content}</b></span><span>LEFT <b>${known(rock.remaining) ? percent(rock.remaining, 0) : "—"}</b></span><span>REFINED FROM IT <b>${tonnes(rock.refined)}</b></span>${r.best ? "<span><b>The best rock of this run</b></span>" : ""}</div>`});
 }
 
