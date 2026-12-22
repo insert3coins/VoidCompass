@@ -12,6 +12,7 @@ from voidcompass.core.application_runtime import OverlayWindowState
 import logging
 import time
 from voidcompass.core.config import save_config
+from voidcompass.core.overlay_places import starting_place
 from voidcompass.overlays import overlay_chrome
 from voidcompass.core.overlay_registry import overlay_text_scale
 from voidcompass.core import themes
@@ -32,7 +33,6 @@ class ToastHUD:
     WIDTH = WIDTH
     GAP = _GAP
     X_KEY, Y_KEY = 'toast_hud_x', 'toast_hud_y'
-    DEFAULT_Y = 60
     # (the notice, what its sender knew) -> what it's about, or None for a card with a symbol
     subject_of = None
 
@@ -50,9 +50,7 @@ class ToastHUD:
         x = self._safe_int(config.get(self.X_KEY), None)
         y = self._safe_int(config.get(self.Y_KEY), None)
         if x is None or y is None:
-            screen_w = root.winfo_screenwidth()
-            x = screen_w - self.WIDTH - 40
-            y = self.DEFAULT_Y
+            x, y = starting_place(self.STUDIO_ID, config)
         self.win.geometry(overlay_chrome.position_geometry(x, y))
         self.win.withdraw()
 
@@ -225,4 +223,3 @@ class AchievementHUD(ToastHUD):
     STUDIO_ID = "achievement_hud"
     WIDTH = 420
     X_KEY, Y_KEY = 'achievement_hud_x', 'achievement_hud_y'
-    DEFAULT_Y = 404          # under as many notifications as there can be

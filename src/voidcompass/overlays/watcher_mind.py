@@ -557,7 +557,8 @@ def when_text(stamp, now=None):
     except (TypeError, ValueError):
         return ""
     now = datetime.fromtimestamp(now if now is not None else time.time()).astimezone()
-    days = (now - then).days
+    # By the calendar, where you are: last night is "yesterday", even under a day ago (6.0.3).
+    days = (now.date() - then.date()).days
     if days < 1:
         return "earlier today"
     if days < 2:

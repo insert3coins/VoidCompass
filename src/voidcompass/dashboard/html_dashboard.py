@@ -27,6 +27,7 @@ from voidcompass.core import companion_features
 from voidcompass.core import odyssey_kit
 from voidcompass.core import ranks
 from voidcompass.core.journal_files import journal_sort_key
+from voidcompass.core.kept import Kept
 from voidcompass.exploration.explorer_decision_deck import (
     DOCTRINES,
     explorer_decision,
@@ -254,6 +255,7 @@ def _local_departure_timestamp(value):
 
 # A page popped out into its own window says it's there every 10 seconds.
 POPOUT_SEEN_S = 30
+_JOURNALS_THERE = Kept(5.0)      # whether the journal folder is
 # How many of the Watcher's thoughts its page lists, newest first.
 WATCHER_LOG_SHOWN = 100
 
@@ -712,7 +714,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
             })
 
         journal_path = str(self.config.get("journal_path") or "").strip()
-        if journal_path and os.path.isdir(journal_path):
+        if journal_path and _JOURNALS_THERE.get(journal_path, lambda: os.path.isdir(journal_path)):
             link = str((sources or {}).get("overall") or "CACHED").upper()
             add("journal", "Journal link", "ready", link,
                 "Elite journal folder linked" if link == "LIVE" else "Folder ready; waiting for live events")
@@ -3186,7 +3188,7 @@ class HtmlDashboardMixin(HtmlSystemMapMixin, HtmlExploreWorkspaceMixin, HtmlOver
                 # its text size, and the smallest any deck text may be.
                 "zoom_percent": max(75, min(200, _integer(self.config.get("ui_scale_percent"), 100))),
                 "text_scale_percent": max(80, min(200, _integer(self.config.get("ui_text_scale_percent"), 100))),
-                "text_min_px": max(0, min(18, _integer(self.config.get("ui_text_min_px"), 0))),
+                "text_min_px": max(0, min(18, _integer(self.config.get("ui_text_min_px"), 12))),
                 "page_request": {
                     "id": _integer(getattr(self, "_html_dashboard_page_request_seq", 0)),
                     "page": _text(getattr(self, "_html_dashboard_page_request", ""), 40),

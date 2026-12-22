@@ -20,6 +20,7 @@ import zipfile
 
 from voidcompass.core.platform_support import application_dir
 from voidcompass.core import companions
+from voidcompass.core.kept import Kept
 
 ENGINE = {
     "name": "Piper engine",
@@ -158,11 +159,19 @@ def _receipt(base=None, model="watcher") -> Path:
     return voice_dir(base) / folder / "installed.json"
 
 
+# Whether a voice can speak is asked with every update of the deck. A download or a removal of ours clears it.
+_INSTALLED = Kept(5.0)
+
+
 def installed(base=None, model="watcher") -> bool:
     """Engine and model both in place, and installed by us (the receipt
     records the hashes checked when they arrived)."""
     if companions.voiceless(model):
         return False
+    return _INSTALLED.get(model, lambda: _in_place(base, model)) if base is None else _in_place(base, model)
+
+
+def _in_place(base, model):
     try:
         receipt = json.loads(_receipt(base, model).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -320,6 +329,7 @@ class VoiceDownload:
         # Serialise writes to the shared engine before a new install starts.
         with _INSTALL_LOCK:
             self._run_serial(on_done)
+        _INSTALLED.clear()
 
     # What it fetches and where: the crew's model from our models/ (a plugin's voice changes these).
     def _model_files(self):
@@ -378,6 +388,7 @@ class VoiceDownload:
             self._receipt_path().write_text(json.dumps({
                 "engine": ENGINE["sha256"], "model": [sha for _url, _name, sha, _size in files],
             }), encoding="utf-8")
+            _INSTALLED.clear()
             self._set(stage="done", done=self._total())
         except Cancelled:
             self._set(stage="cancelled", error="")
@@ -402,6 +413,7 @@ def remove(base=None, model="watcher") -> bool:
     files the download brought: the model's README stays."""
     if companions.voiceless(model):
         return False
+    _INSTALLED.clear()
     folder = voice_dir(base)
     selected = model
     model = model_path(base, selected).parent
@@ -417,6 +429,7 @@ def remove(base=None, model="watcher") -> bool:
         except OSError as exc:
             logging.warning("Couldn't remove %s: %s", target, exc)
             ok = False
+    _INSTALLED.clear()
     return ok
 
 

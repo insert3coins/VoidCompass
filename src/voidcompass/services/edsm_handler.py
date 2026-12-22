@@ -742,14 +742,28 @@ class EDSMHandler:
             params = {**params, "recheck": int(time.time())}
         return params
 
+    # Cloudflare's word for a reply that came from EDSM itself just now; anything else may be its copy of one up to a day old.
+    _FRESH = frozenset({"MISS", "EXPIRED", "BYPASS", "DYNAMIC", "REVALIDATED"})
+
+    def _traffic_json(self, system_name, recheck=False, retries=1):
+        """EDSM's traffic reply for a system, and whether it was asked past the CDN. A reply saying EDSM has never heard of the
+        system can be the CDN's copy of one from up to a day ago, from before your own upload of the jump reached EDSM (6.0.3:
+        a commander back the next day to scan a system was told nobody had logged it). Unless it came from EDSM just now, it's
+        asked again past the cache."""
+        url = "https://www.edsm.net/api-system-v1/traffic"
+        response = self._limited_get(url, params=self._recheck_params({"systemName": system_name}, recheck), timeout=10, retries=retries)
+        data = response.json()
+        logged = isinstance(data, dict) and bool(data.get("id") or data.get("name"))
+        cached = str((getattr(response, "headers", None) or {}).get("cf-cache-status") or "").upper() not in self._FRESH
+        if recheck or logged or not cached:
+            return data, bool(recheck)
+        return self._limited_get(url, params=self._recheck_params({"systemName": system_name}, True), timeout=10, retries=retries).json(), True
+
     def fetch_traffic(self, system_name, callback, recheck=False):
         def _fetch():
             result = None
             try:
-                params = self._recheck_params({'systemName': system_name}, recheck)
-                url = "https://www.edsm.net/api-system-v1/traffic"
-                r = self._limited_get(url, params=params, timeout=10, retries=1)
-                data = r.json()
+                data, recheck_ = self._traffic_json(system_name, recheck)
                 if isinstance(data, dict):
                     traffic = data.get("traffic") or {}
                     discovery = data.get("discovery") if isinstance(data.get("discovery"), dict) else {}
@@ -766,7 +780,7 @@ class EDSMHandler:
                         "updated_at": "",
                     }
                     if result["discovered_by"] or result["total"]:
-                        result["updated_at"] = self._latest_body_update(system_name, recheck)
+                        result["updated_at"] = self._latest_body_update(system_name, recheck_)
             except Exception as e:
                 logging.warning(f"Traffic fetch failed: {e}")
             callback(result)
@@ -810,13 +824,13 @@ class EDSMHandler:
             "traffic": {"day": 0, "week": 0, "total": 0},
             "ports": {"starports": 0, "outposts": 0, "settlements": 0, "carriers": 0},
         }
-        params = {"systemName": name}
         try:
-            data = self._limited_get("https://www.edsm.net/api-system-v1/traffic",
-                                     params=params, timeout=10, retries=1).json()
+            data, fresh = self._traffic_json(name)
         except Exception as exc:
             logging.info("EDSM jump intel unavailable for %s: %s", name, exc)
             return {**intel, "available": False}
+        # What was asked past the cache, the rest is too: its other replies would be as old.
+        params = self._recheck_params({"systemName": name}, fresh)
         # EDSM answers an unlogged system with an empty list or object.
         if not isinstance(data, dict) or not (data.get("id") or data.get("name")):
             return intel

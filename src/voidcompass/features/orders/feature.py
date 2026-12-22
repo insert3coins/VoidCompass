@@ -19,7 +19,6 @@ from voidcompass.features.orders.orders import OrdersPart, _fresh_place
 
 class OrdersFeature(OrdersPart, BanterPart, Feature):
     id = "orders"
-    overlays = {'crew_orders': '/crew_orders/index.html'}
     title = "Crew Orders"
     events = frozenset({"*"})
     replay = True               # both read the catch-up (and say nothing then)

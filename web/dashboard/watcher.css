@@ -99,11 +99,12 @@
   color: var(--text); font: 11px Consolas, monospace; }
 .watcher-meet textarea:focus { outline: none; border-color: var(--accent); }
 /* Your name (5.7.1). */
-.watcher-name-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; }
+.watcher-name-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px 18px; }
 .watcher-name input[type="text"] { width: 100%; min-width: 0; padding: 6px 9px; border: 1px solid var(--border); background: var(--input, var(--inset));
   color: var(--text); font: inherit; }
 .watcher-name input[type="text"]:focus { outline: none; border-color: var(--accent); }
 .watcher-name-say { display: flex; gap: 6px; min-width: 0; }
+.watcher-name-say input { flex: 1 1 60px; min-width: 0; }
 .watcher-name-say button { flex: none; }
 .watcher-meet .watcher-buttons { flex-direction: column; align-items: stretch; }
 #watcher-met:empty { display: none; }

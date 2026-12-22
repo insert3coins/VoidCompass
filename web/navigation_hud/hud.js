@@ -80,6 +80,18 @@ const kins = ({kinds, said, also}) => kinds.length || also ? `<ul>${said ? `<li 
 const noted = (x) => x.notes.map((one) => `<small class="note">${esc(one)}</small>`).join('');
 const worldly = (w) => `<li class="${[w.on && 'on', w.orb.seen === false && 'told', !w.kinds.length && !w.also && 'bare', w.rare && 'rare'].filter(Boolean).join(' ')}"><div>${orb(w.orb, 12)}<p><strong>${esc(w.id)}</strong> ${flag(w.flag)}<u>${esc(w.name)}</u>${w.times ? `<q>×${w.times}</q>` : ''}${w.map ? '<i class="gem"></i>' : ''}${w.extra.length ? `<small>${esc(w.extra.join(' · '))}</small>` : ''}${noted(w)}</p><b>${w.upTo ? '<i>up to </i>' : ''}${esc(w.pay)}</b><em class="${w.far ? 'far' : ''}">${esc(w.note)}</em></div>${kins(w)}</li>`;
 const chipped = (x) => `<li class="${[x.on && 'on', x.orb.seen === false && 'told', (x.extra.length || x.notes.length || x.odd) && 'has', x.rare && 'rare', x.odd && 'odd'].filter(Boolean).join(' ')}">${orb(x.orb, 10)}${x.did ? '<i class="ok"></i>' : ''}<strong>${esc(x.id)}</strong>${flag(x.flag)}<span>${esc(x.name)}</span>${x.extra.length ? `<small>${esc(x.extra.join(' · '))}</small>` : ''}${noted(x)}</li>`;
+// ---- A stream's chat (6.0.3) -----------------------------------------------------------------------------------------------------
+// As the old chat box had it: each viewer's badges, their name in their own colour, a chip for a first chat, their emotes as pictures,
+// and the crew's answers in your companion's colour. Viewers write all of it, so every word is escaped, a colour that isn't one is left
+// out, and a picture comes only from Twitch's or BetterTTV's servers (the only ones an overlay's window lets in).
+const ROLE = {broadcaster: 'B', moderator: 'M', vip: 'V', subscriber: 'S', founder: 'F'}, EMOTE = /^https:\/\/(static-cdn\.jtvnw\.net|cdn\.betterttv\.net)\//, INK = /^#[0-9a-f]{6}$/i;
+const SPOKEN = {chat: 'chat', crew: 'crew', event: 'event'}, roles = (x) => (x.roles || []).filter((r) => Object.hasOwn(ROLE, r)).map((r) => `<i class="role ${r}">${ROLE[r]}</i>`).join('');
+const spoke = (x) => `<li class="${SPOKEN[x.kind] || 'chat'}${x.first ? ' first' : ''}" data-id="${esc(x.id)}"${INK.test(x.colour || '') ? ` data-c="${x.colour}"` : ''}><span class="who">${roles(x)}<strong>${esc(x.mark ? `${x.mark} ${x.who}` : x.who)}</strong>${x.chip ? ` <small>${esc(x.chip)}</small>` : ''}</span> ${(x.parts || []).map((one) => one.emote && EMOTE.test(one.emote) ? `<img class="emote" src="${esc(one.emote)}" alt="${esc(one.text)}">` : esc(one.text)).join('')}</li>`;
+// A chat keeps its newest lines, as a chat box does: the oldest go from the top until the rest fit. Only lines new since last time come
+// in, and none the first time.
+const newest = (list, over) => { const lines = [...list.querySelectorAll('.chat > li')]; for (const line of lines) line.hidden = false; while (lines.length > 1 && over()) lines.shift().hidden = true; };
+const arrived = (list, heard, calm) => { const lines = [...list.querySelectorAll('.chat > li[data-id]')]; if (heard && !calm) for (const line of lines) if (!heard.has(line.dataset.id)) line.classList.add('arrive'); return new Set(lines.map((line) => line.dataset.id)); };
+
 // Each list as its own piece, so a signal counting down doesn't draw the worlds again. The world you're asked about is a piece
 // by itself: it stays put if the rest has to move.
 function pieces(lists) {
@@ -87,6 +99,7 @@ function pieces(lists) {
     const head = `<h3>${esc(l.title)}${l.side ? `<small>${esc(l.side)}</small>` : ''}</h3>`, rows = rowsOf(l);
     if (l.worlds) return [`${head}<ol class="worlds">${worldly(l.worlds[0])}</ol>`, l.worlds.length > 1 ? `<ol class="worlds">${l.worlds.slice(1).map(worldly).join('')}</ol>` : ''];
     if (l.chips) return [`${head}<ul class="stack">${l.chips.map(chipped).join('')}</ul>`];
+    if (l.chat) return l.chat.length ? [`${head}<ol class="chat">${l.chat.map(spoke).join('')}</ol>`] : [];
     if (l.kinds) return l.kinds.length || rows ? [`${head}${rowsOf({rows: l.first})}${l.kinds.length || l.also ? `<ol class="worlds"><li>${kins(l)}</li></ol>` : ''}${rows}`] : [];
     return rows || l.text ? [head + (rows || `<p>${named(l.text)}</p>`)] : l.side ? [head] : [];
   });
@@ -186,12 +199,13 @@ export class Hud {
     const all = whole ? pieces(m.lists) : [shared(m.lists, ((this.most || TALLEST) - 344 - 18 - (this.rowsGrow || 0)) / (ROW * (this.listScale || 1))).map(listed).join('')], first = whole && m.lists[0]?.worlds ? all.shift() : '';
     while (this.slots.length < all.length) moves.append(document.createElement('div'));
     let changed = this.fill(lead, first); for (const [i, node] of this.slots.entries()) changed = this.fill(node, all[i] || '') || changed;
+    if (changed) this.heard = arrived(list, this.heard, this.calm);
     const room = (this.most || TALLEST) - this.base; if (!first && !all.some(Boolean) || room < 60) { this.shut(); return; }
     // Only the figures in it ticking over moves nothing.
     const was = this.shape; if (changed) this.shape = [first, ...all].join().replace(/\d/g, '#');
     if (this.want && this.host.dataset.whole === String(whole) && Math.abs(room - this.room) < 1 && (!changed || this.shape === was)) return;
     const from = this.want || this.closing ? this.high(list) : 0; this.stop(); this.held({}); this.room = room; this.glide(0); this.mark('listed', true); this.mark('whole', whole); this.mark('tight', 0);
-    if (whole) { for (let tight = 0; this.high(list) > room && tight < TIGHTEST;) this.mark('tight', ++tight); if (this.high(list) > room + .5) this.glide(room); }
+    if (whole) { newest(list, () => this.high(list) > room); for (let tight = 0; this.high(list) > room && tight < TIGHTEST;) this.mark('tight', ++tight); if (this.high(list) > room + .5) this.glide(room); }
     this.want = this.high(list); this.slide(from);
   }
   // It opens and closes rather than jumps. Its window takes a moment to follow, so till then there's as much of it as there's

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 
+from voidcompass.core import display_scale
 from voidcompass.core.overlay_registry import OVERLAY_ATTR_BY_ENABLED, overlay_text_percent, overlay_text_scale
 from voidcompass.overlays import hud_moments
 from voidcompass.overlays.hud import hud_scene_mode, hud_typography
@@ -106,9 +107,11 @@ class HtmlToastOverlayBridge(HtmlOverlayBridgeLifecycle):
         startup_held = bool(getattr(
             self.win.master, "_voidcompass_startup_presentation_held", False,
         ))
+        # Larger text, or a screen Windows scales up, can make it too wide for where it is.
+        x, y = display_scale.keep_on_screen(*((fallback_x, fallback_y) if use_live else (config_x, config_y)), width, height)
         return {
-            "x": fallback_x if use_live else config_x,
-            "y": fallback_y if use_live else config_y,
+            "x": x,
+            "y": y,
             "width": width,
             "height": height,
             "visible": bool(

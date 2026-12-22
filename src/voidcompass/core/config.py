@@ -3,8 +3,9 @@ import os
 import json
 import re
 from voidcompass.core.platform_support import application_dir, default_screenshot_path, detect_elite_journal_path
-from voidcompass.core.overlay_registry import DEFAULT_PLACES, OVERLAY_ENABLE_DEFAULTS, SIZE_DEFAULTS
-from voidcompass.core import companions
+from voidcompass.core.overlay_registry import OVERLAY_ENABLE_DEFAULTS, SIZE_DEFAULTS
+from voidcompass.core import companions, overlay_places
+from voidcompass.core.kept import Kept
 from voidcompass.features import catalog as _features
 
 
@@ -76,11 +77,6 @@ RETIRED_HATCHLING_CONFIG_KEYS = (
     "hatchling_needs", "hatchling_chatter", "hatchling_speech", "hatchling_glow", "hatchling_sounds",
 )
 # 6.0.1: how the Survey overlay drew itself before it was made new (its switch, place and text size are still its own).
-# Where each overlay started before 6.0.1.
-_ONCE_PLACED = {(f"{name}_x", f"{name}_y"): spot for name, spot in {
-    "prospector_hud": (30, 600), "planet_materials_hud": (820, 80), "powerplay_hud": (820, 490), "cargo_hud": (800, 400), "carrier_hud": (30, 180), "station_info_hud": (30, 380),
-    "contact_scope_hud": (1180, 250), "jump_info_hud": (680, 64), "colony_needs_hud": (1520, 120), "trade_route_hud": (1520, 480), "expedition_hud": (40, 560), "orders_hud": (1520, 640),
-    "rig_tracker_hud": (1320, 400), "rhino_map_hud": (300, 600), "ground_popup": (1320, 160)}.items()}
 RETIRED_SURVEY_CONFIG_KEYS = (
     "survey_status_show_all_bodies", "survey_species_lists", "survey_grow_to", "survey_spotlight_rotation", "survey_spotlight_threshold",
     "hud_survey_open", "hud_survey_version",
@@ -269,9 +265,6 @@ PROFILE_TEXT_SETTINGS = (
     "hud_label_size",
     "galnet_ticker_speed",
     "galnet_ticker_content",
-    "galnet_ticker_crt",
-    "galnet_ticker_glitch",
-    "galnet_ticker_glitch_strength",
     "music_repeat",
     "music_playlist_id",
     "music_track_id",
@@ -322,9 +315,6 @@ PROFILE_TEXT_SETTINGS = (
     "stream_chat_blocked",
     # 5.8.4: the Materials page (Settings › Flight & exploration › Materials).
     "materials_locker_sort",
-    "stream_chat_style",
-    "stream_chat_card",
-    "stream_chat_accent",
     "overlay_hotkey_orders_accept",
     "overlay_hotkey_orders_decline",
     "overlay_hotkey_expedition",
@@ -365,7 +355,6 @@ PROFILE_TEXT_SETTINGS = (
     "rhino_map_size",
     "rhino_map_view",
     "rhino_map_spacing",
-    "postcard_size",
     "postcard_style",
     # Time Capsules (5.5.3.7).
     "capsule_delivery",
@@ -553,8 +542,6 @@ PROFILE_BOOL_SETTINGS = (
     "rig_tracker_show_holds",
     "rig_tracker_guide",
     "rig_tracker_deposit",
-    "galnet_ticker_crt_motion",
-    "galnet_ticker_glitch_on_news",
     "music_player_overlay_enabled",
     "music_player_show_art",
     "music_player_show_details",
@@ -613,6 +600,7 @@ PROFILE_VALUE_SETTINGS = (
     "station_info_timeout_s",
     "station_info_timeout_semantics_version",
     "survey_codex_flags_version",
+    "ui_text_min_version",
     "overlay_hide_when_game_closed_version",
     "overlay_visibility_version",
     "survey_status_hud_x",
@@ -638,7 +626,6 @@ PROFILE_VALUE_SETTINGS = (
     "materials_roll",
     "helm_daily_days",
     "helm_before_keep",
-    "stream_chat_height",
     "stream_chat_text_scale_percent",
     "orders_hud_y",
     "expedition_hud_x",
@@ -647,9 +634,7 @@ PROFILE_VALUE_SETTINGS = (
     "rig_tracker_hud_y",
     "galaxy_minimap_hud_x",
     "galaxy_minimap_hud_y",
-    "galaxy_minimap_size",
     "galaxy_minimap_text_scale_percent",
-    "galaxy_minimap_region_text_percent",
     "rhino_map_hud_x",
     "rhino_map_hud_y",
     "rhino_map_text_scale_percent",
@@ -681,7 +666,6 @@ PROFILE_VALUE_SETTINGS = (
     "home_system_pos",
     "galnet_ticker_hud_x",
     "galnet_ticker_hud_y",
-    "galnet_ticker_width",
     "rig_tracker_spacing_m",
     "rig_tracker_warn_m",
     "rig_tracker_drop_m",
@@ -905,10 +889,13 @@ def resolve_hotkey_clashes(values, defaults):
     return cleared
 
 
+_FOLDERS_THERE = Kept(5.0)
+
+
 def get_profile_dir(profile_key):
     key = commander_profile_key(profile_key or "Unknown Commander")
     path = os.path.abspath(os.path.join(PROFILE_DIR, key))
-    os.makedirs(path, exist_ok=True)
+    _FOLDERS_THERE.get(path, lambda: os.makedirs(path, exist_ok=True) or True)
     return path
 
 
@@ -958,7 +945,13 @@ def apply_profile_config(config, profile_key=None):
     if profile_config_exists:
         try:
             with open(profile_config_file, "r") as f:
-                profile.update(json.load(f))
+                saved = json.load(f)
+            # Start-up reads a profile twice before anything saves it. What the first reading left in memory goes: with their
+            # marks still there, the one-time changes below would be skipped and the file's old values kept for good.
+            if isinstance(saved, dict):
+                for setting in PROFILE_SETTINGS:
+                    profile.pop(setting, None)
+                profile.update(saved)
         except Exception:
             pass
     _drop_retired_watcher_settings(config)
@@ -1025,6 +1018,19 @@ def apply_profile_config(config, profile_key=None):
     if codex_flags_version < 1:
         profile["survey_codex_flags"] = True
         profile["survey_codex_flags_version"] = 1
+    # v6.0.3: no text on the deck is smaller than 12 px, as on the overlays. Lifted once for profiles saved while the smallest
+    # text was off by default; a size you'd picked stays, and so does turning it off afterwards.
+    try:
+        text_min_version = int(profile.get("ui_text_min_version") or 0)
+    except (TypeError, ValueError):
+        text_min_version = 0
+    if text_min_version < 1:
+        try:
+            if int(float(profile.get("ui_text_min_px") or 0)) <= 0:
+                profile["ui_text_min_px"] = 12
+        except (TypeError, ValueError):
+            profile["ui_text_min_px"] = 12
+        profile["ui_text_min_version"] = 1
     # v6.0.1 redrew the Navigation HUD: it shows what you're doing for everyone. Once: a profile that had its pages on keeps
     # them in place of the other overlays, which is now its tallest size; one that had them off gets the standard size, with
     # its other overlays left on beside it. A page held, or switched off, only ever stopped the old HUD's lower half: the
@@ -1045,17 +1051,21 @@ def apply_profile_config(config, profile_key=None):
             for page, attr in OWN_WINDOW.items():
                 if profile.get(f"hud_page_{page}", True):
                     profile[OVERLAY_ENABLE_KEYS[attr]] = False
-        profile.update(hud_size="tall" if had_pages else "standard", hud_pages="auto", hud_moments_version=1)
-        # They're bigger than they were: one that has never been moved starts where there's room for it now.
-        for (x, y), spot in _ONCE_PLACED.items():
-            if (profile.get(x), profile.get(y)) == spot:
-                profile[x], profile[y] = DEFAULT_PLACES[x], DEFAULT_PLACES[y]
+        profile.update(hud_size="tall" if had_pages else "standard", hud_pages="auto", hud_moments_version=2)
+        overlay_places.make_room(profile)
         covered = covered_overlays(profile)
         for moment in ("jump", "survey", "planet", "rhino", "mining", "combat", "station", "colony", "carrier"):
             profile[f"hud_page_{moment}"] = True
         covered = covered_overlays(profile) - covered
         if any(spec.attr in covered and profile.get(spec.enabled_key, config.get(spec.enabled_key, spec.default_enabled)) for spec in OVERLAY_SPECS):
             profile["hud_pages_takeover"] = False
+    elif moments_version < 2:
+        # v6.0.3: that never took. Start-up read the profile twice, and the second time put the old choices back beside this mark.
+        # Where the next page key had been pressed in 5.9.1 that left a Tall HUD held on the route, whatever you were doing.
+        if (str(profile.get("hud_pages") or "").casefold(), str(profile.get("hud_size") or "").casefold(), str(profile.get("hud_page_held") or "nav").casefold()) == ("manual", "tall", "nav"):
+            profile["hud_pages"] = "auto"
+        overlay_places.make_room(profile)
+        profile["hud_moments_version"] = 2
     if "hud_survey_version" in profile:
         _survey_comes_back(profile)
     for retired in ("hud_pages_tip_shown", "hud_compact_mode", *RETIRED_SURVEY_CONFIG_KEYS):
@@ -1204,9 +1214,6 @@ def apply_profile_config(config, profile_key=None):
         "hud_label_size": "standard",
         "galnet_ticker_speed": "standard",
         "galnet_ticker_content": "summary",
-        "galnet_ticker_crt": "follow",
-        "galnet_ticker_glitch": "occasional",
-        "galnet_ticker_glitch_strength": "standard",
         "music_repeat": "all",
         "music_playlist_id": "",
         "music_track_id": "",
@@ -1269,9 +1276,6 @@ def apply_profile_config(config, profile_key=None):
         "stream_chat_where": "region",
         "stream_chat_blocked": "",
         "materials_locker_sort": "name",
-        "stream_chat_style": "neon",
-        "stream_chat_card": "synthwave",
-        "stream_chat_accent": "#FF2BD6",
         "overlay_hotkey_orders_accept": "",
         "overlay_hotkey_orders_decline": "",
         "overlay_hotkey_expedition": "",
@@ -1312,7 +1316,6 @@ def apply_profile_config(config, profile_key=None):
         "rhino_map_size": "standard",
         "rhino_map_view": "tilted",
         "rhino_map_spacing": "placing",
-        "postcard_size": "standard",
         "postcard_style": "polaroid",
         "capsule_delivery": "both",
         "postcard_greeting": "greetings",
@@ -1367,8 +1370,6 @@ def apply_profile_config(config, profile_key=None):
         "rig_tracker_show_holds": True,
         "rig_tracker_guide": True,
         "rig_tracker_deposit": True,
-        "galnet_ticker_crt_motion": True,
-        "galnet_ticker_glitch_on_news": True,
         "music_player_show_art": True,
         "music_player_show_details": True,
         "music_player_show_next": True,
@@ -1455,7 +1456,7 @@ def apply_profile_config(config, profile_key=None):
                 "deck_sounds_volume": 50,
                 "ui_scale_percent": 100,
                 "ui_text_scale_percent": 100,
-                "ui_text_min_px": 0,
+                "ui_text_min_px": 12,
                 "overlay_text_scale_percent": 100,
                 "overlay_frame_rate": 30,
                 # Black areas see-through (WebView2 without the GPU): 5.5.3.3.1.
@@ -1495,9 +1496,7 @@ def apply_profile_config(config, profile_key=None):
                 "heartbeat_text_scale_percent": 0,
                 "watcher_voice_volume": 80,
                 "home_system_pos": None,
-                "galaxy_minimap_size": 240,
                 "galaxy_minimap_text_scale_percent": 0,
-                "galaxy_minimap_region_text_percent": 0,
                 "expedition_risk_cr": 100_000_000,
                 "expedition_poi_range_ly": 150,
                 "hud_pages_text_percent": 100,
@@ -1510,7 +1509,6 @@ def apply_profile_config(config, profile_key=None):
                 "music_scene_playlists": {},
                 "music_follow_fade_s": 2,
                 "music_scene_tracks": {},
-                "galnet_ticker_width": 860,
                 "rig_tracker_spacing_m": 78,
                 "rig_tracker_warn_m": 3500,
                 "rig_tracker_drop_m": 7,
@@ -1532,14 +1530,11 @@ def apply_profile_config(config, profile_key=None):
                 "trade_route_text_scale_percent": 0,
                 "crew_orders_text_scale_percent": 0,
                 "stream_chat_text_scale_percent": 0,
-                "stream_chat_hud_x": 40,
-                "stream_chat_hud_y": 300,
                 "stream_chat_cooldown_s": 20,
                 "stream_chat_game_gap_min": 3,
                 "materials_roll": 100,
                 "helm_daily_days": 30,
                 "helm_before_keep": 100,
-                "stream_chat_height": 480,
                 "expedition_text_scale_percent": 0,
                 "rig_tracker_text_scale_percent": 0,
                 "postcard_text_scale_percent": 0,
@@ -1706,9 +1701,6 @@ def load_config():
         'stream_chat_where': 'region',
         'stream_chat_blocked': '',
         'materials_locker_sort': 'name',
-        'stream_chat_style': 'neon',
-        'stream_chat_card': 'synthwave',
-        'stream_chat_accent': '#FF2BD6',
         'overlay_hotkey_orders_accept': '',
         'overlay_hotkey_orders_decline': '',
         'overlay_hotkey_expedition': '',
@@ -1761,7 +1753,7 @@ def load_config():
         'prospector_hud_timeout_s': 45,
         'hud_x': 100,
         'hud_y': 100,
-        **DEFAULT_PLACES,                # where each starts (core/overlay_registry.py)
+        **overlay_places.starting_places(),
         'gravity_warning_hud_timeout_s': 20,
         'gravity_warning_threshold_g': 3.0,
         'station_info_auto_hide_enabled': False,
@@ -1772,6 +1764,7 @@ def load_config():
         'survey_codex_flags': True,
         'survey_spansh_bodies': True,
         'survey_codex_flags_version': 1,
+        'ui_text_min_version': 1,
         'overlay_hide_when_game_closed_version': 1,
         'overlay_visibility_version': 1,
         'raven_sync_enabled': True,
@@ -1804,19 +1797,13 @@ def load_config():
         'contact_scope_timeout_s': 45,
         'jump_info_linger_s': 0,
         **{f'plugin_hud_{n}_{axis}': value for n in range(1, 5) for axis, value in (("x", 80 + 40 * n), ("y", 200 + 70 * n))},
-        'stream_chat_hud_x': 40,
-        'stream_chat_hud_y': 300,
         'stream_chat_cooldown_s': 20,
         'stream_chat_game_gap_min': 3,
         'materials_roll': 100,
         'helm_daily_days': 30,
         'helm_before_keep': 100,
-        'stream_chat_height': 480,
         # 5.5.3.7: the Galaxy Minimap (size, whole galaxy or around you, the
         # plotted route) and Postcards (hold, photo, size).
-        'galaxy_minimap_hud_x': 40,
-        'galaxy_minimap_hud_y': 600,
-        'galaxy_minimap_size': 240,
         'galaxy_minimap_view': 'route',
         'rhino_map_show': 'rhino',
         'rhino_map_up': 'heading',
@@ -1844,7 +1831,6 @@ def load_config():
         'trading_sell_planetary': True,
         'galaxy_minimap_text_scale_percent': 0,
         # The region names' own size (5.5.4); 0 follows the minimap's text size.
-        'galaxy_minimap_region_text_percent': 0,
         'rhino_map_text_scale_percent': 0,
         'postcard_hud_x': 1700,
         'postcard_hud_y': 640,
@@ -1862,7 +1848,6 @@ def load_config():
         'postcard_size_lettering': 100,
         'postcard_size_note': 100,
         'postcard_size_details': 100,
-        'postcard_size': 'standard',
         'postcard_style': 'polaroid',
         'capsule_delivery': 'both',
         'postcard_greeting': 'greetings',
@@ -1981,9 +1966,6 @@ def load_config():
         # coordinates are looked up when it's set.
         'home_system': '',
         'home_system_pos': None,
-        'galnet_ticker_hud_x': 360,
-        'galnet_ticker_hud_y': 12,
-        'galnet_ticker_width': 860,
         'galnet_ticker_stories': 5,
         'galnet_ticker_text_scale_percent': 0,
         'galnet_ticker_speed': 'standard',
@@ -1995,11 +1977,6 @@ def load_config():
         'rig_tracker_spacing_m': 78,
         'rig_tracker_warn_m': 3500,
         'rig_tracker_drop_m': 7,
-        'galnet_ticker_crt': 'follow',
-        'galnet_ticker_crt_motion': True,
-        'galnet_ticker_glitch': 'occasional',
-        'galnet_ticker_glitch_strength': 'standard',
-        'galnet_ticker_glitch_on_news': True,
         'music_player_hud_x': 40,
         'music_player_hud_y': 880,
         'music_player_layout': 'card',
@@ -2141,7 +2118,7 @@ def load_config():
         'explore_map_annotation_geometry': '470x360',
         'ui_scale_percent': 100,
         'ui_text_scale_percent': 100,
-        'ui_text_min_px': 0,
+        'ui_text_min_px': 12,
         'overlay_text_scale_percent': 100,
         'overlay_hide_when_game_closed': True,
         'overlay_frame_rate': 30,

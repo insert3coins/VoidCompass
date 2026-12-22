@@ -215,9 +215,9 @@
 .pp-days .today span { color: var(--accent); }
 .pp-days .future i { background: transparent; border: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); }
 .pp-pulse-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 14px 16px 0; border: 1px solid var(--border-soft); }
-.pp-pulse-stats > div { display: grid; gap: 4px; padding: 9px 10px; border-right: 1px solid var(--border-soft); }
+.pp-pulse-stats > div { display: grid; gap: 4px; padding: 9px 7px; border-right: 1px solid var(--border-soft); }
 .pp-pulse-stats > div:last-child { border-right: 0; }
-.pp-pulse-stats span { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: .1em; white-space: nowrap; }
+.pp-pulse-stats span { color: var(--dim); font: 700 9px Consolas, monospace; letter-spacing: 0; white-space: nowrap; }
 .pp-pulse-stats b { color: var(--text); font: 700 13px Consolas, monospace; font-variant-numeric: tabular-nums; }
 .pp-top-systems { display: grid; gap: 7px; padding: 14px 16px 16px; }
 .pp-top-systems > div { display: grid; grid-template-columns: minmax(80px, 150px) minmax(0, 1fr) 60px; gap: 10px; align-items: center; }

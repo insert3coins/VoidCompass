@@ -15,6 +15,7 @@ as you're out in the Rhino, before any rig is down.
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import os
@@ -107,8 +108,12 @@ def local_offset(origin, point, radius_m):
     """(east, north) metres of ``point`` from ``origin`` (both lat/lon), measured
     as the great-circle range along its bearing. A flat lat/lon grid stretches
     east-west away from the anchor's latitude, badly near a pole."""
-    lat0, lon0 = float(origin[0]), float(origin[1])
-    lat, lon = float(point[0]), float(point[1])
+    return _offset(float(origin[0]), float(origin[1]), float(point[0]), float(point[1]), radius_m)
+
+
+# The ground map is drawn again with each move, from the same trail, pulses and deposits: only where you are now is new.
+@functools.lru_cache(maxsize=8192)
+def _offset(lat0, lon0, lat, lon, radius_m):
     metres = surface_distance_m(lat0, lon0, lat, lon, radius_m)
     if metres <= 0:
         return 0.0, 0.0

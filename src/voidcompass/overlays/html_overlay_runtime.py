@@ -190,8 +190,18 @@ class HtmlOverlayRuntime:
             self.surfaces.pop(surface.overlay_id, None)
             self.server.unregister(surface.overlay_id)
 
+    _seen_alive = (None, 0.0)       # the host last seen running, and when
+
     def is_alive(self):
-        return bool(self.process is not None and self.process.poll() is None)
+        """Asked for by every overlay on every update, so a host seen running is taken to be for a quarter of a second."""
+        process, now = self.process, time.monotonic()
+        if process is None:
+            return False
+        if self._seen_alive[0] is process and now - self._seen_alive[1] < 0.25:
+            return True
+        alive = process.poll() is None
+        self._seen_alive = (process if alive else None, now)
+        return alive
 
     def request_recovery(self, reason="renderer heartbeat lost"):
         """Quietly replace a failed shared WebView host with bounded retries."""

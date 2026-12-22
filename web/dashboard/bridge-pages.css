@@ -341,3 +341,50 @@ body.reduced-motion :where(.page:not([data-page-name="map"]):not([data-page-name
   .holo-hero.holo-hero { grid-template-columns: minmax(0, 1fr); }
   .holo-hero > .holo-view { min-height: 230px; }
 }
+/* One that's a moment of the Navigation HUD's (moment-hero.js): what there is to know of it, and its rows. */
+.mh .holo-said > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.mh .holo-said > header h4 { margin: 0; color: var(--accent); font: 700 12px Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; }
+.mh .holo-said > header span { color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.mh-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mh-facts li { padding: 3px 9px; border: 1px solid var(--border); color: var(--muted); font: 12.5px "Segoe UI", sans-serif; }
+.mh-facts b { color: var(--text); font-weight: 600; }
+.mh-facts .go { border-color: color-mix(in srgb, var(--green) 55%, transparent); }
+.mh-facts .act { border-color: color-mix(in srgb, var(--orange) 60%, transparent); }
+.mh-facts .new { border-color: color-mix(in srgb, var(--yellow) 55%, transparent); }
+.mh-facts .go, .mh-facts .go b { color: var(--green); }
+.mh-facts .act, .mh-facts .act b { color: var(--orange); }
+.mh-facts .new, .mh-facts .new b { color: var(--yellow); }
+.mh-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: baseline; gap: 2px 12px; }
+.mh-row > small { color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.mh-row > p { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; color: var(--muted); font: 13px "Segoe UI", sans-serif; }
+.mh-row b { color: var(--text); font-weight: 600; }
+.mh-row.level { grid-template-columns: 104px minmax(60px, 1fr) auto; align-items: center; }
+.mh-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 26px; }
+.mh-steps { display: inline-flex; align-self: center; gap: 4px; }
+.mh-steps > i { width: 20px; height: 7px; border: 1px solid var(--accent); }
+.mh-steps > i.done { background: var(--accent); }
+.mh-row ul { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 0; padding: 0; list-style: none; }
+.mh-row li { display: inline-flex; align-items: baseline; gap: 6px; color: var(--muted); font: 13px "Segoe UI", sans-serif; }
+.mh-row li em { font-style: normal; }
+.mh-row li:is(.done, .gone) b { color: var(--muted); font-weight: 400; }
+.mh-row li.gone b { text-decoration: line-through; }
+.mh-bar { display: block; height: 6px; background: var(--inset); }
+.mh-bar b { display: block; height: 100%; background: var(--accent); }
+.mh-bar.green b { background: var(--green); }
+.mh-bar.orange b { background: var(--orange); }
+.mh-bar.yellow b { background: var(--yellow); }
+.mh-bar.red b { background: var(--red); }
+.mh-kind { display: inline-block; flex: none; width: 10px; height: 10px; border: 2px solid var(--tint, var(--muted)); border-radius: 50%; }
+.mh-kind:is(.done, .sure) { background: var(--tint); }
+.mh-kind.done { opacity: .55; }
+.mh-kind:is(.maybe, .gone) { border-style: dotted; border-color: var(--dim); }
+.mh-kinds { display: inline-flex; gap: 4px; }
+.mh-orb { position: relative; display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--tint) 64%, #fff), var(--tint) 46%, color-mix(in srgb, var(--tint) 30%, #000)); }
+.mh-orb.told { border: 1.5px dashed var(--tint); background: none; }
+.mh-orb.ringed::before { content: ""; position: absolute; inset: 34% -42%; border: 1.5px solid color-mix(in srgb, var(--tint) 80%, #fff); border-radius: 50%; transform: rotate(-18deg); }
+/* A Codex flag (life-colours.js), as the overlays draw them. */
+svg.flag { display: inline-block; flex: none; width: .74em; height: .88em; margin-right: .32em; overflow: visible; vertical-align: -.1em; }
+svg.flag path { fill: none; stroke: var(--yellow); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+svg.flag.new path + path { fill: var(--yellow); }
+svg.flag.logged path { stroke: color-mix(in srgb, var(--muted) 78%, transparent); stroke-width: 1.4; }
+.mh-row li svg.flag { margin-right: 0; }

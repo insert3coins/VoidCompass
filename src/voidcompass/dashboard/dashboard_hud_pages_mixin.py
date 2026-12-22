@@ -15,6 +15,8 @@ from voidcompass.overlays import hud_moments, hud_pages
 
 # Signals heard here, by name (5.6.1): a Tall HUD's lists, and the Dashboard's fight panel.
 CONTACT_ROWS = 60
+# Leaving the rocks you last prospected (6.0.3).
+LEFT_THE_ROCKS = frozenset(("StartJump", "SupercruiseEntry", "FSDJump", "CarrierJump", "Docked", "Touchdown", "Died", "LoadGame", "Shutdown"))
 
 
 class DashboardHudPagesMixin:
@@ -36,10 +38,14 @@ class DashboardHudPagesMixin:
         elif event == "ProspectedAsteroid":
             self._hud_prospect = {"raw": raw, "at": time.monotonic(), "refined": {}}
         prospect = getattr(self, "_hud_prospect", None)
+        # 6.0.3: gone from the rocks, you're not prospecting, however recently you did. The rock is kept for what shows it.
+        if prospect and event in LEFT_THE_ROCKS:
+            prospect["left"] = True
         for row in refined(raw) if prospect else ():
             if not row["srv"]:
                 prospect["refined"][row["name"]] = max(0, prospect["refined"].get(row["name"], 0) + row["t"])
-                prospect["at"] = time.monotonic()
+                if not prospect.get("left"):     # ore still in the refinery lands in the hold after you dock
+                    prospect["at"] = time.monotonic()
 
     # -- the takeover ---------------------------------------------------------------------
     def _hud_pages_covered(self):
@@ -80,7 +86,7 @@ class DashboardHudPagesMixin:
         return {
             "docked": docked, "on_planet": surface, "waypoint": waypoint, "in_rhino": self.features.of("mining")._rig_in_rhino(), "rigs_here": rigs_here,
             "at_colony": colony, "on_own_carrier": own_carrier,
-            "prospecting": bool(prospect and time.monotonic() - prospect["at"] < hold),
+            "prospecting": bool(prospect and not prospect.get("left") and time.monotonic() - prospect["at"] < hold),
             "target": bool(getattr(self, "_hud_target", None)),
             "trading": bool(route),
             "has_jump": phase in {"charging", "hyperspace"},
@@ -197,7 +203,10 @@ class DashboardHudPagesMixin:
         return model
 
     def _hud_order(self, page):
-        """5.7.7: the crew order that belongs on this page, or None."""
+        """5.7.7: the crew order that belongs on this page, or None. 6.0.3: none while the Crew Orders overlay is up: it has them."""
+        up = getattr(self, "_overlays_up", None)
+        if callable(up) and "crew-orders" in up():
+            return None
         pick = getattr(self.features.get("orders"), "_orders_page_line", None)
         try:
             return pick(page) if callable(pick) else None

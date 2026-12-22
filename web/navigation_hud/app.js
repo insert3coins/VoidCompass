@@ -9,7 +9,7 @@ import {jumpReading, starFamily, starTint} from '../assets/holo/words.js';
 import * as Ships from '../assets/holo/ships.js';
 
 const params = new URLSearchParams(location.search), token = params.get('token') || '', overlay = params.get('overlay') || 'navigation';
-const NAMES = {survey: 'Survey', expedition: 'Expedition', 'trade-route': 'Trade Route', 'colony-needs': 'Construction Needs', carrier: 'Carrier', powerplay: 'Powerplay', prospector: 'Prospector', station: 'Station Information', 'jump-info': 'Jump Info', 'planet-materials': 'Planet Materials', 'ground-target': 'Planet Waypoint', 'rig-tracker': 'Rig Tracker', 'contact-scope': 'Deep Space Contacts', gravity: 'Gravity Warning', cargo: 'Cargo'};
+const NAMES = {survey: 'Survey', expedition: 'Expedition', 'trade-route': 'Trade Route', 'colony-needs': 'Construction Needs', carrier: 'Carrier', powerplay: 'Powerplay', prospector: 'Prospector', station: 'Station Information', 'jump-info': 'Jump Info', 'planet-materials': 'Planet Materials', 'ground-target': 'Planet Waypoint', 'rig-tracker': 'Rig Tracker', 'contact-scope': 'Deep Space Contacts', gravity: 'Gravity Warning', cargo: 'Cargo', 'crew-orders': 'Crew Orders', 'galnet-ticker': 'GalNet', 'galaxy-minimap': 'Galaxy Minimap', 'stream-chat': 'Stream Chat', postcards: 'Postcards'};
 const SURVEY = overlay === 'survey', OWN = overlay !== 'navigation', root = document.getElementById('hud'), hud = new Hud(root), still = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (value, low, high, otherwise) => { const n = Number(value); return Number.isFinite(n) ? Math.max(low, Math.min(high, n)) : otherwise; };
 

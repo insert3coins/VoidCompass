@@ -2,7 +2,7 @@
 // round it, and the right kept quiet for the number that matters. What each shows is `st.data`, from says.js and app.js:
 // readings, and a clock to count by. Everything else (stars, dust, a world's surface) is only there to look at.
 import {THREE, Ships, MiningModels, CraftModels as C, M, SHOT, STAGES, hero, hullOf, shapeOf, wake, brackets, world, clamp, lerp, fract, smooth, ends, hash, TAU} from './scene-three.js';
-import {WORLD, jumpReading, num, starTint} from '../assets/holo/words.js';
+import {OFFICER, WORLD, jumpReading, num, starTint} from '../assets/holo/words.js';
 import {FlightModels as F} from '../assets/holo/flight-models.js';
 import {BuiltModels as B} from '../assets/holo/built-models.js';
 import {StationModels as D} from '../assets/holo/station-models.js';
@@ -382,22 +382,39 @@ function trade(s) {
 // ---- The galaxy, and your way across it ------------------------------------------------------------------------------------------------
 // The Galaxy Minimap's own map, small (galactic_map/flat-map.js): the way you've flown, the route you've plotted, the stops to come and
 // you, framed on the whole trip. `whole`: the galaxy itself, with the galaxy map open and nothing plotted. `frame: 'route'`: framed on the
-// route ahead and you, not the way you've come; `least`: the fewest light years it's framed on.
+// route ahead and you, not the way you've come; `frame: 'here'`: on you alone; `least`: the fewest light years it's framed on. The Galaxy
+// Minimap's (6.0.3) also has `trip` (Spansh's whole trip, its neutron stars marked), `pins` (time capsules, plugins' marks, where the
+// crew's orders point, your home when it isn't Sol, as the old minimap drew them) and `names: false` (no region names).
 const STOP_R = 2.6, LEAST_LY = 2000, flat = (at) => [at[0], at[2]];
+const OFFICER_INK = Object.fromEntries(Object.entries(OFFICER).map(([who, hex]) => [who, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))]));
+// Each pin's mark, outlined in black so it reads over the galaxy.
+function pin(context, inks, {kind, officer, hollow}, [x, y]) {
+  const path = {
+    capsule: () => { context.moveTo(x - 3.2, y - 4); context.lineTo(x + 3.2, y - 4); context.lineTo(x - 3.2, y + 4); context.lineTo(x + 3.2, y + 4); context.closePath(); },
+    mark: () => { context.moveTo(x, y - 4); context.lineTo(x + 4, y); context.lineTo(x, y + 4); context.lineTo(x - 4, y); context.closePath(); },
+    home: () => { context.moveTo(x, y - 3.5); context.lineTo(x + 3, y); context.lineTo(x, y + 3.5); context.lineTo(x - 3, y); context.closePath(); },
+    order: () => { context.moveTo(x, y + 4); context.lineTo(x, y - 6); context.lineTo(x + 6, y - 3.5); context.lineTo(x, y - 1); },
+  }[kind];
+  if (!path) return;
+  const ink = kind === 'order' ? OFFICER_INK[officer] || inks.yellow : kind === 'mark' ? inks.accent : inks.yellow;
+  context.lineJoin = 'round'; context.beginPath(); path(); context.strokeStyle = 'rgba(0, 0, 0, .8)'; context.lineWidth = 3; context.stroke(); context.strokeStyle = Flat.css(ink, 1); context.lineWidth = 1.3; context.stroke();
+  if (kind === 'order' && !hollow) { context.beginPath(); context.moveTo(x, y - 6); context.lineTo(x + 6, y - 3.5); context.lineTo(x, y - 1); context.closePath(); context.fillStyle = Flat.css(ink, .85); context.fill(); }
+}
 function trek(s) {
   let names = [], read = null, said = '';
-  const key = ({data}) => { if (data !== read) { read = data; said = JSON.stringify([data.trail, data.route, data.stops, data.here, data.whole, data.frame, data.least]); } return `${said}${Boolean(chart())}`; };
-  s.sheet(key, (canvas, size, {data: {trail = [], route = null, stops = [], here = null, whole = false, frame = '', least = LEAST_LY}}) => {
+  const key = ({data}) => { if (data !== read) { read = data; said = JSON.stringify([data.trail, data.route, data.stops, data.here, data.whole, data.frame, data.least, data.trip, data.pins, data.names]); } return `${said}${Boolean(chart())}`; };
+  s.sheet(key, (canvas, size, {data: {trail = [], route = null, stops = [], here = null, whole = false, frame = '', least = LEAST_LY, trip = null, pins = [], names: naming = true}}) => {
     const {across: W, down: H, ratio} = size, slim = H < 110, regions = chart(), ahead = stops.filter((one) => !one.done), next = ahead[0], last = ahead.at(-1);
     // Framed clear of the moment's name and the number. The galaxy's whole when there's no trip to frame.
     const box = slim ? {left: W * .34, right: W * .545, top: 13, bottom: H - 12} : {left: 30, right: W * .575, top: 52, bottom: H - 24}, wide = box.right - box.left, tall = box.bottom - box.top;
-    const points = whole ? [] : [...(frame === 'route' ? [] : trail), ...(route?.points || []), ...stops.map((one) => flat(one.at)), ...(here ? [flat(here)] : [])], found = Flat.around(points) || {centre: Flat.CORE, across: 0, down: 82000};
+    const points = whole ? [] : frame === 'here' ? (here ? [flat(here)] : []) : [...(frame === 'route' ? [] : trail), ...(route?.points || []), ...(trip?.points || []), ...stops.map((one) => flat(one.at)), ...(here ? [flat(here)] : [])], found = Flat.around(points) || {centre: Flat.CORE, across: 0, down: 82000};
     const step = Math.max(found.across / wide, Math.max(found.down, least) / tall), left = found.centre.x - (box.left + wide / 2) * step, top = found.centre.z + (box.top + tall / 2) * step, view = {left, top, right: left + W * step, bottom: top - H * step, span: W * step, step};
     const hereId = here && regions ? regions.idAt(here[0], here[2]) : 0, spots = paintGalaxy(canvas, size, view, {regions, palette: s.palette, hereId});
     const context = canvas.getContext('2d'), inks = Flat.inks(s.palette), map = {context, view, width: W, height: H, inks}, at = (p) => Flat.place(view, p[0], p[1]), you = here ? at(flat(here)) : null, face = getComputedStyle(document.getElementById('hud') || document.body).fontFamily;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     const sol = Flat.paintSol(map); if (step > 150) Flat.paintCore(map);
-    Flat.paintTrail(map, trail); Flat.paintTrip(map, {points: ahead.map((one) => flat(one.at))}, you); Flat.paintRoute(map, route, you);
+    Flat.paintTrail(map, trail); for (const one of pins) { const spot = at(one.at); if (Flat.inside(map, spot)) pin(context, inks, one, spot); }
+    if (trip) Flat.paintTrip(map, trip, you); Flat.paintTrip(map, {points: ahead.map((one) => flat(one.at))}, you); Flat.paintRoute(map, route, you);
     // Each stop, small: behind you filled, to come hollow. The last has the trip's own diamond.
     for (const one of stops) if (one !== last) {
       const [x, y] = at(flat(one.at)), dot = (r) => { context.beginPath(); context.arc(x, y, r, 0, TAU); }; context.fillStyle = 'rgba(0, 0, 0, .8)'; dot(STOP_R + 1.6); context.fill(); dot(STOP_R);
@@ -416,7 +433,7 @@ function trek(s) {
       const beside = ([x, y], text, tone) => { const w = half(text) + 8; for (const [dx, dy] of [[0, -15], [0, 15], [w, 0], [-w, 0], [w, -10], [-w, -10], [w, 10], [-w, 10], [w + 8, 0], [-w - 8, 0], [0, -26], [0, 26]]) if (clear(x + dx, y + dy, text)) { put([x + dx, y + dy], text, tone); return; } };
       if (next) beside(at(flat(next.at)), next.name, 'state'); if (last && last !== next) beside(at(flat(last.at)), last.name, 'text'); if (sol && !marks.some((one) => close(one, sol))) beside(sol, 'Sol', 'yellow');
       const around = (spot) => { for (const [dx, dy] of [[0, 0], [0, -18], [0, 18], [-30, 0], [30, 0], [-30, -18], [30, -18], [-30, 18], [30, 18], [0, -36], [0, 36]]) { const x = clamp(spot.x, box.left, box.right) + dx, y = clamp(spot.y, box.top, box.bottom) + dy; if (clear(x, y, spot.name)) return [x, y]; } return null; };
-      for (const spot of [...spots.filter((one) => one.id === hereId), ...spots.filter((one) => one.id !== hereId && one.share > .03 && one.x < W * .6).slice(0, 5)]) { const spare = spot.name && around(spot); if (spare) put(spare, spot.name, spot.id === hereId ? 'orange' : 'region'); }
+      for (const spot of naming ? [...spots.filter((one) => one.id === hereId), ...spots.filter((one) => one.id !== hereId && one.share > .03 && one.x < W * .6).slice(0, 5)] : []) { const spare = spot.name && around(spot); if (spare) put(spare, spot.name, spot.id === hereId ? 'orange' : 'region'); }
     }
     context.setTransform(1, 0, 0, 1, 0, 0); return on ? you : null;
   }, {quiet: [.5, .76]});

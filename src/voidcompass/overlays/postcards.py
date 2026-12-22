@@ -22,8 +22,6 @@ HOLDS = (6, 10, 20, 30)
 # The card's look (5.5.3.7): the overlay and saved postcards alike.
 STYLES = ("polaroid", "airmail", "holo", "vintage")
 DEFAULT_HOLD = 10
-# The card's width in design px (it grows with the overlay text size).
-SIZES = {"small": 280, "standard": 340, "large": 420}
 THUMBNAIL_WIDTH = 640
 # How long a run of screenshots stacks: within this many seconds of the last.
 STACK_S = 90
@@ -73,7 +71,6 @@ def postcard_options(config):
     """Overlay Studio's choices for the postcards."""
     config = config or {}
     hold = _integer(config.get("postcard_hold_s"), DEFAULT_HOLD)
-    size = str(config.get("postcard_size") or "standard").casefold()
     # 5.5.4: a style may be one of your own themes, built on one of the four.
     style, theme = postcard_themes.chosen(config)
     note_mode = note_setting(config)
@@ -95,7 +92,6 @@ def postcard_options(config):
         # Your text sizes (5.5.4): the lettering, the note, the details.
         "sizes": {part: text_size(config.get(f"postcard_size_{part}")) / 100.0 for part in TEXT_PARTS},
         "style": style,
-        "size": size if size in SIZES else "standard",
         # The lettering over the place's name ("" for none, 5.5.3.8).
         "greeting": greeting_text(config),
     }

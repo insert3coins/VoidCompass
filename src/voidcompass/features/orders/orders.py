@@ -1203,14 +1203,26 @@ class OrdersPart:
         if order.get("officer") == "nova" and order.get("size") != "campaign":
             # 5.8.6: Nova asks for help rather than giving orders.
             tag = "NOVA ASKS" if offer else "LONG REQUEST" if order.get("size") == "long" else "REQUEST"
+        target = view.get("target") or {}
+        coords = target.get("coords")
+        try:
+            at = [round(float(value), 2) for value in coords][:3] if coords else None
+        except (TypeError, ValueError):
+            at = None
+        gap = places.distance(here, at) if here and at and len(at) == 3 else None
         return {
             "id": order.get("id"), "plot": bool(view.get("target")),
             "state": "offer" if offer else "active", "tag": tag, "title": view["title"], "officer": view["officer"],
             "officer_name": view["officer_name"], "stage": f"{order.get('title')}: {stage['title']}" if stage and not offer else "",
             "steps": [{"text": row["text"], "done": row["done"], "fraction": row["fraction"]} for row in steps],
             "line": (view.get("last_line") or {}).get("text", "") if offer else "",
-            "distance": (view.get("target") or {}).get("distance", ""), "progress": None if offer else view["progress"],
+            "distance": target.get("distance", ""), "progress": None if offer else view["progress"],
             "keys": answers,
+            # 6.0.3, for the overlay drawn as the Navigation HUD is: every step, and where the order sends you.
+            "size": order.get("size", "field"),
+            "objectives": [{"text": row["text"], "done": row["done"], "fraction": row["fraction"]} for row in view["objectives"]],
+            "system": target.get("system") or target.get("region") or "", "body": target.get("body") or "",
+            "ly": round(gap, 1) if gap is not None else None, "at": at,
         }
 
     def _orders_update_overlay(self, only_if_changed=False):

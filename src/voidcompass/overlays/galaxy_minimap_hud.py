@@ -1,11 +1,9 @@
-"""Galaxy Minimap overlay (5.5.3.7): the Milky Way in a corner of the screen,
-drawn from the same Codex region map as the Galactic Atlas, with you on it.
+"""Galaxy Minimap overlay (5.5.3.7): the Milky Way with you on it, drawn from the same Codex region map as the Galactic Atlas.
 
-The here and now: where you are (and the region's name), the trail of this
-game session's jumps, and the route you've plotted, waypoint by waypoint, to
-where it ends. Sol and the core for bearings. (The whole journey is the
-Galactic Atlas's.) The page (web/galaxy_minimap) draws it; this keeps the
-model.
+The here and now: where you are (and the region's name), the trail of this game session's jumps, and the route you've plotted,
+waypoint by waypoint, to where it ends. Sol and the core for bearings. (The whole journey is the Galactic Atlas's.) Since 6.0.3
+it's drawn as the Navigation HUD is, the map its hologram (the deck's _own_facts_minimap, and the `trek` stage in
+web/navigation_hud); this keeps the model.
 """
 from __future__ import annotations
 
@@ -17,15 +15,11 @@ from voidcompass.exploration.galactic_regions import find_region, region_names
 from voidcompass.exploration.route_stars import is_scoopable
 from voidcompass.overlays import overlay_chrome
 
-SIZES = (180, 240, 320)
-DEFAULT_SIZE = 240
 # "route" frames you, the trail and the route ahead (the default, 5.5.3.7).
 VIEWS = ("route", "local", "galaxy")
 # A long session's trail is thinned evenly to this many points (its shape
 # reads the same; its last points are always kept).
 TRAIL_POINTS = 2000
-# The strip under the map: its height in design px at 100% text.
-STRIP_PX = 40
 
 
 def _integer(value, default=0):
@@ -38,10 +32,8 @@ def _integer(value, default=0):
 def minimap_options(config):
     """Overlay Studio's choices for the minimap."""
     config = config or {}
-    size = _integer(config.get("galaxy_minimap_size"), DEFAULT_SIZE)
     view = str(config.get("galaxy_minimap_view") or "route").casefold()
     return {
-        "size": size if size in SIZES else DEFAULT_SIZE,
         "view": view if view in VIEWS else "route",
         "route": bool(config.get("galaxy_minimap_route", True)),
         # The names of the regions it shows (5.5.3.7).
@@ -53,29 +45,13 @@ def minimap_options(config):
         "capsules": bool(config.get("galaxy_minimap_capsules", True)),
         # Where the crew's orders point (5.7.7).
         "orders": bool(config.get("galaxy_minimap_orders", True)),
-        # The region names' size (5.5.4): 0 follows the minimap's text size.
-        "region_text": region_text_size(config.get("galaxy_minimap_region_text_percent")),
     }
-
-
-def region_text_size(value):
-    """A region-name size from Overlay Studio: 0 (the minimap's text size)
-    or one of the Watcher's text sizes."""
-    from voidcompass.overlays.heartbeat_hud import heartbeat_text_size
-    return heartbeat_text_size(value)
 
 
 def next_view(view):
     """The view after this one, for the minimap's view hotkey."""
     order = list(VIEWS)
     return order[(order.index(view) + 1) % len(order)] if view in order else order[0]
-
-
-def minimap_text_scale(config):
-    """The minimap's own text size (Overlay Studio), or all overlays' when 0:
-    the same choices as the Watcher's (5.5.3.7)."""
-    from voidcompass.core.overlay_registry import overlay_text_scale
-    return overlay_text_scale(config, "galaxy_minimap_hud")
 
 
 def _point(x, z):
@@ -277,7 +253,7 @@ def build_minimap_model(rows, position=None, system="", route_entries=None, opti
 
 
 class GalaxyMinimapHUD:
-    """Native window proxy for the HTML minimap; up while it is enabled."""
+    """The minimap's window and model: up while it's on and your position is known."""
 
     def __init__(self, root, config):
         self.root = root
@@ -337,7 +313,7 @@ class GalaxyMinimapHUD:
         return True
 
     def apply_settings(self):
-        """Overlay Studio changed its size, view or route."""
+        """Overlay Studio changed its view or what it marks."""
         self._signature = None
         self.update(*self._last)
 

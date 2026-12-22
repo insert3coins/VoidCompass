@@ -794,7 +794,7 @@ def main(argv=None):
     if state.get("physical") and x is not None and y is not None:
         # Saved in real pixels: before_show puts it there exactly. pywebview
         # gets that monitor's design size so its own first placement is close.
-        from voidcompass.core.display_scale import monitor_scale
+        from voidcompass.core.display_scale import monitor_scale_now as monitor_scale
 
         host._physical_rect = {"x": int(x), "y": int(y), "width": width, "height": height}
         host._geometry["physical"] = True

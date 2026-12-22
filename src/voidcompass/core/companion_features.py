@@ -31,7 +31,9 @@ DEFAULT_STATE = {
     "unsold_exploration_cr": 0,
     "unsold_bio_cr": 0,
     "unsold_bio_bonus_potential_cr": 0,
-    "unsold_scan_keys": [],
+    # 6.0.3: each body you've scanned yourself and not sold (exploration/unsold_carto); unsold_exploration_cr is
+    # their worth. The journals rebuild it at start-up.
+    "unsold_bodies": {},
     "last_exploration_sale": None,
     "last_bio_sale": None,
     "exploration_data_lost_at": None,

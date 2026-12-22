@@ -59,15 +59,16 @@
 .status-strip > .st-fold:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .status-strip > .st-fold::before, .status-strip > .st-fold::after { display: none !important; }
 .status-strip.folded { gap: 0; padding: 0 138px 0 8px; }
-.status-strip.folded .st-tile { flex-direction: row; align-items: center; gap: 8px; padding: 9px 12px; border: 0; border-right: 1px solid var(--border-soft); background: transparent; }
+.status-strip.folded .st-tile { flex-direction: row; align-items: center; gap: 7px; padding: 9px 10px; border: 0; border-right: 1px solid var(--border-soft); background: transparent; }
 .status-strip.folded .st-tile > b { font-size: 12px; }
-.status-strip.folded .st-tile > small { font-size: 8px; }
+.status-strip.folded .st-tile > small { font-size: 8px; letter-spacing: .02em; }
 .status-strip.folded .st-tile > span { display: none; }
 .status-strip.folded > .st-fold { top: 0; bottom: 0; right: 12px; }
 
 @media (max-width: 1500px) {
   .status-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .status-strip.folded { grid-template-columns: 1.2fr 1fr 1fr 1.1fr; }
+  .status-strip.folded { grid-template-columns: 1.25fr 1fr 1.1fr .8fr; }
+  .status-strip.folded .st-tile { gap: 5px; padding-inline: 8px; }
   .status-strip.folded .st-carrier, .status-strip.folded .st-cmdr { display: none; }
 }
 @media (max-width: 1300px) {
@@ -91,6 +92,8 @@ html.solo-window .topbar, html.solo-window .status-strip, html.solo-window .stat
 body.solo .deck, html.solo-window .deck { grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
 /* The compact line's second figures (5.7.8). */
 .status-strip.folded .st-tile b em { margin-left: 6px; color: var(--muted); font: 400 11px "Segoe UI", sans-serif; letter-spacing: 0; }
+/* With six of them abreast, or four in a small window, there's no room for those, and half of one says nothing. */
+@media (min-width: 1501px) and (max-width: 1840px), (max-width: 1200px) { .status-strip.folded .st-tile b em:not(.st-new) { display: none; } }
 .status-strip.folded .st-tile b em.st-live { color: var(--green); }
 .status-strip.folded .st-tile b em.st-new { color: var(--orange); font-weight: 700; }
 .status-strip .st-warn { color: var(--yellow) !important; }

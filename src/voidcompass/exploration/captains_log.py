@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import math
@@ -11,7 +10,7 @@ import threading
 from datetime import datetime, timezone
 from voidcompass.core.discovery import unclaimed
 from voidcompass.core.journal_files import journal_sort_key
-from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.core.persistence_queue import encoded, persistence_queue
 from voidcompass.exploration.notable_bodies import is_green_giant_codex, rarity
 from voidcompass.outrider import codex_bodies
 
@@ -92,7 +91,7 @@ class CaptainsLog:
     def _persist_snapshot(self):
         """Produce the log payload on the persistence worker."""
         with self.lock:
-            return copy.deepcopy(self.data)
+            return encoded(self.data)
 
     def save(self):
         try:

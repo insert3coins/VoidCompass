@@ -22,6 +22,8 @@ const found = (x) => [x.bio_signals ? [x.bio_signals, 'biology'] : null, ...thin
 // What the hologram needs of it: each kind as the best it could be, in its colour if there's only one that could have.
 const sole = (one) => one?.colours?.length === 1 ? one.colours[0].name : '';
 const shown = (x) => ({look: x.look, name: x.full || x.body, rings: x.rings || [], air: x.air, lava: x.lava, known: x.seen !== false}), alive = (x, all = false) => (all ? x.life || [] : lifeLeft(x)).map(({name, genus, colour, sure, done, could}) => ({name: could?.length > 1 ? `${genus} ${could[0].name}` : name || genus, colour: colour || sole(could?.[0]), sure: sure && x.seen !== false, done}));
+// One world as itself with all its life on it, for a page about it (dashboard/planetary.js).
+export const worldScene = (x) => ({stage: 'next', world: shown(x), life: alive(x, true), naming: naming(x), sites: W.siteList(x.sites).length, form: formed(x, 'next')});
 const formed = (x, step) => [step, x?.body, x?.seen, (x?.life || []).map((one) => `${one.name}${one.sure}${one.done}`)].join('|');
 const naming = (x) => { const best = lifeLeft(x)[0]; return !best ? '' : best.could?.length > 1 ? best.genus : best.name || best.genus; };
 // All of it named by the probes or your sampler, and only one thing it could pay.

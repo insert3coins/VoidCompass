@@ -276,6 +276,10 @@ class MiningPart:
         store = getattr(self.core.feature("trading"), "store", None)
         if store is None:
             return mining_prices(())
+        # The HUD wants this every second while you mine: read again only when there's been a trade.
+        now, held = (store, getattr(store, "revision", None)), getattr(self, "_income_held", None)
+        if held and now[1] is not None and held[0] == now:
+            return held[1]
         try:
             trades = store.query(
                 "SELECT t.ts, t.commodity, t.count, t.price, t.total, n.name FROM trades t "
@@ -283,8 +287,9 @@ class MiningPart:
                 "WHERE t.kind = 'sell' AND COALESCE(t.avg_paid, 0) = 0 AND COALESCE(t.stolen, 0) = 0 ORDER BY t.ts")
         except Exception as exc:
             logging.debug("Mining income skipped: %s", exc)
-            trades = ()
-        return mining_prices(trades)
+            return mining_prices(())
+        self._income_held = (now, mining_prices(trades))
+        return self._income_held[1]
 
     # -- the page -------------------------------------------------------------------
     def _mining_extras(self):

@@ -1,5 +1,6 @@
 """Galnet (5.4.9.7; a feature of its own since 5.8.7): Frontier's news relay,
-kept fresh on its own clock, and the ticker overlay that scrolls it.
+kept fresh on its own clock, and the overlay that reads it out (drawn as the
+Navigation HUD is since 6.0.3).
 
 The Dashboard's Galnet card, the Bridge, the crew (TALK and their idle
 thoughts) and the Local API read snapshot(). The relay is only asked while
@@ -65,7 +66,6 @@ def snapshot_of(service, config):
 
 class GalnetFeature(Feature):
     id = "galnet"
-    overlays = {'galnet_ticker': '/galnet_ticker/index.html'}
     title = "Galnet"
     hooks = {"overlay.opened": "overlay_opened"}
 

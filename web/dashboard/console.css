@@ -76,7 +76,7 @@ html.console-slim .console-header-toggle { left: auto; top: auto; right: 8px; bo
 .console-wordmark { min-width: 0; }
 .console-wordmark > p { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; color: var(--accent); font-family: var(--console-face); font-weight: 600; font-size: 9px; line-height: 1; letter-spacing: .26em; white-space: nowrap; }
 .console-wordmark > p > i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-.console-wordmark > p > b { padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--orange) 50%, transparent); color: var(--orange); font-family: var(--console-face); font-weight: 600; font-size: 8px; line-height: 1; letter-spacing: .16em; }
+.console-wordmark > p > b { padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--orange) 50%, transparent); color: var(--orange); font-family: var(--console-face); font-weight: 600; font-size: max(8px, var(--text-min, 0px)); line-height: 1; letter-spacing: .1em; }
 .console-wordmark > p > b[data-source="live"] { border-color: color-mix(in srgb, var(--green) 50%, transparent); color: var(--green); }
 .console-wordmark h1 { margin: 0; font-family: var(--console-face); font-weight: 700; font-size: 38px; line-height: 1; letter-spacing: .2em; white-space: nowrap; color: var(--accent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--text) 82%, var(--accent)) 8%, var(--accent) 62%, color-mix(in srgb, var(--accent) 55%, var(--bg)) 100%);
@@ -102,7 +102,7 @@ html.console-slim .console-header-toggle { left: auto; top: auto; right: 8px; bo
 .console-comms > header span i[data-state="speaking"] { animation: console-blink .5s ease-in-out infinite alternate; }
 .console-comms > header span i:is([data-state="listening"], [data-state="working"]) { background: var(--orange); box-shadow: 0 0 6px var(--orange); }
 .console-comms > header b { color: var(--dim); font-family: var(--console-face); font-weight: 500; font-size: 8px; line-height: 1; letter-spacing: .16em; white-space: nowrap; }
-.console-comms > p { margin: 0; padding-right: 64px; color: var(--text); font: 13px/1.42 "Segoe UI", sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.console-comms > p { align-self: start; margin: 0; padding-right: 64px; color: var(--text); font: 13px/1.42 "Segoe UI", sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .console-comms-actions { position: absolute; right: 10px; bottom: 8px; }
 .console-comms-actions button { min-height: 0; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent);
   font-family: var(--console-face); font-weight: 600; font-size: 9px; line-height: 1.2; letter-spacing: .18em; cursor: pointer; }
@@ -130,8 +130,8 @@ html.console-slim .console-header-toggle { left: auto; top: auto; right: 8px; bo
 .overview-page #overview-modules .card::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; width: 14px; height: 14px; border-left: 1px solid var(--accent); border-top: 1px solid var(--accent); pointer-events: none; }
 .overview-page #overview-modules .card::after { z-index: 1; right: 0; bottom: 0; width: 14px; height: 14px; border-color: color-mix(in srgb, var(--accent) 70%, transparent); pointer-events: none; }
 .overview-page #overview-modules .card > header { min-height: 36px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%); border-bottom: 1px solid var(--console-line-soft); }
-.overview-page #overview-modules .card > header > span { color: color-mix(in srgb, var(--accent) 82%, var(--text)); font-family: var(--console-face); font-weight: 600; font-size: 10px; line-height: 1.3; letter-spacing: .22em; }
-.overview-page #overview-modules .card > header > b { padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--muted); font-family: var(--console-face); font-weight: 600; font-size: 8.5px; line-height: 1.2; letter-spacing: .14em; }
+.overview-page #overview-modules .card > header > span { color: color-mix(in srgb, var(--accent) 82%, var(--text)); font-family: var(--console-face); font-weight: 600; font-size: 10px; line-height: 1.3; letter-spacing: .18em; flex: 0 0 auto; }
+.overview-page #overview-modules .card > header > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--muted); font-family: var(--console-face); font-weight: 600; font-size: 8.5px; line-height: 1.2; letter-spacing: .06em; }
 .overview-page #overview-modules .card :is(h3, .survey-title h3, .route-target h3) { font-family: var(--console-face); letter-spacing: .1em; text-shadow: 0 0 16px var(--console-glow); }
 .overview-page #overview-modules .card small { font-family: var(--console-face); letter-spacing: .12em; }
 .overview-page #overview-modules .card strong { font-family: var(--console-face); letter-spacing: .06em; }
@@ -189,7 +189,7 @@ html.console-slim .console-header-toggle { left: auto; top: auto; right: 8px; bo
   .console-pulse { height: 30px; }
   .console-comms { display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 12px; }
   .console-comms > header { flex: 0 0 auto; flex-direction: column; gap: 4px; }
-  .console-comms > p { flex: 1 1 auto; min-width: 0; padding-right: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .console-comms > p { flex: 1 1 auto; align-self: auto; min-width: 0; padding-right: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .console-comms-actions { position: static; flex: 0 0 auto; }
 }
 

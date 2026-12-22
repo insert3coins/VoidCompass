@@ -1942,7 +1942,7 @@ The overlay ids are:
 | `powerplay` | Powerplay Operations |
 | `gravity` | Gravity Warning |
 | `station` | Station Information |
-| `galnet-ticker` | Galnet Ticker |
+| `galnet-ticker` | Galnet Ticker: GalNet's latest dispatches |
 | `music-player` | Music Player |
 | `contact-scope` | Deep Space Contact Scope |
 | `jump-info` | Jump Info |
@@ -1965,7 +1965,7 @@ The overlay ids are:
 
 **The survey.** The Survey overlay was made new in 6.0.1, so its `data` isn't what it was in 5.9.1. For the survey itself read `/api/v1/exploration/survey`: the same facts in a form that stays put, whether the overlay is on or not. While the overlay is on, the Navigation HUD leaves surveys to it.
 
-**The overlays drawn as the Navigation HUD is (6.0.1).** `expedition`, `trade-route`, `colony-needs`, `carrier`, `powerplay`, `prospector`, `station`, `jump-info`, `planet-materials`, `ground-target`, `rig-tracker`, `contact-scope`, `gravity` and `cargo` look different, but what your script reads is where it was: each one's `data` still has its model under the same name (`expedition`, `route`, `needs`, `carrier`, `powerplay`, `prospector`, `station`, `jump`, `planet_materials`, `navigation`, `rigs`, `contacts`, `gravity`, `cargo`). What's new in there is `moment`: the facts the new window is drawn from, which can change with any version. `size` is the size you chose for it: `slim`, `compact`, `standard` or `tall`.
+**The overlays drawn as the Navigation HUD is (6.0.1).** `expedition`, `trade-route`, `colony-needs`, `carrier`, `powerplay`, `prospector`, `station`, `jump-info`, `planet-materials`, `ground-target`, `rig-tracker`, `contact-scope`, `gravity`, `cargo` and, since 6.0.3, `crew-orders`, `galnet-ticker`, `galaxy-minimap`, `stream-chat` and `postcards` look different, but what your script reads is where it was: each one's `data` still has its model under the same name (`expedition`, `route`, `needs`, `carrier`, `powerplay`, `prospector`, `station`, `jump`, `planet_materials`, `navigation`, `rigs`, `contacts`, `gravity`, `cargo`, `orders`, `ticker`, `minimap`, `stream`, `postcards`). What's new in there is `moment`: the facts the new window is drawn from, which can change with any version. `size` is the size you chose for it: `slim`, `compact`, `standard` or `tall` (GalNet has no `slim`; Stream Chat, a chat box, is only `slim` or `compact`). Crew Orders' items have gained `objectives` (every step, done or not), `size`, `system`, `body`, `ly` (how far its target is, a number) and `at` (where it is). GalNet no longer scrolls: it shows one story at a time, so its `ticker` `options` have lost the bar's `width`, `px_per_second` and the CRT and glitch settings (`speed` is now how long each story stays up), and each story has gained `published`. The minimap's `options` have lost `size` (the old map's pixels) and `region_text`; its size is `size` like the rest. Stream Chat's `look` is now only `show_chat`: its Neon chat box, card styles, accent and box height went. Postcards' `options` have lost `size` (the old card's width); its `style`, `theme` and text `sizes` stay, as they're what the postcards you save are drawn in.
 
 `on_hud` is `true` while the Navigation HUD shows that overlay's part for you: it's off and the HUD has a page for it, or a Tall HUD is standing in for it.
 

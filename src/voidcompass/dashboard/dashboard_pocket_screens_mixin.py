@@ -149,7 +149,7 @@ class DashboardPocketScreensMixin:
         prospect = getattr(self, "_hud_prospect", None)
         if not prospect:
             return False
-        return bool(_text(getattr(self, "current_asteroid_field_kind", ""))) or time.monotonic() - prospect["at"] < ROCK_FRESH_S
+        return bool(_text(getattr(self, "current_asteroid_field_kind", ""))) or (not prospect.get("left") and time.monotonic() - prospect["at"] < ROCK_FRESH_S)
 
     # -- the page: everything round the screen, and the screen asked for ------------------------------
     def _pocket_deck(self, screen="", here=True):
@@ -374,7 +374,7 @@ class DashboardPocketScreensMixin:
         here = []
         from voidcompass.exploration.survey_model import PREDICTED_KINDS
         try:
-            world = (self._planetary_exobiology() or {}).get("here") or {}
+            world = self._planetary_here() or {}
             answer["signals"], answer["logged"] = int(world.get("bio_count") or 0), int(world.get("complete") or 0)
             here = world.get("rows") or []
         except Exception:
@@ -630,7 +630,7 @@ class DashboardPocketScreensMixin:
                   "glide": bool(getattr(self, "current_glide_mode", False)), "target": self._pocket_target(),
                   "destination": _text(getattr(self, "current_destination", "")), "survey": None}
         try:
-            world = (self._planetary_exobiology() or {}).get("here") or {}
+            world = self._planetary_here() or {}
             if world.get("bio_count"):
                 answer["survey"] = {"signals": int(world["bio_count"]), "logged": int(world.get("complete") or 0),
                                     "best": int(world.get("max_value") or 0)}

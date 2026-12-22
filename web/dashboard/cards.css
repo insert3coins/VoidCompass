@@ -92,7 +92,7 @@
 
 /* A slot: a small card. It lifts under the pointer, so the page doesn't hold its scroll by one (overflow-anchor): the
    card the wheel brought under the pointer lifting sent the page back down with each turn of the wheel (5.8.9). */
-.card-slot { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 4px; aspect-ratio: 5 / 7; padding: 6px;
+.card-slot { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto; gap: 4px; aspect-ratio: 5 / 7; padding: 6px;
   overflow: hidden; overflow-anchor: none; border: 2px solid var(--tier); border-radius: 8px; cursor: pointer;
   background: linear-gradient(170deg, color-mix(in srgb, var(--tier) 16%, var(--panel-raised)), var(--panel) 60%);
   transition: transform .15s ease, box-shadow .15s ease; }
@@ -183,7 +183,7 @@ body:has([data-page-name="cards"]:not(.active)) > .cards-big { display: none; }
 .cards-words { margin: 0; padding-left: 10px; border-left: 2px solid var(--tier); color: var(--text); font: italic 13px/1.45 "Segoe UI", sans-serif; }
 .cards-record { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--border); background: var(--border); }
 .cards-record div { min-width: 0; padding: 6px 8px; background: var(--panel-alt); }
-.cards-record dt { color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .1em; }
+.cards-record dt { color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .02em; }
 .cards-record dd { margin: 2px 0 0; overflow: hidden; color: var(--text); font: 700 13px "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif;
   text-overflow: ellipsis; white-space: nowrap; }
 .cards-codex p { margin: 0; color: var(--text); font: 12.5px/1.55 "Segoe UI", sans-serif; }

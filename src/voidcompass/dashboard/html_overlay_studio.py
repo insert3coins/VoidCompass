@@ -4,6 +4,7 @@ import threading
 from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 from voidcompass.core.display_scale import monitor_bounds, monitor_handle_scale, monitor_scale
+from voidcompass.core.overlay_places import starting_place
 from voidcompass.core.overlay_registry import (
     OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, overlay_when, text_size_choice,
 )
@@ -29,6 +30,7 @@ from voidcompass.overlays.heartbeat_hud import (
     heartbeat_text_size, thought_side_setting,
 )
 from voidcompass.core import companions
+from voidcompass.core.kept import Kept
 from voidcompass.overlays.hud import HUD_FONT_FACES, HUD_LABEL_SIZES, HUD_SCENE_MODES, hud_scene_mode, hud_typography
 
 # How lively the Navigation HUD's holographic scenes are.
@@ -37,8 +39,7 @@ from voidcompass.overlays.html_heartbeat_overlay import thought_zone
 from voidcompass.overlays import galaxy_minimap_hud, hud_moments, hud_pages, postcards, rig_sections, surface_map
 from voidcompass.overlays.jump_info_hud import LINGER_CHOICES as JUMP_INFO_LINGER_CHOICES, linger_seconds
 from voidcompass.overlays.galnet_ticker_hud import (
-    TICKER_CONTENT, TICKER_CRT, TICKER_GLITCH, TICKER_GLITCH_STRENGTH, TICKER_SPEEDS,
-    TICKER_STORIES, TICKER_WIDTH_RANGE, ticker_options,
+    TICKER_CONTENT, TICKER_SPEEDS, TICKER_STORIES, ticker_options,
 )
 from voidcompass.overlays.music_player_hud import (
     MUSIC_AUTO_HIDE, MUSIC_COLOURS, MUSIC_LAYOUTS, MUSIC_NEXT_COUNTS, MUSIC_PALETTES, MUSIC_SKINS, MUSIC_VISUALIZERS,
@@ -67,12 +68,14 @@ class HtmlOverlayStudioMixin:
     def _stream_studio_look(self):
         """The Stream Chat overlay's look, for the inspector (5.8.3)."""
         look = self.features.of("stream_chat")._stream_look() if callable(getattr(self.features.get("stream_chat"), "_stream_look", None)) else {}
-        return {"stream_chat_style": look.get("style", "neon"), "stream_chat_card": look.get("card", "synthwave"),
-                "stream_chat_accent": look.get("accent", "#FF2BD6"), "stream_chat_height": look.get("height", 480),
-                "stream_chat_show_chat": bool(look.get("show_chat", True))}
+        return {"stream_chat_show_chat": bool(look.get("show_chat", True))}
 
     def _html_overlay_desktop(self):
-        """Return the complete Windows virtual desktop in screen coordinates."""
+        """The complete Windows virtual desktop in screen coordinates, looked for again every two seconds."""
+        kept = self.__dict__.setdefault("_monitors_kept", Kept(2.0)).get("desktop", self._overlay_desktop_now)
+        return {**kept, "primary": dict(kept["primary"])}
+
+    def _overlay_desktop_now(self):
         try:
             import ctypes
 
@@ -108,6 +111,12 @@ class HtmlOverlayStudioMixin:
         }
 
     def _html_overlay_monitors(self):
+        """Every display as _overlay_monitors_now has it, looked for again every two seconds: the deck's data wants it with
+        every update."""
+        kept = self.__dict__.setdefault("_monitors_kept", Kept(2.0))
+        return [{**row, "work": dict(row["work"])} for row in kept.get("all", self._overlay_monitors_now)]
+
+    def _overlay_monitors_now(self):
         """Every display, left to right, in the overlays' screen coordinates.
 
         Overlay positions are stored in virtual-desktop coordinates, so the
@@ -435,7 +444,6 @@ class HtmlOverlayStudioMixin:
                 "aster_hud_accent": companions.display_accent({**self.config, "companion_identity": "aster"}),
                 "aster_hud_motion": bool(self.config.get("aster_hud_motion", True)),
                 "aster_hud_liveliness": self.config.get("aster_hud_liveliness", "standard"),
-                "galaxy_minimap_size": galaxy_minimap_hud.minimap_options(self.config)["size"],
                 "galaxy_minimap_view": galaxy_minimap_hud.minimap_options(self.config)["view"],
                 "rhino_map_show": surface_map.surface_options(self.config)["mode"],
                 "rhino_map_up": surface_map.surface_options(self.config)["up"],
@@ -449,7 +457,6 @@ class HtmlOverlayStudioMixin:
                 "galaxy_minimap_capsules": galaxy_minimap_hud.minimap_options(self.config)["capsules"],
                 "galaxy_minimap_orders": galaxy_minimap_hud.minimap_options(self.config)["orders"],
                 "galaxy_minimap_text_scale_percent": heartbeat_text_size(self.config.get("galaxy_minimap_text_scale_percent")),
-                "galaxy_minimap_region_text_percent": heartbeat_text_size(self.config.get("galaxy_minimap_region_text_percent")),
                 "rig_tracker_show_holds": bool(self.config.get("rig_tracker_show_holds", True)),
                 **{f"rig_tracker_{name}": shown for name, shown in rig_sections.section_options(self.config).items()},
                 "rig_tracker_spacing_m": rig_spacing_m(self.config),
@@ -457,7 +464,6 @@ class HtmlOverlayStudioMixin:
                 "rig_tracker_drop_m": rig_drop_m(self.config),
                 "postcard_hold_s": postcards.postcard_options(self.config)["hold"],
                 "postcard_photo": postcards.postcard_options(self.config)["photo"],
-                "postcard_size": postcards.postcard_options(self.config)["size"],
                 **{f"galnet_ticker_{key}": value for key, value in ticker_options(self.config).items()},
                 **{f"music_player_{key}": value for key, value in music_overlay_options(self.config).items()},
                 "heartbeat_eye_color": eye_color(self.config),
@@ -490,23 +496,24 @@ class HtmlOverlayStudioMixin:
             return None
         return spec
 
-    def _html_overlay_position(self, overlay_id, x, y, *, persist=False, preview=False):
+    def _html_overlay_position(self, overlay_id, x, y, *, persist=False, preview=False, starting=False):
         spec = self._html_overlay_row(overlay_id)
         if spec is None:
             return False
         attr, _x_key, _y_key = spec
-        records = {row["id"]: row for row in self._html_overlay_records()}
-        record = records.get(attr) or {}
-        desktop = self._html_overlay_desktop()
-        width = max(20, _integer(record.get("width"), DEFAULT_SIZES.get(attr, (320, 160))[0]))
-        height = max(20, _integer(record.get("height"), DEFAULT_SIZES.get(attr, (320, 160))[1]))
-        # Bound by the size the overlay really takes on screen there.
-        scale = monitor_scale(_integer(x, 0) + width // 2, _integer(y, 0) + height // 2)
-        width, height = round(width * scale), round(height * scale)
-        left, top = desktop["left"], desktop["top"]
-        right, bottom = left + desktop["width"], top + desktop["height"]
-        x = max(left, min(_integer(x, left), right - width))
-        y = max(top, min(_integer(y, top), bottom - height))
+        if not starting:            # where one starts is on the screen already, with the height its list has there
+            records = {row["id"]: row for row in self._html_overlay_records()}
+            record = records.get(attr) or {}
+            desktop = self._html_overlay_desktop()
+            width = max(20, _integer(record.get("width"), DEFAULT_SIZES.get(attr, (320, 160))[0]))
+            height = max(20, _integer(record.get("height"), DEFAULT_SIZES.get(attr, (320, 160))[1]))
+            # Bound by the size the overlay really takes on screen there.
+            scale = monitor_scale(_integer(x, 0) + width // 2, _integer(y, 0) + height // 2)
+            width, height = round(width * scale), round(height * scale)
+            left, top = desktop["left"], desktop["top"]
+            right, bottom = left + desktop["width"], top + desktop["height"]
+            x = max(left, min(_integer(x, left), right - width))
+            y = max(top, min(_integer(y, top), bottom - height))
         # Geometry and the lightweight HTML-host window channel stay live
         # during the drag, but the expensive full Dashboard model and config
         # write are deferred until pointer-up.
@@ -877,7 +884,7 @@ class HtmlOverlayStudioMixin:
             "heartbeat_idle_motion", "heartbeat_thought_backdrop", "heartbeat_thought_heading", "aster_hud_motion", "axiom_hud_motion", "meridian_hud_motion", "lyra_hud_motion", "nova_hud_motion",
             "parallax_hud_motion", "rivet_hud_motion",
             "galaxy_minimap_route", "galaxy_minimap_labels", "galaxy_minimap_spansh", "galaxy_minimap_capsules", "galaxy_minimap_orders", "postcard_photo",
-            "galnet_ticker_show_date", "galnet_ticker_crt_motion", "galnet_ticker_glitch_on_news",
+            "galnet_ticker_show_date",
             "rig_tracker_show_holds", "rig_tracker_guide", "rig_tracker_deposit", "stream_chat_hint", "stream_chat_show_chat",
             "hud_pages_takeover", "hud_fold", "hud_hold_lists", "hud_page_expedition", "hud_page_jump", "hud_page_survey", "hud_page_planet", "hud_page_rhino", "hud_page_mining", "hud_page_combat", "hud_page_station", "hud_page_colony", "hud_page_carrier", "hud_page_trade", "hud_page_powerplay",
             "music_player_show_art", "music_player_show_details", "music_player_show_next",
@@ -942,7 +949,7 @@ class HtmlOverlayStudioMixin:
             update_rigs = getattr(self.features.get("mining"), "_rig_update_overlay", None)
             if callable(update_rigs):
                 update_rigs()
-        elif key in {"galnet_ticker_show_date", "galnet_ticker_crt_motion", "galnet_ticker_glitch_on_news"}:
+        elif key == "galnet_ticker_show_date":
             ticker = getattr(self, "galnet_ticker_hud", None)
             if ticker is not None:
                 ticker.apply_settings()
@@ -1030,31 +1037,7 @@ class HtmlOverlayStudioMixin:
         if "hud_label_size" in payload:
             labels = _text(payload.get("hud_label_size"), 20).casefold()
             self.config["hud_label_size"] = labels if labels in HUD_LABEL_SIZES else "standard"
-        # 5.8.3: the Stream Chat overlay's look.
-        from voidcompass.features.stream_chat.feature import ACCENTS, CARD_STYLES, HEIGHTS, STYLES
-        looked = False
-        for key, allowed, default in (("stream_chat_style", STYLES, "neon"), ("stream_chat_card", CARD_STYLES, "synthwave"),
-                                      ("stream_chat_accent", ACCENTS, "#FF2BD6")):
-            if key in payload:
-                value = _text(payload.get(key), 40)
-                self.config[key] = value if value in allowed else default
-                looked = True
-        if "stream_chat_height" in payload:
-            height = _integer(payload.get("stream_chat_height"), 480)
-            self.config["stream_chat_height"] = height if height in HEIGHTS else 480
-            looked = True
-        if looked:
-            stream = self.features.get("stream_chat")
-            if stream is not None:
-                stream._stream_overlay_last = None
-            update_stream = getattr(stream, "_stream_overlay_update", None)
-            if callable(update_stream):
-                update_stream()
-        # Galnet ticker: its length, scroll speed and how much it reads.
-        if "galnet_ticker_width" in payload:
-            low, high = TICKER_WIDTH_RANGE
-            width = _integer(payload.get("galnet_ticker_width"), ticker_options(self.config)["width"])
-            self.config["galnet_ticker_width"] = max(low, min(high, width))
+        # GalNet: how long each story stays, how many, and how much of each.
         if "galnet_ticker_speed" in payload:
             speed = _text(payload.get("galnet_ticker_speed"), 20).casefold()
             self.config["galnet_ticker_speed"] = speed if speed in TICKER_SPEEDS else "standard"
@@ -1067,15 +1050,6 @@ class HtmlOverlayStudioMixin:
         if "galnet_ticker_text_scale_percent" in payload:
             # 0 follows the overlay-wide text size; otherwise 75-200 %.
             self.config["galnet_ticker_text_scale_percent"] = text_size_choice(payload.get("galnet_ticker_text_scale_percent"))
-        # Its CRT screen and signal glitches.
-        for key, choices, default in (
-            ("galnet_ticker_crt", TICKER_CRT, "follow"),
-            ("galnet_ticker_glitch", TICKER_GLITCH, "occasional"),
-            ("galnet_ticker_glitch_strength", TICKER_GLITCH_STRENGTH, "standard"),
-        ):
-            if key in payload:
-                choice = _text(payload.get(key), 20).casefold()
-                self.config[key] = choice if choice in choices else default
         # The music player overlay: layout, visualizer and colours, text size
         # and how long a pause lasts before it hides.
         for key, choices, default in (
@@ -1141,7 +1115,6 @@ class HtmlOverlayStudioMixin:
                 self.config[key] = value if value in choices else default
         # The Galaxy Minimap and Postcards (5.5.3.7).
         for key, choices, default in (
-            ("galaxy_minimap_size", galaxy_minimap_hud.SIZES, galaxy_minimap_hud.DEFAULT_SIZE),
             ("postcard_hold_s", postcards.HOLDS, postcards.DEFAULT_HOLD),
             ("hud_pages_text_percent", hud_pages.PAGE_TEXT_SIZES, 100),
         ):
@@ -1160,7 +1133,6 @@ class HtmlOverlayStudioMixin:
             ("rhino_map_up", surface_map.ORIENTATIONS, "heading"),
             ("rhino_map_range", surface_map.RANGES, "auto"),
             ("rhino_map_spacing", surface_map.SPACINGS, surface_map.SPACINGS[0]),
-            ("postcard_size", tuple(postcards.SIZES), "standard"),
         ):
             if key in payload:
                 value = _text(payload.get(key), 20).casefold()
@@ -1170,8 +1142,6 @@ class HtmlOverlayStudioMixin:
             self.config["hud_glass"] = hud_moments.hud_glass(self.config)
         if "galaxy_minimap_text_scale_percent" in payload:
             self.config["galaxy_minimap_text_scale_percent"] = heartbeat_text_size(payload.get("galaxy_minimap_text_scale_percent"))
-        if "galaxy_minimap_region_text_percent" in payload:
-            self.config["galaxy_minimap_region_text_percent"] = heartbeat_text_size(payload.get("galaxy_minimap_region_text_percent"))
         if "heartbeat_text_scale_percent" in payload:
             # The Watcher's own text size (5.5.3.5): one of its list's sizes,
             # 0 following all overlays.
@@ -1282,8 +1252,7 @@ class HtmlOverlayStudioMixin:
         if operation == "snap":
             return self._html_overlay_snap(overlay_id)
         if operation == "reset":
-            x, y = DEFAULT_POSITIONS.get(overlay_id, (30, 30))
-            return self._html_overlay_position(overlay_id, x, y, persist=True)
+            return overlay_id in OVERLAY_SPEC_BY_ATTR and self._html_overlay_position(overlay_id, *starting_place(overlay_id, self.config), persist=True, starting=True)
         if operation == "toggle_option":
             return self._html_overlay_option_toggle(
                 payload.get("key"), payload.get("value"),

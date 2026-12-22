@@ -5,10 +5,10 @@ import time
 import threading
 
 from voidcompass.core.discovery import DSS_RECORD, beacon_read, own_mapping, unclaimed
-from voidcompass.exploration import bio_values
+from voidcompass.exploration import bio_values, body_values
 from voidcompass.core import operational_state
 from voidcompass.core.config import COLOR_ACCENT, COLOR_TEXT
-from voidcompass.exploration.stellar_types import star_type_label, star_value
+from voidcompass.exploration.stellar_types import star_type_label
 
 # Which bio prediction a saved scan was made by: an older one is worked out again, once (5.7.8: 3; 6.0.1: 4, with Starling's
 # rules as tuned on his testers' journals).
@@ -1473,58 +1473,11 @@ class DashboardScanMixin:
         }
 
     def _get_body_k_value(self, planet_class, is_terraformable):
-        if planet_class == "Metal rich body":
-            k = 21790
-        elif planet_class == "Ammonia world":
-            k = 96932
-        elif planet_class == "Sudarsky class I gas giant":
-            k = 1656
-        elif planet_class == "Sudarsky class II gas giant" or planet_class == "High metal content body":
-            k = 9654
-            if is_terraformable:
-                k += 100677
-        elif planet_class == "Water world":
-            k = 64831
-            if is_terraformable:
-                k += 116295
-        elif planet_class and planet_class.startswith("Earth"):
-            k = 64831 + 116295
-        else:
-            k = 300
-            if is_terraformable:
-                k += 93328
-        return k
+        return body_values.planet_k(planet_class, is_terraformable)
 
     def _get_body_value(self, planet_class, star_type, is_terraformable, mass, is_first_discoverer, is_mapped, is_first_mapped, with_efficiency_bonus=True):
-        is_star = False
-        if star_type:
-            is_star = True
-        elif planet_class and (len(planet_class) < 8 or (len(planet_class) > 1 and planet_class[1] == '_') or planet_class in ("SupermassiveBlackHole", "Nebula", "StellarRemnantNebula")):
-            is_star = True
-
-        if is_star:
-            return star_value(star_type or planet_class or "", mass)
-
-        k = self._get_body_k_value(planet_class or "", is_terraformable)
-
-        q = 0.56591828
-        mapping_multiplier = 1
-        if is_mapped:
-            if is_first_discoverer and is_first_mapped:
-                mapping_multiplier = 3.699622554
-            elif is_first_mapped:
-                mapping_multiplier = 8.0956
-            else:
-                mapping_multiplier = 3.3333333333
-        value = (k + k * q * pow(mass, 0.2)) * mapping_multiplier
-        if is_mapped:
-            value += max(value * 0.3, 555)
-            if with_efficiency_bonus:
-                value *= 1.25
-        value = max(500, value)
-        if is_first_discoverer:
-            value *= 2.6
-        return int(round(value))
+        return body_values.body_value(planet_class, star_type, is_terraformable, mass, is_first_discoverer, is_mapped,
+                                      is_first_mapped, with_efficiency_bonus)
 
     def _value_table(self, planet_class, star_type, terraformable, mass):
         """What a body would pay in each case (EDDiscovery's value table):

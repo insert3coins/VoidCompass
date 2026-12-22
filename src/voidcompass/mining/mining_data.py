@@ -174,6 +174,10 @@ class MiningDataStore:
             conn.commit()
 
     def _normalize_existing_hotspots(self, conn):
+        # Few names on many rows: with every name as we write it, there's nothing to look through (34,000 rows took 0.2 s).
+        if all((material, ring) == (normalize_material_name(material), normalize_ring_type(ring))
+               for material, ring in conn.execute("SELECT DISTINCT material_name, ring_type FROM hotspots")):
+            return
         rows = conn.execute("SELECT id, system_name, body_name, material_name, ring_type, hotspot_count FROM hotspots").fetchall()
         for row in rows:
             material_name = normalize_material_name(row["material_name"])

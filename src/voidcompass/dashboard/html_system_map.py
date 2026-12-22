@@ -3,6 +3,7 @@
 import logging
 
 from voidcompass.core.config import get_active_profile
+from voidcompass.core.kept import Kept
 from voidcompass.exploration import bio_reference, stations
 from voidcompass.exploration.stellar_cartography import build_orrery
 from voidcompass.exploration.system_map import SystemMapCatalogue, finite, merge_system
@@ -100,7 +101,9 @@ class HtmlSystemMapMixin:
         if not callable(store):
             return
         found = {}
-        for row in store().hotspots_in(system["name"]):
+        # The map is drawn again with every update while Explore is open; a ring you've just scanned is on it in three seconds.
+        kept = self.__dict__.setdefault("_system_hotspots_kept", Kept(3.0))
+        for row in kept.get(system["name"], lambda: store().hotspots_in(system["name"])):
             found.setdefault(str(row.get("body_name") or "").casefold(), []).append(
                 {"material": str(row.get("material_name") or ""), "count": int(finite(row.get("hotspot_count")) or 0)})
         for body in system["bodies"]:

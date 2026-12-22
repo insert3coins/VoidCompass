@@ -62,13 +62,17 @@ class PlanetMaterialsStore:
                 WHERE depleted = 1 AND depleted_at = '' AND updated_at <> ''""")
 
     def rows(self):
-        # Read again only when the file changes (the System Map asks on every refresh).
+        # Read again only when the file changes (the System Map asks on every refresh), and the file looked at only twice a
+        # second: the ground map wants the rows three times over for each move.
+        cached, now = getattr(self, "_rows_cache", None), time.monotonic()
+        if cached and now - getattr(self, "_rows_looked", 0.0) < 0.5:
+            return [dict(row) for row in cached[1]]
+        self._rows_looked = now
         try:
             stat = os.stat(self.path)
             key = (stat.st_mtime_ns, stat.st_size)
         except OSError:
             key = None
-        cached = getattr(self, "_rows_cache", None)
         if key is not None and cached and cached[0] == key:
             return [dict(row) for row in cached[1]]
         rows = self._read_rows()

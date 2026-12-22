@@ -77,6 +77,7 @@ const query = new URLSearchParams(window.location.search);
 const token = query.get("token") || "";
 // 5.7.8: a page popped out into its own window shows that page alone.
 const SOLO_PAGE = query.get("solo") === "1" ? String(query.get("page") || "") : "";
+let soloPage = SOLO_PAGE;
 if (SOLO_PAGE) {
   document.body.classList.add("solo");
   document.getElementById("boot")?.setAttribute("hidden", "");
@@ -1898,12 +1899,13 @@ function renderIntelligence(state) {
   text("intel-carto", formatCredits(data.unsold_exploration));
   text("intel-bio", formatCredits(data.unsold_bio));
   const samples = number(data.unsold_bio_samples);
-  text("intel-bio-label", samples ? `EXOBIOLOGY · ${samples} SAMPLE${samples === 1 ? "" : "S"}` : "EXOBIOLOGY");
+  text("intel-bio-samples", samples ? ` · ${samples} SAMPLE${samples === 1 ? "" : "S"}` : "", "");
   const bioReadout = document.getElementById("intel-bio");
   if (bioReadout) {
     bioReadout.title = number(data.unsold_bio_bonus)
       ? `Unsold exobiology: ${formatCredits(data.unsold_bio)}, including ${formatCredits(data.unsold_bio_bonus)} first-footfall bonus (5x)`
       : `Unsold exobiology: ${formatCredits(data.unsold_bio)}`;
+    if (samples) bioReadout.title += ` · ${samples} sample${samples === 1 ? "" : "s"}`;
   }
   text("explore-region", intel.region, "UNKNOWN");
   setFactList("record-facts", [
@@ -2063,7 +2065,7 @@ function placeStudioCard(node, row, monitor) {
   node.style.top = `${(row.y - monitor.top) * 100 / monitor.height}%`;
   node.style.width = `${Math.max(2.5, row.width * 100 / monitor.width)}%`;
   node.style.height = `${Math.max(3.5, row.height * 100 / monitor.height)}%`;
-  // Every surface stays named: a short card (the Galnet ticker's bar) puts its
+  // Every surface stays named: a short card (a Slim overlay) puts its
   // name and size in one row, and one too small for its name (the heartbeat
   // orb) hangs the name beside it, on the left when it sits near the right.
   // New cards are placed before they are attached, so measure the stage itself.
@@ -2738,6 +2740,8 @@ function renderMiningWorkspace(data) {
 function installPageSuites() {
   for (const suite of PAGE_SUITES) {
     for (const [pageName, pageLabel] of suite.pages) {
+      // Explore has a row of its own views, so History is a button beside its title (6.0.3).
+      if (pageName === "explore") continue;
       const page = document.querySelector(`[data-page-name="${CSS.escape(pageName)}"]`);
       const header = page?.querySelector(":scope > .page-title, :scope > .studio-title");
       if (!page || !header || page.querySelector(":scope > .suite-tabs")) continue;
@@ -3378,7 +3382,7 @@ function settingsSectionBody(id, data) {
   }
   if (id === "appearance") {
     return settingGroup("THEME", `<div data-search="${settingSearchText("theme palette colour color skin font workshop custom", (data.themes || []).map((theme) => theme.name).join(" "))}">${themeSettings(data)}</div>`)
-      + settingGroup("DISPLAY", `${settingSelect({key: "ui_text_scale_percent", label: "Text size", detail: "Makes all the deck's text bigger, keeping the layout as it is.", value: number(value.ui_text_scale_percent, 100), options: [[100, "Standard"], [110, "110%"], [120, "120%"], [135, "135%"], [150, "150%"]], type: "number"})}${settingSelect({key: "ui_text_min_px", label: "Smallest text", detail: "Raises the small labels to at least this size and leaves the headings alone. The easiest fix if the fine print is hard to read.", value: number(value.ui_text_min_px, 0), options: [[0, "As designed"], [10, "10 px"], [11, "11 px"], [12, "12 px"], [13, "13 px"], [14, "14 px"]], type: "number"})}${settingSelect({key: "overlay_text_scale_percent", label: "Overlay text size", detail: "Text on every cockpit overlay. Overlays grow to fit it; one overlay can have its own size in Overlay Studio.", value: number(value.overlay_text_scale_percent, 100), options: [75, 90, 100, 110, 125, 140, 160, 180, 200].map((item) => [item, item === 100 ? "Standard" : `${item}%`]), type: "number"})}${settingSelect({key: "ui_scale_percent", label: "Command deck scale", detail: "Zooms everything in this window, text, panels and maps, as Ctrl+ does in a browser. Less fits on screen.", value: number(value.ui_scale_percent, 100), options: [90, 100, 110, 125, 140, 160].map((item) => [item, `${item}%`]), type: "number"})}${settingSwitch({key: "reduced_motion_enabled", label: "Reduced motion", detail: "Still frames instead of animation on the deck and every overlay.", checked: value.reduced_motion_enabled})}${settingSwitch({key: "console_pulse_music", label: "Music on the ship's pulse", detail: "While your music plays, the line in the header follows it (your companion, the drive and danger still come first).", checked: value.console_pulse_music !== false})}${settingSelect({key: "start_page", label: "Start page", detail: "The page the deck opens on.", value: value.start_page || "last", options: [["last", "The page you last had open"], ["overview", "Dashboard"], ["explore", "Explore & Survey"]]})}`)
+      + settingGroup("DISPLAY", `${settingSelect({key: "ui_text_scale_percent", label: "Text size", detail: "Makes all the deck's text bigger, keeping the layout as it is.", value: number(value.ui_text_scale_percent, 100), options: [[100, "Standard"], [110, "110%"], [120, "120%"], [135, "135%"], [150, "150%"]], type: "number"})}${settingSelect({key: "ui_text_min_px", label: "Smallest text", detail: "Nothing on the deck is smaller than this. Headings stay as they are. Standard is the overlays' own smallest; smaller fits more on a page.", value: number(value.ui_text_min_px, 12), options: [[0, "Off"], [10, "10 px"], [11, "11 px"], [12, "Standard"], [13, "13 px"], [14, "14 px"]], type: "number"})}${settingSelect({key: "overlay_text_scale_percent", label: "Overlay text size", detail: "Text on every cockpit overlay. Overlays grow to fit it; one overlay can have its own size in Overlay Studio.", value: number(value.overlay_text_scale_percent, 100), options: [75, 90, 100, 110, 125, 140, 160, 180, 200].map((item) => [item, item === 100 ? "Standard" : `${item}%`]), type: "number"})}${settingSelect({key: "ui_scale_percent", label: "Command deck scale", detail: "Zooms everything in this window, text, panels and maps, as Ctrl+ does in a browser. Less fits on screen.", value: number(value.ui_scale_percent, 100), options: [90, 100, 110, 125, 140, 160].map((item) => [item, `${item}%`]), type: "number"})}${settingSwitch({key: "reduced_motion_enabled", label: "Reduced motion", detail: "Still frames instead of animation on the deck and every overlay.", checked: value.reduced_motion_enabled})}${settingSwitch({key: "console_pulse_music", label: "Music on the ship's pulse", detail: "While your music plays, the line in the header follows it (your companion, the drive and danger still come first).", checked: value.console_pulse_music !== false})}${settingSelect({key: "start_page", label: "Start page", detail: "The page the deck opens on.", value: value.start_page || "last", options: [["last", "The page you last had open"], ["overview", "Dashboard"], ["explore", "Explore & Survey"]]})}`)
       + settingGroup("SOUNDS", soundSettings(value));
   }
   if (id === "flight") {
@@ -4358,10 +4362,10 @@ function renderState(state) {
     bootReleaseStarted = true;
   }
   model = incoming;
-  if (SOLO_PAGE && model.popout_workspaces?.[SOLO_PAGE] && model.workspace?.page !== SOLO_PAGE) {
+  if (SOLO_PAGE && model.popout_workspaces?.[soloPage] && model.workspace?.page !== soloPage) {
     // Sent as the main window's is, {page, ready, data}: wrapped again, the page saw none of its data
     // (a popped-out companion page fell back to The Watcher once the main window moved on).
-    model = {...model, workspace: model.popout_workspaces[SOLO_PAGE]};
+    model = {...model, workspace: model.popout_workspaces[soloPage]};
   }
   if (model.watcher_renderer_logging) {
     window.bootScene?.watchRenderer?.((renderer, reason) => command("watcher_renderer", {surface: "boot", renderer, ...(reason ? {reason} : {})}));
@@ -4538,9 +4542,10 @@ function renderRoutePage() {
 let soloBeat = 0;
 function requestPageChange(name) {
   if (SOLO_PAGE) {
-    if (name !== SOLO_PAGE) return;
     // A popped-out window says which page it shows, every few seconds, without
-    // moving the main window's page.
+    // moving the main window's page. That's the one it's on now: a tab in it can be
+    // a page of its own (Achievements, History), and never had its data (6.0.3).
+    soloPage = name;
     command("page_changed", {page: name, window: "popout"});
     window.clearInterval(soloBeat);
     soloBeat = window.setInterval(() => command("page_changed", {page: name, window: "popout"}), 10000);
@@ -5904,6 +5909,7 @@ installPageSuites();
 decorateCockpitButtons();
 cockpitButtonObserver.observe(document.body, {childList: true, subtree: true});
 showPage("overview");
+soloPage = SOLO_PAGE;        // a popped-out window's own page comes with its first data
 // page-start.js watches for this: a page that never sets it is reported.
 window.__voidcompassDeckStarted = true;
 eventLoop();

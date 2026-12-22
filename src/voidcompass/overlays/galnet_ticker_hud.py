@@ -1,11 +1,10 @@
-"""GalnetTickerHUD — a scrolling Galnet news bar for the cockpit.
+"""GalNet's latest dispatches in the cockpit: the newest few, one at a time, each up for as long as it takes to read.
 
-A GALNET badge, then each dispatch's headline followed by its story,
-scrolling right to left like a news channel's ticker. The articles come from
-the Galnet relay (services/galnet.py); this class keeps only the ticker's
-model: which stories, how much of each, and the options chosen in Overlay
-Studio. web/galnet_ticker draws and scrolls it.
+Drawn as the Navigation HUD is since 6.0.3 (the deck's _own_facts_news and web/navigation_hud/own-says.js); it was a bar
+scrolling the headlines and their stories (5.4.9.7). The articles come from the GalNet relay (features/galnet); this keeps
+which stories, how much of each, which came in while you were flying, and the options chosen in Overlay Studio.
 """
+from datetime import datetime, timezone
 import re
 import time
 
@@ -14,20 +13,16 @@ from voidcompass.core.overlay_registry import overlay_text_scale, text_size_choi
 from voidcompass.core import themes
 from voidcompass.overlays import overlay_chrome
 
-TICKER_HEIGHT = 34
-TICKER_WIDTH_RANGE = (360, 2560)
-DEFAULT_TICKER_WIDTH = 860
-# Scroll speeds in px per second at 100% text size.
-TICKER_SPEEDS = {"slow": 45, "standard": 75, "fast": 115}
+# How long each story stays, against the time it takes to read.
+TICKER_SPEEDS = {"slow": 1.5, "standard": 1.0, "fast": 0.65}
 TICKER_CONTENT = ("headlines", "summary", "full")
 TICKER_STORIES = (3, 5, 8, 16)
-# The bar's CRT screen: the one every overlay shares ("follow"), or its own.
-TICKER_CRT = ("follow", "off", "subtle", "standard", "strong")
-# How often the signal glitches by itself, and how hard each glitch hits.
-TICKER_GLITCH = ("off", "rare", "occasional", "frequent")
-TICKER_GLITCH_STRENGTH = ("subtle", "standard", "strong")
 SUMMARY_CHARS = 280
 FULL_CHARS = 1600
+WORDS_PER_S = 3.5
+STAY_S = (10.0, 120.0)
+NEW_S = 1800                    # a dispatch that comes in while you fly is new for half an hour
+GAME_YEARS = 1286               # GalNet dates its stories in the game's years: 2026 is 3312
 
 
 def _integer(value, default):
@@ -38,54 +33,28 @@ def _integer(value, default):
 
 
 def ticker_options(config):
-    """The ticker's Overlay Studio options, each within its allowed values."""
+    """Its Overlay Studio options, each within its allowed values."""
     config = config or {}
     speed = str(config.get("galnet_ticker_speed") or "standard").casefold()
     content = str(config.get("galnet_ticker_content") or "summary").casefold()
     stories = _integer(config.get("galnet_ticker_stories"), 5)
-    crt = str(config.get("galnet_ticker_crt") or "follow").casefold()
-    glitch = str(config.get("galnet_ticker_glitch") or "occasional").casefold()
-    strength = str(config.get("galnet_ticker_glitch_strength") or "standard").casefold()
-    # The ticker's own text size; 0 follows the size set for all overlays.
-    text_scale = _integer(config.get("galnet_ticker_text_scale_percent"), 0)
-    low, high = TICKER_WIDTH_RANGE
     return {
-        "width": max(low, min(high, _integer(config.get("galnet_ticker_width"), DEFAULT_TICKER_WIDTH))),
         "speed": speed if speed in TICKER_SPEEDS else "standard",
         "content": content if content in TICKER_CONTENT else "summary",
         "stories": stories if stories in TICKER_STORIES else 5,
         "show_date": bool(config.get("galnet_ticker_show_date", True)),
-        "text_scale_percent": text_size_choice(text_scale),
-        "crt": crt if crt in TICKER_CRT else "follow",
-        # The roll bar, flicker and power-on; static CRT stays when it is off.
-        "crt_motion": bool(config.get("galnet_ticker_crt_motion", True)),
-        "glitch": glitch if glitch in TICKER_GLITCH else "occasional",
-        "glitch_strength": strength if strength in TICKER_GLITCH_STRENGTH else "standard",
-        # A burst of interference as a new dispatch comes in, whatever the
-        # glitch frequency.
-        "glitch_on_news": bool(config.get("galnet_ticker_glitch_on_news", True)),
+        # Its own text size; 0 follows the size set for all overlays.
+        "text_scale_percent": text_size_choice(_integer(config.get("galnet_ticker_text_scale_percent"), 0)),
     }
 
 
 def ticker_text_scale(config):
-    """The ticker's text size as a factor: its own, else all overlays' size."""
+    """Its text size as a factor: its own, else all overlays' size."""
     return overlay_text_scale(config, "galnet_ticker_hud")
 
 
-def ticker_crt_level(config):
-    """The CRT screen the bar draws: its own, or the shared CRT switch and intensity."""
-    chosen = ticker_options(config)["crt"]
-    if chosen != "follow":
-        return chosen
-    config = config or {}
-    if not bool(config.get("hud_crt_enabled", True)):
-        return "off"
-    shared = str(config.get("hud_crt_intensity") or "Subtle").casefold()
-    return shared if shared in TICKER_CRT[2:] else "subtle"
-
-
 def ticker_text(body, content):
-    """The part of a story the ticker reads after its headline."""
+    """How much of a story it reads after its headline."""
     text = re.sub(r"\s+", " ", str(body or "")).strip()
     if content == "headlines" or not text:
         return ""
@@ -103,6 +72,41 @@ def ticker_text(body, content):
     if kept:
         return kept
     return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def days_ago(published, today=None):
+    """How many days ago GalNet dated a story ("3312-12-17T00:00:00Z"), or None."""
+    try:
+        when = datetime.fromisoformat(str(published or "").replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+    today = today or datetime.now(timezone.utc).date()
+    try:
+        game_today = today.replace(year=today.year + GAME_YEARS)
+    except ValueError:
+        game_today = today.replace(year=today.year + GAME_YEARS, day=28)
+    days = (game_today - when).days
+    return max(0, days) if days > -2 else None
+
+
+def stay_s(story, speed="standard", whole=True):
+    """How long a story stays up: its headline, and its text too when the overlay has room for it (``whole``)."""
+    said = f"{story.get('title') or ''} {(story.get('text') or '') if whole else ''}"
+    low, high = STAY_S
+    return max(low, min(high, 5.0 + len(said.split()) / WORDS_PER_S)) * TICKER_SPEEDS.get(speed, 1.0)
+
+
+def story_on(stories, speed="standard", whole=True, now=None):
+    """Which story is up now, and how long it has left: they take turns by the clock, newest first."""
+    if not stories:
+        return 0, 0.0
+    each = [stay_s(story, speed, whole) for story in stories]
+    at = (time.time() if now is None else now) % sum(each)
+    for index, seconds in enumerate(each):
+        if at < seconds:
+            return index, seconds - at
+        at -= seconds
+    return len(stories) - 1, 0.0
 
 
 class GalnetTickerHUD:
@@ -143,7 +147,7 @@ class GalnetTickerHUD:
         self._rebuild()
 
     def apply_settings(self):
-        """Overlay Studio changed the ticker's options."""
+        """Overlay Studio changed its options."""
         self._rebuild()
 
     def apply_theme(self, palette=None):
@@ -161,8 +165,7 @@ class GalnetTickerHUD:
             return
         self._signature = signature
         ids = [str(row.get("id") or row.get("title")) for row in articles]
-        # Dispatches that arrive while the ticker is up are marked new for a
-        # while; whatever was already there when it started is not news.
+        # Dispatches that arrive while it's up are marked new for a while; whatever was already there when it started is not news.
         now = time.time()
         if self._seen_ids is None:
             if ids:
@@ -172,7 +175,7 @@ class GalnetTickerHUD:
                 if identifier not in self._seen_ids:
                     self._seen_ids.add(identifier)
                     self._new_ids[identifier] = now
-        self._new_ids = {key: at for key, at in self._new_ids.items() if now - at < 1800}
+        self._new_ids = {key: at for key, at in self._new_ids.items() if now - at < NEW_S}
         stories = []
         for row, identifier in zip(articles, ids):
             if len(stories) >= options["stories"]:
@@ -182,6 +185,7 @@ class GalnetTickerHUD:
                 "title": str(row.get("title") or "")[:300],
                 "text": ticker_text(row.get("body"), options["content"]),
                 "stamp": str(row.get("stamp") or row.get("published") or "")[:40],
+                "published": str(row.get("published") or "")[:40],
                 "new": identifier in self._new_ids,
             })
         if not self._feed_enabled:
@@ -199,5 +203,5 @@ class GalnetTickerHUD:
             "busy": bool(self._feed.get("busy")),
             "detail": str(self._feed.get("detail") or "")[:180],
             "stories": stories,
-            "options": {**options, "px_per_second": TICKER_SPEEDS[options["speed"]]},
+            "options": options,
         }

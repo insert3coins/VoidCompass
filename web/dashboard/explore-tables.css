@@ -85,7 +85,7 @@
 /* Names on one line; the icons in a row of their own width. */
 .xt-table td.xt-c-name { min-width: 150px; }
 .xt-table td.xt-c-act, .xt-table th.xt-c-act { width: 1%; white-space: nowrap; padding-right: 2px; }
-.xt-table td.xt-c-star, .xt-table td.xt-c-dist { white-space: nowrap; }
+.xt-table td:is(.xt-c-star, .xt-c-dist, .xt-c-when, .xt-c-started, .xt-c-end) { white-space: nowrap; }
 .xn-acts button { min-width: 0 !important; border: 0 !important; background: none !important; }
 .xn-acts button:hover, .xn-acts button:focus-visible { color: var(--accent) !important; }
 .ov-ahead summary { cursor: pointer; color: var(--muted); font: 700 9px Consolas, monospace; letter-spacing: .12em; }
@@ -354,6 +354,8 @@
 .hs-bar label { display: flex; align-items: center; gap: 8px; }
 .hs-bar select { min-height: 26px; border: 1px solid var(--border); background: var(--input); color: var(--text); }
 .hs-summary td { white-space: nowrap; }
+.hs-summary.hs-summary th { vertical-align: bottom; white-space: normal; }
+.hs-summary td:first-child { white-space: normal; }
 .hs-open { min-height: 0 !important; padding: 0 4px !important; border: 0 !important; background: none !important; color: var(--accent) !important; cursor: pointer; }
 .hs-detail { margin-top: 4px; color: var(--text); font: 11px "Segoe UI", sans-serif; white-space: normal; }
 .hs-records { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }

@@ -14,7 +14,7 @@ import shutil
 from collections import deque
 from datetime import datetime, timezone
 
-from voidcompass.core.discovery import footfall_open, our_first, unclaimed
+from voidcompass.core.discovery import footfall_open, our_first
 from voidcompass.core.config import (
     load_config, CONFIG_FILE,
     COLOR_BG, COLOR_ACCENT, COLOR_TEXT,
@@ -28,7 +28,7 @@ from voidcompass.overlays import life_events, overlay_chrome, toast_subjects
 from voidcompass.core.jump_countdown import COUNTDOWN_S
 from voidcompass.core.theme_state import apply_theme_live
 from voidcompass.core.version import APP_VERSION
-from voidcompass.exploration import bio_values, stations
+from voidcompass.exploration import bio_values, stations, unsold_carto
 from voidcompass.overlays.hud import TacticalHUD
 from voidcompass.overlays.survey_hud import SurveyHUD
 from voidcompass.overlays.cargo_hud import CargoHUD, cargo_capacity_for
@@ -74,13 +74,8 @@ from voidcompass.exploration.codex_index import CodexIndex
 from voidcompass.overlays.hud_page_overlay import attach_hud_page
 from voidcompass.overlays.html_toast_overlay import attach_html_toast_overlay
 from voidcompass.overlays.html_heartbeat_overlay import attach_html_heartbeat_overlay
-from voidcompass.overlays.html_galnet_ticker_overlay import attach_html_galnet_ticker_overlay
 from voidcompass.overlays.html_music_overlay import attach_html_music_overlay
-from voidcompass.overlays.html_orders_overlay import attach_html_orders_overlay
-from voidcompass.overlays.html_stream_chat_overlay import attach_html_stream_chat_overlay
-from voidcompass.overlays.html_galaxy_minimap_overlay import attach_html_galaxy_minimap_overlay
 from voidcompass.overlays.html_rhino_map_overlay import attach_html_rhino_map_overlay
-from voidcompass.overlays.html_postcard_overlay import attach_html_postcard_overlay
 from voidcompass.core.runtime_trace import RuntimeTrace
 from voidcompass.dashboard.dashboard_db_mixin import DashboardDBMixin
 from voidcompass.dashboard.dashboard_core_mixin import DashboardCoreMixin
@@ -1775,6 +1770,7 @@ class MainDashboard(
     def _import_exploration_history(self, journal_path, logbook, tracker, commander=None, fid=None,
                                     scan_db_path=None, profile_key=None, travel=None, codex=None):
         """Read history sequentially so indexers never contend for the journal folder."""
+        self._rebuild_unsold_carto(journal_path, commander, fid, profile_key)
         walked = getattr(self, "walked_bodies", None)
         if walked is not None:
             try:
@@ -4107,10 +4103,8 @@ class MainDashboard(
         if (now - last) < self._perf_emit_min_interval_s:
             return
         self._perf_last_emit_ts[label] = now
-        msg = f"PERF SPIKE [{label}] {elapsed_ms:.1f} ms"
-        print(msg, flush=True)
-        logging.warning(msg)
-        self.log(msg)
+        # Written down once: saying so in three places took as long as some of what it was about.
+        self.log(f"PERF SPIKE [{label}] {elapsed_ms:.1f} ms")
 
     def _freeze_startup_heap(self):
         """Exclude the loaded reference data from every later GC pass.
@@ -4191,10 +4185,7 @@ class MainDashboard(
             last = self._perf_last_emit_ts.get("UI_STALL", 0.0)
             if (now_ts - last) >= self._perf_emit_min_interval_s:
                 self._perf_last_emit_ts["UI_STALL"] = now_ts
-                msg = f"UI STALL [{delta_ms:.1f} ms tick, +{overrun_ms:.1f} ms overrun]"
-                print(msg, flush=True)
-                logging.warning(msg)
-                self.log(msg)
+                self.log(f"UI STALL [{delta_ms:.1f} ms tick, +{overrun_ms:.1f} ms overrun]")
                 self._trace_record_ms("ui_stall_overrun", overrun_ms)
         self.root.call_later(self._ui_watchdog_interval_ms, self._tick_ui_stall_watchdog)
 
@@ -5407,32 +5398,12 @@ class MainDashboard(
                 attach_html_heartbeat_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key, levels=self._watcher_live_levels,
                 )
-            elif attr == "galnet_ticker_hud":
-                attach_html_galnet_ticker_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
             elif attr == "music_player_hud":
                 attach_html_music_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key, levels=self._watcher_live_levels,
                 )
-            elif attr == "orders_hud":
-                attach_html_orders_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "stream_chat_hud":
-                attach_html_stream_chat_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "galaxy_minimap_hud":
-                attach_html_galaxy_minimap_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
             elif attr == "rhino_map_hud":
                 attach_html_rhino_map_overlay(
-                    overlay, overlay_id, title, enabled_key, x_key, y_key,
-                )
-            elif attr == "postcard_hud":
-                attach_html_postcard_overlay(
                     overlay, overlay_id, title, enabled_key, x_key, y_key,
                 )
             elif attr in ("plugin_hud_1", "plugin_hud_2", "plugin_hud_3", "plugin_hud_4"):
@@ -5618,7 +5589,43 @@ class MainDashboard(
         return bool(
             system_name == self.current_sys
             and self._traffic_has_visits(self.system_traffic)
+            and not self._traffic_only_yours(self.system_traffic)
         )
+
+    def _my_names(self):
+        """The names you go by, in the game and on EDSM, as EDSM would write them as a discoverer."""
+        names = (getattr(self, "cmdr_name", ""), (getattr(self, "config", None) or {}).get("edsm_cmdr_name"))
+        return {str(name or "").strip().casefold() for name in names} - {"", "cmdr"}
+
+    def _traffic_only_yours(self, traffic):
+        """6.0.3: everything EDSM has seen of the system is you: you're its discoverer there, and it counts no more ships than
+        you've brought (your own uploads put them there). Your own jump isn't somebody else's visit."""
+        by = str((traffic or {}).get("discovered_by") or "").strip().casefold()
+        if not by or by not in self._my_names():
+            return False
+        history = getattr(self, "travel_history", None)
+        seen = history.recall(self.current_sys) if history is not None else None
+        try:
+            return int((traffic or {}).get("total") or 0) <= max(1, int((seen or {}).get("count") or 0))
+        except (TypeError, ValueError):
+            return False
+
+    def _visits_before(self, raw):
+        """6.0.3: (system, {count, last}) of your arrivals in an arrival's system before this one, or (system, None). The history
+        holds this arrival already when it's read again at start-up, so only earlier ones count."""
+        system, stamp = str(raw.get("StarSystem") or "").strip(), str(raw.get("timestamp") or "")
+        seen = self.travel_history.recall(system) if system and stamp else None
+        if not seen or not str(seen["first"]) < stamp:
+            return system.casefold(), None
+        earlier = str(seen["last"]) < stamp
+        return system.casefold(), {"count": seen["count"] if earlier else max(1, seen["count"] - 1), "last": str(seen["last"] if earlier else seen["first"])}
+
+    def _been_here_before(self, system=None):
+        """6.0.3: you'd been in this system before you arrived this time (your own travel history): it isn't new to you,
+        whatever the game or EDSM says."""
+        key = str(system or getattr(self, "current_sys", "") or "").strip().casefold()
+        before = getattr(self, "_before_here", None)
+        return bool(key and before and before[0] == key and before[1])
 
     def _apply_system_traffic_context(self, system_name, traffic_data):
         """Share HUD traffic and resolve delayed discovery wording."""
@@ -5636,8 +5643,9 @@ class MainDashboard(
             self.system_undiscovered = False
 
     def _consider_system_undiscovered(self, startup_replay=False, traffic_resolved=False):
-        """Only describe the whole system as undiscovered after traffic is known."""
-        if self._system_has_known_traffic(self.current_sys):
+        """Only describe the whole system as undiscovered after traffic is known, and never one you'd been to before (6.0.3:
+        back the next day to scan a system they'd passed through, a commander was told nobody had been there)."""
+        if self._system_has_known_traffic(self.current_sys) or self._been_here_before(self.current_sys):
             self.system_undiscovered = False
             self._pending_system_discovery = None
             return False
@@ -8137,6 +8145,8 @@ class MainDashboard(
                 # the jump is added (5.5.3.2).
                 if ev == "FSDJump" and not startup_replay:
                     self._watcher_travel(history_raw)
+                if ev in ("FSDJump", "CarrierJump", "Location") and isinstance(history_raw, dict):
+                    self._before_here = self._visits_before(history_raw)
                 # Whose system, and your standing with them, for the Nav HUD (5.7.8).
                 self._observe_standing(ev, history_raw)
                 if ev in ("FSDJump", "CarrierJump", "Location") and not startup_replay:
@@ -9894,19 +9904,20 @@ class MainDashboard(
             if (int(state.get("unsold_exploration_cr") or 0)
                     or int(state.get("unsold_bio_cr") or 0)):
                 state["exploration_data_lost_at"] = raw.get("timestamp")
-            state["unsold_exploration_cr"] = 0
             state["unsold_bio_cr"] = 0
             state["unsold_bio_bonus_potential_cr"] = 0
-            state["unsold_scan_keys"] = []
             self._data_risk_level = 0
             changed = True
+
+        # The cartographic data aboard keeps a book of its own, the start-up catch-up included: each event leaves it
+        # as once (6.0.3).
+        if ev in unsold_carto.EVENTS:
+            changed = self._note_unsold_carto(raw) or changed
 
         if startup_replay:
             self._reduce_startup_sampling_event(ev, raw, data)
         else:
-            if ev == "Scan":
-                changed = self._record_unsold_scan(raw) or changed
-            elif ev == "ScanOrganic":
+            if ev == "ScanOrganic":
                 changed = self._process_sampling_event(raw, data) or changed
             elif ev in ("SellExplorationData", "MultiSellExplorationData"):
                 state["last_exploration_sale"] = {
@@ -9915,8 +9926,6 @@ class MainDashboard(
                     "system": getattr(self, "current_sys", ""),
                     "station": getattr(self, "current_station_name", ""),
                 }
-                state["unsold_exploration_cr"] = 0
-                state["unsold_scan_keys"] = []
                 self._data_risk_level = 0
                 self._clear_sold_data_warnings()
                 changed = True
@@ -9964,24 +9973,45 @@ class MainDashboard(
         # look like a fresh risk escalation.
         self._check_data_risk(notify=not startup_replay and not sale_event)
 
-    def _record_unsold_scan(self, raw):
-        body_id = raw.get("BodyID")
-        key = f"{raw.get('SystemAddress')}:{body_id}"
-        keys = self.companion_state.setdefault("unsold_scan_keys", [])
-        if body_id is None or key in keys:
+    def _note_unsold_carto(self, raw):
+        """One event into the book of cartographic data aboard; its worth stays in unsold_exploration_cr, for all
+        that read it."""
+        here = getattr(self, "current_sys", "") or ""
+        pending = getattr(self, "_unsold_carto_pending", None)
+        if pending is not None:
+            pending.append((raw, here))
+        book = self.companion_state.setdefault("unsold_bodies", {})
+        if not unsold_carto.note(book, raw, here):
             return False
-        planet_class = raw.get("PlanetClass")
-        star_type = raw.get("StarType")
-        terraformable = raw.get("TerraformState") == "Terraformable"
-        mass = raw.get("MassEM") or raw.get("StellarMass") or 0
-        value = self._get_body_value(
-            planet_class, star_type, terraformable, mass,
-            unclaimed(raw), bool(raw.get("WasMapped")),
-            not bool(raw.get("WasMapped")), True,
-        )
-        keys.append(key)
-        self.companion_state["unsold_exploration_cr"] = int(self.companion_state.get("unsold_exploration_cr") or 0) + int(value or 0)
+        self.companion_state["unsold_exploration_cr"] = unsold_carto.worth(book)
         return True
+
+    def _rebuild_unsold_carto(self, journal_path, commander=None, fid=None, profile_key=None):
+        """The cartographic data aboard, from the journals back to your last death (6.0.3), for play the deck
+        didn't see and for what an older deck counted wrong. Events the deck takes meanwhile are kept, to be
+        taken again onto the rebuilt book."""
+        self._unsold_carto_pending = []
+        try:
+            book = unsold_carto.rebuild(journal_path, commander, fid)
+        except Exception as exc:
+            logging.warning("Unsold cartographic data rebuild skipped: %s", exc)
+            book = None
+        self._ui_post(self._apply_unsold_carto, book, profile_key, key=f"unsold-carto:{profile_key or 'active'}")
+
+    def _apply_unsold_carto(self, book, profile_key=None):
+        pending, self._unsold_carto_pending = getattr(self, "_unsold_carto_pending", None) or [], None
+        if book is None or (profile_key and profile_key != get_active_profile(self.config)):
+            return
+        for raw, here in pending:
+            unsold_carto.note(book, raw, here)
+        state = self.companion_state
+        worth = unsold_carto.worth(book)
+        if book == state.get("unsold_bodies") and worth == int(state.get("unsold_exploration_cr") or 0):
+            return
+        state["unsold_bodies"], state["unsold_exploration_cr"] = book, worth
+        self._save_companion_state()
+        self._refresh_companion_surfaces()
+        self._check_data_risk(notify=False)
 
     def _reduce_startup_sampling_event(self, event, raw, data):
         """Recover the active genetic-sampler step from journal catch-up.

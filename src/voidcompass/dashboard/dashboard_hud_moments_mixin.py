@@ -142,7 +142,7 @@ class DashboardHudMomentsMixin:
             "region": _text(region.get("name")), "crossed": bool(region.get("crossed")),
             "from": facts.get("from"), "standing": facts.get("standing"),
             "arrived": getattr(self, "_navigation_system_arrival_epoch", None),
-            "found_by": _text(traffic.get("discovered_by")), "found_at": found,
+            "found_by": _text(traffic.get("discovered_by")), "found_at": found, "found_mine": self._hud_mine(traffic.get("discovered_by")),
             # Once EDSM has answered, none at all is a reading too.
             "traffic": {key: int(traffic.get(key) or 0) for key in ("day", "week", "total")} if getattr(self, "_system_traffic_resolved", False) else None,
         }
@@ -175,6 +175,29 @@ class DashboardHudMomentsMixin:
         if row is None or row[1] != place or now - row[0] >= seconds:
             row = kept[name] = (now, place, build())
         return row[2]
+
+    # -- for the deck's pages ------------------------------------------------------------------------------
+    def _page_moment(self, **moments):
+        """What a page of the deck opens on (6.0.3): these same facts, for dashboard/moment-hero.js to say in the HUD's words
+        and draw with its scenes. ``survey`` is the Survey overlay's; each of ``moments`` is {key, facts, own}."""
+        star, sampling = (self._pocket_here() or {}).get("star") or {}, getattr(self, "bio_sampling", None)
+        survey = {**self._hud_facts_survey(), "ground": self._survey_on_ground(),
+                  "sampling": {name: sampling.get(name) for name in ("genus", "species", "progress", "body")} if sampling else None}
+        return {"label": _text(getattr(self, "hud_flight_state", "")), "system": _text(getattr(self, "current_sys", "")).replace("---", ""),
+                "star": _text(star.get("class")), "survey": survey, **moments}
+
+    def _page_ground(self):
+        """The Planetary page's: the waypoint you're being pointed to, or the ground you're on or coming down to; and the life
+        you're after down there. None of it in space, where the survey says which world is worth going to."""
+        now, life = None, None
+        if getattr(self, "on_planet", False):
+            foot, kind = bool(getattr(self, "current_on_foot", False)), self._pocket_vehicle()
+            down = "foot" if foot or kind == "srv" else "landed" if getattr(self, "current_landed", False) else "world"
+            waypoint = self._own_facts_waypoint(None)
+            now = {"key": "waypoint", "own": True, "facts": waypoint} if waypoint else {"key": down, "facts": self._hud_moment_facts(down, "tall")}
+            if foot or getattr(self, "bio_sampling", None):
+                life = {"key": "foot", "facts": now["facts"] if now["key"] == "foot" else self._hud_moment_facts("foot", "tall")}
+        return {"now": now, "life": life}
 
     # -- the facts of the one that's showing ---------------------------------------------------------------
     def _hud_moment_facts(self, moment, size):
@@ -298,7 +321,7 @@ class DashboardHudMomentsMixin:
         known, heard = None, "" if intel is None else "known" if intel.get("available", True) else "away"
         if intel and intel.get("available", True):
             law, found = intel.get("law") or {}, elite_date(intel.get("discovered_at"))[0]
-            known = {"logged": bool(intel.get("known")), "found_by": _text(intel.get("discovered_by")), "found_at": found,
+            known = {"logged": bool(intel.get("known")), "found_by": _text(intel.get("discovered_by")), "found_at": found, "mine": self._hud_mine(intel.get("discovered_by")),
                      "traffic": {key: int((intel.get("traffic") or {}).get(key) or 0) for key in ("day", "week", "total")},
                      "security": _text(law.get("security")), "government": _text(law.get("government")), "faction": _text(law.get("faction")),
                      "allegiance": _text(law.get("allegiance")), "updated": self._hud_updated(intel),
@@ -311,8 +334,25 @@ class DashboardHudMomentsMixin:
         from voidcompass.exploration.route_stars import is_scoopable
         return {"way": hud_moments.thinned(way), "to": {"name": target, "star": star, "scoop": is_scoopable(star) if star else None,
                                                         "ly": (stop or {}).get("ly"), "uses": (way or {}).get("uses") if stop and stop["n"] == 1 else None},
-                "known": known, "heard": heard, "region": region[1] if region and region[1] != (self._navigation_region_context() or {}).get("name") else "",
+                "known": known, "heard": heard, "been": self._hud_been(target), "region": region[1] if region and region[1] != (self._navigation_region_context() or {}).get("name") else "",
                 "notes": [{"text": _text(note.get("text")), "by": _text(note.get("by"))} for note in places.for_system(target)] if target else []}
+
+    def _hud_mine(self, name):
+        """6.0.3: EDSM's discoverer is you (your own upload put your name there)."""
+        names = getattr(self, "_my_names", None)
+        return bool(_text(name)) and callable(names) and _text(name).strip().casefold() in names()
+
+    def _hud_been(self, system):
+        """6.0.3: you've been to a system before, from your own travel history: {count, when}, or None. EDSM can know nothing
+        of a place you've been (your upload's off, or hasn't reached it); you do. The system you've just reached counts what
+        came before this arrival."""
+        from voidcompass.overlays.watcher_mind import when_text
+        key, history = _text(system).strip().casefold(), getattr(self, "travel_history", None)
+        if not key or history is None:
+            return None
+        before = getattr(self, "_before_here", None)
+        seen = before[1] if before and before[0] == key and key == _text(getattr(self, "current_sys", "")).casefold() else history.recall(system)
+        return {"count": int(seen["count"]), "when": when_text(seen["last"])} if seen else None
 
     @staticmethod
     def _hud_updated(intel):

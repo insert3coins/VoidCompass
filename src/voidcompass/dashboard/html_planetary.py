@@ -156,55 +156,73 @@ class HtmlPlanetaryMixin:
         except Exception as exc:
             logging.warning("Planetary map skipped: %s", exc)
             surface = None
-        return {"ground": ground, "exobiology": exobiology, "map": surface}
+        try:
+            moment = self._page_moment(**self._page_ground()) if hasattr(self, "_page_moment") else None
+        except Exception as exc:
+            logging.warning("Planetary: what it opens on skipped: %s", exc)
+            moment = None
+        return {"ground": ground, "exobiology": exobiology, "map": surface, "moment": moment}
 
     def _planetary_codex(self):
         if not (getattr(self, "config", None) or {}).get("survey_codex_flags", True):
             return None, None
         return getattr(self, "_survey_codex_lookup", None), getattr(self, "_survey_codex_variants", None)
 
+    def _planetary_biology(self, items, body_id, body_name, sampling=None):
+        """One world's biology as the survey reads it, or None when it has none scanned."""
+        lookup, variants = self._planetary_codex()
+        model = build_survey_model(str(getattr(self, "current_sys", "") or ""), items, focused_body_id=body_id, focused_body_name=body_name,
+                                   sampling=sampling, body_signals=getattr(self, "body_signals", None) or {}) or {}
+        if model.get("mode") != "body":
+            return None
+        if callable(lookup):
+            annotate_codex(model, lookup, variants)
+        body = model.get("body") or {}
+        rows = [_bio_row(row) for row in model.get("rows") or ()]
+        return {
+            "body_id": body.get("body_id"),
+            "name": str(model.get("body_display") or body.get("name") or body_name),
+            "full_name": str(body.get("name") or body_name),
+            "planet_class": str(body.get("planet_class") or ""),
+            "atmosphere": str(body.get("atmosphere_type") or body.get("atmosphere") or ""),
+            "temperature_k": _num(body.get("surface_temp")),
+            "gravity_g": _num(body.get("gravity_g")),
+            "volcanism": str(body.get("volcanism") or ""),
+            "landable": body.get("landable"),
+            "first_footfall": bool(body.get("first_footfall")),
+            "bio_count": _int(body.get("bio_count")),
+            "complete": sum(1 for row in rows if row["kind"] == "complete"),
+            "min_value": _int(model.get("min_value")),
+            "max_value": _int(model.get("max_value")),
+            "rows": rows,
+        }
+
+    def _planetary_here(self, ground=None, sampling=None):
+        """The biology of the world you're on, or of the one the ground map is of; None without any."""
+        name = str(((ground or {}).get("field_map") or {}).get("body") or getattr(self, "current_body_name", "") or "")
+        if not name:
+            return None
+        if sampling is None and getattr(self, "bio_sampling", None):
+            sampling = self._sampling_snapshot()
+        # 6.0.1: by its number where you are, since the scans keep its short name ("7", not "Far 7").
+        at = str(getattr(self, "current_body_name", "") or "").casefold() == name.casefold()
+        return self._planetary_biology(list(getattr(self, "scan_items", None) or []), getattr(self, "current_body_id", None) if at else None, name, sampling)
+
     def _planetary_exobiology(self, ground=None):
-        ground = ground or {}
         system = str(getattr(self, "current_sys", "") or "")
         items = list(getattr(self, "scan_items", None) or [])
         signals = getattr(self, "body_signals", None) or {}
-        field = ground.get("field_map") or {}
-        body_name = str(field.get("body") or getattr(self, "current_body_name", "") or "")
         sampling = self._sampling_snapshot() if getattr(self, "bio_sampling", None) else None
         lookup, variants = self._planetary_codex()
-        here = None
-        if body_name:
-            # 6.0.1: by its number where you are, since the scans keep its short name ("7", not "Far 7").
-            at = str(getattr(self, "current_body_name", "") or "").casefold() == body_name.casefold()
-            model = build_survey_model(system, items, focused_body_id=getattr(self, "current_body_id", None) if at else None,
-                                       focused_body_name=body_name, sampling=sampling, body_signals=signals)
-            if model.get("mode") == "body":
-                if callable(lookup):
-                    annotate_codex(model, lookup, variants)
-                body = model.get("body") or {}
-                rows = [_bio_row(row) for row in model.get("rows") or ()]
-                here = {
-                    "name": str(model.get("body_display") or body.get("name") or body_name),
-                    "full_name": str(body.get("name") or body_name),
-                    "planet_class": str(body.get("planet_class") or ""),
-                    "atmosphere": str(body.get("atmosphere_type") or body.get("atmosphere") or ""),
-                    "temperature_k": _num(body.get("surface_temp")),
-                    "gravity_g": _num(body.get("gravity_g")),
-                    "volcanism": str(body.get("volcanism") or ""),
-                    "landable": body.get("landable"),
-                    "first_footfall": bool(body.get("first_footfall")),
-                    "bio_count": _int(body.get("bio_count")),
-                    "complete": sum(1 for row in rows if row["kind"] == "complete"),
-                    "min_value": _int(model.get("min_value")),
-                    "max_value": _int(model.get("max_value")),
-                    "rows": rows,
-                }
+        here = self._planetary_here(ground, sampling)
         system_rows = []
-        overview = build_survey_model(system, items, body_signals=signals)
+        overview = build_survey_model(system, items, body_signals=signals) or {}         # None with no planet scanned yet
         for row in overview.get("rows") or ():
             if not _int(row.get("bio_count")):
                 continue
+            source = next((item for item in items if str(item.get("body_id")) == str(row.get("body_id"))), None)
             entry = {
+                "body_id": row.get("body_id"),
                 "name": str(row.get("display_name") or row.get("name") or ""),
                 "full_name": str(row.get("name") or ""),
                 "bio_count": _int(row.get("bio_count")),
@@ -216,14 +234,14 @@ class HtmlPlanetaryMixin:
                 "first_footfall": bool(row.get("first_footfall")),
                 "here": bool(here and str(row.get("name") or "").casefold() == here["full_name"].casefold()),
                 "codex": "",
+                # 6.0.3: what lives on each, so the page can show any of them and not only the one you're on.
+                "rows": ((self._planetary_biology([source], row.get("body_id"), str(row.get("name") or "")) or {}).get("rows") or []) if source else [],
             }
-            if callable(lookup):
-                source = next((item for item in items if str(item.get("body_id")) == str(row.get("body_id"))), None)
-                if source:
-                    try:
-                        entry["codex"] = body_codex_flag(source, lookup, variants)
-                    except Exception:
-                        pass
+            if callable(lookup) and source:
+                try:
+                    entry["codex"] = body_codex_flag(source, lookup, variants)
+                except Exception:
+                    pass
             system_rows.append(entry)
         system_rows.sort(key=lambda row: (row["complete"] >= row["bio_count"], -row["max_value"], row["name"]))
         state = getattr(self, "companion_state", None) or {}

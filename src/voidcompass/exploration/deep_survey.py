@@ -16,7 +16,7 @@ import threading
 
 from voidcompass.core.discovery import unclaimed
 from voidcompass.core.journal_files import journal_sort_key
-from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.core.persistence_queue import encoded, persistence_queue
 from voidcompass.exploration.galactic_regions import find_region
 from voidcompass.exploration.stellar_types import star_type_label
 
@@ -537,6 +537,10 @@ class DeepSurveyTracker:
         with self.lock:
             return copy.deepcopy(self.data)
 
+    def _encoded(self):
+        with self.lock:
+            return encoded(self.data)
+
     def intelligence_state(self, current_system=""):
         """Return only the small subset needed by the live decision model."""
         wanted = str(current_system or "").casefold()
@@ -609,11 +613,9 @@ class DeepSurveyTracker:
         with self.lock:
             path = self.path
         if path:
-            # snapshot() already deep-copies under this tracker's lock, so
-            # handing it over as the producer avoids copying the whole survey
-            # twice, and once per coalesced write rather than once per event.
+            # Made once per write rather than once per event, on the queue's own thread.
             persistence_queue().submit_json(
-                path, indent=None, source=self.snapshot,
+                path, indent=None, source=self._encoded,
                 delay_s=0.25 if immediate else 1.0, immediate=immediate,
             )
 

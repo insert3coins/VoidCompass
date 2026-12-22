@@ -45,6 +45,8 @@ export const STAR = {O: "#9db4ff", B: "#aabfff", A: "#cad7ff", F: "#fff3cf", G: 
   N: "#a9dcff", D: "#e6efff", H: "#6a5a8c", W: "#8ad1ff", C: "#ff7a5c", S: "#ff8d5c", "": "#8fa3b8"};
 // Worlds, by kind (hud_moments.body_kind).
 export const WORLD = {gas: "#d9b48a", ice: "#bfe3ee", rock: "#a68b76", metal: "#8f8f95", water: "#5aa7d8", earth: "#69c07a", ammonia: "#c8a24e"};
+// Each officer's own colour: where their orders point on the map, and their name in your stream's chat.
+export const OFFICER = {watcher: "#e0574f", aster: "#d9a441", axiom: "#8f9bff", meridian: "#3fbf8f", lyra: "#74ddff", nova: "#e3b0ff", parallax: "#6fe8df", rivet: "#e0915a"};
 export const starTint = (star) => star === "TTS" ? "#ffb066" : STAR[String(star || "")[0]] || STAR[""];   // a T Tauri is a young sun, not a T dwarf
 // What kind of star a class is, for drawing it: its spectral letter, or one of the odd ones.
 export function starFamily(star) {

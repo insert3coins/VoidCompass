@@ -11,7 +11,7 @@ import time
 from urllib.parse import parse_qs, quote, urlparse
 from urllib.request import build_opener, ProxyHandler, Request
 
-from voidcompass.core.display_scale import monitor_scale
+from voidcompass.core.display_scale import monitor_scale_now as monitor_scale
 
 
 GWL_EXSTYLE = -20
@@ -640,8 +640,6 @@ _DECK_TEMPLATES = {
     "survey": "/navigation_hud/index.html",
     "hud_page": "/navigation_hud/index.html",
     "toast": "/toast/index.html",
-    "stream_chat": "/stream_chat/index.html",
-    "galaxy_minimap": "/galaxy_minimap/index.html",
 }
 
 class _WindowController:

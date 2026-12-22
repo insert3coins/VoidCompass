@@ -29,7 +29,6 @@ _STATE = ("_capsule_store", "_capsule_preview", "_capsule_shared_out", "_on_this
 
 class KeepsakesFeature(CapsulesPart, PostcardsPart, StudioPart, Feature):
     id = "keepsakes"
-    overlays = {'postcards': '/postcards/index.html'}
     title = "Keepsakes"
     pages = {
         "postcards": ("_html_postcards_workspace", "_handle_postcards_command"),

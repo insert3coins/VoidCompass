@@ -285,9 +285,9 @@
 .mt-led-num { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); color: var(--accent); }
 .mt-led.on .mt-led-num { background: var(--accent); color: var(--panel); }
 .mt-led-main { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 0 6px; min-width: 0; }
-.mt-led-main b { overflow: hidden; color: var(--text); font: 600 12.5px "Segoe UI", sans-serif; white-space: nowrap; text-overflow: ellipsis; }
+.mt-led-main b { overflow: hidden; color: var(--text); font: 600 12px "Segoe UI", sans-serif; white-space: nowrap; text-overflow: ellipsis; }
 .mt-led-chip { padding: 0 4px; border: 1px solid var(--border); color: var(--muted); font: 700 9px Consolas, monospace; font-style: normal; }
-.mt-led-main small { grid-column: 1 / -1; overflow: hidden; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
+.mt-led-main small { grid-column: 1 / -1; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .04em; text-transform: uppercase; }
 .mt-led.empty .mt-led-main b { color: var(--dim); font-style: italic; font-weight: 400; }
 .mt-led.empty .mt-led-num { border-style: dashed; color: var(--dim); }
 .mt-led.off .mt-led-main b { color: var(--muted); text-decoration: line-through; }

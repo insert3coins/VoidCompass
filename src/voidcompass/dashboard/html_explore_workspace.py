@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from urllib.parse import quote
@@ -274,8 +275,15 @@ class HtmlExploreWorkspaceMixin:
         ]
         survey = getattr(self, "_survey_snapshot", None)
         from voidcompass.plugins import places
+        try:
+            moment = self._page_moment() if hasattr(self, "_page_moment") else None
+        except Exception as exc:
+            logging.warning("Explore: what it opens on skipped: %s", exc)
+            moment = None
         return {
             **route,
+            # 6.0.3: what the page opens on, as the Survey overlay has it.
+            "moment": moment,
             "survey": survey() if callable(survey) else {},
             # 5.8.7: what plugins noted about this system and its bodies.
             "plugin_notes": [{key: row[key] for key in ("system", "body", "text", "by")}

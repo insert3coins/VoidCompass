@@ -26,6 +26,7 @@ import {renderSystemTable, setSystemMode, systemModes} from "./explore-system.js
 import {renderSearch} from "./explore-search.js";
 import {renderFirsts} from "./explore-firsts.js";
 import {renderChecklist} from "./explore-checklist.js";
+import {MomentHero, saying, words} from "./moment-hero.js";
 
 const VIEWS = [
   {id: "overview", label: "OVERVIEW", idle: ""},
@@ -51,7 +52,7 @@ const STATUS = {
 };
 const RANK = {targeted: 0, pinned: 1, pending: 2, awaiting: 3, listed: 3, skipped: 4, complete: 5, known: 6};
 
-let prefs = {profile: null, view: "overview", filter: "all", sort: "next"};
+let prefs = {profile: null, view: "overview", filter: "all", sort: "next", folded: null};
 // SYSTEM shows the system you're in, or one opened from another tab.
 let systemViewing = null;
 let directive = null;
@@ -64,6 +65,7 @@ let boardCounts = {all: 0, todo: 0, bio: 0, done: 0};
 let liveTargetId = "";
 let surveyState = null;
 let workspaceData = null;
+const hero = new MomentHero();
 
 const lower = (value) => String(value ?? "").trim().toLowerCase();
 
@@ -88,6 +90,7 @@ function loadPrefs(ui) {
     view: VIEW_IDS.includes(saved.view) ? saved.view : "overview",
     filter: FILTER_IDS.includes(saved.filter) ? saved.filter : "all",
     sort: SORT_IDS.includes(saved.sort) ? saved.sort : "next",
+    folded: typeof saved.folded === "boolean" ? saved.folded : null,
   };
   return prefs;
 }
@@ -95,7 +98,7 @@ function loadPrefs(ui) {
 function savePrefs() {
   try {
     localStorage.setItem(`voidcompass.explore.view.${prefs.profile}`,
-      JSON.stringify({view: prefs.view, filter: prefs.filter, sort: prefs.sort}));
+      JSON.stringify({view: prefs.view, filter: prefs.filter, sort: prefs.sort, folded: prefs.folded}));
   } catch (_error) { /* The remembered view is a convenience only. */ }
 }
 
@@ -107,31 +110,27 @@ function skeletonMarkup() {
   const tabs = VIEWS.map((view) => `<button type="button" role="tab" id="explore-tab-${view.id}" data-explore-view="${view.id}" aria-controls="explore-view-${view.id}" aria-selected="false" tabindex="-1">${view.label}<small id="explore-tab-${view.id}-meta"></small></button>`).join("");
   const filters = FILTERS.map(([id, label]) => `<button type="button" data-explore-filter="${id}" aria-pressed="false">${label}<b data-filter-count="${id}">0</b></button>`).join("");
   const sorts = SORTS.map(([id, label]) => `<button type="button" data-explore-sort="${id}" aria-pressed="false">${label}</button>`).join("");
-  // The system's survey heads every tab (5.7.8 redesign): the survey, what it's
-  // worth and what's new here, and the Directive under it. Its name, region and
-  // next jump live in the deck's top bar, on every page.
-  return `<section class="explore-hero" aria-label="This system">
+  // Under the tabs, the system's survey (5.7.8). OVERVIEW opens on the system itself (6.0.3, moment-hero.js): where next, what
+  // it could pay and what's left; the others have the Directive's one line of it. Its name, region and next jump live in the
+  // deck's top bar, on every page.
+  return `<div class="explore-bar"><nav class="co-tabs explore-views" role="tablist" aria-label="Explore and survey views">${tabs}</nav>
+      <button type="button" class="explore-fold" data-explore-fold hidden></button></div>
+    <section class="explore-hero" aria-label="This system">
+      <div class="explore-moment" id="explore-moment"></div>
       <div class="explore-hero-figures">
-        <div class="xh-group xh-survey"><small class="xh-label">SURVEY</small>
-          <div class="explore-fss"><small>FSS</small><b id="workboard-count">0 / ? BODIES</b><i aria-hidden="true"><em id="explore-fss-fill"></em></i><span id="workboard-percent">—</span></div>
-          <div><small>BIOLOGY</small><b id="explore-bio">0 / 0</b></div>
-          <div><small>GEOLOGY</small><b id="explore-geo">0</b></div>
-        </div>
-        <div class="xh-group xh-value"><small class="xh-label">WORTH</small>
-          <div><small>CARTOGRAPHY</small><b id="intel-carto">0 CR</b></div>
-          <div class="readout-bio"><small id="intel-bio-label">EXOBIOLOGY</small><b id="intel-bio">0 CR</b></div>
-        </div>
-        <div class="xh-group xh-finds"><small class="xh-label">FINDS</small>
-          <div title="Bodies here with biology you've never logged in your Codex, or not in this region"><small>CODEX TARGETS</small><b id="explore-codex">0</b></div>
-          <div title="Landable bodies nobody has walked on yet"><small>FIRST FOOTFALL</small><b id="explore-footfall">0</b></div>
-          <div class="explore-traffic"><small>EDSM TRAFFIC</small><b id="explore-traffic">—</b></div>
-        </div>
+        <div class="xh-survey explore-fss"><small>SCANNED</small><span><b id="workboard-count">0 / ? BODIES</b><em id="workboard-percent">—</em></span><i aria-hidden="true"><em id="explore-fss-fill"></em></i></div>
+        <div><small>BIOLOGY</small><b id="explore-bio">0 / 0</b></div>
+        <div><small>GEOLOGY</small><b id="explore-geo">0</b></div>
+        <div title="Bodies here with biology you've never logged in your Codex, or not in this region"><small>CODEX TARGETS</small><b id="explore-codex">0</b></div>
+        <div title="Landable bodies nobody has walked on yet"><small>FIRST FOOTFALL</small><b id="explore-footfall">0</b></div>
+        <div class="xh-value"><small>UNSOLD CHARTS</small><b id="intel-carto">0 CR</b></div>
+        <div class="xh-value readout-bio"><small id="intel-bio-label">UNSOLD BIO<i id="intel-bio-samples"></i></small><b id="intel-bio">0 CR</b></div>
+        <div class="explore-traffic"><small>EDSM TRAFFIC</small><b id="explore-traffic">—</b></div>
       </div>
       <p class="explore-directive" id="explore-directive" title="The Mission Directive: what to do next"><small>DIRECTIVE</small><b id="explore-directive-title">—</b><span id="explore-directive-detail"></span></p>
       <div class="explore-plugin-notes" id="explore-plugin-notes" hidden></div>
       <a class="explore-expedition" id="explore-expedition" data-page="mission" href="#" hidden><small>EXPEDITION <b id="expedition-badge">ACTIVE</b></small><strong id="expedition-name"></strong><span id="expedition-detail"></span><i aria-hidden="true"><em id="expedition-progress"></em></i><span id="expedition-progress-label">0 / 0</span></a>
     </section>
-    <nav class="co-tabs explore-views" role="tablist" aria-label="Explore and survey views">${tabs}</nav>
     <section class="explore-view explore-overview-view" role="tabpanel" id="explore-view-overview" data-explore-panel="overview" aria-labelledby="explore-tab-overview"></section>
     <section class="explore-view explore-system-view" role="tabpanel" id="explore-view-system" data-explore-panel="system" aria-labelledby="explore-tab-system" hidden>
       <div class="explore-system-bar"><span class="xn-modes" role="group" aria-label="Table or survey queue"><button type="button" data-system-mode="table">TABLE</button><button type="button" data-system-mode="queue">QUEUE</button></span>
@@ -171,6 +170,12 @@ function bind(root, ui) {
     const tab = event.target.closest("[data-explore-view]");
     if (tab && root.contains(tab)) {
       setExploreView(tab.dataset.exploreView, ui);
+      return;
+    }
+    if (event.target.closest("[data-explore-fold]")) {
+      loadPrefs(ui).folded = !isFolded();
+      savePrefs();
+      renderHero(root, ui);
       return;
     }
     const systemMode = event.target.closest("[data-system-mode]");
@@ -231,7 +236,7 @@ function ensureSkeleton(ui) {
   const root = ui.byId("explore-workspace");
   if (!root) return {root: null, created: false};
   bind(root, ui);
-  if (root.querySelector(":scope > .explore-views")) {
+  if (root.querySelector(":scope > .explore-bar")) {
     if (root.dataset.profile !== prefs.profile) {
       root.dataset.profile = prefs.profile;
       applyView(root, ui);
@@ -261,6 +266,7 @@ function applyView(root, ui) {
   }
   ui.onViewChange?.(view);
   root.dataset.view = view;
+  renderHero(root, ui);
   applyFilter(root);
   renderActive(root, ui);
 }
@@ -319,6 +325,28 @@ function renderActive(root, ui) {
   } else if (view === "archive") {
     if (workspaceData?.archive) ui.renderArchive?.(workspaceData.archive);
   }
+}
+
+// Whether the system at the top of OVERVIEW is folded away: as you left it, or in a short window till you say.
+const SHORT = 900;
+const isFolded = () => prefs.folded ?? window.innerHeight < SHORT;
+// Which world it's about, over its words.
+const ABOUT = {here: "The world you’re at", target: "The world you’ve targeted", mapping: "The world you’re mapping", mapped: "The world you’ve mapped", next: "Where next", map: "Where next"};
+function renderHero(root, ui) {
+  const card = root.querySelector(".explore-hero"), host = root.querySelector("#explore-moment"), fold = root.querySelector("[data-explore-fold]"), page = workspaceData?.moment, facts = page?.survey;
+  if (!card || !root.closest(".page")?.classList.contains("active")) return;
+  // Its room is kept while the facts are on their way: when the page opens, and as you reach another system.
+  const can = Boolean(prefs.view === "overview" && surveyState?.system && (!workspaceData || facts?.survey)), showing = can && !isFolded();
+  card.classList.toggle("opens", showing);
+  fold.hidden = !can; fold.textContent = showing ? "FOLD ▴" : "UNFOLD ▾"; fold.setAttribute("aria-expanded", String(showing));
+  fold.title = showing ? "Fold the system away, so the tables have its room" : "Show the system and where to go next";
+  if (!showing) { hero.draw(host, null); return; }
+  const made = words(() => renderHero(root, ui));
+  if (!made || !facts || !sameSystem(facts.survey.system, surveyState.system)) { hero.draw(host, undefined); return; }
+  const said = saying(page, {key: "survey", apart: true, facts}), {step, x} = made.stepOf({f: facts, label: page.label});
+  // Always the system as it lies, with the world it's about picked out.
+  const lies = saying({...page, label: "SYSTEM MAP"}, {key: "survey", facts: {...facts, survey: {...facts.survey, target: x?.body_id ?? null}}});
+  hero.draw(host, {...said, scene: lies.scene}, {title: ABOUT[step] || "This system", aside: said.list?.side ? `${said.list.side} cr`.replace("Nothing here cr", "Nothing to stop for").replace("Nothing yet cr", "Nothing worth a stop yet") : ""});
 }
 
 function renderDirective(root) {
@@ -443,7 +471,7 @@ export function resetExploreProfile() {
   liveTargetId = "";
   surveyState = null;
   workspaceData = null;
-  prefs = {profile: null, view: "overview", filter: "all", sort: "next"};
+  prefs = {profile: null, view: "overview", filter: "all", sort: "next", folded: null};
 }
 
 function sameSystem(left, right) {
@@ -699,6 +727,7 @@ export function renderExploreSystem(state, ui) {
   if (!root) return;
   uiRef = ui;
   renderDirective(root);
+  renderHero(root, ui);
   renderBand(root, ui);
   renderBoard(root, ui);
   renderSystemMeta(ui);
@@ -802,6 +831,7 @@ function renderWorkspaceParts(root, ui) {
   renderSystemMeta(ui);
   const audit = root.querySelector("#explore-audit-slot");
   if (audit) replaceKeepingScroll(audit, auditMarkup(data, ui));
+  renderHero(root, ui);
   setMeta(ui, "firsts", number(data.return_later?.entries?.length) ? `${number(data.return_later.entries.length)} LEFT` : "");
   renderPluginNotes(root, ui);
   renderActive(root, ui);

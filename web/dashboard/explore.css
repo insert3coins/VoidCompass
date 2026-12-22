@@ -5,8 +5,7 @@
 
 .page[data-page-name="explore"] { max-width: none; }
 .page[data-page-name="explore"].active { display: flex; flex-direction: column; height: 100%; min-height: 640px; }
-.page[data-page-name="explore"] > .page-title,
-.page[data-page-name="explore"] > .suite-tabs { flex: 0 0 auto; }
+.page[data-page-name="explore"] > .page-title { flex: 0 0 auto; }
 #explore-workspace { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 #explore-workspace .explore-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 #explore-workspace .explore-view[hidden] { display: none; }
@@ -16,39 +15,46 @@
 :where(#explore-workspace, #route-workspace) button { min-height: 28px; padding: 0 9px; border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted); cursor: pointer; font: 700 8px Consolas, monospace; letter-spacing: .04em; }
 :where(#explore-workspace, #route-workspace) button:disabled { cursor: default; opacity: .5; }
 
-/* The system's survey heads every tab (5.7.8 redesign): three groups (the
-   survey, what it's worth, what's new here) and the Directive along the bottom.
-   Name, region and next jump are the top bar's. */
-.explore-hero {
-  flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 10px 20px;
-  padding: 12px 18px 0; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border)); border-left: 3px solid var(--accent);
-  background:
-    radial-gradient(circle at 40px 40%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 90px),
-    linear-gradient(100deg, color-mix(in srgb, var(--accent) 8%, var(--panel)), var(--panel) 58%);
-}
-.explore-hero-figures { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, .95fr) minmax(0, 1.5fr); gap: 0; min-width: 0; align-self: stretch; }
-.xh-group { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; gap: 12px;
-  min-width: 0; padding: 14px 16px 10px; border-left: 1px solid var(--border-soft); }
-.xh-label { position: absolute; top: 2px; left: 16px; font: 700 7px Consolas, monospace !important; letter-spacing: .2em !important; }
-.xh-survey .xh-label { color: var(--accent) !important; }
-.explore-hero-figures > .xh-group:first-child { padding-left: 0; border-left: 0; }
-.explore-hero-figures > .xh-group:first-child .xh-label { left: 0; }
-.xh-value .xh-label { color: var(--yellow) !important; }
-.xh-finds .xh-label { color: var(--green) !important; }
-.xh-survey { grid-template-columns: minmax(130px, 1.8fr); }
-.xh-group > div { display: grid; align-content: center; gap: 3px; min-width: 0; }
-.explore-hero-figures small { color: var(--dim); font: 700 7.5px Consolas, monospace; letter-spacing: .13em; white-space: nowrap; }
-.explore-hero-figures b { overflow: hidden; color: var(--text); font: 700 16px "Bahnschrift SemiCondensed", sans-serif; letter-spacing: .03em; text-overflow: ellipsis; white-space: nowrap; }
+/* Under the tabs, the system's survey (5.7.8): its figures in a row with the Directive along the bottom, or on OVERVIEW
+   the system itself with where to go next (6.0.3, moment-hero.js) and the figures beside it. Name, region and next jump
+   are the top bar's. */
+.explore-hero { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; border: 1px solid var(--border-soft); border-left: 3px solid var(--accent); background: var(--panel); }
+.explore-hero-figures { display: grid; grid-template-columns: minmax(150px, 1.5fr) repeat(6, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 0 18px; min-width: 0; padding: 10px 16px; }
+.explore-hero-figures > div { display: grid; align-content: start; gap: 3px; min-width: 0; }
+.explore-hero-figures small { overflow: hidden; color: var(--muted); font: 700 12px Consolas, monospace; letter-spacing: .01em; text-overflow: ellipsis; white-space: nowrap; }
+.explore-hero-figures b { overflow: hidden; color: var(--text); font: 700 17px "Bahnschrift SemiCondensed", sans-serif; letter-spacing: .03em; text-overflow: ellipsis; white-space: nowrap; }
+.explore-hero-figures small i { font-style: normal; }
 .explore-hero-figures .xh-value b { color: var(--yellow); }
 .explore-hero-figures .readout-bio b { color: var(--green); }
-.explore-hero-figures .explore-traffic b { font-size: 13px; }
-/* The Directive is the card's last line. */
-#explore-workspace .explore-hero > .explore-directive { grid-column: 1 / -1; margin: 0 -18px; padding: 6px 18px; border: 0; border-top: 1px solid var(--border-soft);
-  background: color-mix(in srgb, var(--accent) 4%, transparent); }
-.explore-hero > .explore-expedition { margin-bottom: 10px; }
+.explore-hero-figures .explore-traffic b { font-size: 14px; line-height: 20px; }
+.explore-fss > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.explore-fss > span > em { color: var(--accent); font: 700 14px "Bahnschrift SemiCondensed", sans-serif; font-style: normal; }
+.explore-fss > i { height: 3px; background: var(--inset); }
+.explore-fss > i em { display: block; width: 0; height: 100%; background: var(--accent); transition: width .4s ease; }
+#explore-workspace .explore-hero > .explore-directive { padding: 6px 16px; border: 0; border-top: 1px solid var(--border-soft); background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.explore-hero > .explore-expedition { margin: 0 16px 10px; }
+.explore-hero > .explore-plugin-notes { margin: 0 16px 10px; }
+/* On OVERVIEW. The line under the figure says what to do, so the Directive isn't said as well. */
+.explore-hero.opens { grid-template-columns: minmax(0, 3.1fr) minmax(280px, 1fr); }
+.explore-hero.opens > :is(.explore-expedition, .explore-plugin-notes) { grid-column: 1 / -1; }
+#explore-workspace .explore-hero.opens > .explore-directive { display: none; }
+.explore-hero.opens > .explore-hero-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 9px 16px; border-left: 1px solid var(--border-soft); }
+.explore-hero.opens > .explore-hero-figures > :is(.explore-fss, .explore-traffic) { grid-column: 1 / -1; }
+.explore-hero.opens #intel-bio-samples { display: none; }
+.explore-moment:empty { display: none; }
+.explore-moment { container-type: inline-size; min-width: 0; }
+.explore-moment > .holo-hero.holo-hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-height: 252px; border: 0; background: none; }
+.explore-moment .holo-hero > .holo-view { min-height: 0; }
+.explore-moment .holo-said { gap: 9px; padding: 12px 18px; }
+.explore-moment .holo-figure strong { font-size: 44px; }
+.explore-moment .holo-figure strong.words { font-size: 30px; }
+.explore-moment .holo-call { padding: 7px 12px; }
 
-/* The tabs: one bar under the card, a count beside each that has one. */
-#explore-workspace .explore-views { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); }
+/* The tabs: one bar, a count beside each that has one. */
+.explore-bar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
+#explore-workspace .explore-fold { flex: 0 0 auto; min-height: 24px; }
+#explore-workspace .explore-fold[hidden] { display: none; }
+#explore-workspace .explore-views { flex: 1 1 auto; align-self: end; display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 0; }
 #explore-workspace .explore-views button { min-height: 0; margin-bottom: -1px; padding: 9px 16px 8px; border: 1px solid transparent; border-bottom: 2px solid transparent; background: none;
   color: var(--muted); font: 700 10px Consolas, monospace; letter-spacing: .14em; }
 #explore-workspace .explore-views button:hover { color: var(--text); }
@@ -80,11 +86,6 @@
 .explore-pending b { color: var(--muted); font: 700 10px Consolas, monospace; letter-spacing: .1em; }
 
 /* Stellar colours follow the orrery's ORRERY_STAR_COLORS palette. */
-.explore-fss { grid-template-areas: "label pct" "count pct" "bar bar"; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
-.explore-fss > small { grid-area: label; } .explore-fss > b { grid-area: count; }
-.explore-fss > span { grid-area: pct; align-self: center; color: var(--accent); font: 700 18px Consolas, monospace; }
-.explore-fss > i { grid-area: bar; height: 5px; margin-top: 3px; overflow: hidden; border: 1px solid var(--border-soft); background: var(--inset); }
-.explore-fss > i > em { display: block; width: 0; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), var(--accent)); box-shadow: 0 0 8px var(--accent); transition: width .4s ease; }
 
 /* System view: the survey board, full width; the System Map has its own tab (5.6.9). */
 .explore-system-grid { flex: 1 1 auto; min-height: 320px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -309,9 +310,8 @@
 
 @media (max-width: 760px) {
   .explore-views { grid-template-columns: minmax(0, 1fr); }
-  .explore-hero-figures { grid-template-columns: minmax(0, 1fr); }
-  .xh-group { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important; border-left: 0; border-top: 1px solid var(--border-soft); }
-  .xh-group > .explore-fss { grid-column: 1 / -1; }
+  .explore-hero.opens { grid-template-columns: minmax(0, 1fr); }
+  .explore-hero > .explore-hero-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 16px; border-left: 0; }
     .explore-board-head { align-items: flex-start; flex-direction: column; }
   .explore-filters { justify-content: flex-start; }
   .explore-board .body-row { grid-template-columns: 14px 30px minmax(0, 1fr); }
@@ -335,9 +335,17 @@
 
 /* Short windows: the system card gives the lists a little more room. */
 @media (max-height: 1000px) {
-  .explore-hero { padding-top: 8px; gap: 6px 18px; }
-  .xh-group { padding: 12px 14px 6px; }
-  #explore-workspace .explore-hero > .explore-directive { padding: 4px 18px; }
+  .explore-hero-figures { padding-block: 7px; }
+  #explore-workspace .explore-hero > .explore-directive { padding: 4px 16px; }
+}
+/* The bodies' own life is in the list under it, so in a short window that row gives way to the list. */
+@media (max-height: 1120px) {
+  .explore-hero.opens > .explore-hero-figures { gap: 5px 16px; }
+  .explore-hero.opens b { font-size: 15px; }
+  .explore-moment > .holo-hero.holo-hero { min-height: 206px; }
+  .explore-moment .holo-said { gap: 7px; padding: 9px 16px; }
+  .explore-moment .holo-figure strong { font-size: 40px; }
+  .explore-moment .mh-row { display: none; }
 }
 
 /* 5.8.7: what plugins noted about this system and its bodies. */

@@ -1,5 +1,5 @@
-"""What each overlay with a window of its own shows (6.0.1): Expedition, Station Information, Cargo and the rest, drawn as the
-Navigation HUD is (overlays/hud_page_overlay.py has the windows).
+"""What each overlay with a window of its own shows (6.0.1): Expedition, Station Information, Cargo, Crew Orders, GalNet, the
+Galaxy Minimap, Stream Chat and Postcards (6.0.3) and the rest, drawn as the Navigation HUD is (overlays/hud_page_overlay.py has the windows).
 
 Each is about one thing: the station, the star ahead, the rock, the rigs. The facts come from the builders the HUD's moments use
 (dashboard_hud_moments_mixin.py), so they always agree, and the HUD, told which are up (``_overlays_up``), leaves out what they say.
@@ -14,7 +14,7 @@ from voidcompass.core.closing import Closing
 from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR, overlay_size
 from voidcompass.core.ship_names import ship_name
 from voidcompass.exploration import stations
-from voidcompass.overlays import hud_moments, hud_pages
+from voidcompass.overlays import galnet_ticker_hud, hud_moments, hud_pages
 from voidcompass.overlays.hud import TacticalHUD, dock_place
 from voidcompass.overlays.rig_tracker import rig_advice, rig_spacing_m, rig_warn_m
 
@@ -23,6 +23,8 @@ OVERLAY_MOMENTS = {
     "expedition_hud": "trek", "trade_route_hud": "trade", "colony_needs_hud": "build", "carrier_hud": "carrier", "powerplay_hud": "power",
     "prospector_hud": "rock", "station_info_hud": "place", "jump_info_hud": "ahead", "planet_materials_hud": "ground", "ground_popup": "waypoint",
     "rig_tracker_hud": "rigs", "contact_scope_hud": "signals", "gravity_warning_hud": "heavy", "cargo_hud": "hold",
+    "orders_hud": "orders", "galnet_ticker_hud": "news", "galaxy_minimap_hud": "minimap",
+    "stream_chat_hud": "chat", "postcard_hud": "postcard",
 }
 _CARRIER_LABELS = {"carrier_preparing": "CARRIER PREPARING", "carrier_lockdown": "CARRIER LOCKDOWN", "carrier_transit": "CARRIER TRANSIT",
                    "carrier_arrival": "CARRIER ARRIVAL"}
@@ -188,9 +190,10 @@ class DashboardOverlayMomentsMixin:
                 "place": self._pocket_place(), "target": self._pocket_target()}
 
     def _own_facts_waypoint(self, overlay):
-        """Which way, how far, and what you're going there in."""
+        """Which way, how far, and what you're going there in. With no overlay it's for the Planetary page, which has it whether
+        the overlay's switched on or not."""
         model = self._waypoint_model()
-        if not model["active"]:
+        if not (model["active"] if overlay is not None else model["state"] == "OK"):
             return {}
         foot = (getattr(self, "companion_state", None) or {}).get("odyssey_loadout") or {}
         return {"waypoint": model, "vehicle": _text(getattr(self, "current_vehicle_name", "")).casefold(), "suit": _text(foot.get("suit")),
@@ -226,6 +229,82 @@ class DashboardOverlayMomentsMixin:
             return {}
         ship = self._pocket_ship()
         return {"gravity": self._gravity_model(overlay), "world": self._pocket_body(), "yours": {key: ship.get(key) for key in ("shields", "hull")}}
+
+    # -- your crew's orders (6.0.3) -------------------------------------------------------------------------------------------
+    def _own_facts_orders(self, overlay):
+        """Every order on the board, the one waiting for your answer first (features/orders, _orders_overlay_model), the keys
+        that answer it, and where you are, for the way to its target."""
+        model = getattr(overlay, "_html_render_model", None) or {}
+        if not model.get("items"):
+            return {}
+        return {"orders": model["items"], "keys": {"accept": _text(model.get("accept_key")), "decline": _text(model.get("decline_key"))},
+                "here": list(getattr(self, "current_coords", None) or ()) or None}
+
+    # -- GalNet (6.0.3) --------------------------------------------------------------------------------------------------------
+    def _own_facts_news(self, overlay):
+        """GalNet's latest dispatches (features/galnet, kept by GalnetTickerHUD), and which is up now: they take turns, each for
+        as long as its headline takes to read, and its story too at the sizes with a list. One that's just come in goes up at once."""
+        model = getattr(overlay, "_html_render_model", None) or {}
+        stories = [row for row in model.get("stories") or () if isinstance(row, dict) and row.get("title")]
+        if not stories or model.get("status") == "off":
+            return {}
+        options = model.get("options") or {}
+        speed, whole = options.get("speed") or "standard", overlay_size(getattr(self, "config", None), "galnet_ticker_hud") in ("compact", "tall")
+        on, left = galnet_ticker_hud.story_on(stories, speed, whole)
+        came = getattr(overlay, "_new_ids", None) or {}
+        latest = max(((came[row["id"]], index) for index, row in enumerate(stories) if row.get("new") and row.get("id") in came), default=None)
+        if latest:
+            stay = galnet_ticker_hud.stay_s(stories[latest[1]], speed, whole) - (time.time() - latest[0])
+            if stay > 0:
+                on, left = latest[1], stay
+        dated = bool(options.get("show_date", True))
+        return {"news": {"stories": [{**row, "days": galnet_ticker_hud.days_ago(row.get("published")) if dated else None} for row in stories],
+                         "on": on, "left": max(1, round(left)), "new": sum(1 for row in stories if row.get("new")), "dates": dated}}
+
+    # -- the Galaxy Minimap (6.0.3) -------------------------------------------------------------------------------------------
+    def _own_facts_minimap(self, overlay):
+        """Where you are in the galaxy, the way you've come this session and the way ahead, and what's marked on the map
+        (GalaxyMinimapHUD's model, what the old map drew), with the view Overlay Studio has."""
+        model = getattr(overlay, "_html_render_model", None) or {}
+        if not model.get("here"):
+            return {}
+        options = model.get("options") or {}
+        kept = ("here", "home", "trail", "session_jumps", "route", "trip", "capsules", "orders", "marks", "regions_visited", "regions_total")
+        return {"minimap": {**{key: model.get(key) for key in kept}, "view": options.get("view") or "route", "labels": bool(options.get("labels", True))}}
+
+    # -- Stream Chat (6.0.3) -----------------------------------------------------------------------------------------------------
+    def _own_facts_chat(self, overlay):
+        """Your companion answering your stream's chat (features/stream_chat, _stream_overlay_model): its answers, the game chat's
+        playing, a banner for raids and subs, the end credits, and the chat as the old chat box had it: each viewer's badges and
+        colour, whether it's their first chat or they're back, and their words with their emotes (`parts`, when there are any)."""
+        model = getattr(overlay, "_html_render_model", None) or {}
+        if not model:
+            return {}
+        said = lambda line: _text(line.get("text")) or " ".join("".join(str(part.get("text") or "") for part in line.get("fragments") or () if isinstance(part, dict)).split())
+
+        def spoken(line):
+            out = {key: line.get(key) for key in ("id", "kind", "who", "identity", "to", "asked", "type", "first", "back", "color")}
+            out |= {"badges": [str(name) for name in line.get("badges") or () if name][:4], "text": said(line)}
+            fragments = [part for part in line.get("fragments") or () if isinstance(part, dict)]
+            if any(part.get("type") == "emote" and part.get("url") for part in fragments):
+                out["parts"] = [{"text": str(part.get("text") or ""), **({"emote": str(part["url"])} if part.get("type") == "emote" and part.get("url") else {})}
+                                for part in fragments]
+            return out
+        lines = [spoken(line) for line in model.get("lines") or () if isinstance(line, dict)]
+        kept = ("status", "channel", "on_air", "companion", "identity", "muted", "holding", "cards", "game", "banner", "credits", "hint", "commands")
+        return {"chat": {**{key: model.get(key) for key in kept}, "lines": lines if (model.get("look") or {}).get("show_chat", True) else [line for line in lines if line["kind"] != "chat"]}}
+
+    # -- Postcards (6.0.3) -------------------------------------------------------------------------------------------------------
+    def _own_facts_postcard(self, overlay):
+        """The screenshot you've just taken as a postcard, and the rest of a quick run of them, newest first (PostcardHUD's cards:
+        where, what you were doing, Elite's date, your companion's note); whether its picture is in and wanted."""
+        model = getattr(overlay, "_html_render_model", None) or {}
+        cards = [card for card in model.get("cards") or () if isinstance(card, dict)]
+        if not cards:
+            return {}
+        kept = ("id", "title", "place", "region", "doing", "coordinates", "date", "time", "file", "high_res", "photo", "greeting", "kind", "facts", "note", "signed")
+        return {"postcard": {"cards": [{key: card.get(key) for key in kept} for card in cards],
+                             "photo": bool((model.get("options") or {}).get("photo", True))}}
 
     # -- the hold --------------------------------------------------------------------------------------------------------------
     def _own_worth(self):

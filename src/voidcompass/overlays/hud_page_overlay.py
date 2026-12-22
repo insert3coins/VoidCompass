@@ -1,5 +1,5 @@
 """The overlays drawn as the Navigation HUD is (6.0.1), each in a window of its own: Expedition, Station Information, Prospector,
-Cargo and the rest (core/overlay_registry.SIZE_KEYS).
+Cargo, Crew Orders, GalNet, the Galaxy Minimap, Stream Chat and Postcards (6.0.3) and the rest (core/overlay_registry.SIZE_KEYS).
 
 When one is up, and for how long, is still its own class's to say (station_info_hud.py, prospector_hud.py...). What's in it is
 the HUD's page: the deck gathers its facts (dashboard_overlay_moments_mixin.py) and web/navigation_hud/own-says.js puts them into
@@ -21,6 +21,8 @@ MODEL_KEYS = {
     "expedition_hud": "expedition", "trade_route_hud": "route", "colony_needs_hud": "needs", "carrier_hud": "carrier", "powerplay_hud": "powerplay",
     "prospector_hud": "prospector", "station_info_hud": "station", "jump_info_hud": "jump", "planet_materials_hud": "planet_materials",
     "ground_popup": "navigation", "rig_tracker_hud": "rigs", "contact_scope_hud": "contacts", "gravity_warning_hud": "gravity", "cargo_hud": "cargo",
+    "orders_hud": "orders", "galnet_ticker_hud": "ticker", "galaxy_minimap_hud": "minimap",
+    "stream_chat_hud": "stream", "postcard_hud": "postcards",
 }
 
 
@@ -61,6 +63,20 @@ class HudPageBridge(HudPage, HtmlModelOverlayBridge):
         if self.up != self._was_up:
             self._was_up = self.up
             self.deck._overlay_came_or_went()
+
+    # A postcard's picture (6.0.3): its hologram asks for it by name, at /api/file?name=photo-<id>.
+    def set_enabled(self, enabled):
+        live = super().set_enabled(enabled)
+        register = getattr(getattr(self.surface, "server", None), "set_file_provider", None)
+        if live and callable(register) and callable(getattr(self._own, "photo", None)):
+            register(self.overlay_id, self._photo_file)
+        return live
+
+    def _photo_file(self, name):
+        if not str(name).startswith("photo-"):
+            return None
+        found = self._own.photo(str(name)[6:])
+        return (found, "image/jpeg") if found else None
 
     @property
     def up(self):

@@ -692,7 +692,8 @@ def data_vault_snapshot(companion_state, sessions=()):
     exploration = _integer(state.get("unsold_exploration_cr"))
     biology = _integer(state.get("unsold_bio_cr"))
     bonus = _integer(state.get("unsold_bio_bonus_potential_cr"))
-    keys = len(state.get("unsold_scan_keys") or [])
+    book = state.get("unsold_bodies") if isinstance(state.get("unsold_bodies"), dict) else {}
+    systems = len({str(entry.get("system") or "") for entry in book.values() if isinstance(entry, dict)})
     last_cartographic = state.get("last_exploration_sale") or {}
     last_biology = state.get("last_bio_sale") or {}
     if not last_cartographic:
@@ -715,7 +716,7 @@ def data_vault_snapshot(companion_state, sessions=()):
         "biology_bonus_cr": bonus,
         "minimum_total_cr": exploration + biology,
         "maximum_total_cr": exploration + biology + bonus,
-        "systems_represented": keys,
+        "systems_represented": systems,
         "last_exploration_sale": dict(last_cartographic),
         "last_bio_sale": dict(last_biology),
         "lost_at": state.get("exploration_data_lost_at"),

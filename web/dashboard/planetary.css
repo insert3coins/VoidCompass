@@ -13,18 +13,16 @@
 #planet-materials-workspace h4 { margin: 0; color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
 #planet-materials-workspace h5 { margin: 4px 0 0; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
 
-/* Status strip. */
-.po-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 14px; border: 1px solid var(--border-soft); border-left: 3px solid var(--accent); background: var(--panel); }
-.po-status > div { display: grid; gap: 2px; min-width: 0; }
-.po-status b { color: var(--accent); font: 700 9px Consolas, monospace; letter-spacing: .16em; }
-.po-status span { color: var(--text); font: 11px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-
 /* Panels. */
 .po-body { display: grid; gap: 12px; min-width: 0; }
 .po-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; align-items: start; }
 /* On the ground the map is the main thing. */
 .po-grid.po-ground { grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); }
-@container (max-width: 900px) { .po-grid, .po-grid.po-ground { grid-template-columns: minmax(0, 1fr); } }
+/* In space, what there is to land on. */
+.po-grid.po-space { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+@container (max-width: 980px) { .po-grid, .po-grid.po-ground, .po-grid.po-space { grid-template-columns: minmax(0, 1fr); } }
+.po-top:empty { display: none; }
+.po-stack { display: grid; align-content: start; gap: 12px; min-width: 0; }
 .po-panel { display: grid; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border-soft); background: var(--panel); overflow-x: auto; }
 .po-panel > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .po-panel > header span { color: var(--dim); font: 10.5px "Segoe UI", sans-serif; overflow-wrap: anywhere; }
@@ -59,6 +57,8 @@
 .po-readout span { color: var(--muted); font: 11.5px "Segoe UI", sans-serif; }
 .po-coords { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .po-coords label, .po-form label, .po-pick { display: grid; gap: 4px; color: var(--dim); font: 700 8px Consolas, monospace; letter-spacing: .14em; }
+.po-at { margin: 0; color: var(--muted); font: 12.5px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.po-at b { color: var(--text); font-weight: 600; }
 .po-elite { margin: 0; padding: 7px 10px; border: 1px solid var(--border-soft); color: var(--muted); font: 11px "Segoe UI", sans-serif; }
 .po-elite b { color: var(--text); font-weight: 600; }
 .po-elite.here { border-color: var(--green); }
@@ -119,44 +119,21 @@
 .po-pins b { display: block; color: var(--text); font: 600 12px "Segoe UI", sans-serif; overflow-wrap: anywhere; }
 .po-pins small { color: var(--dim); font: 10.5px "Segoe UI", sans-serif; }
 
-/* Sampling. */
-.po-sample { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.po-sample b { display: block; color: var(--text); font: 600 18px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
-.po-sample small { color: var(--dim); font: 11px "Segoe UI", sans-serif; }
-.po-dots { display: flex; gap: 6px; }
-.po-dots i { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; color: var(--dim); font: 700 11px Consolas, monospace; font-style: normal; }
-.po-dots i.done { border-color: var(--green); background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
-.po-dots i.next { border-color: var(--accent); color: var(--accent); }
-.po-distance { display: grid; gap: 6px; }
-.po-distance > i { height: 10px; border: 1px solid var(--border); background: var(--inset); }
-.po-distance > i b { display: block; height: 100%; background: var(--yellow); }
-.po-distance.ok > i b { background: var(--green); }
-.po-distance p, .po-clear { margin: 0; color: var(--text); font: 12.5px/1.45 "Segoe UI", sans-serif; }
-.po-distance.wait p b { color: var(--yellow); }
-.po-distance.ok p b, .po-clear.ok { color: var(--green); }
-
-/* Biology. */
-.po-here { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
-.po-here b { display: block; color: var(--text); font: 600 18px "Bahnschrift SemiCondensed", "Segoe UI", sans-serif; }
-.po-here small { color: var(--dim); font: 11px "Segoe UI", sans-serif; }
-.po-figures { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .12em; }
-.po-figures b { margin-left: 5px; color: var(--text); font: 600 13px "Segoe UI", sans-serif; letter-spacing: 0; }
-.po-footfall b { color: var(--green); }
+/* What lives on a world: a dot in its colour, what it is or could be, what your Codex lacks of it and what it pays. */
 .po-species-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.po-species { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto; align-items: start; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
-.po-state { padding-top: 2px; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .12em; }
-.po-species.done .po-state { color: var(--green); }
-.po-species.working .po-state { color: var(--accent); }
-.po-species.found .po-state { color: var(--text); }
-.po-species b { color: var(--text); font: 600 13px "Segoe UI", sans-serif; }
-.po-species.likely b, .po-species.maybe b { color: var(--muted); font-weight: 500; }
-.po-species small { display: block; color: var(--dim); font: 11px "Segoe UI", sans-serif; }
-.po-species > strong { color: var(--text); font: 600 12.5px "Segoe UI", sans-serif; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.po-species { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto minmax(96px, auto) 70px; align-items: baseline; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+.po-species:last-child { border-bottom: 0; }
+.po-state { color: var(--dim); font: 12px "Segoe UI", sans-serif; text-align: right; }
+.po-species.sure .po-state { color: var(--green); }
+.po-species b { color: var(--text); font: 600 14px "Segoe UI", sans-serif; }
+.po-species:is(.done, .maybe) b { color: var(--muted); font-weight: 400; }
+.po-species div > small { display: block; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.po-species > strong { color: var(--text); font: 600 13px "Segoe UI", sans-serif; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.po-species:is(.done, .maybe) > strong { color: var(--muted); font-weight: 400; }
 .po-lines { display: grid; gap: 3px; margin: 5px 0 0; padding: 0; list-style: none; }
-.po-lines li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font: 11.5px "Segoe UI", sans-serif; }
-.po-codex, .po-colour { padding: 1px 6px; border: 1px solid var(--border); color: var(--dim); font: 700 8px Consolas, monospace; font-style: normal; letter-spacing: .1em; white-space: nowrap; }
-.po-codex.new, .po-colour.new { border-color: var(--green); color: var(--green); }
-.po-codex.region, .po-colour.region { border-color: var(--yellow); color: var(--yellow); }
+.po-lines li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font: 12px "Segoe UI", sans-serif; }
+.po-codex, .po-colour { padding: 1px 7px; border: 1px solid var(--border); color: var(--muted); font: 12px "Segoe UI", sans-serif; font-style: normal; white-space: nowrap; }
+:is(.po-codex, .po-colour):is(.new, .region) { border-color: color-mix(in srgb, var(--yellow) 50%, transparent); color: var(--yellow); }
 .po-unsold { margin: 0; padding: 9px 12px; border-left: 3px solid var(--green); background: color-mix(in srgb, var(--green) 7%, var(--panel)); color: var(--text); font: 12px "Segoe UI", sans-serif; }
 .po-unsold b { color: var(--green); }
 
@@ -169,6 +146,18 @@
 .po-table small { display: block; margin-top: 2px; color: var(--dim); font: 10px "Segoe UI", sans-serif; }
 .po-table tr.here td:first-child { box-shadow: inset 2px 0 var(--accent); }
 .po-table tr.done td { color: var(--muted); }
+/* The worlds to pick from. */
+.po-worlds tbody tr { cursor: pointer; }
+.po-worlds tbody tr:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.po-worlds tr.here td { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.po-worlds tr.told td { color: var(--muted); }
+.po-worlds td { white-space: nowrap; }
+.po-worlds td > div { display: flex; align-items: center; gap: 8px; }
+.po-worlds td:nth-child(2) { white-space: normal; }
+.po-worlds td.heavy { color: var(--orange); }
+.po-worlds small { font: 12px "Segoe UI", sans-serif; }
+#planet-materials-workspace .po-worlds button.po-link.cockpit-button { color: var(--text); font: 600 13px "Segoe UI", sans-serif; letter-spacing: 0; text-decoration: none; }
+#planet-materials-workspace .po-worlds tr:is(.here, :hover) button.po-link.cockpit-button { color: var(--accent); }
 .po-heat td { text-align: center; color: var(--dim); }
 .po-heat td.on { color: var(--accent); font-weight: 700; }
 .po-heat tbody th { color: var(--text); font: 12px "Segoe UI", sans-serif; letter-spacing: 0; }
@@ -207,8 +196,8 @@
 @container (max-width: 640px) {
   .po-site summary { grid-template-columns: minmax(0, 1fr) auto; }
   .po-site summary .po-tags, .po-site summary em { grid-column: 1 / -1; }
-  .po-species { grid-template-columns: minmax(0, 1fr) auto; }
-  .po-species .po-state { grid-column: 1 / -1; }
+  .po-species { grid-template-columns: 10px minmax(0, 1fr) auto; }
+  .po-species > :is(.po-codex, .po-state) { grid-column: 2; justify-self: start; text-align: left; }
   .po-marker { grid-template-columns: minmax(0, 1fr); }
   .po-coords { grid-template-columns: minmax(0, 1fr); }
 }

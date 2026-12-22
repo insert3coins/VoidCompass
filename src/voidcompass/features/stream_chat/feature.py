@@ -42,13 +42,6 @@ ASK_TOPICS = {"survey", "life", "planet", "world", "codex", "ship", "ships", "ca
               "materials"}
 ASK_PLACES = {"where", "route", "station", "factions", "market", "carrier", "expedition"}
 PRIVATE_LINE = ("Credits:", "Rebuy", "Legal", "Wanted", "Bounty", "Fines", "Earned aboard")
-# The overlay's look (Overlay Studio): a chat box in the Neon styles, or the
-# Navigation HUD's frame ("hud").
-STYLES = ("neon", "bubbles", "boxed", "clean", "card", "hud")
-CARD_STYLES = ("synthwave", "cybernetik", "glitch2", "iridescent", "clearview", "bubble-trouble", "blossom-breeze", "snow-blaster",
-               "cupids-aim", "champion", "construct", "electro-junkie", "sticker-bomb", "nova-pixel", "amused", "flow")
-ACCENTS = ("#FF2BD6", "#00F0FF", "#9B5CFF", "#39FF88", "#FFC53D", "#FF7A45", "companion")
-HEIGHTS = (360, 480, 600, 720, 900)
 LINES_KEPT = 40
 # Other bots' lines stay off the chat box.
 CHAT_BOTS = {"streamelements", "nightbot", "moobot", "streamlabs", "fossabot", "wizebot", "soundalerts", "sery_bot"}
@@ -64,7 +57,6 @@ _STATE = {'_stream_client': None, '_stream_credits_now': None, '_stream_crew': N
 class StreamChatFeature(Feature):
     id = "stream_chat"
     title = "Stream chat"
-    overlays = {"stream_chat": "/stream_chat/index.html"}
     events = frozenset({"*"})
     replay = True               # its figures and where you are read the catch-up too (it says nothing then)
 
@@ -183,18 +175,9 @@ class StreamChatFeature(Feature):
                 "on_air_s": round(self._stream_on_air_s()) if client is not None and getattr(self, "_stream_on_air", None) is not None else None}
 
     def _stream_look(self):
-        """How the overlay looks, from Overlay Studio."""
-        config = self.core.config
-        style = str(config.get("stream_chat_style") or "neon")
-        card = str(config.get("stream_chat_card") or "synthwave")
-        accent = str(config.get("stream_chat_accent") or "#FF2BD6")
-        try:
-            height = int(config.get("stream_chat_height") or 480)
-        except (TypeError, ValueError):
-            height = 480
-        return {"style": style if style in STYLES else "neon", "card": card if card in CARD_STYLES else "synthwave",
-                "accent": accent if accent in ACCENTS else "#FF2BD6", "height": height if height in HEIGHTS else 480,
-                "show_chat": bool(config.get("stream_chat_show_chat", True))}
+        """What the overlay shows, from Overlay Studio: the viewers' chat too, or only the crew's answers. (Drawn as the
+        Navigation HUD is since 6.0.3; its Neon chat box and card styles went.)"""
+        return {"show_chat": bool(self.core.config.get("stream_chat_show_chat", True))}
 
     def _stream_add_line(self, line):
         """One more line for the chat box: viewers, the companion and events, in order."""

@@ -1,9 +1,7 @@
-"""Postcards overlay (5.5.3.7): the native window proxy for web/postcards.
-
-Shown when a card arrives (a screenshot taken in game), hidden again after
-Overlay Studio's hold time. Screenshots taken in a run stack, newest on top;
-their photos are kept in memory (a small JPEG each) and served to the page
-by id.
+"""Postcards overlay (5.5.3.7): shown when a card arrives (a screenshot taken in game), hidden again after Overlay Studio's hold
+time. Screenshots taken in a run stack, newest on top; their photos are kept in memory (a small JPEG each) and served to the page by
+id. Drawn as the Navigation HUD is since 6.0.3, the picture its hologram (the deck's _own_facts_postcard); how postcards look, for
+the ones you keep, is the Postcards page's.
 """
 from __future__ import annotations
 
@@ -80,7 +78,7 @@ class PostcardHUD(ColonyNeedsHUD):
         self.update(None)
 
     def apply_settings(self):
-        """Overlay Studio changed the hold, photo or size."""
+        """Overlay Studio changed the hold or the photo."""
         if self._cards and self.visible:
             self.update(self._model())
 

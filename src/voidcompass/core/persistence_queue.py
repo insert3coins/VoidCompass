@@ -9,7 +9,6 @@ newest pending snapshot for each file.
 
 from __future__ import annotations
 
-import copy
 import json
 import logging
 import os
@@ -18,11 +17,27 @@ import threading
 import time
 
 
+class Encoded(str):
+    """JSON that's been made already: written as it is."""
+
+
+def encoded(value, indent=None):
+    """A payload as JSON text. Encoding holds the interpreter in one short go, a fraction of what copying the payload takes, so
+    a ``source`` with a lock of its own does this inside it, and nothing waits on that lock while a big one is copied (6.0.3)."""
+    return Encoded(json.dumps(value, indent=indent, ensure_ascii=False, separators=(",", ":") if indent is None else None))
+
+
+# A big file rests between writes: two seconds for each megabyte, ten at the most. A commander's surveys were written out
+# whole every other second of a mining run, 14 GB an hour. What a crash could lose in that time, the journal gives back.
+REST_S_PER_MB, REST_MOST_S = 2.0, 10.0
+
+
 class PersistenceQueue:
     def __init__(self):
         self._condition = threading.Condition()
         self._jobs = {}
         self._active_path = None
+        self._rested = {}       # path: when it can be written again
         self._stopping = False
         self._writes = 0
         self._coalesced = 0
@@ -45,17 +60,17 @@ class PersistenceQueue:
         """Queue the newest JSON snapshot, replacing an older pending one.
 
         ``source`` is a callable producing the payload, invoked on the worker
-        at write time instead of copying here. Repeat submissions coalesce, so
+        at write time instead of encoding here. Repeat submissions coalesce, so
         a burst that collapses into one write also performs one snapshot
         rather than one per event; callers whose owner state can change must
-        take their own lock inside the callable.
+        take their own lock inside the callable, and hand back encoded() text.
         """
         key = self._key(path)
-        # Copy on the caller while its reducer has a consistent view. JSON
-        # encoding and all filesystem work happen on the persistence worker.
-        snapshot = None if source is not None else copy.deepcopy(value)
+        # Encoded on the caller while its reducer has a consistent view. All
+        # filesystem work happens on the persistence worker.
+        snapshot = None if source is not None else encoded(value, indent)
         now = time.monotonic()
-        due = now if immediate else now + max(0.0, float(delay_s))
+        due = now if immediate else max(now + max(0.0, float(delay_s)), self._rested.get(key, 0.0))
         with self._condition:
             previous = self._jobs.get(key)
             if previous is not None:
@@ -113,8 +128,13 @@ class PersistenceQueue:
                     continue
             started = time.perf_counter()
             try:
-                self._write(job)
+                size = self._write(job) or 0
                 self._writes += 1
+                rest = min(REST_MOST_S, size / 1_000_000 * REST_S_PER_MB)
+                if rest > 0.5:
+                    self._rested[job["path"]] = time.monotonic() + rest
+                else:
+                    self._rested.pop(job["path"], None)
             except Exception as exc:
                 attempt = int(job.get("attempt") or 0) + 1
                 if attempt <= 3:
@@ -164,17 +184,12 @@ class PersistenceQueue:
             return
         source = job.get("source")
         value = source() if source is not None else job["value"]
-        indent = job.get("indent", 2)
-        # json.dumps without indentation takes CPython's C encoder; json.dump
-        # to a file, or any indent, runs the pure-Python encoder: about four
-        # times slower on a 5 MB survey, holding the interpreter lock the UI
-        # thread needs all the while. Large files are saved compact.
-        text = json.dumps(value, indent=indent, ensure_ascii=False,
-                          separators=(",", ":") if indent is None else None)
+        text = value if isinstance(value, Encoded) else encoded(value, job.get("indent", 2))
         temporary = path.with_name(path.name + ".tmp")
         with temporary.open("w", encoding="utf-8") as handle:
             handle.write(text)
         os.replace(temporary, path)
+        return len(text)
 
     def flush(self, path=None, timeout=5.0):
         """Make matching jobs ready now and wait briefly for durable writes."""

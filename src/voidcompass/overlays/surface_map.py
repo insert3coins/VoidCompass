@@ -9,6 +9,7 @@ and web/assets/rhino-map.js draws it, on the overlay and on the deck's Rhino pag
 
 from __future__ import annotations
 
+import functools
 import math
 import time
 
@@ -73,9 +74,14 @@ def wants_surface(mode, *, on_planet, in_srv, vehicle="", on_foot=False, rigs_he
 def cluster_deposits(spots, plane, radius_m=DEPOSIT_RADIUS_M):
     """Refining pulses ``[(lat, lon, material), ...]`` gathered into
     deposits: ``[{"at": [x, y], "pulses": n, "materials": [...]}]``."""
+    found = _gathered(tuple((*plane((lat, lon)), material) for lat, lon, material in spots), radius_m)
+    return [{**item, "at": list(item["at"]), "materials": list(item["materials"])} for item in found]
+
+
+@functools.lru_cache(maxsize=8)
+def _gathered(points, radius_m):
     deposits = []
-    for lat, lon, material in spots:
-        point = plane((lat, lon))
+    for *point, material in points:
         home = next((item for item in deposits
                      if math.hypot(item["at"][0] - point[0], item["at"][1] - point[1]) <= radius_m), None)
         if home is None:

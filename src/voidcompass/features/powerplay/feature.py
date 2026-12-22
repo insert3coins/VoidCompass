@@ -10,6 +10,7 @@ feature keeps it up to date and draws it.
 from __future__ import annotations
 
 import logging
+import time
 
 from voidcompass.features.base import Feature
 from voidcompass.powerplay import powerplay_operations
@@ -37,7 +38,12 @@ class PowerplayFeature(Feature):
 
     # -- the page and the overlay -------------------------------------------------------
     def workspace(self):
-        return powerplay_operations.build_workspace(self.state(), session_started=self.core.session_started())
+        """Made again when the record changes, or each minute (a cycle ends by the clock). The Bridge asks with every update."""
+        record, started, minute = self.core.record("powerplay"), self.core.session_started(), int(time.time() // 60)
+        held = getattr(self, "_workspace_held", None)
+        if held is None or held[0] is not record or held[1] != (started, minute):
+            held = self._workspace_held = (record, (started, minute), powerplay_operations.build_workspace(record or {}, session_started=started))
+        return held[2]
 
     def overlay_opened(self, name):
         if name == "powerplay_hud":

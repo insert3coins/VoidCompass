@@ -14,7 +14,7 @@ import uuid
 from voidcompass.core.discovery import footfall_open, new_ground, unclaimed
 from voidcompass.exploration import expedition_plan
 from voidcompass.exploration.galactic_regions import find_region
-from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.core.persistence_queue import encoded, persistence_queue
 
 
 MAX_EXPEDITIONS = 60
@@ -464,6 +464,10 @@ class ExpeditionManager:
         with self.lock:
             return copy.deepcopy(self.data)
 
+    def _encoded(self):
+        with self.lock:
+            return encoded(self.data)
+
     def save(self, immediate=False):
         if not self.path:
             return
@@ -476,14 +480,14 @@ class ExpeditionManager:
                     self._save_timer.start()
             return
         persistence_queue().submit_json(
-            self.path, self.snapshot(), indent=None, delay_s=0.1, immediate=True,
+            self.path, indent=None, delay_s=0.1, immediate=True, source=self._encoded,
         )
 
     def _save_due(self):
         with self.lock:
             self._save_timer = None
         persistence_queue().submit_json(
-            self.path, indent=None, delay_s=0.2, source=self.snapshot,
+            self.path, indent=None, delay_s=0.2, source=self._encoded,
         )
 
     def flush(self, wait=False):

@@ -187,7 +187,7 @@
 .music-list-art i { font-style: normal; }
 .music-list-text { min-width: 0; display: grid; }
 .music-list-text > span { min-width: 0; overflow: hidden; color: inherit; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.music-list-text small { overflow: hidden; color: var(--dim); font: 9px Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.music-list-text small { color: var(--dim); font: 9px Consolas, monospace; }
 .music-smart .music-list-art { border-style: dashed; color: var(--accent); }
 .music-playlist:hover, .music-smart:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .music-playlist.selected, .music-smart.selected { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--inset)); color: var(--text); }

@@ -170,20 +170,28 @@ def pick_page(state, facts, enabled):
 
 # When nothing needs the screen, the HUD keeps what you were doing rather
 # than falling back to NAV (5.5.18): a fight for a little while after it,
-# a mining visit until you're back in supercruise, a system's survey until
-# you jump or it's done. Anything that needs the screen still takes it.
+# where you fought; a mining visit until you leave the rocks; a system's
+# survey until you jump or it's done. Anything that needs the screen still
+# takes it.
 COMBAT_HOLD_S = 30.0
 _CRUISING = {"SUPERCRUISE", "SCO OVERCHARGE", "SC ASSIST", "FSD CHARGE", "HYPER CHARGE", "HYPERSPACE", "JUMPING"}
+_GOT_AWAY = {"SUPERCRUISE", "SCO OVERCHARGE", "SC ASSIST", "HYPERSPACE", "JUMPING"}
 
 
 def remember_page(memory, picked, state, facts, now):
     """Note what the HUD has been showing, for ``hold_page``."""
     if picked == "combat":
         memory["combat_at"] = now
-    if picked == "mining":
-        memory["mining_visit"] = True
-    elif str((state or {}).get("label") or "").upper() in _CRUISING:
+    label = str((state or {}).get("label") or "").upper()
+    # 6.0.3: got away (in supercruise or witch space, not while still charging to) or docked, the fight's over.
+    if label in _GOT_AWAY or facts.get("docked"):
+        memory.pop("combat_at", None)
+    # 6.0.3: cruising, docked or down on a world, the visit's over, whatever's showing. Only seeing supercruise with something
+    # else picked used to end it, and a run's last minutes of prospecting covered that: the HUD stayed on mining wherever you went.
+    if label in _CRUISING or facts.get("docked") or facts.get("on_planet"):
         memory["mining_visit"] = False
+    elif picked == "mining":
+        memory["mining_visit"] = True
     if picked == "survey" and facts.get("system"):
         memory["survey_system"] = str(facts["system"])
     return memory

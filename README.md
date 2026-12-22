@@ -1,6 +1,6 @@
 # Void Compass
 
-**Current version: 6.0.2**
+**Current version: 6.0.3**
 
 Void Compass is a companion app for *Elite Dangerous*. It reads the journal and status files the game already writes, and turns them into a command deck on your desktop and a set of overlays in your cockpit. Everything runs and stays on your own PC: there's no account and no cloud service.
 
@@ -14,7 +14,7 @@ The command deck has a tab for each part of the game:
 
 - **Dashboard**: the ship's bridge. A compact flight header shows where you are and the route ahead, with full ship and service readings under **FLIGHT DETAILS**. Below it: the system you're in, your route and the ship across the top; cards for exploring, mining, trading, fighting, on foot or docked, and your crew and their orders, each when it has something to report; your session, priorities and the region's Codex; and the live feed.
 - **Explore & Survey**: seven tabs.
-  - Overview: Nearby (every known system round you, with who's been there, its main star and notable worlds) beside this system's body table, with the route ahead.
+  - Overview: the system you're in as a hologram, with where to go next, what it could pay and what's left to scan. Under it, Nearby (every known system round you, with who's been there, its main star and notable worlds) beside this system's body table, with the route ahead.
   - System: every body in one sortable table, yours laid over Spansh's: class, distance, gravity, biology and geology, rings, firsts and records, value now and fully mapped, the order to scan them in, and potential green gas giants.
   - Search: systems, bodies and stations, from your own journals or Spansh.
   - Firsts: unsold data and what you'd leave behind, your records and a firsts watch.
@@ -24,8 +24,8 @@ The command deck has a tab for each part of the game:
 - **Galactic Atlas**: an offline map of the galaxy's regions and everywhere you've been. Its **Flight Recorder** plays any past session back on the map, jump by jump, with your discoveries, sales and postcards where they happened and the music you were listening to.
 - **Route**: Spansh's neutron, exact, road to riches, exobiology, Earth-like, ammonia, terraformable and tourist routes, followed as you jump, with fuel warnings and pace. A plotted route becomes your waypoint route, so the Nav HUD, the Galaxy Minimap and the Atlas follow it; Expeditions plots on the same plotter. The nearest place to dock is on it too, and a route plotted in Elite's galaxy map is listed there stop by stop when you haven't plotted one on the page. Trade along the way finds what's worth buying at one stop and selling at a later one, for your hold.
 - **Planetary Operations**: everything on a planet's surface, in three tabs.
-  - On the ground: a compass to any coordinates (or back to your ship), a field map of your trail, samples and markers, and the planet itself.
-  - Exobiology: what lives on the planet you're on, what's worth sampling and what's new to the Codex, how far to move before your next sample, and the biology in the rest of the system.
+  - On the ground: the world you're on, or the best one here to land on, as a hologram with what's there and what it's worth. Under it, a compass to any coordinates (or back to your ship), a field map of your trail, samples and markers, the planet itself and every other world here you can land on.
+  - Exobiology: what lives on the planet you're on, or on any world here you pick, what's worth sampling and what's new to the Codex, and how far to move before your next sample.
   - Sites: your saved surface sites, ready to send to the compass.
 - **Mining Command**: asteroid and Rhino mining, in four tabs.
   - Live run: the rock you just prospected and whether it beats your minimum, your rate and how long until the hold is full; or, in the Rhino, your rigs, both holds, fuel and what the ground tends to hold.

@@ -15,10 +15,14 @@ from __future__ import annotations
 import ctypes
 import os
 
+from voidcompass.core.kept import Kept
+
 # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 _PER_MONITOR_V2 = -4
 _MONITOR_DEFAULTTONEAREST = 2
 _MDT_EFFECTIVE_DPI = 0
+# Every overlay asks which screen it's on each time it's drawn. A screen that changes is noticed within two seconds.
+_MONITORS, _SCALES, _POINT_SCALES = Kept(2.0), Kept(2.0), Kept(2.0)
 
 
 def _library(name):
@@ -58,6 +62,11 @@ class _Point(ctypes.Structure):
 
 def monitor_scale(x, y) -> float:
     """The scale of the monitor nearest to screen point (x, y): 1.0 at 100%."""
+    return _POINT_SCALES.get((int(x), int(y)), lambda: monitor_scale_now(x, y))
+
+
+def monitor_scale_now(x, y) -> float:
+    """monitor_scale, asked of Windows this moment: what puts a window somewhere sizes it by this."""
     if os.name != "nt":
         return 1.0
     try:
@@ -79,6 +88,10 @@ def monitor_handle_scale(handle) -> float:
     """The scale of an HMONITOR, as monitor_scale."""
     if os.name != "nt" or not handle:
         return 1.0
+    return _SCALES.get(handle, lambda: _handle_scale(handle))
+
+
+def _handle_scale(handle):
     try:
         dpi_x, dpi_y = ctypes.c_uint(), ctypes.c_uint()
         shcore = _library("shcore")
@@ -102,6 +115,10 @@ def _monitor_at(x, y):
     """(handle, _MonitorInfo) of the monitor nearest to screen point (x, y), or None when unknown."""
     if os.name != "nt":
         return None
+    return _MONITORS.get((int(x), int(y)), lambda: _look_at(x, y))
+
+
+def _look_at(x, y):
     try:
         user32 = _library("user32")
         user32.MonitorFromPoint.argtypes = (_Point, ctypes.c_uint32)
@@ -134,9 +151,10 @@ def screen_height(x, y) -> int | None:
 def keep_on_screen(x, y, width, height):
     """Where a window of ``width`` by ``height`` design pixels, put at screen
     point (x, y), belongs: there, or as far left and up of it as it takes not
-    to run off its monitor (the one its top is on; all of it, since a game
-    covers the taskbar). One put off every screen stays where it is."""
-    middle, below = x + width // 2, y + min(height, 100) // 2
+    to run off its monitor (the one its top left is on, since one that has
+    grown still goes where it was put; all of it, since a game covers the
+    taskbar). One put off every screen stays where it is."""
+    middle, below = x + min(width, 240) // 2, y + min(height, 100) // 2
     found = _monitor_at(middle, below)
     if found is None:
         return x, y
@@ -146,6 +164,16 @@ def keep_on_screen(x, y, width, height):
     wide, tall = round(width * scale), round(height * scale)
     return (x if x + wide <= screen.right else max(screen.left, screen.right - wide),
             y if y + tall <= screen.bottom else max(screen.top, screen.bottom - tall))
+
+
+def screen_at(x, y):
+    """((left, top, right, bottom), scale) of the monitor nearest to screen point (x, y), all of it and not only its work
+    area, or None when unknown."""
+    found = _monitor_at(x, y)
+    if found is None:
+        return None
+    screen = found[1].rcMonitor
+    return (int(screen.left), int(screen.top), int(screen.right), int(screen.bottom)), monitor_handle_scale(found[0])
 
 
 def monitor_bounds(x, y):

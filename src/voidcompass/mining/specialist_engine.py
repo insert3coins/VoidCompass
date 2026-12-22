@@ -8,8 +8,10 @@ No network service or account is required.
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import heapq
+import itertools
 import json
 import math
 import os
@@ -17,7 +19,7 @@ import threading
 import time
 import uuid
 
-from voidcompass.core.persistence_queue import persistence_queue
+from voidcompass.core.persistence_queue import Encoded, encoded, persistence_queue
 from datetime import datetime
 
 from voidcompass.exploration import bio_values
@@ -27,6 +29,11 @@ from voidcompass.mining.tonnes import MinedTonnes
 # A run on the ground has no tonnes an hour till it's this old; and its first tonne comes within hours of driving out (an older
 # launch is another day's, closed by a crash).
 YOUNG_RUN_S, SURFACE_OUT_MS = 300, 3 * 3600 * 1000
+# Every world you scan gets a survey, and all but the ones with life on them stay empty: the newest are kept, for the map of the
+# world you're at. (18,000 of 18,500 were empty after four months, in a file saved again for each tonne.)
+EMPTY_SURVEYS_KEPT = 300
+# How many surveys are made into text at a time, so nothing waits long for the lock.
+SURVEYS_AT_A_TIME = 400
 MINING_EVENTS = {
     "AsteroidCracked", "BuyDrones", "Cargo", "CargoTransfer", "CollectCargo", "Died",
     "EjectCargo", "LaunchDrone", "Loadout", "MarketSell", "MiningRefined",
@@ -51,6 +58,12 @@ EXOBIO_EVENTS = {
 def _symbol(value):
     text = str(value or "").strip().strip("$;").lower()
     return text[:-5] if text.endswith("_name") else text
+
+
+def _blank(survey):
+    """Whether nothing was ever found or marked there."""
+    return isinstance(survey, dict) and not (
+        survey.get("pins") or survey.get("completed") or survey.get("genuses") or survey.get("signal_count") is not None)
 
 
 def _int(value, default=0):
@@ -202,6 +215,7 @@ class SpecialistEngine:
         self.position = None
         self._mined = MinedTonnes()
         self.state = _defaults()
+        self._survey_text = {}      # each survey as it's saved, till it changes
         self._dirty = False
         self._load()
 
@@ -231,21 +245,48 @@ class SpecialistEngine:
                     **_default_mining_plan(),
                     **(base["mining"].get("plan") or {}),
                 }
+                base["exobiology"]["surveys"] = self._worth_keeping(base["exobiology"].get("surveys") or {})
                 self.state = base
         except (OSError, ValueError, TypeError):
             self.state = _defaults()
+        self._survey_text = {}
+
+    @staticmethod
+    def _worth_keeping(surveys):
+        blank = [key for key, survey in surveys.items() if _blank(survey)] if isinstance(surveys, dict) else []
+        if len(blank) <= EMPTY_SURVEYS_KEPT:
+            return surveys
+        newest = set(heapq.nlargest(EMPTY_SURVEYS_KEPT, blank, key=lambda key: _int(surveys[key].get("updated_ts"))))
+        gone = set(blank) - newest
+        return {key: survey for key, survey in surveys.items() if key not in gone}
 
     def _save(self, immediate=False):
         self._revision = getattr(self, "_revision", 0) + 1
+        # This state and no other: switch() puts another commander's in its place, and a save can still be waiting then.
         persistence_queue().submit_json(
-            self.path, indent=None, source=self._persistence_snapshot,
+            self.path, indent=None, source=functools.partial(self._as_saved, self.state, self._survey_text),
             delay_s=0.75, immediate=immediate,
         )
         self._dirty = False
 
-    def _persistence_snapshot(self):
-        with self._lock:
-            return copy.deepcopy(self.state)
+    def _as_saved(self, state, kept):
+        """The state as JSON, made on the save queue's thread. The surveys are nearly all of it and a run in the rings changes
+        none, so each one's text is ``kept`` till it changes: the lock is held for a few milliseconds. Copying them all for every
+        tonne held it for up to a second, with the UI thread waiting (6.0.3)."""
+        while True:
+            with self._lock:
+                life = state["exobiology"]
+                surveys = self._worth_keeping(life.get("surveys") or {})
+                for key in list(itertools.islice((key for key in surveys if key not in kept), SURVEYS_AT_A_TIME)):
+                    kept[key] = f"{encoded(str(key))}:{encoded(surveys[key])}"
+                if all(key in kept for key in surveys):
+                    texts = [kept[key] for key in surveys]
+                    rest = [f"{encoded(str(key))}:{encoded(value)}" for key, value in state.items() if key != "exobiology"]
+                    about = [f"{encoded(str(key))}:{encoded(value)}" for key, value in life.items() if key != "surveys"]
+                    break
+        about.append('"surveys":{' + ",".join(texts) + "}")
+        rest.append('"exobiology":{' + ",".join(about) + "}")
+        return Encoded("{" + ",".join(rest) + "}")
 
     def flush(self, wait=True):
         with self._lock:
@@ -948,6 +989,7 @@ class SpecialistEngine:
             "body": body, "body_id": body_id, "radius_m": radius,
             "signal_count": None, "genuses": [], "pins": [], "completed": {}, "updated_ts": None,
         })
+        self._survey_text.pop(key, None)        # whoever asks for it is about to change it
         if radius:
             survey["radius_m"] = radius
         if body_id is not None:
@@ -1070,10 +1112,11 @@ class SpecialistEngine:
 
     def remove_pin(self, pin_id):
         with self._lock:
-            for survey in self.state["exobiology"]["surveys"].values():
+            for key, survey in self.state["exobiology"]["surveys"].items():
                 before = len(survey.get("pins") or [])
                 survey["pins"] = [row for row in survey.get("pins") or [] if row.get("id") != pin_id or row.get("source") != "manual"]
                 if len(survey["pins"]) != before:
+                    self._survey_text.pop(key, None)
                     self._save()
                     return True
             return False

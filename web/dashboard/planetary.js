@@ -1,17 +1,20 @@
-// Planetary (5.5.12): Materials & Sites and Ground & Exobio as one page, in
-// three tabs. ON THE GROUND is the compass, the field map and the planet;
-// EXOBIOLOGY is what lives here, as the survey reads it, and the
-// sample you're working on; SITES is your saved surface sites.
+// Planetary (5.5.12): Materials & Sites and Ground & Exobio as one page, in three tabs. ON THE GROUND is the world you're at,
+// or the best one here to land on, with the compass and the field map; EXOBIOLOGY is what lives on it and across the system, and
+// the sample you're working on; SITES is your saved surface sites.
 //
-// Compass, marker and trail buttons are the deck's own ground commands
-// (data-ws-page="ground"), so their toasts and cockpit refresh stay as they
+// The first two open on the world itself (moment-hero.js), in the Survey overlay's and the Navigation HUD's words. Compass, marker
+// and trail buttons are the deck's own ground commands (data-ws-page="ground"), so their toasts and cockpit refresh stay as they
 // were. Site forms keep unsaved edits through redraws.
+import {MomentHero, kindDot, orb, saying, words} from "./moment-hero.js";
+import {flag} from "/assets/holo/life-colours.js";
+import * as W from "/assets/holo/words.js";
 
 // An arrowhead, not a triangle: an equilateral ▲ turned 60° reads as ▼.
 const ARROW = '<svg viewBox="0 0 20 20"><path d="M10 1.5 L15.5 17.5 L10 13.5 L4.5 17.5 Z"/></svg>';
 const VIEWS = [["ground", "ON THE GROUND"], ["exobio", "EXOBIOLOGY"], ["sites", "SITES"]];
-const CODEX = {new: "NEW TO THE CODEX", region: "NEW IN THIS REGION"};
-const KINDS = {complete: "done", sample: "working", detected: "found", predicted: "likely", possible: "maybe"};
+const CODEX = {new: "New to you", region: "New in region"};
+// How sure it is of a kind of life: the dot it gets, and the overlays' word for it.
+const KINDS = {complete: ["done", "Logged"], sample: ["sure", ""], detected: ["sure", "Found"], predicted: ["likely", "Predicted"], possible: ["maybe", "Possible"]};
 
 let view = "";
 // "" picks for you: this planet when you're on one with sites, else all of them.
@@ -22,7 +25,11 @@ let bodyMaterial = "";
 let material = "";
 let newSiteOpen = false;
 let last = null;
-let drawn = "";
+// Each part of the page as it was last written, so only what's changed is.
+let drawn = {};
+// The world you picked from a list, till you're in another system: {system, id}.
+let picked = null;
+const hero = new MomentHero();
 
 const n = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const known = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
@@ -33,6 +40,7 @@ const credits = (value) => {
 };
 const cr = (value) => `${credits(value)} CR`;
 const range = (low, high) => !n(high) ? "—" : n(low) === n(high) ? cr(high) : `${credits(low)}–${cr(high)}`;
+const degrees = (value) => String(Number(n(value).toFixed(6)));
 const metres = (value) => n(value) >= 1000 ? `${(n(value) / 1000).toFixed(n(value) >= 10000 ? 0 : 1)} km` : `${whole(value)} m`;
 const clean = (value) => String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ");
 const folded = (value) => clean(value).toLocaleLowerCase();
@@ -49,30 +57,106 @@ function panel(title, body, {note = "", wide = false, cls = ""} = {}) {
 const empty = (text) => `<p class="po-dim">${text}</p>`;
 const fact = (label, value) => `<div><small>${label}</small><b>${value}</b></div>`;
 
-function codexChip(flag) {
-  return CODEX[flag] ? `<em class="po-codex ${flag}">${CODEX[flag]}</em>` : "";
+function codexChip(how) {
+  return CODEX[how] ? `<em class="po-codex ${how}">${flag(how)}${CODEX[how]}</em>` : "";
 }
 
-// -- the planet ----------------------------------------------------------------------------
-function planetBody(data) {
+// -- the world a tab opens on -------------------------------------------------------------
+const living = (x) => Boolean(x.bio_signals && !x.bio_done);
+const built = (x) => Object.values(x.sites || {}).some(Boolean);
+const inGround = (x) => n(x.geo_signals) + n(x.mining_sites);
+const worldsOf = (data) => data.moment?.survey?.survey?.bodies || [];
+// What it's worth going down for: its life first, then what somebody built there, then what's in the ground.
+const landing = (a, b) => living(b) - living(a) || (living(a) ? n(b.value_cr) - n(a.value_cr) : 0) || built(b) - built(a) || Boolean(inGround(b)) - Boolean(inGround(a)) || (a.ls ?? Infinity) - (b.ls ?? Infinity);
+const isPicked = (data) => Boolean(picked && picked.system === data.system);
+
+// One world, as the survey says it of one you're at, of one you've targeted, or of the one to go to next.
+function aboutWorld(made, page, x, how, apart) {
+  const next = how === "best" && (living(x) || x.worth_mapping), facts = page.survey;
+  const to = how === "here" && living(x) ? {here: x.body_id, target: null} : next ? {here: null, target: null, next: x.body_id} : {here: null, target: x.body_id, target_new: true};
+  const said = saying({...page, label: ""}, {key: "survey", world: true, apart, facts: {...facts, survey: {...facts.survey, mapped: null, ...to}}});
+  const ground = [x.mining_sites ? W.plural(x.mining_sites, "mining site") : "", x.geo_signals ? `${W.num(x.geo_signals)} geological` : ""].filter(Boolean).join(", ");
+  return {...said, scene: made.worldScene(x), ...(!living(x) && !x.worth_mapping && !built(x) && ground ? {call: {...said.call, words: "Something’s there", note: ground}} : {})};
+}
+
+// No world to name: the system itself, and why.
+function aboutSystem(page, can, sampling) {
+  const v = page.survey.survey, say = (label) => saying({...page, label}, {key: "survey", facts: {...page.survey, survey: {...v, target: null, here: null, mapped: null}}});
+  // As it lies, with none of its worlds picked out.
+  const lies = say("SYSTEM MAP").scene, worlds = (lies.row.worlds || []).map((one) => ({...one, on: false})), map = {...say(""), scene: {...lies, row: {...lies.row, worlds}, form: `none|${JSON.stringify(worlds)}`}};
+  if (!v.scanned) return map;
+  const left = v.total ? Math.max(0, v.total - v.scanned) : 0, more = {mood: "plain", words: "Keep scanning", note: `${W.num(left)} to find`}, said = {...map, sub: "", unit: "", big: "words", figureMood: "", facts: [], strips: []};
+  if (sampling) return can.length ? {...said, label: "Life in this system", figure: "All logged", figureMood: "go", call: {mood: "go", words: "All done here", note: ""}}
+    : {...said, label: "Life in this system", figure: left ? "None found yet" : "None found", call: left ? more : {mood: "plain", words: "Nothing to sample here", note: ""}};
+  return can.length ? {...said, label: "You can land on", figure: W.num(can.length), big: "", unit: can.length === 1 ? "world" : "worlds", call: left ? {...more, words: "Nothing found on them yet"} : {mood: "plain", words: "Nothing found on them", note: "Pick one to see its ground"}}
+    : {...said, label: "In this system", figure: left ? "Nowhere to land yet" : "Nowhere to land", call: left ? more : {mood: "plain", words: "Nothing to set down on", note: ""}};
+}
+
+// What the tab opens on: {said, title, aside, x (the world it's about, as the survey has it), waypoint}; {} while the words are
+// still on their way, and null with nothing to go by.
+function opensOn(data, ui) {
+  const page = data.moment, v = page?.survey?.survey;
+  if (!v || view === "sites") return null;
+  const made = words(() => rerender(ui));
+  if (!made) return {};
+  const sampling = view === "exobio", down = sampling ? page.life : page.now, all = v.bodies || [];
+  const can = all.filter((x) => sampling ? x.bio_signals : x.land === true), one = (id) => id === null || id === undefined ? null : can.find((x) => x.body_id === id) || null;
+  const here = all.find((x) => x.body_id === v.here) || null, mine = isPicked(data) ? one(picked.id) : null;
+  if (!mine && down) {
+    const said = saying(page, {...down, apart: !sampling}), waypoint = down.key === "waypoint";
+    // Which way, or what's round you on foot, is a picture of its own; down in your ship it's the world you're on.
+    const scene = ["landed", "world"].includes(down.key) ? made.worldScene(here || {body: said.where, look: "", seen: false}) : said.scene;
+    // Where that is to the metre is the compass's, under it.
+    const strips = said.strips.filter(([, row]) => !["You’re at", "It’s at"].includes(row.name));
+    const call = /Planetary Operations/.test(said.call?.note) ? {...said.call, note: "Give the compass its coordinates, below"} : said.call;
+    return {said: {...said, scene, strips, call}, title: said.state, aside: here ? W.sentence(W.bodyName(here)) : said.where, x: here, waypoint};
+  }
+  const at = sampling && here?.bio_signals ? here : null, aim = one(v.target), best = can.filter(sampling ? living : (x) => living(x) || built(x) || inGround(x)).sort(landing)[0], x = mine || at || aim || best, aside = made.stateWords(page.label);
+  if (!x) return {said: aboutSystem(page, can, sampling), title: "This system", aside};
+  const [how, title] = mine ? ["target", "The world you picked"] : at ? ["here", "The world you’re at"] : aim ? ["target", "The world you’ve targeted"]
+    : ["best", sampling ? "The best world to sample here" : can.length > 1 ? "The best world to land on here" : "The one world you can land on here"];
+  return {said: aboutWorld(made, page, x, mine && x === here ? "here" : how, !sampling), title, aside, x};
+}
+
+function planetBody(data, x) {
   const position = data.current_position || {};
   const here = data.exobiology?.here || {};
+  const row = (data.bodies || []).find((one) => x && one.body_id === x.body_id && folded(one.system || data.system) === folded(data.system));
+  if (x && x.full && folded(x.full) !== folded(position.body)) return {...row, name: x.full};
   const name = position.body || here.full_name || data.ground?.body || "";
-  const scanned = (data.bodies || []).find((row) => folded(row.body) === folded(name) || folded(row.short_name) === folded(name)) || {};
+  const scanned = row || (data.bodies || []).find((one) => folded(one.body) === folded(name) || folded(one.short_name) === folded(name)) || {};
   return {...scanned, ...(position.body_details || {}), name: name || scanned.body || ""};
 }
 
-function planetFacts(body, esc) {
+function planetFacts(body, x, esc) {
+  // Its scan's own name for the air is Elite's word run together ("CarbonDioxide"); the survey has it as anyone would say it.
+  const air = x ? W.sentence(x.air || "none") : body.atmosphere === "" ? "None" : body.atmosphere || "—";
   const rows = [
     ["CLASS", body.class || "—"], ["GRAVITY", known(body.gravity) ? `${n(body.gravity).toFixed(2)} g` : "—"],
-    ["TEMPERATURE", known(body.temperature) ? `${whole(body.temperature)} K` : "—"],
-    ["ATMOSPHERE", body.atmosphere === "" ? "None" : body.atmosphere || "—"],
+    ["TEMPERATURE", known(body.temperature) ? `${W.warmth(body.temperature)}°C (${whole(body.temperature)} K)` : "—"],
+    ["ATMOSPHERE", air],
     ["VOLCANISM", body.volcanism === "" ? "None" : body.volcanism || "—"],
-    ["MINING SITES (DSS)", known(body.mining_locations) ? whole(body.mining_locations) : "—"],
+    ["MINING SITES (DSS)", x && !x.mapped && !n(body.mining_locations) ? "Not mapped yet" : known(body.mining_locations) ? whole(body.mining_locations) : "—"],
   ];
   const materials = (body.materials || []).map((row) => `<li><span>${esc(row.name)}</span><i><b style="width:${Math.min(100, n(row.percent)).toFixed(1)}%"></b></i><strong>${n(row.percent).toFixed(1)}%</strong></li>`).join("");
   return `<div class="po-facts">${rows.map(([label, value]) => fact(label, esc(value))).join("")}</div>
     ${materials ? `<h5>RAW MATERIALS</h5><ul class="po-bars">${materials}</ul>` : empty("Raw materials show once the planet is scanned.")}`;
+}
+
+// The worlds a tab can open on, richest first. Pick one and the page is about it.
+function worldRows(data, rows, on, esc, sampling) {
+  const cell = (x) => {
+    const life = (x.life || []).map((one) => kindDot({name: one.name || one.genus, colour: one.colour || (one.could?.length === 1 && one.could[0].colours?.length === 1 ? one.could[0].colours[0].name : ""), how: one.done ? "done" : one.sure && x.seen !== false ? "sure" : "likely"})).join("");
+    const there = [x.bio_signals ? `${whole(x.life?.filter((one) => one.done).length || 0)} of ${whole(x.bio_signals)} logged` : "", ...(sampling ? [] : [x.geo_signals ? `${whole(x.geo_signals)} geological` : "", x.mining_sites ? `${whole(x.mining_sites)} mining` : "", ...W.siteList(x.sites).map(([name, count]) => `${whole(count)} ${name}`)])].filter(Boolean).join(", ");
+    return `${life ? `<i class="mh-kinds">${life}</i>` : ""}<span>${esc(there || "—")}</span>`;
+  };
+  const chosen = (x) => on && x.body_id === on.body_id, at = (x) => x.body_id === data.moment?.survey?.survey?.here;
+  return `<div class="po-scroll"><table class="po-table po-worlds"><thead><tr><th>WORLD</th><th>${sampling ? "LIFE" : "WHAT’S THERE"}</th><th>WORTH</th><th>GRAVITY</th><th>OUTSIDE</th><th>DISTANCE</th></tr></thead><tbody>${rows.map((x) => `<tr class="${[chosen(x) && "here", x.seen === false && "told", sampling && x.bio_done && "done"].filter(Boolean).join(" ")}" data-po-op="pick_world" data-world="${esc(x.body_id)}" title="${chosen(x) ? "The one at the top" : "Show this one at the top"}">
+      <td><div>${orb(x)}<button type="button" class="po-link" data-po-op="pick_world" data-world="${esc(x.body_id)}" aria-pressed="${Boolean(chosen(x))}">${esc(x.designation || x.body)}</button><span>${esc(String(x.body || "").split(" · ")[1] || "")}</span>${at(x) ? "<small>you’re here</small>" : ""}</div></td>
+      <td><div>${cell(x)}</div></td>
+      <td>${living(x) ? `${range(x.low_cr, x.value_cr)}${x.footfall ? "<small>first footfall ×5</small>" : ""}` : x.seen === false && x.bio_signals ? "Scan it first" : x.bio_done && x.gave ? `gave ${cr(x.gave)}` : "—"}</td>
+      <td class="${n(x.g) >= 2 ? "heavy" : ""}">${known(x.g) ? `${n(x.g).toFixed(2)} g` : "—"}</td><td>${known(x.t) ? `${W.warmth(x.t)}°C` : "—"}<small>${esc(x.land ? W.sentence(x.air || "no atmosphere") : x.land === false ? "can’t be landed on" : "")}</small></td>
+      <td>${known(x.ls) ? `${whole(x.ls)} Ls` : "—"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 // -- the surface map (5.5.12) ------------------------------------------------------------
@@ -211,30 +295,34 @@ function bindSurfaceMaps(root, ui) {
 }
 
 // -- ON THE GROUND ---------------------------------------------------------------------------
-function compassPanel(data, ui, esc) {
+function compassPanel(data, esc, {waypoint = false, down = false} = {}) {
   const ground = data.ground || {};
   const target = ground.target || {};
   const elite = ground.elite_target || {};
+  const position = ground.position || {};
   const delta = n(target.heading_delta);
-  const readout = target.active && known(target.distance)
+  // The top of the page has the way to it already, when that's what it's about.
+  const readout = waypoint ? "" : target.active && known(target.distance)
     ? `<div class="po-readout"><i class="po-needle" style="transform:rotate(${delta.toFixed(0)}deg)" aria-hidden="true">${ARROW}</i><div><b>${metres(target.distance)}</b><span>${known(target.bearing) ? `bearing ${whole(target.bearing)}°` : ""}${target.direction ? ` · ${esc(target.direction)}` : ""}</span></div></div>`
-    : `<div class="po-readout off"><i class="po-needle" aria-hidden="true">${ARROW}</i><div><b>${target.active ? "Target set" : "No target"}</b><span>${target.active ? "Land or drive to get a heading" : "Paste coordinates, or use where you are"}</span></div></div>`;
-  const eliteStrip = elite.name ? `<p class="po-elite${elite.is_current_body ? " here" : ""}">⌖ ELITE TARGET <b>${esc(elite.name)}</b>${elite.is_current_body ? " · you're here" : " · approach or land for surface guidance"}</p>` : "";
-  return panel("COMPASS", `${readout}
-    <div class="po-coords"><label>LATITUDE<input id="ground-lat" type="number" min="-90" max="90" step="0.000001" value="${target.active && known(target.lat) ? target.lat : ""}" placeholder="32.328000"></label>
-      <label>LONGITUDE<input id="ground-lon" type="number" min="-180" max="180" step="0.000001" value="${target.active && known(target.lon) ? target.lon : ""}" placeholder="108.838000"></label></div>
+    : target.active ? `<div class="po-readout off"><i class="po-needle" aria-hidden="true">${ARROW}</i><div><b>Target set</b><span>It points the way once you’re near the planet</span></div></div>`
+      : empty(down ? "Nothing set. Paste coordinates, or click a point on the map." : "Nothing set. Paste coordinates now and it points the way once you’re near the planet.");
+  const at = known(position.lat) ? `<p class="po-at">You’re at <b>${n(position.lat).toFixed(4)}, ${n(position.lon).toFixed(4)}</b>${known(position.heading) ? ` heading <b>${whole(position.heading)}°</b>` : ""}</p>` : "";
+  const eliteStrip = elite.name && folded(elite.name) !== folded(data.system) ? `<p class="po-elite${elite.is_current_body ? " here" : ""}">⌖ ELITE TARGET <b>${esc(elite.name)}</b>${elite.is_current_body ? " · you're here" : " · approach or land for surface guidance"}</p>` : "";
+  return panel("COMPASS", `${readout}${at}
+    <div class="po-coords"><label>LATITUDE<input id="ground-lat" type="number" min="-90" max="90" step="0.000001" value="${target.active && known(target.lat) ? degrees(target.lat) : ""}" placeholder="32.328000"></label>
+      <label>LONGITUDE<input id="ground-lon" type="number" min="-180" max="180" step="0.000001" value="${target.active && known(target.lon) ? degrees(target.lon) : ""}" placeholder="108.838000"></label></div>
     <div class="po-actions">
       <button type="button" class="primary" data-ws-page="ground" data-ws-op="set">SET TARGET</button>
-      <button type="button" data-ws-page="ground" data-ws-op="set_current"${ground.on_planet ? "" : " disabled"}>USE WHERE I AM</button>
-      <button type="button" data-ws-page="mission" data-ws-op="mark_here"${ground.on_planet ? "" : " disabled"} title="Keep this spot as one of the expedition's places">+ EXPEDITION PLACE</button>
-      <button type="button" data-ws-page="ground" data-ws-op="return_ship">BACK TO THE SHIP</button>
-      <button type="button" data-ws-page="ground" data-ws-op="clear"${target.active ? "" : " disabled"}>CLEAR</button>
+      ${down ? `<button type="button" data-ws-page="ground" data-ws-op="set_current"${ground.on_planet ? "" : " disabled"}>USE WHERE I AM</button>
+      <button type="button" data-ws-page="ground" data-ws-op="return_ship">BACK TO THE SHIP</button>` : ""}
+      ${target.active ? '<button type="button" data-ws-page="ground" data-ws-op="clear">CLEAR</button>' : ""}
       <button type="button" data-ws-page="ground" data-ws-op="toggle_popup" aria-pressed="${Boolean(target.popup)}">COCKPIT POPUP ${target.popup ? "ON" : "OFF"}</button>
-      <button type="button" data-po-op="save_spot"${data.current_position ? "" : " disabled"}>SAVE THIS SPOT AS A SITE</button>
+      ${down ? `<button type="button" data-po-op="save_spot"${data.current_position ? "" : " disabled"}>SAVE THIS SPOT AS A SITE</button>
+      <button type="button" data-ws-page="mission" data-ws-op="mark_here"${ground.on_planet ? "" : " disabled"} title="Keep this spot as one of the expedition's places">+ EXPEDITION PLACE</button>` : ""}
     </div>${eliteStrip}`, {note: target.active && target.label ? esc(target.label) : ""});
 }
 
-function mapPanel(data, ui, esc) {
+function mapPanel(data, x, esc) {
   const ground = data.ground || {};
   const field = ground.field_map || {};
   const trail = ground.trail || {};
@@ -243,78 +331,59 @@ function mapPanel(data, ui, esc) {
   return panel("FIELD MAP", `${surfaceMap(data.map, esc)}${facts}
     <div class="po-marker"><input id="field-marker-label" placeholder="Note for a marker where you are" maxlength="160"><button type="button" data-ws-page="ground" data-ws-op="add_pin">MARK HERE</button><button type="button" data-ws-page="ground" data-ws-op="clear_trail">CLEAR TRAIL</button></div>
     ${pins ? `<ul class="po-pins">${pins}</ul>` : empty("Landings, samples, Codex finds and your markers show here.")}`,
-    {note: field.body ? esc(field.body) : "", cls: "po-map-panel"});
+    {note: esc(x && folded(x.full) === folded(field.body) ? W.bodyName(x) : field.body || ""), cls: "po-map-panel"});
 }
 
-function groundView(data, ui, esc) {
-  const body = planetBody(data);
-  return `<div class="po-grid po-ground">${compassPanel(data, ui, esc)}${mapPanel(data, ui, esc)}</div>
-    ${panel(body.name ? `THIS PLANET · ${esc(body.name).toUpperCase()}` : "THIS PLANET", body.name ? planetFacts(body, esc) : empty("Approach or land on a planet."), {wide: true})}`;
+function groundView(data, on, esc) {
+  const down = Boolean(data.ground?.on_planet || data.current_position), body = planetBody(data, on.x), compass = compassPanel(data, esc, {waypoint: on.waypoint, down});
+  const can = worldsOf(data).filter((x) => x.land === true).sort(landing), worlds = can.length ? panel("WORLDS YOU CAN LAND ON", worldRows(data, can, on.x, esc), {note: "pick one to see it at the top"}) : "";
+  const planet = body.name ? panel(down && !isPicked(data) ? "THIS PLANET" : "ITS GROUND", planetFacts(body, on.x, esc), {note: esc(on.x ? W.bodyName(on.x) : body.name)}) : "";
+  // In space there's no field to map: what there is to land on takes its place. (What you marked on a world here is still listed.)
+  const left = data.ground?.field_map || {}, field = down || left.pins?.length && folded(left.system) === folded(data.system) ? mapPanel(data, on.x, esc) : "";
+  return down ? `<div class="po-grid po-ground"><div class="po-stack">${compass}${planet}</div>${field}</div>${worlds}`
+    : `<div class="po-grid${worlds ? " po-space" : ""}">${worlds}<div class="po-stack">${planet}${compass}</div></div>${field}`;
 }
 
 // -- EXOBIOLOGY --------------------------------------------------------------------------------
-function samplingPanel(data, ui, esc) {
-  const sampling = data.exobiology?.sampling;
-  if (!sampling?.species) return "";
-  const progress = Math.max(0, Math.min(3, n(sampling.progress)));
-  const colony = n(sampling.colony_m);
-  const nearest = known(sampling.min_distance_m) ? n(sampling.min_distance_m) : null;
-  const dots = [1, 2, 3].map((step) => `<i class="${step <= progress ? "done" : step === progress + 1 ? "next" : ""}">${step}</i>`).join("");
-  let distance = empty("Take the first sample anywhere.");
-  if (progress >= 3) distance = `<p class="po-clear ok">All three samples taken. Analysed.</p>`;
-  else if (colony && nearest !== null) {
-    const share = Math.min(1, nearest / colony);
-    distance = `<div class="po-distance ${sampling.clear ? "ok" : "wait"}"><i><b style="width:${(share * 100).toFixed(1)}%"></b></i>
-      <p>${sampling.clear ? `<b>Far enough.</b> ${metres(nearest)} from your last sample: take the next one.` : `<b>Move ${metres(colony - nearest)} further.</b> ${metres(nearest)} of the ${metres(colony)} this genus needs between samples.`}</p></div>`;
-  } else if (colony) distance = empty(`This genus needs ${metres(colony)} between samples.`);
-  return panel("SAMPLING", `<div class="po-sample"><div><b>${esc(sampling.species)}</b><small>${esc(sampling.genus || "")}</small></div><div class="po-dots" aria-label="${progress} of 3 samples">${dots}</div></div>${distance}`,
-    {note: colony ? `${metres(colony)} apart` : "", cls: "po-sampling"});
+const colourChip = (one, esc) => `<em class="po-colour ${esc(one.flag)}">${flag(one.flag)}${esc(one.name)}</em>`;
+const speciesRow = ({dot, how, name, hue = "", lines = "", flag: codex = "", pays = "", state = ""}, esc) => `<li class="po-species ${how}">${dot}
+    <div><b>${esc(name)}</b>${hue ? `<small>${esc(hue)}</small>` : ""}${lines ? `<ul class="po-lines">${lines}</ul>` : ""}</div>${codexChip(codex) || "<span></span>"}<strong>${pays}</strong><small class="po-state">${esc(state)}</small></li>`;
+
+// One kind as the overlays have it: which it is or could be, in the colours it comes in, and what your Codex lacks of it.
+function kindRow(made, one, x, esc) {
+  const row = made.kindRow({...one, progress: 0}, x.seen === false), spelled = row.species.length ? row.species.map((kind) => `<li><span>${flag(kind.flag)}${esc(kind.name)}</span>${kind.colours.map((hue) => colourChip(hue, esc)).join("")}</li>`).join("")
+    : row.colours.length ? `<li>${row.colours.map((hue) => colourChip(hue, esc)).join("")}</li>` : "";
+  return speciesRow({dot: kindDot(row.dot), how: row.dot.how, name: row.name, hue: row.hue, lines: spelled, flag: row.flag, pays: row.words ? `${esc(row.words)} CR` : "—", state: one.progress && !one.done ? `${whole(one.progress)} of 3` : row.note || "Reported"}, esc);
 }
 
-function speciesRow(row, esc) {
-  const value = row.value ? cr(row.value) : range(row.min_value, row.max_value);
-  const lines = (row.lines || []).map((line) => `<li><span>${esc(line.species)}</span>${line.colours.length
-    ? line.colours.map((colour) => `<em class="po-colour ${esc(colour.flag)}">${esc(colour.name)}</em>`).join("")
-    : codexChip(line.flag)}</li>`).join("");
-  return `<li class="po-species ${KINDS[row.kind] || ""}"><span class="po-state">${esc(row.status)}</span>
-    <div><b>${esc(row.name)}</b>${row.variant ? `<small>${esc(row.variant)}</small>` : ""}${lines ? `<ul class="po-lines">${lines}</ul>` : ""}</div>
-    <strong>${value}</strong>${codexChip(row.codex)}</li>`;
+// And one as the survey's own list has it: what else is possible there, or all of it when the overlays' facts aren't to hand.
+function listedRow(row, esc) {
+  const [how, word] = KINDS[row.kind] || KINDS.possible, lines = (row.lines || []).map((line) => `<li><span>${esc(line.species)}</span>${line.colours.length ? line.colours.map((hue) => colourChip(hue, esc)).join("") : codexChip(line.flag)}</li>`).join("");
+  return speciesRow({dot: `<i class="mh-kind ${how}"></i>`, how, name: row.name, hue: row.variant, lines, flag: row.codex, pays: row.value ? cr(row.value) : range(row.min_value, row.max_value), state: row.kind === "sample" ? `${whole(row.progress)} of 3` : word}, esc);
 }
 
-function herePanel(data, esc) {
-  const here = data.exobiology?.here;
-  if (!here) return panel("THIS PLANET'S BIOLOGY", empty("Land on, or approach, a planet with biological signals. Scan it with the FSS and the surface scanner and its species show here."), {wide: true});
-  const rows = here.rows || [];
-  const order = ["complete", "sample", "detected", "predicted", "possible"];
-  const sorted = rows.slice().sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  const done = rows.filter((row) => row.kind === "complete").length;
-  const head = `<div class="po-here"><div><b>${esc(here.name)}</b><small>${esc([here.planet_class, known(here.gravity_g) ? `${n(here.gravity_g).toFixed(2)} g` : "", known(here.temperature_k) ? `${whole(here.temperature_k)} K` : "", here.atmosphere].filter(Boolean).join(" · "))}</small></div>
-    <div class="po-figures"><span>SIGNALS <b>${whole(done)} / ${whole(here.bio_count)}</b></span><span>WORTH <b>${range(here.min_value, here.max_value)}</b></span>${here.first_footfall ? `<span class="po-footfall">FIRST FOOTFALL <b>×5</b></span>` : ""}</div></div>`;
-  const list = sorted.length ? `<ul class="po-species-list">${sorted.map((row) => speciesRow(row, esc)).join("")}</ul>` : empty("No biology here, or none scanned yet.");
-  return panel("THIS PLANET'S BIOLOGY", `${head}${list}`, {wide: true, note: data.exobiology?.codex_flags ? "Codex flags as on the Survey overlay" : ""});
+// What lives on the world the page is about: every kind it has or could have.
+function lifePanel(data, x, ui, esc) {
+  const exo = data.exobiology || {}, here = exo.here, same = (one) => one && x && String(one.body_id) === String(x.body_id), made = x && words(() => rerender(ui));
+  if (x && !made) return "";
+  const world = !x || same(here) ? here : (exo.system_bodies || []).find(same), kinds = x?.life || [], genera = kinds.map((one) => folded(one.genus)), order = Object.keys(KINDS);
+  // What the overlays leave out: kinds that are possible there but not likely, less any they've named.
+  const rest = (world?.rows || []).flatMap((row) => {
+    const also = /^Also possible: (.+)$/.exec(row.name)?.[1].split(", ").filter((name) => !genera.includes(folded(name)));
+    return also ? also.length ? [{...row, name: `Also possible: ${also.join(", ")}`}] : [] : genera.some((genus) => folded(row.name).includes(genus)) ? [] : [row];
+  }).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || n(b.max_value) - n(a.max_value));
+  if (!kinds.length && !rest.length) return "";
+  const said = x ? [made.lifeSaid(x), x.not_there?.length ? made.alsoOf({not_there: x.not_there}) : ""].filter(Boolean).map((words_) => `<p class="po-dim">${esc(words_)}</p>`).join("") : "";
+  const note = world ? `${whole((world.rows || []).filter((row) => row.kind === "complete").length)} of ${whole(world.bio_count)} logged${n(world.max_value) ? `, ${range(world.min_value, world.max_value)} in all` : ""}` : "as others report it";
+  return panel(`LIFE ON ${esc(x ? W.bodyName(x) : world.name).toUpperCase()}`, `${said}<ul class="po-species-list">${kinds.map((one) => kindRow(made, one, x, esc)).join("")}${rest.map((row) => listedRow(row, esc)).join("")}</ul>`, {note});
 }
 
-function systemPanel(data, esc) {
-  const rows = data.exobiology?.system_bodies || [];
-  if (!rows.length) return "";
-  const body = `<table class="po-table"><thead><tr><th>PLANET</th><th>SIGNALS</th><th>WORTH</th><th>GRAVITY</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr class="${row.here ? "here" : ""}${row.complete >= row.bio_count ? " done" : ""}">
-      <td><b>${esc(row.name)}</b>${row.here ? "<small>you're here</small>" : row.first_footfall ? "<small>first footfall ×5</small>" : ""}</td>
-      <td>${whole(row.complete)} / ${whole(row.bio_count)}</td><td>${range(row.min_value, row.max_value)}</td>
-      <td>${known(row.gravity_g) ? `${n(row.gravity_g).toFixed(2)} g` : "—"}${row.landable === false ? "<small>not landable</small>" : ""}</td>
-      <td>${codexChip(row.codex)}</td></tr>`).join("")}</tbody></table>`;
-  return panel(`BIOLOGY IN ${esc(String(data.exobiology?.system || "THIS SYSTEM").toUpperCase())}`, body, {wide: true, note: "unfinished planets first, richest first"});
-}
-
-function exobioView(data, ui, esc) {
-  const exo = data.exobiology || {};
-  const field = data.ground?.field_map || {};
-  const sampling = samplingPanel(data, ui, esc);
-  const unsold = n(exo.unsold);
+function exobioView(data, on, ui, esc) {
+  const exo = data.exobiology || {}, unsold = n(exo.unsold), worlds = worldsOf(data).filter((x) => x.bio_signals).sort(landing);
   const aboard = unsold ? `<p class="po-unsold">Unsold biology aboard: <b>${cr(unsold)}</b>${unsold > n(exo.unsold_base) ? ` (with ${cr(unsold - n(exo.unsold_base))} of first-footfall bonus)` : ""}. Sell it at a Vista Genomics.</p>` : "";
-  const top = sampling
-    ? `<div class="po-grid">${sampling}${panel("WHERE YOU'VE SAMPLED", `${surfaceMap(data.map, esc, {focus: "samples", controls: false})}<p class="po-dim">Each ring is how far the next sample must be from that one. Outside every ring: sample away.</p>`, {cls: "po-map-panel"})}</div>`
-    : "";
-  return `${aboard}${top}${herePanel(data, esc)}${systemPanel(data, esc)}`;
+  const life = lifePanel(data, on.x, ui, esc), sampled = exo.sampling?.species && data.map
+    ? panel("WHERE YOU'VE SAMPLED", `${surfaceMap(data.map, esc, {focus: "samples", controls: false})}<p class="po-dim">Each ring is how far the next sample must be from that one. Outside every ring: sample away.</p>`, {cls: "po-map-panel"}) : "";
+  return `${aboard}${sampled ? `<div class="po-grid">${life}${sampled}</div>` : life}${worlds.length ? panel("LIFE IN THIS SYSTEM", worldRows(data, worlds, on.x, esc, true), {wide: true, note: "pick one to see it at the top"}) : ""}`;
 }
 
 // -- SITES ----------------------------------------------------------------------------------------
@@ -439,21 +508,6 @@ function sitesView_(data, esc) {
 }
 
 // -- the page ---------------------------------------------------------------------------------
-function statusStrip(data, esc) {
-  const ground = data.ground || {};
-  const position = ground.position || {};
-  const target = ground.target || {};
-  const sampling = data.exobiology?.sampling;
-  const body = data.current_position?.body || ground.body || "";
-  return `<div class="po-status">
-    <div><b>WHERE</b><span>${esc(data.system || ground.system || "Waiting for your location")}${body ? ` · ${esc(body)}` : ""}</span></div>
-    <div><b>STATE</b><span>${ground.on_planet ? "On the surface" : body ? "Near the planet" : "In flight"}</span></div>
-    <div><b>POSITION</b><span>${known(position.lat) ? `${n(position.lat).toFixed(4)}, ${n(position.lon).toFixed(4)}${known(position.heading) ? ` · ${whole(position.heading)}°` : ""}` : "—"}</span></div>
-    <div><b>COMPASS</b><span>${target.active ? `${known(target.distance) ? metres(target.distance) : "set"}${known(target.bearing) ? ` @ ${whole(target.bearing)}°` : ""}` : "Off"}</span></div>
-    <div><b>SAMPLING</b><span>${sampling?.species ? `${esc(sampling.species)} · ${whole(sampling.progress)}/3` : "—"}</span></div>
-  </div>`;
-}
-
 function defaultView(data) {
   if (data.exobiology?.sampling?.species || (data.ground?.on_planet && n(data.exobiology?.here?.bio_count))) return "exobio";
   return "ground";
@@ -496,29 +550,39 @@ export function renderPlanetary(data, ui) {
   if (root.dataset.profileKey !== String(data?.profile_key || "")) {
     root.dataset.profileKey = String(data?.profile_key || "");
     selectedPlanet = bodyMaterial = material = "";
+    picked = null;
     newSiteOpen = false;
   }
   last = data || {};
   root.planetData = last;
   root.classList.remove("loading-panel");
   if (!view) view = defaultView(last);
-  const esc = ui.escapeHtml;
-  const tabs = `<nav class="co-tabs po-tabs">${VIEWS.map(([id, label]) => `<button type="button" class="${view === id ? "active" : ""}" data-po-op="view" data-view="${id}">${label}${id === "exobio" && last.exobiology?.sampling?.species ? " <small>●</small>" : ""}</button>`).join("")}</nav>`;
-  const body = view === "exobio" ? exobioView(last, ui, esc) : view === "sites" ? sitesView_(last, esc) : groundView(last, ui, esc);
-  const markup = `${statusStrip(last, esc)}${tabs}<div class="po-body">${body}</div>`;
-  if (markup === drawn && root.firstElementChild) return;
+  const esc = ui.escapeHtml, top = opensOn(last, ui), on = top || {};
+  if (!root.querySelector(":scope > .po-body")) {
+    root.innerHTML = '<nav class="co-tabs po-tabs"></nav><div class="po-top"></div><div class="po-body"></div>';
+    drawn = {};
+  }
+  const put = (name, markup) => {
+    if (drawn[name] === markup) return false;
+    drawn[name] = markup;
+    root.querySelector(`:scope > .${name}`).innerHTML = markup;
+    return true;
+  };
+  const tabs = put("po-tabs", VIEWS.map(([id, label]) => `<button type="button" class="${view === id ? "active" : ""}" data-po-op="view" data-view="${id}">${label}${id === "exobio" && last.exobiology?.sampling?.species ? " <small>●</small>" : ""}</button>`).join(""));
+  const back = on.x && isPicked(last) && picked.id === on.x.body_id ? `<div class="po-actions"><button type="button" data-po-op="pick_world" data-world="">${last.moment.now ? "BACK TO WHERE YOU ARE" : "BACK TO THE BEST ONE"}</button></div>` : "";
+  hero.draw(root.querySelector(":scope > .po-top"), top ? top.said : null, {title: on.title, aside: on.aside, extra: back});
   const kept = keepDrafts(root);
-  drawn = markup;
-  root.innerHTML = markup;
-  restoreDrafts(root, kept);
-  filterSites(root);
-  bindSurfaceMaps(root, ui);
-  ui.decorate?.(root);
+  const body = put("po-body", view === "exobio" ? exobioView(last, on, ui, esc) : view === "sites" ? sitesView_(last, esc) : groundView(last, on, esc));
+  if (body) {
+    restoreDrafts(root, kept);
+    filterSites(root);
+    bindSurfaceMaps(root, ui);
+  }
+  if (tabs || body || back) ui.decorate?.(root);
 }
 
 function rerender(ui) {
-  drawn = "";
-  renderPlanetary(last, ui);
+  if (last) renderPlanetary(last, ui);
 }
 
 function capture(form, data, ui) {
@@ -569,6 +633,11 @@ export function handlePlanetaryClick(event, ui) {
   } else if (button.dataset.poOp === "view") {
     view = button.dataset.view;
     rerender(ui);
+  } else if (button.dataset.poOp === "pick_world") {
+    const id = (last.moment?.survey?.survey?.bodies || []).find((x) => String(x.body_id) === button.dataset.world)?.body_id;
+    picked = id === undefined ? null : {system: last.system, id};
+    rerender(ui);
+    root.querySelector(":scope > .po-top")?.scrollIntoView({block: "nearest", behavior: "smooth"});
   } else if (button.dataset.poOp === "open_planet") {
     selectedPlanet = button.dataset.planet;
     bodyMaterial = "";
@@ -689,5 +758,5 @@ export function resetPlanetary() {
   siteSearch = "";
   selectedPlanet = bodyMaterial = material = "";
   newSiteOpen = false;
-  drawn = "";
+  picked = null;
 }

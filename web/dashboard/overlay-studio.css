@@ -157,8 +157,8 @@
 /* A short card names itself in one row; a card too small for its name hangs
    the name beside it. */
 .studio-overlay-cards > .studio-overlay-card.slim { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 0 7px; }
-.studio-overlay-card.slim span { min-width: 0; font-size: 9px; line-height: 1; }
-.studio-overlay-card.slim small { flex: 0 0 auto; line-height: 1; }
+.studio-overlay-card.slim span { flex: 0 1 auto; min-width: 0; font-size: 9px; line-height: 1; letter-spacing: .02em; }
+.studio-overlay-card.slim small { flex: 0 1000 auto; min-width: 0; line-height: 1; }
 .studio-overlay-cards > .studio-overlay-card.tiny { overflow: visible; padding: 0; }
 .studio-overlay-card.tiny small { display: none; }
 .studio-overlay-card.tiny span { position: absolute; top: 50%; left: calc(100% + 6px); padding: 3px 6px; border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 88%, transparent); font-size: 9px; line-height: 1; overflow: visible; transform: translateY(-50%); pointer-events: none; }
@@ -217,13 +217,13 @@
 .studio-surface-settings h4 b { color: var(--dim); font-size: 8px; }
 .studio-no-settings { margin: 14px; color: var(--dim); font: 10px/1.5 "Segoe UI", sans-serif; }
 .studio-switch, .studio-field { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 14px; border-bottom: 1px solid var(--border-soft); }
-.studio-switch > span, .studio-field > span { min-width: 0; color: var(--text); font: 11px "Segoe UI", sans-serif; }
+.studio-switch > span, .studio-field > span { min-width: 0; padding-block: 5px; color: var(--text); font: 11px "Segoe UI", sans-serif; }
 .studio-switch b, .studio-switch small, .studio-field small { display: block; }
 .studio-switch small, .studio-field small { margin-top: 2px; color: var(--dim); font: 9px Consolas, monospace; }
 .studio-enable { margin: 0; padding: 8px 10px; border: 1px solid var(--border-soft); background: var(--inset); }
 .studio-field > div { display: flex; align-items: center; }
 .studio-field input { width: 76px; text-align: right; }
-.studio-field select { width: 110px; }
+.studio-field select { flex: none; width: 128px; }
 .studio-field-wide select { flex: none; width: 168px; }
 .studio-field div > b { min-width: 42px; height: 33px; display: grid; place-items: center; border: 1px solid var(--border); border-left: 0; color: var(--dim); font: 700 8px Consolas, monospace; }
 .studio-field input:disabled { opacity: .42; }
@@ -283,7 +283,7 @@
 .og-actions { display: flex; gap: 6px; }
 .og-actions .primary { color: var(--accent); border-color: var(--accent); }
 /* The inspector's IN GROUPS row (5.8.3). */
-.studio-member-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 0 2px; }
+.studio-member-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 14px; padding: 8px 0 10px; }
 .studio-member-groups:empty { display: none; }
 .studio-member-groups > small { flex-basis: 100%; color: var(--dim); font: 700 8.5px Consolas, monospace; letter-spacing: .14em; }
 .studio-member-groups > span { color: var(--dim); font: 11px/1.4 "Segoe UI", sans-serif; }

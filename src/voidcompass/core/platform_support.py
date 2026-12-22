@@ -14,11 +14,20 @@ _JOURNAL_PARTS = ("Saved Games", "Frontier Developments", "Elite Dangerous")
 _SCREENSHOT_PARTS = ("Pictures", "Frontier Developments", "Elite Dangerous")
 
 
+_FOUND = {}
+
+
 def application_dir() -> Path:
-    """Writable portable application directory for source and frozen runs."""
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
-    return Path.cwd().resolve()
+    """Writable portable application directory for source and frozen runs.
+
+    Resolving it asks Windows about every folder on the way, and it's wanted
+    dozens of times a second, so it's done once for each place we've been."""
+    frozen = bool(getattr(sys, "frozen", False))
+    start = sys.executable if frozen else os.getcwd()
+    found = _FOUND.get((frozen, start))
+    if found is None:
+        found = _FOUND[(frozen, start)] = Path(start).resolve().parent if frozen else Path(start).resolve()
+    return found
 
 
 def open_path(path) -> bool:
