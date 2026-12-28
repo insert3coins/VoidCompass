@@ -1,6 +1,6 @@
 # VoidCompass // UPDATE LOG
 
-## v6.0.4 // Back on the Bar - Happy New Yea Everyone!
+## v6.0.4 // Back on the Bar - Happy New Year Everyone!
 **Release Date:** 29 DEC 3312 *(Galactic Standard Time)*
 
 * **The GalNet ticker is back, made new.** Many of you liked the small scrolling bar better than the box that replaced it in 6.0.3. It's now one of GalNet's sizes: pick **Ticker** in Overlay Studio. Every story goes by on one slim bar, the headline, its date and then the story, drawn like the Navigation HUD, with GalNet's relay as a small hologram at its end. A dispatch that comes in while you're flying goes first, marked **Just in**, and turns the bar warm as it passes. You choose how long the bar is, how fast it goes, how much of each story it shows and how many stories. It starts along the top of your screen, unless you've put GalNet somewhere yourself. With reduced motion on, it holds one story still at a time. Compact, Standard and Tall are as they were. If you're coming from 6.0.2 or earlier with the ticker on, it stays a ticker.
