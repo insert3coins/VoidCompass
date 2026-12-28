@@ -586,7 +586,7 @@ class DashboardApiMixin(ApiRecordsMixin):
         from voidcompass.core import companions
         active = companions.identity(self.config)
         return {"active": active, "generation": getattr(self, "_companion_generation", 0),
-                "data": [{"identity": key, **profile, "active": key == active, "capabilities": self._api_capabilities(key)}
+                "data": [{"identity": key, **profile, "active": key == active, "aboard": companions.aboard(key), "capabilities": self._api_capabilities(key)}
                          for key, profile in companions.PROFILES.items()]}
 
     def api_companion_profile(self, selected):
@@ -634,6 +634,8 @@ class DashboardApiMixin(ApiRecordsMixin):
         if selected not in companions.IDENTITIES:
             raise ApiError(404, f"There is no companion called {selected!r}: use one of {', '.join(companions.IDENTITIES)}")
         if selected != companions.identity(self.config) and not self._companion_switch(selected):
+            if not companions.aboard(selected):
+                raise ApiError(409, f"{companions.NAMES[selected]} isn't aboard yet: the companion page says what to do")
             raise ApiError(409, "The companion can't be switched just now (a voice download may be running)")
         return {"selected": True, **self._api_companion_tag(selected)}
 

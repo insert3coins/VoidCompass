@@ -249,11 +249,30 @@ body { user-select: none; pointer-events: none; }
 .hud[data-holo="off"]:not([data-size="slim"]) .figure :is(small, p, ul) { grid-column: 1; } .hud[data-holo="off"] .figure ul { justify-content: flex-start; }
 .hud[data-holo="off"][data-figure="huge"]:not([data-size="slim"]) .figure strong { font-size: 54px; }
 
+/* GalNet's Ticker (6.0.4): one bar, the relay at its end and the stories going by (ticker.js). As long as you make it. */
+.tape { display: none; }
+.hud[data-size="ticker"] { --cut: 10px; display: flex; height: 40px; } .hud[data-size="ticker"] > :not(.stage, .tape), .hud[data-size="ticker"] .stage :is(.figure, .where, .labels, .extra, .tick, .no-scene) { display: none; }
+.hud[data-size="ticker"][data-holo] .stage { flex: none; width: calc(76px + 70px * var(--small)); height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 22%, var(--plate)), var(--plate)); } .hud[data-size="ticker"] .stage::before { display: none; }
+.hud[data-size="ticker"] .stage canvas { right: auto; width: 58px; } .hud[data-size="ticker"] .top { left: 58px; right: 0; top: 11px; } .hud[data-size="ticker"] .state b { font-size: calc(13px * var(--small)); }
+.hud[data-size="ticker"][data-holo="off"] .stage { width: calc(34px + 70px * var(--small)); } .hud[data-size="ticker"][data-holo="off"] .top { left: 16px; }
+.hud[data-size="ticker"] .stage::after { background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 70%, transparent)); }
+.hud[data-size="ticker"] .tape { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; background: var(--plate); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
+.tape::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 70%, transparent), color-mix(in srgb, var(--tone) 14%, transparent)); }
+.tape .by { flex: 1; min-width: 0; height: 100%; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 34px), transparent); mask: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 34px), transparent); }
+.tape .track { display: flex; align-items: center; width: max-content; height: 100%; padding-left: 22px; white-space: nowrap; will-change: transform; } .tape .round { display: flex; flex: none; align-items: center; }
+.tape .story { display: flex; flex: none; align-items: baseline; gap: 10px; font-size: 14.5px; font-weight: 500; } .tape .story b { font-size: 16px; font-weight: 600; } .tape .story > span { color: color-mix(in srgb, var(--text) 74%, var(--quiet)); }
+.tape time { color: var(--tone); font-size: calc(13px * var(--small)); font-weight: 600; } .tape .round > i { flex: none; width: 7px; height: 7px; margin: 0 22px; background: var(--tone); transform: rotate(45deg); opacity: .85; }
+.tape .fresh :is(b, time) { color: var(--orange); } .tape .story em { align-self: center; padding: 1px 6px 2px; background: var(--orange); color: var(--bg); font-size: 12px; font-style: normal; font-weight: 700; }
+.tape .count { flex: none; margin: 0 16px 0 6px; padding: 1px 7px 2px; border: 1px solid color-mix(in srgb, var(--orange) 65%, transparent); color: var(--orange); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* Held still, with less motion: the headline whole, and as much of the story as there's room for. */
+.tape[data-still="true"] :is(.track, .round) { width: 100%; min-width: 0; } .tape[data-still="true"] .story { flex: 0 1 auto; min-width: 0; } .tape[data-still="true"] .story > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; } .tape[data-still="true"] .round { flex: 0 1 auto; } .tape[data-still="true"] .track { will-change: auto; }
+
 /* A skin with rounded panels has no cut corners here either. */
 :root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .hud .stage { clip-path: none; border-radius: 10px 10px 0 0; }
 :root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .hud .foot { clip-path: none; border-radius: 0 0 10px 10px; }
 :root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .hud[data-size="slim"] .call { clip-path: none; border-radius: 0 0 10px 10px; }
 :root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .hud :is(.cut, .tick) { display: none; }
+:root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .hud[data-size="ticker"] .stage { border-radius: 10px 0 0 10px; } :root:is([data-skin="starliner"], [data-skin="crystal"], [data-skin="verdigris"], [data-skin="midnight"], [data-skin="ochre"], [data-skin="station"]) .hud[data-size="ticker"] .tape { clip-path: none; border-radius: 0 10px 10px 0; overflow: hidden; }
 
 /* -------------------------------------------------------------------------------------------------------- movement -- */
 .pop { transform-origin: 100% 60%; animation: pop .32s cubic-bezier(.2, 1.5, .5, 1); } @keyframes pop { from { transform: scale(1.5); opacity: 0; } }

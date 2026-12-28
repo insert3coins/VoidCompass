@@ -4,6 +4,7 @@
 // them into words, hud.js draws them, scene.js plays the hologram. This joins them: the clock they count by, what cuts in, the
 // theme and the size.
 import {Hud, TALLEST} from './hud.js';
+import {Tape} from './ticker.js';
 import {dangers, news, say} from './says.js';
 import {jumpReading, starFamily, starTint} from '../assets/holo/words.js';
 import * as Ships from '../assets/holo/ships.js';
@@ -26,9 +27,10 @@ function themed(given = {}, moment = {}) {
 }
 // Laid out at a set width and zoomed to the window it was really given, so it always shows whole (hud_moments.SIZE_BOX and
 // hud.HUD_LABEL_WIDTHS have the same widths). How tall that comes to goes back to the app, and the window follows.
-const WIDE = {slim: 440, standard: 500, tall: 500}, WIDER = {standard: 1, large: 540 / 500, larger: 580 / 500};
+// GalNet's Ticker is the other way round: as long as you've made it, and larger text only makes it taller.
+const WIDE = {slim: 440, standard: 500, tall: 500, ticker: 860}, WIDER = {standard: 1, large: 540 / 500, larger: 580 / 500}, tape = overlay === 'galnet-ticker' ? new Tape(root.querySelector('.tape')) : null;
 let zoom = 1;
-const across = () => WIDE[root.dataset.size] * (WIDER[root.dataset.labels] || 1);
+const across = () => root.dataset.size === 'ticker' ? (Number(data?.window?.width) || WIDE.ticker) / clamp(data?.theme?.text_scale, .75, 2, 1) : WIDE[root.dataset.size] * (WIDER[root.dataset.labels] || 1);
 function fit() { zoom = clamp(innerWidth / across(), .4, 3, 1) || 1; document.documentElement.style.setProperty('--text-scale', zoom.toFixed(4)); }
 const designHeight = () => Math.ceil(hud.height - .01);
 
@@ -115,7 +117,7 @@ function play(m, theme, now) {
     data: {guns: ship.weapons, gear: d.landing_gear, armed: d.hardpoints_deployed, ...m.scene, ...more}, form: [form, m.scene.form ?? '', (ship.weapons || []).map((gun) => gun.slot + gun.kind).join(), Boolean(Ships.ship(yours)), target && Boolean(Ships.ship(target)), ride && Boolean(Ships.ship(ride))].join('|'),
   });
 }
-const named = (drawn) => hud.labels(root.dataset.size === 'slim' ? [] : drawn.labels(), across());
+const named = (drawn) => hud.labels(['slim', 'ticker'].includes(root.dataset.size) ? [] : drawn.labels(), across());
 
 // ---- One moment, drawn -----------------------------------------------------------------------------------------------------------
 // As each snapshot comes, and by itself in between: ten times a second while something's counting down, else once.
@@ -129,9 +131,15 @@ function said(now) {
     return say({...data, moment: {...data.moment, key: 'waiting', facts: {}, about: {}, ship: {}}}, now);
   }
 }
+// On the Ticker the relay goes by the story you're reading as it passes, not the one the deck would have up.
+function passing(m) {
+  if (!tape || root.dataset.size !== 'ticker') return m;
+  tape.show(m.tape, {calm: hud.calm, zoom, visible: data.window?.visible !== false, words: m.tape ? '' : m.call.words});
+  const at = tape.reading(), story = at && m.tape?.stories[at.index]; return story ? {...m, tone: story.fresh ? 'warm' : 'accent', scene: {...m.scene, on: at.index, fresh: story.fresh}} : m;
+}
 function draw() {
   clearTimeout(ticking); if (!data) return;
-  const now = Date.now(), m = pipsNow(said(now), now);
+  const now = Date.now(), m = passing(pipsNow(said(now), now));
   // At Slim the line has to say how far as well: there's nowhere else for it.
   const {call: said_, alarm} = callNow(m, now), call = said_.brief && root.dataset.size === 'slim' ? {...said_, note: said_.brief} : said_, lost = now - contact > 15000;
   hud.show(m, {call: lost ? {icon: 'no', mood: 'stop', words: 'No word from the app', note: 'These readings are old'} : call, alarm, about: aboutNow(m, now)}); shown = m;
@@ -152,7 +160,7 @@ function render(snapshot) {
   draw(); if (data.window?.visible !== false) wake(); else sleep();
 }
 // Words are measured in the letters they're drawn in, and those change with a skin, a typeface or a font arriving.
-function wear(force = false) { const style = getComputedStyle(root), faces = `${style.getPropertyValue('--face')}|${style.getPropertyValue('--display')}|${root.dataset.size}|${root.dataset.labels}|${root.dataset.holo}`; if (!force && faces === worn) return false; worn = faces; hud.measure(); return true; }
+function wear(force = false) { const style = getComputedStyle(root), faces = `${style.getPropertyValue('--face')}|${style.getPropertyValue('--display')}|${root.dataset.size}|${root.dataset.labels}|${root.dataset.holo}`; if (!force && faces === worn) return false; worn = faces; hud.measure(); tape?.forget(); return true; }
 
 // The words come up at once; the hologram follows as soon as Three.js has loaded. The HUD's is loaded from the start. Every other
 // overlay's waits till there's something to show in it, and is let go again once it's been away a while: most never come up in a
@@ -177,9 +185,9 @@ if (!OWN) wake();
 
 let delivery = null;
 if (token) delivery = window.VoidCompassOverlay.startPolling({token, overlay, contentHeight: designHeight, interval: 250, render, onContact() { contact = Date.now(); }});
-addEventListener('resize', () => { fit(); hud.zoom = zoom; hud.grow(); });
+addEventListener('resize', () => { fit(); hud.zoom = zoom; hud.grow(); if (tape) draw(); });
 addEventListener('beforeunload', () => { delivery?.stop(); clearTimeout(ticking); clearTimeout(again); scene?.dispose(); });
 still.addEventListener('change', () => data && render(data));
 const faced = () => { if (data) { wear(true); draw(); } }; document.fonts?.addEventListener?.('loadingdone', faced); document.fonts?.ready.then(faced);
 // For the tests and the live debugger: what's on it now.
-window.navigationHud = {render, draw, stageOf, get height() { return designHeight(); }, get data() { return data; }, get moment() { return shown; }, get stage() { return staged; }, get zoom() { return zoom; }};
+window.navigationHud = {render, draw, stageOf, get height() { return designHeight(); }, get data() { return data; }, get moment() { return shown; }, get stage() { return staged; }, get zoom() { return zoom; }, tape};

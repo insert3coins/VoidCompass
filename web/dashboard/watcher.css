@@ -247,8 +247,29 @@ button.watcher-chapter:focus-visible { outline: 1px solid var(--accent); outline
 .watcher-prologue-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: watcher-prologue-pulse 1.6s ease-in-out infinite; }
 @keyframes watcher-prologue-pulse { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .watcher-prologue-status i { animation: none; } }
-.companion-switch button.not-aboard { opacity: .55; }
-.companion-switch button.not-aboard[data-voice="ready"] { cursor: default; }
+/* 6.0.4: not aboard yet, but there to be pressed: it opens what's left to do. */
+.companion-switch button.not-aboard { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.companion-switch button.not-aboard small { color: var(--accent); }
+.companion-switch button.not-aboard[aria-expanded="true"] { border-style: solid; border-color: var(--accent); }
+.companion-boarding { margin: 0 0 12px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--panel); color: var(--text); font: 13px/1.5 "Segoe UI", sans-serif; }
+.companion-boarding[hidden] { display: none; }
+.companion-boarding header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.companion-boarding h3 { margin: 0; color: var(--text); font: 600 16px/1.3 "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; }
+.companion-boarding > p { margin: 4px 0 10px; color: var(--muted); }
+.companion-boarding > p.bad { color: var(--red); }
+.companion-boarding ol { margin: 0; padding: 0; list-style: none; counter-reset: boarding; }
+.companion-boarding li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; padding: 4px 0; color: var(--muted); counter-increment: boarding; }
+.companion-boarding li::before { content: counter(boarding); display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border); border-radius: 50%; color: var(--muted); font: 700 12px/1 Consolas, monospace; }
+.companion-boarding li > span { flex: 0 1 auto; min-width: 0; }
+.companion-boarding li.now { color: var(--text); }
+.companion-boarding li.now::before { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.companion-boarding li.done::before { content: "\2713"; border-color: var(--green); color: var(--green); }
+.companion-boarding li em { color: var(--accent); font-style: normal; }
+.companion-boarding button { min-height: 30px; margin: 0; padding: 5px 12px; border: 1px solid var(--border); background: var(--inset); color: var(--text); font: 700 12px/1.4 Consolas, monospace; letter-spacing: .06em; cursor: pointer; }
+.companion-boarding button.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--inset)); color: var(--accent); }
+.companion-boarding button:is(:hover, :focus-visible):not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.companion-boarding button:disabled { opacity: .5; cursor: default; }
+.companion-boarding footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); }
 .watcher-guide ul { margin: 6px 0; padding-left: 18px; }
 .watcher-echoes { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); background: var(--border); }
 .watcher-echoes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 7px 10px; background: var(--panel); color: var(--dim); }

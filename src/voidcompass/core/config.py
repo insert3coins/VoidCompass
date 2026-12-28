@@ -666,6 +666,7 @@ PROFILE_VALUE_SETTINGS = (
     "home_system_pos",
     "galnet_ticker_hud_x",
     "galnet_ticker_hud_y",
+    "galnet_ticker_width",
     "rig_tracker_spacing_m",
     "rig_tracker_warn_m",
     "rig_tracker_drop_m",
@@ -1041,6 +1042,9 @@ def apply_profile_config(config, profile_key=None):
         moments_version = int(profile.get("hud_moments_version") or 0)
     except (TypeError, ValueError):
         moments_version = 0
+    # v6.0.4 brought GalNet's ticker back. Coming straight from a version that had it (no size saved yet), it's still a ticker.
+    if profile_config_exists and "galnet_size" not in profile and profile.get("galnet_ticker_overlay_enabled"):
+        profile["galnet_size"] = "ticker"
     if moments_version < 1:
         had_pages = str(profile.get("hud_pages") or "off").casefold() in ("auto", "manual")
         from voidcompass.core.overlay_registry import OVERLAY_ENABLE_KEYS, OVERLAY_SPECS
@@ -1513,6 +1517,7 @@ def apply_profile_config(config, profile_key=None):
                 "rig_tracker_warn_m": 3500,
                 "rig_tracker_drop_m": 7,
                 "galnet_ticker_stories": 5,
+                "galnet_ticker_width": 860,
                 "galnet_ticker_text_scale_percent": 0,
                 "music_player_text_scale_percent": 0,
                 "cargo_text_scale_percent": 0,
@@ -1967,6 +1972,7 @@ def load_config():
         'home_system': '',
         'home_system_pos': None,
         'galnet_ticker_stories': 5,
+        'galnet_ticker_width': 860,
         'galnet_ticker_text_scale_percent': 0,
         'galnet_ticker_speed': 'standard',
         'galnet_ticker_content': 'summary',

@@ -1,8 +1,9 @@
-"""GalNet's latest dispatches in the cockpit: the newest few, one at a time, each up for as long as it takes to read.
+"""GalNet's latest dispatches in the cockpit: the newest few, one at a time, each up for as long as it takes to read, or all of
+them going by on one bar (the Ticker, 6.0.4).
 
-Drawn as the Navigation HUD is since 6.0.3 (the deck's _own_facts_news and web/navigation_hud/own-says.js); it was a bar
-scrolling the headlines and their stories (5.4.9.7). The articles come from the GalNet relay (features/galnet); this keeps
-which stories, how much of each, which came in while you were flying, and the options chosen in Overlay Studio.
+Drawn as the Navigation HUD is since 6.0.3 (the deck's _own_facts_news and web/navigation_hud/own-says.js; ticker.js has the bar).
+The articles come from the GalNet relay (features/galnet); this keeps which stories, how much of each, which came in while you
+were flying, and the options chosen in Overlay Studio.
 """
 from datetime import datetime, timezone
 import re
@@ -15,6 +16,9 @@ from voidcompass.overlays import overlay_chrome
 
 # How long each story stays, against the time it takes to read.
 TICKER_SPEEDS = {"slow": 1.5, "standard": 1.0, "fast": 0.65}
+# The Ticker: how fast it goes by, in pixels a second at 100% text, and how long the bar can be on the screen.
+TICKER_RUNS = {"slow": 45, "standard": 75, "fast": 115}
+TICKER_WIDTHS, TICKER_WIDTH = (360, 2560), 860
 TICKER_CONTENT = ("headlines", "summary", "full")
 TICKER_STORIES = (3, 5, 8, 16)
 SUMMARY_CHARS = 280
@@ -39,6 +43,7 @@ def ticker_options(config):
     content = str(config.get("galnet_ticker_content") or "summary").casefold()
     stories = _integer(config.get("galnet_ticker_stories"), 5)
     return {
+        "width": max(TICKER_WIDTHS[0], min(TICKER_WIDTHS[1], _integer(config.get("galnet_ticker_width"), TICKER_WIDTH))),
         "speed": speed if speed in TICKER_SPEEDS else "standard",
         "content": content if content in TICKER_CONTENT else "summary",
         "stories": stories if stories in TICKER_STORIES else 5,

@@ -17,8 +17,9 @@ SIZES = ("slim", "standard", "tall")
 GLASS = (25, 100)                # how solid what's behind the words is, in percent
 GLASS_DEFAULT = 70
 # Each size at 100%, before the small text's own widening: how wide, and how tall until the page has measured itself.
-# Compact is an overlay's own (core/overlay_registry.SIZE_KEYS): one row, with its list under it.
-SIZE_BOX = {"slim": (440, 108), "compact": (440, 240), "standard": (500, 344), "tall": (500, 480)}
+# Compact is an overlay's own (core/overlay_registry.SIZE_KEYS): one row, with its list under it. Ticker is GalNet's (6.0.4): one bar,
+# as long as you make it (galnet_ticker_hud.ticker_options).
+SIZE_BOX = {"slim": (440, 108), "compact": (440, 240), "standard": (500, 344), "tall": (500, 480), "ticker": (860, 40)}
 ROUTE_SHOWN_S = 9.0              # a route you've just plotted, laid out in 3D
 FOLD_AFTER_S = 45.0              # nothing plotted and nothing going on for this long: slim, when that's switched on
 DONE_SHOWN_S = 30.0              # what a system gave you, once there's nothing left to do in it

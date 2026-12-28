@@ -2261,9 +2261,9 @@ function updateStudioOptionControls(options, groundTarget = {}) {
     const field = document.querySelector(`[data-studio-setting="${note.dataset.studioPercent}"]`);
     note.textContent = `${Math.round(number(field?.value, 0))}%`;
   });
-  // The Navigation HUD's options that only count with others: "size:tall", "survey:off". Several rules must all hold.
+  // Options that only count with others: "size:tall", "survey:off" for the Navigation HUD, "galnet:ticker". Several rules must all hold.
   const apart = new Set(options.hud_pages_apart || []);
-  const hudNow = {size: options.hud_size, pages: options.hud_pages, scene: options.hud_scene_mode, ...Object.fromEntries(Object.keys(STUDIO_WINDOWS).map((page) => [page, apart.has(page) ? "on" : "off"]))};
+  const hudNow = {size: options.hud_size, pages: options.hud_pages, scene: options.hud_scene_mode, galnet: options.galnet_size, ...Object.fromEntries(Object.keys(STUDIO_WINDOWS).map((page) => [page, apart.has(page) ? "on" : "off"]))};
   const windows = Object.entries(STUDIO_WINDOWS).filter(([page]) => apart.has(page)).map(([, name]) => name);
   const apartNote = byId("studio-hud-apart");
   if (apartNote) {

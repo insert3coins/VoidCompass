@@ -167,7 +167,7 @@ function shell(root, ui) {
       <label id="aster-humour-row" hidden><span id="companion-humour-label">Officer’s commentary</span><select id="aster-humour"><option value="dry">Dry wit</option><option value="off">Restrained</option></select></label>
       <p role="status" id="companion-choice-status"></p>
     </div>
-  </header><nav class="watcher-tabs" role="tablist" aria-label="Companion">
+  </header><section class="companion-boarding" id="companion-boarding" aria-live="polite" hidden></section><nav class="watcher-tabs" role="tablist" aria-label="Companion">
     <button type="button" role="tab" data-watcher-tab="now">BRIDGE<b id="watcher-now-badge"></b></button>
     <button type="button" role="tab" data-watcher-tab="orders">ORDERS<b id="watcher-orders-badge"></b></button>
     <button type="button" role="tab" data-watcher-tab="story">STORY</button>
@@ -353,15 +353,21 @@ function shell(root, ui) {
     const button = event.target.closest("button[data-companion]");
     if (!button || button.disabled) return;
     if (button.classList.contains("not-aboard")) {
-      if (button.dataset.voice === "ready") ui.showToast(`${COMPANIONS[button.dataset.companion]?.name || "She"} isn't aboard yet`);
-      else if (button.dataset.voice !== "downloading") {
-        ui.showToast(await ui.command("workspace", {page: "prologue", operation: "voice"})
-          ? "Downloading her voice" : "Finish or cancel any voice download first");
-      }
+      boardingFor = boardingFor === button.dataset.companion ? "" : button.dataset.companion;
+      renderBoarding(boardingData, ui);
       return;
     }
     ui.byId("companion-choice-status").textContent = "Switching companion…";
     if (!(await ui.command("workspace", {page: "watcher", operation: "companion_identity", value: button.dataset.companion}))) ui.showToast("Finish or cancel any voice download before changing companion.");
+  });
+  root.querySelector("#companion-boarding").addEventListener("click", async (event) => {
+    const act = event.target.closest("button[data-board]")?.dataset.board;
+    if (!act) return;
+    const busy = "Finish or cancel any voice download first";
+    if (act === "close") { boardingFor = ""; renderBoarding(boardingData, ui); }
+    else if (act === "voice") ui.showToast(await ui.command("workspace", {page: "prologue", operation: "voice"}) ? "Downloading her voice" : busy);
+    else if (act === "lyra") ui.showToast(await ui.command("workspace", {page: "watcher", operation: "companion_identity", value: "lyra"}) ? "Lyra is on watch" : busy);
+    else if (act === "board") ui.showToast(await ui.command("workspace", {page: "prologue", operation: "board"}) ? `${COMPANIONS[boardingFor]?.name || "She"} is coming aboard` : busy);
   });
   root.querySelector("#aster-humour").addEventListener("change", (event) => ui.command("workspace", {page: "watcher", operation: "companion_humour", value: event.target.value}));
   if (window.HeartbeatOrb && canvas) {
@@ -602,6 +608,33 @@ function guideBook(guide, ui) {
     </details>`;
 }
 
+// 6.0.4: a companion who isn't aboard yet, opened from their button: what's left to do, a step at a time with its own button, and
+// a way straight aboard. How far a download has got is on the button above, so the card's own buttons hold still under the pointer.
+let boardingFor = "", boardingKey = "", boardingData = {};
+function renderBoarding(data, ui) {
+  boardingData = data;
+  const box = ui.byId("companion-boarding");
+  if (!box) return;
+  if (!(data.locked_companions || []).includes(boardingFor)) boardingFor = "";
+  const info = boardingFor ? data.locked_voice?.[boardingFor] : null;
+  const fetching = ["starting", "engine", "unpacking", "model"].includes(info?.stage);
+  document.querySelectorAll(".companion-switch .not-aboard").forEach((button) => button.setAttribute("aria-expanded", String(button.dataset.companion === boardingFor && Boolean(info))));
+  const key = info ? JSON.stringify([boardingFor, info.steps, info.error, fetching]) : "";
+  if (key === boardingKey && box.hidden === !info) return;
+  boardingKey = key;
+  box.hidden = !info;
+  if (!info) { box.innerHTML = ""; return; }
+  const esc = ui.escapeHtml, name = COMPANIONS[boardingFor]?.name || "", steps = info.steps || [], now = steps.findIndex((step) => !step.done);
+  const button = (step) => step.do === "voice" ? (fetching ? "<em>Downloading…</em>" : `<button type="button" class="primary" data-board="voice">DOWNLOAD HER VOICE</button>`)
+    : step.do === "lyra" ? `<button type="button" class="primary" data-board="lyra">PUT LYRA ON WATCH</button>`
+    : step.do === "copy" ? copyButton(step, ui) : "";
+  box.innerHTML = `<header><h3>${esc(name)} isn't aboard yet</h3><button type="button" data-board="close" aria-label="Close">CLOSE</button></header>
+    <p>There's a story to how she comes aboard, and Lyra tells it. Here's what's left.</p>
+    <ol>${steps.map((step, i) => `<li class="${step.done ? "done" : i === now ? "now" : ""}"><span>${esc(step.text)}</span>${step.done || i !== now ? "" : button(step)}</li>`).join("")}</ol>
+    ${info.error ? `<p class="bad" role="alert">Her voice didn't download: ${esc(info.error)}</p>` : ""}
+    <footer><button type="button" data-board="board"${fetching ? " disabled" : ""}>BRING HER ABOARD NOW</button><span>Skips the trip: she takes the watch at once. RESET on her page starts the story over.</span></footer>`;
+}
+
 // 5.8.6.1: Nova's Prologue on the BRIDGE: Lyra's last scene, then what to do
 // (the objective), then "Initialising" until Nova speaks.
 let prologueKey = "";
@@ -616,9 +649,9 @@ function renderPrologue(prologue, ui) {
   const esc = ui.escapeHtml;
   const last = (prologue.told || []).at(-1);
   let foot = "";
-  if (prologue.initializing) foot = `<p class="watcher-prologue-status"><i aria-hidden="true"></i>${esc(prologue.initializing)}</p>`;
+  if (prologue.initializing) foot = `<p class="watcher-prologue-status"><i aria-hidden="true"></i>${esc(prologue.initializing)}</p>${prologue.note ? `<p class="watcher-note">${esc(prologue.note)}</p>` : ""}`;
   else if (prologue.objective) foot = `<p class="watcher-prologue-objective"><b>OBJECTIVE</b>${esc(prologue.objective)}</p>${copyButton({system: prologue.system}, ui)}`;
-  box.innerHTML = `<header><span>${esc(String(prologue.title || "").toUpperCase())}</span><b>LYRA</b></header>
+  box.innerHTML = `<header><span>${esc(String(prologue.title || "").toUpperCase())}</span><b>${last ? "LYRA" : ""}</b></header>
     ${last ? `<small class="watcher-reader-label">${esc(String(last.title).toUpperCase())}</small><blockquote>${last.lines.map((line) => `<p>${esc(line)}</p>`).join("")}</blockquote>` : ""}${foot}`;
 }
 
@@ -756,15 +789,15 @@ export function renderWatcher(data = {}, ui) {
     const fetching = ["starting", "engine", "unpacking", "model"].includes(voice.stage);
     const share = voice.total ? Math.min(99, Math.floor(100 * (Number(voice.done) || 0) / voice.total)) : 0;
     button.classList.toggle("not-aboard", away);
+    if (away) button.setAttribute("aria-expanded", String(boardingFor === id)); else button.removeAttribute("aria-expanded");
     button.dataset.voice = !away ? "" : voice.voice ? "ready" : fetching ? "downloading" : "missing";
     if (away) button.disabled = false;
-    button.title = !away ? COMPANIONS[id]?.description || ""
-      : voice.voice ? "Not aboard yet. Her voice is downloaded."
-      : fetching ? "Downloading her voice…" : "Not aboard yet. Click to download her voice.";
+    button.title = !away ? COMPANIONS[id]?.description || "" : fetching ? "Downloading her voice…" : "Not aboard yet. Click to see what's left to do.";
     const role = button.querySelector("small");
     if (role) role.textContent = !away ? COMPANIONS[id]?.role || ""
-      : voice.voice ? "Not aboard" : fetching ? `Voice ${share}%` : "Not aboard · get voice";
+      : fetching ? `Voice ${share}%` : "Not aboard yet · see how";
   });
+  renderBoarding(data, ui);
   ui.byId("companion-choice-status").textContent = `${selectedName} is on watch.`;
   // Each persona's own commentary choice (5.7.4).
   const humour = data.settings?.companion_humour;

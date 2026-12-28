@@ -3,10 +3,12 @@
 6.0.1's are bigger than they were and got new places to start; start-up undid the move there for everyone who updated."""
 
 from voidcompass.core import display_scale
-from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR, PLACED, SIZE_KEYS, overlay_text_scale
+from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR, PLACED, SIZE_KEYS, overlay_size, overlay_text_scale
 
 # These start at the right-hand edge of whatever screen you have, this far in.
 AT_THE_EDGE, MARGIN = ("toast_hud", "achievement_hud"), 40
+# GalNet's Ticker is a bar over everything else at the top, not a box down the side (6.0.4).
+TICKER_PLACE = (360, 12)
 
 # Where each has started in versions before this one: until 6.0.1, and in it and 6.0.2. Below 0 it's from the first screen's right-hand edge.
 ONCE_PLACED = {
@@ -17,9 +19,16 @@ ONCE_PLACED = {
     "toast_hud": ((-440, 60),), "achievement_hud": ((-460, 230), (-460, 404))}
 
 
+def _is_ticker(attr, config):
+    return attr == "galnet_ticker_hud" and overlay_size(config, attr) == "ticker"
+
+
 def _size(attr, config, least=False):
     """How big an overlay usually is with your text size, in design pixels; or the least a list fits itself into."""
     from voidcompass.overlays.hud_moments import SIZE_BOX, hud_size
+    if _is_ticker(attr, config):
+        from voidcompass.overlays.galnet_ticker_hud import ticker_options
+        return ticker_options(config)["width"], round(SIZE_BOX["ticker"][1] * overlay_text_scale(config, attr))
     wide, tall = SIZE_BOX[hud_size(config)] if attr == "hud" else OVERLAY_SPEC_BY_ATTR[attr].default_size
     if least and attr in SIZE_KEYS:
         tall = min(tall, SIZE_BOX["standard"][1])
@@ -30,7 +39,7 @@ def _size(attr, config, least=False):
 def starting_place(attr, config=None, spot=(0, 0)):
     """Where an overlay starts, in screen pixels, on the screen ``spot`` is on: its place on a screen at 100%, at this one's
     scaling, further out for larger text (the HUD's, or every overlay's), and all of it on there."""
-    x, y = OVERLAY_SPEC_BY_ATTR[attr].default_position
+    x, y = TICKER_PLACE if _is_ticker(attr, config) else OVERLAY_SPEC_BY_ATTR[attr].default_position
     found = display_scale.screen_at(*spot)
     if found is None:
         return x, y
@@ -58,6 +67,16 @@ def once_placed(attr):
     """Every spot an overlay has started at in versions before this one, on the screens you have."""
     found = display_scale.screen_at(0, 0)
     return [(x if x >= 0 else found[0][2] + x, y) for x, y in ONCE_PLACED.get(attr, ()) if x >= 0 or found is not None]
+
+
+def resized_place(attr, before, after):
+    """Where an overlay goes when its size changes the place it starts at (GalNet's box and its Ticker), or None: one you've
+    put somewhere yourself stays there."""
+    if _is_ticker(attr, before) == _is_ticker(attr, after):
+        return None
+    spot = _spot(before, attr)
+    started = {starting_place(attr, before, spot or (0, 0)), starting_place(attr, {key: before.get(key) for key in SIZE_KEYS.values()}), *once_placed(attr)}
+    return starting_place(attr, after, spot or (0, 0)) if spot is None or spot in started else None
 
 
 def _spot(profile, attr):

@@ -124,8 +124,9 @@ function hold(s) {
 // the beam, warm while one's just in, with a flash as the next comes up; round its middle a light for each story, the one up now lit.
 const RELAY = 1.45;
 function news(s) {
-  const d = s.state.data, n = Math.max(1, Math.min(16, Number(d.of) || 1)), at = [-3.1, -1.2, 0], relay = new THREE.Group(); relay.position.set(...at); relay.rotation.set(.12, .45, .04); relay.scale.setScalar(RELAY); s.root.add(relay);
-  s.shot = {...SHOT, from: [.04, .16, 1]}; s.stars({count: 70, speed: .35});
+  // On the Ticker (6.0.4) it has the end of the bar to itself: all of it, close to, and no stars.
+  const d = s.state.data, n = Math.max(1, Math.min(16, Number(d.of) || 1)), at = d.bar ? [-.05, -.5, 0] : [-3.1, -1.2, 0], relay = new THREE.Group(); relay.position.set(...at); relay.rotation.set(.12, .45, .04); relay.scale.setScalar(d.bar ? 1 : RELAY); s.root.add(relay);
+  if (d.bar) s.shot = {at: [.1, 0, 0], from: [.04, .16, 1], width: 3.9, height: 2.85, fov: 24}; else { s.shot = {...SHOT, from: [.04, .16, 1]}; s.stars({count: 70, speed: .35}); }
   const drum = s.mesh(new THREE.CylinderGeometry(.3, .3, .56, 20, 1), 'hull', [0, 0, 0], [1, 1, 1], .9, relay); s.outline(drum, 'state', .5); s.line([[0, .28, 0], [0, .98, 0]], 'state', .75, relay);
   // Its panels: a frame each, with its cells.
   for (const side of [-1, 1]) {

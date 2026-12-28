@@ -11,7 +11,7 @@ import json
 import time
 
 from voidcompass.core.overlay_registry import OVERLAY_SPEC_BY_ATTR
-from voidcompass.overlays import hud_moments
+from voidcompass.overlays import galnet_ticker_hud, hud_moments
 from voidcompass.overlays.html_model_overlay import HtmlModelOverlayBridge, _json_safe
 from voidcompass.overlays.hud import HudPage
 
@@ -83,7 +83,11 @@ class HudPageBridge(HudPage, HtmlModelOverlayBridge):
         """On the screen now, as far as it goes by its own rules."""
         return self._shown and not self._away()
 
-    # The window, sized as the HUD's is; one with a list has as much room for it as the survey's.
+    # The window, sized as the HUD's is; one with a list has as much room for it as the survey's. GalNet's Ticker is as long as
+    # you make it: larger text makes it taller, not longer.
+    def _target_width(self):
+        return galnet_ticker_hud.ticker_options(self.config)["width"] if self.size() == "ticker" else super()._target_width()
+
     def _tallest(self):
         return hud_moments.TALLEST_SURVEY if self.size() in ("compact", "tall") else hud_moments.TALLEST
 

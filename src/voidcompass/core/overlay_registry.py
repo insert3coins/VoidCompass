@@ -249,9 +249,10 @@ SIZE_DEFAULTS.update(gravity_size="slim", trade_route_size="standard", ground_si
                      galnet_size="compact", minimap_size="standard", stream_chat_size="compact", postcards_size="tall")
 
 
-# The ones that can't be every size (6.0.3): a GalNet headline doesn't fit Slim's one row; a chat is the chat, so Stream Chat has
-# no hologram stage or rows of facts over it (Standard and Tall), only Slim's one row with your companion's latest, and the chat under that.
-SIZE_CHOICES = {"galnet_ticker_hud": ("compact", "standard", "tall"), "stream_chat_hud": ("slim", "compact")}
+# The ones that can't be every size (6.0.3): a GalNet headline doesn't fit Slim's one row, so it has the Ticker instead (6.0.4), the
+# stories going by on one long bar; a chat is the chat, so Stream Chat has no hologram stage or rows of facts over it (Standard and
+# Tall), only Slim's one row with your companion's latest, and the chat under that.
+SIZE_CHOICES = {"galnet_ticker_hud": ("ticker", "compact", "standard", "tall"), "stream_chat_hud": ("slim", "compact")}
 
 
 def overlay_size(config, attr):

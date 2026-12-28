@@ -64,6 +64,8 @@ OBJECTIVES = {
     "recovered": STAY,
 }
 SYSTEM_MESSAGE = "N.O.V.A. — Initialising"
+# For whoever brought her straight aboard: Lyra never told them (hers is Nyx's line in "installing").
+QUIET = "She only watches at first. After about thirty minutes of flying, she says hello."
 
 # Shown in her book once she's aboard (Nyx's suggested UI text).
 GETTING_TO_KNOW = {

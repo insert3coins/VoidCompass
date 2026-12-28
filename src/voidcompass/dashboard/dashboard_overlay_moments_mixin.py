@@ -243,13 +243,15 @@ class DashboardOverlayMomentsMixin:
     # -- GalNet (6.0.3) --------------------------------------------------------------------------------------------------------
     def _own_facts_news(self, overlay):
         """GalNet's latest dispatches (features/galnet, kept by GalnetTickerHUD), and which is up now: they take turns, each for
-        as long as its headline takes to read, and its story too at the sizes with a list. One that's just come in goes up at once."""
+        as long as its headline takes to read, and its story too at the sizes with a list. One that's just come in goes up at once.
+        On the Ticker they all go by, at ``run`` pixels a second; ``on`` is the one it holds still with less motion."""
         model = getattr(overlay, "_html_render_model", None) or {}
         stories = [row for row in model.get("stories") or () if isinstance(row, dict) and row.get("title")]
         if not stories or model.get("status") == "off":
             return {}
         options = model.get("options") or {}
-        speed, whole = options.get("speed") or "standard", overlay_size(getattr(self, "config", None), "galnet_ticker_hud") in ("compact", "tall")
+        size, speed = overlay_size(getattr(self, "config", None), "galnet_ticker_hud"), options.get("speed") or "standard"
+        whole = size in ("compact", "tall")
         on, left = galnet_ticker_hud.story_on(stories, speed, whole)
         came = getattr(overlay, "_new_ids", None) or {}
         latest = max(((came[row["id"]], index) for index, row in enumerate(stories) if row.get("new") and row.get("id") in came), default=None)
@@ -259,7 +261,8 @@ class DashboardOverlayMomentsMixin:
                 on, left = latest[1], stay
         dated = bool(options.get("show_date", True))
         return {"news": {"stories": [{**row, "days": galnet_ticker_hud.days_ago(row.get("published")) if dated else None} for row in stories],
-                         "on": on, "left": max(1, round(left)), "new": sum(1 for row in stories if row.get("new")), "dates": dated}}
+                         "on": on, "left": max(1, round(left)), "new": sum(1 for row in stories if row.get("new")), "dates": dated,
+                         **({"run": galnet_ticker_hud.TICKER_RUNS[speed]} if size == "ticker" else {})}}
 
     # -- the Galaxy Minimap (6.0.3) -------------------------------------------------------------------------------------------
     def _own_facts_minimap(self, overlay):

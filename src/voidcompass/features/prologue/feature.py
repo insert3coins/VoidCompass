@@ -9,6 +9,10 @@ any of it, and nothing moves while Lyra is off watch.
 
 How far it has gone is kept per commander (the ``nova_prologue`` setting). A
 commander who already had Nova aboard before the Prologue existed keeps her.
+
+Her locked button says what's left to do, a step at a time, and can bring her
+aboard without the trip (6.0.4: it said only "not aboard", and nobody could
+tell why or what to do about it).
 """
 
 from __future__ import annotations
@@ -120,7 +124,25 @@ class PrologueFeature(Feature):
     def command(self, operation, payload):
         if operation == "voice":
             return self.download_voice()
+        if operation == "board":
+            return self.board()
         return False
+
+    def board(self):
+        """BRING HER ABOARD: Nova takes the watch without the trip. What Lyra
+        has told so far stays in her book, and RESET starts it over."""
+        if not self.locked("nova") or self.downloading() or self.core.voice_downloading():
+            return False
+        self._hush = None
+        state = self.state()
+        state.update(state="installed", boarded=True, on_watch=True)
+        self.write(state)
+        self.sync_lock(state)
+        if self.core.switch_companion("nova"):
+            state.pop("on_watch", None)
+            self.write(state)
+        self.core.publish()
+        return True
 
     def download_voice(self):
         """Fetch Nova's voice from her locked button. False while another
@@ -158,7 +180,29 @@ class PrologueFeature(Feature):
             return {}
         state = self._download.state() if self._download is not None else {}
         return {"nova": {"voice": self.voice_ready(), "stage": str(state.get("stage") or "idle"),
-                         "done": int(state.get("done") or 0), "total": int(state.get("total") or 0)}}
+                         "done": int(state.get("done") or 0), "total": int(state.get("total") or 0),
+                         "error": str(state.get("error") or "")[:160] if state.get("stage") == "failed" else "",
+                         "steps": self.steps()}}
+
+    def steps(self):
+        """What's left before she's aboard, in order: {"text", "done", "do"}.
+        ``do`` is the button that does it: voice, lyra or copy (with ``system``)."""
+        stage = self.state().get("state") or ""
+        found = stage != ""
+        steps = [{"text": "Download her voice.", "done": self.voice_ready() or found, "do": "voice"},
+                 {"text": "Put Lyra on watch. She's the one who finds Nova.", "done": self.core.companion() == TELLER, "do": "lyra"}]
+        if self.core.companion_mind() is None:
+            # No overlay, no mind to tell it.
+            steps.append({"text": "Switch on the Companion overlay in Overlay Studio, so Lyra can talk to you.", "done": False, "do": ""})
+        steps.append({"text": "Fly with Lyra on watch. In a quiet moment, she'll tell you what she has found.", "done": found, "do": ""})
+        if found:
+            there = stage != "found"
+            steps.append({"text": f"Fly to {story.SYSTEM}, target the Scientific Installation and drop out at it with Lyra on watch.",
+                          "done": there, "do": "copy", "system": story.SYSTEM})
+            steps.append({"text": story.STAY, "done": False, "do": ""})
+        else:
+            steps.append({"text": "Follow where it leads.", "done": False, "do": ""})
+        return steps
 
     # -- telling it -------------------------------------------------------------------
     def lyra(self):
@@ -188,7 +232,8 @@ class PrologueFeature(Feature):
         now = time.time() if now is None else now
         if mind is not None and callable(getattr(mind, "crew_say", None)):
             for line in story.LINES[key]:
-                mind.crew_say(TELLER, line, heading=HEADING, topic="nova_prologue", wait=LINE_WAIT_S)
+                # Said with her Thoughts off too: unsaid, each scene waited its lines out, an hour in all (6.0.4).
+                mind.crew_say(TELLER, line, heading=HEADING, topic="nova_prologue", wait=LINE_WAIT_S, asked=True)
         state.setdefault("scenes", {})[key] = round(now, 1)
 
     def tick(self, now):
@@ -302,7 +347,7 @@ class PrologueFeature(Feature):
             if self.hello() is not False:
                 return None
             return {"title": story.TITLE, "state": stage, "told": self.told(state),
-                    "initializing": story.SYSTEM_MESSAGE}
+                    "initializing": story.SYSTEM_MESSAGE, **({"note": story.QUIET} if state.get("boarded") else {})}
         if self.core.companion() != TELLER:
             return None
         return {"title": story.TITLE, "state": stage, "told": self.told(state),
@@ -320,9 +365,9 @@ class PrologueFeature(Feature):
         rows = [{"id": f"prologue:{row['key']}", "text": " ".join(row["lines"]), "at": row["at"], "entry": 0, "label": "",
                  "title": row["title"], "place": None} for row in told]
         return {"numeral": "P", "title": story.TITLE.split(" · ", 1)[-1], "book": 1, "begun": True,
-                # It ends with her first words, Chapter I's opening entry.
-                "complete": "installing" in (state.get("scenes") or {}) and bool(self.hello()), "told": rows,
-                "told_count": len(rows), "total": len(dict.fromkeys(story.TITLES.values())), "about": "", "account": "",
+                # It ends with her first words, Chapter I's opening entry; brought straight aboard, with what had been told.
+                "complete": (bool(state.get("boarded")) or "installing" in (state.get("scenes") or {})) and bool(self.hello()), "told": rows,
+                "told_count": len(rows), "total": len(rows) if state.get("boarded") else len(dict.fromkeys(story.TITLES.values())), "about": "", "account": "",
                 "narrator": "LYRA", "prologue": True}
 
     def lore(self, lore):

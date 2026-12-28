@@ -222,7 +222,8 @@ function orders(c) {
 // ---- GalNet (6.0.3) ----------------------------------------------------------------------------------------------------------------------------
 // Its latest dispatches, one at a time, each up for as long as it takes to read (the deck says which): the headline where a station's
 // name would be, or heading the list at Compact, where there's no room for it; the story in the list. Its number is how long ago
-// GalNet dated the one that's up. There's no Slim: a headline doesn't fit its one row.
+// GalNet dated the one that's up. There's no Slim: a headline doesn't fit its one row. The Ticker (6.0.4) has them all going by on one
+// bar instead (`tape`, ticker.js).
 const monthed = (stamp) => String(stamp || '').replace(/\b([A-Za-z])([A-Za-z]{2})\b/, (x, first, rest) => first.toUpperCase() + rest.toLowerCase());
 function news(c) {
   const d = c.f.news || {}, all = d.stories || [], n = all.length, at = clamp(Number(d.on) || 0, 0, Math.max(0, n - 1)), s = all[at] || {}, fresh = Boolean(s.new), compact = c.m.size === 'compact';
@@ -239,7 +240,8 @@ function news(c) {
     foot: parts(d.new ? {name: 'New', words: num(d.new), tone: 'warm'} : null, {name: 'From', words: 'GalNet'}), chips: [],
     list: s.text ? {title: compact ? s.title : 'The story', text: s.text} : compact ? headlines('GalNet', true) : others.length ? headlines('Also on GalNet') : null,
     also: [s.text && others.length && c.m.size === 'tall' ? headlines('Also on GalNet') : null],
-    scene: {stage: 'news', form: `galnet|${n}`, on: at, of: n, fresh}};
+    scene: {stage: 'news', form: `galnet|${n}|${c.m.size === 'ticker'}`, on: at, of: n, fresh, bar: c.m.size === 'ticker'},
+    tape: c.m.size === 'ticker' ? {run: d.run, on: at, news: d.new || 0, stories: all.map((x) => ({id: x.id, title: x.title, when: d.dates ? monthed(x.stamp) : '', text: x.text || '', fresh: Boolean(x.new)}))} : null};
 }
 
 // ---- The Galaxy Minimap (6.0.3) -----------------------------------------------------------------------------------------------------------------

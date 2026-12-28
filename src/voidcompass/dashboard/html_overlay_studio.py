@@ -4,9 +4,9 @@ import threading
 from voidcompass.features.registry import EMPTY as NO_FEATURES
 
 from voidcompass.core.display_scale import monitor_bounds, monitor_handle_scale, monitor_scale
-from voidcompass.core.overlay_places import starting_place
+from voidcompass.core.overlay_places import resized_place, starting_place
 from voidcompass.core.overlay_registry import (
-    OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, overlay_when, text_size_choice,
+    OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_CHOICES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, overlay_when, text_size_choice,
 )
 from voidcompass.overlays.html_overlay_server import HtmlOverlayServer
 from voidcompass.overlays.html_overlay_runtime import overlay_opacity_ratio
@@ -39,7 +39,7 @@ from voidcompass.overlays.html_heartbeat_overlay import thought_zone
 from voidcompass.overlays import galaxy_minimap_hud, hud_moments, hud_pages, postcards, rig_sections, surface_map
 from voidcompass.overlays.jump_info_hud import LINGER_CHOICES as JUMP_INFO_LINGER_CHOICES, linger_seconds
 from voidcompass.overlays.galnet_ticker_hud import (
-    TICKER_CONTENT, TICKER_SPEEDS, TICKER_STORIES, ticker_options,
+    TICKER_CONTENT, TICKER_SPEEDS, TICKER_STORIES, TICKER_WIDTH, ticker_options,
 )
 from voidcompass.overlays.music_player_hud import (
     MUSIC_AUTO_HIDE, MUSIC_COLOURS, MUSIC_LAYOUTS, MUSIC_NEXT_COUNTS, MUSIC_PALETTES, MUSIC_SKINS, MUSIC_VISUALIZERS,
@@ -963,7 +963,7 @@ class HtmlOverlayStudioMixin:
         return True
 
     def _html_overlay_settings_save(self, payload):
-        payload = dict(payload)
+        payload, before = dict(payload), dict(self.config)
         selected = companions.identity(self.config)
         for key, choices in {
             "companion_size": companions.DISPLAY_SIZES[selected],
@@ -1037,7 +1037,10 @@ class HtmlOverlayStudioMixin:
         if "hud_label_size" in payload:
             labels = _text(payload.get("hud_label_size"), 20).casefold()
             self.config["hud_label_size"] = labels if labels in HUD_LABEL_SIZES else "standard"
-        # GalNet: how long each story stays, how many, and how much of each.
+        # GalNet: how long each story stays, how many, and how much of each; and how long the Ticker's bar is.
+        if "galnet_ticker_width" in payload:
+            self.config["galnet_ticker_width"] = _integer(payload.get("galnet_ticker_width"), TICKER_WIDTH)
+            self.config["galnet_ticker_width"] = ticker_options(self.config)["width"]
         if "galnet_ticker_speed" in payload:
             speed = _text(payload.get("galnet_ticker_speed"), 20).casefold()
             self.config["galnet_ticker_speed"] = speed if speed in TICKER_SPEEDS else "standard"
@@ -1124,7 +1127,7 @@ class HtmlOverlayStudioMixin:
         for key, choices, default in (
             ("galaxy_minimap_view", galaxy_minimap_hud.VIEWS, "route"),
             ("hud_pages", hud_pages.MODES, "auto"),
-            ("hud_size", hud_moments.SIZES, "standard"), *((key, PAGE_SIZES, default) for key, default in SIZE_DEFAULTS.items()),
+            ("hud_size", hud_moments.SIZES, "standard"), *((key, SIZE_CHOICES.get(attr, PAGE_SIZES), SIZE_DEFAULTS[key]) for attr, key in SIZE_KEYS.items()),
             ("hud_page_held", hud_pages.PAGES, "nav"),
             # The Rhino Map (5.5.18): its size, when it shows, how you look at it, which way is up, its range and the rigs' spacing.
             ("rhino_map_size", tuple(RHINO_MAP_SIZES), "standard"),
@@ -1149,6 +1152,10 @@ class HtmlOverlayStudioMixin:
         if "heartbeat_liveliness" in payload:
             lively = _text(payload.get("heartbeat_liveliness"), 20).casefold()
             self.config["heartbeat_liveliness"] = lively if lively in LIVELINESS else "standard"
+        # GalNet's Ticker goes over the top and its box down the side, unless you've put it somewhere (6.0.4).
+        place = resized_place("galnet_ticker_hud", before, self.config) if "galnet_size" in payload else None
+        if place is not None:
+            self._html_overlay_position("galnet_ticker_hud", *place, starting=True)
         self._persist_config()
         heartbeat = getattr(self, "heartbeat_hud", None)
         if heartbeat is not None and hasattr(heartbeat, "apply_settings"):
