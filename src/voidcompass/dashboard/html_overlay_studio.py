@@ -3,8 +3,8 @@
 import threading
 from voidcompass.features.registry import EMPTY as NO_FEATURES
 
-from voidcompass.core.display_scale import monitor_bounds, monitor_handle_scale, monitor_scale
-from voidcompass.core.overlay_places import resized_place, starting_place
+from voidcompass.core.display_scale import keep_on_screen, monitor_bounds, monitor_handle_scale, monitor_scale
+from voidcompass.core.overlay_places import is_ticker, resized_place, starting_place, usual_size
 from voidcompass.core.overlay_registry import (
     OVERLAY_SPEC_BY_ATTR, PAGE_SIZES, SIZE_CHOICES, SIZE_DEFAULTS, SIZE_KEYS, TEXT_SIZE_KEYS, TEXT_SIZES, overlay_size, overlay_when, text_size_choice,
 )
@@ -260,7 +260,7 @@ class HtmlOverlayStudioMixin:
             if attr.startswith("plugin_hud_") and not plugin_label:
                 continue
             default_x, default_y = DEFAULT_POSITIONS.get(attr, (30, 30))
-            default_width, default_height = DEFAULT_SIZES.get(attr, (320, 160))
+            default_width, default_height = usual_size(attr, self.config) if is_ticker(attr, self.config) else DEFAULT_SIZES.get(attr, (320, 160))
             x = _integer(self.config.get(x_key), default_x)
             y = _integer(self.config.get(y_key), default_y)
             width, height = default_width, default_height
@@ -350,6 +350,9 @@ class HtmlOverlayStudioMixin:
             live=getattr(self, "_html_dashboard_active_page", "") == "overlay-studio",
         )
         for row in overlays:
+            if row["id"] in SIZE_KEYS or row["id"] == "hud":
+                # These keep all of their window on the screen: drawn where it really is, not at a place it doesn't fit.
+                row["x"], row["y"] = keep_on_screen(row["x"], row["y"], row["width"], row["height"])
             monitor = self._html_overlay_monitor_for(row, monitors)
             row["monitor"] = monitor["id"] if monitor else ""
             # Studio draws and bounds each overlay at its real on-screen size,

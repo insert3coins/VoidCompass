@@ -12,6 +12,7 @@ before the watch changes, so a quick look at the FSS doesn't flip it, and the
 watch never changes twice in quick succession. Choosing a companion yourself
 holds your choice for a while before the rota takes over again.
 """
+from voidcompass.core import companions
 
 SETTLE_S = 45.0       # an activity holds this long before the watch changes
 # 5.7.7: docking is plain at once; a quick look at the FSS isn't. Each duty settles in its own time.
@@ -44,12 +45,12 @@ CREW = ("watcher", "aster", "axiom", "meridian", "lyra", "nova", "parallax", "ri
 
 def can_take(who):
     """A duty can go to the crew, or (5.8.7) to a plugin's companion while its plugin is on."""
-    from voidcompass.core import companions
+    
     return who in CREW or (companions.is_plugin(who) and who in companions.IDENTITIES)
 
 
 def name_of(who):
-    from voidcompass.core import companions
+    
     return companions.NAMES.get(who, who)
 
 
@@ -117,7 +118,8 @@ def wanted(facts, rota_duties=None):
     if duty is None:
         return None
     who = (rota_duties or DEFAULT_DUTIES).get(duty, DEFAULT_DUTIES[duty])
-    return None if who == KEEP else who
+    # One who isn't aboard yet (Nova) can't take it: whoever has it keeps it till then.
+    return None if who == KEEP or not companions.aboard(who) else who
 
 
 class Rota:

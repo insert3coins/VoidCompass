@@ -264,7 +264,8 @@ body { user-select: none; pointer-events: none; }
 .tape time { color: var(--tone); font-size: calc(13px * var(--small)); font-weight: 600; } .tape .round > i { flex: none; width: 7px; height: 7px; margin: 0 22px; background: var(--tone); transform: rotate(45deg); opacity: .85; }
 .tape .fresh :is(b, time) { color: var(--orange); } .tape .story em { align-self: center; padding: 1px 6px 2px; background: var(--orange); color: var(--bg); font-size: 12px; font-style: normal; font-weight: 700; }
 .tape .count { flex: none; margin: 0 16px 0 6px; padding: 1px 7px 2px; border: 1px solid color-mix(in srgb, var(--orange) 65%, transparent); color: var(--orange); font-size: 12px; font-weight: 600; white-space: nowrap; }
-/* Held still, with less motion: the headline whole, and as much of the story as there's room for. */
+/* Held still, with less motion: the headline whole, and as much of the story as there's room for (ticker.js, fit). */
+.tape[data-still="true"] .track { padding-right: 34px; } .tape .lone > :is(time, span) { display: none; } .tape .fitted b { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 .tape[data-still="true"] :is(.track, .round) { width: 100%; min-width: 0; } .tape[data-still="true"] .story { flex: 0 1 auto; min-width: 0; } .tape[data-still="true"] .story > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; } .tape[data-still="true"] .round { flex: 0 1 auto; } .tape[data-still="true"] .track { will-change: auto; }
 
 /* A skin with rounded panels has no cut corners here either. */

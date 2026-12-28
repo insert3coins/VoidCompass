@@ -1,11 +1,12 @@
 # VoidCompass // UPDATE LOG
 
-## v6.0.4 // Back on the Bar
-**Release Date:** TBA 3312 *(Galactic Standard Time)*
+## v6.0.4 // Back on the Bar - Happy New Yea Everyone!
+**Release Date:** 29 DEC 3312 *(Galactic Standard Time)*
 
 * **The GalNet ticker is back, made new.** Many of you liked the small scrolling bar better than the box that replaced it in 6.0.3. It's now one of GalNet's sizes: pick **Ticker** in Overlay Studio. Every story goes by on one slim bar, the headline, its date and then the story, drawn like the Navigation HUD, with GalNet's relay as a small hologram at its end. A dispatch that comes in while you're flying goes first, marked **Just in**, and turns the bar warm as it passes. You choose how long the bar is, how fast it goes, how much of each story it shows and how many stories. It starts along the top of your screen, unless you've put GalNet somewhere yourself. With reduced motion on, it holds one story still at a time. Compact, Standard and Tall are as they were. If you're coming from 6.0.2 or earlier with the ticker on, it stays a ticker.
-* **Nova can be brought aboard.** Until her story brings her to you, her button on the companion page was greyed out and said only that she wasn't aboard, with nothing about why or what to do. Now you can press it to see what's left, one step at a time, with a button for each step you can do from there. If you'd rather not make the trip, **BRING HER ABOARD NOW** puts her on watch at once.
+* **Nova can be brought aboard.** Until her story brings her to you, her button on the companion page was greyed out. It offered to download her voice, and after that said only that she wasn't aboard, with nothing about why or what to do next. Now you can press it to see what's left, one step at a time, with a button for each step you can do from there. If you'd rather not make the trip, **BRING HER ABOARD NOW** puts her on watch at once.
 * **Nova's story no longer stalls with Lyra's Thoughts off.** With them set to Off, Lyra said none of her lines, and Nova took about an hour to come aboard after you'd got where Lyra sent you. Now Lyra tells it whatever her Thoughts are set to, and it takes about a minute.
+* **Smaller things put right.** If you'd given Nova a duty on the watch rota before she was aboard, it kept saying she was taking over; now whoever is on watch keeps it until she joins you. Overlay Studio draws an overlay that's too wide for its spot where it really is on your screen.
 
 * Support discord: https://discord.gg/eauccBrHzH 
 

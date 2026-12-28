@@ -1559,6 +1559,10 @@ def apply_profile_config(config, profile_key=None):
                 profile_defaults[setting] if not is_initial_profile and setting in profile_defaults
                 else config.get(setting)
             )
+    # A new commander starts where the one before had things, but at GalNet's own size: a Ticker's place is no place for its box.
+    if not profile_config_exists and overlay_places.is_ticker("galnet_ticker_hud", config) != overlay_places.is_ticker("galnet_ticker_hud", profile):
+        spot = overlay_places.starting_place("galnet_ticker_hud", profile, (profile.get("galnet_ticker_hud_x") or 0, profile.get("galnet_ticker_hud_y") or 0))
+        profile["galnet_ticker_hud_x"], profile["galnet_ticker_hud_y"] = spot
     cleared = resolve_hotkey_clashes(profile, text_defaults)
     if cleared:
         logging.info("Hotkeys cleared where a default clashed with your own: %s", ", ".join(cleared))

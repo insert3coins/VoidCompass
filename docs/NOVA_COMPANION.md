@@ -1,6 +1,8 @@
 # Nova — the sixth companion
 
-Select **Nova** in the companion switcher. She appears on the deck's **BRIDGE**, in the floating Companion overlay (enable it in **Overlay Studio**) and on the boot screen when she is selected at startup.
+She isn't aboard at the start: Lyra finds her, and there's a short story to it. Press **Nova** in the companion switcher to see what's left to do, a step at a time, or press **BRING HER ABOARD NOW** to skip the trip.
+
+Once she's aboard, select **Nova** in the companion switcher. She appears on the deck's **BRIDGE**, in the floating Companion overlay (enable it in **Overlay Studio**) and on the boot screen when she is selected at startup.
 
 ## Who she is
 

@@ -13,7 +13,7 @@ Axiom and Meridian sit inside a defined instrument bezel, with a dark translucen
 
 ## The crew: how they came aboard
 
-All six companions are aboard your ship at once; the one you choose is simply the one **on watch**.
+Your companions are all aboard your ship at once; the one you choose is simply the one **on watch**. Nova joins them later: press her button on the companion page to see how ([NOVA_COMPANION.md](NOVA_COMPANION.md)).
 
 - **The Watcher** was aboard first: salvage, wired in as a spare log buffer before you ever flew.
 - **Aster, Axiom and Meridian** came aboard later as second-hand cores, bought cheap from surplus brokers: an officer core in a lot of used modules, a survey mind from a dealer's shelf, and a navigation trainer from an academy auction.

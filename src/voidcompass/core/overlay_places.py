@@ -19,14 +19,14 @@ ONCE_PLACED = {
     "toast_hud": ((-440, 60),), "achievement_hud": ((-460, 230), (-460, 404))}
 
 
-def _is_ticker(attr, config):
+def is_ticker(attr, config):
     return attr == "galnet_ticker_hud" and overlay_size(config, attr) == "ticker"
 
 
-def _size(attr, config, least=False):
+def usual_size(attr, config, least=False):
     """How big an overlay usually is with your text size, in design pixels; or the least a list fits itself into."""
     from voidcompass.overlays.hud_moments import SIZE_BOX, hud_size
-    if _is_ticker(attr, config):
+    if is_ticker(attr, config):
         from voidcompass.overlays.galnet_ticker_hud import ticker_options
         return ticker_options(config)["width"], round(SIZE_BOX["ticker"][1] * overlay_text_scale(config, attr))
     wide, tall = SIZE_BOX[hud_size(config)] if attr == "hud" else OVERLAY_SPEC_BY_ATTR[attr].default_size
@@ -39,12 +39,12 @@ def _size(attr, config, least=False):
 def starting_place(attr, config=None, spot=(0, 0)):
     """Where an overlay starts, in screen pixels, on the screen ``spot`` is on: its place on a screen at 100%, at this one's
     scaling, further out for larger text (the HUD's, or every overlay's), and all of it on there."""
-    x, y = TICKER_PLACE if _is_ticker(attr, config) else OVERLAY_SPEC_BY_ATTR[attr].default_position
+    x, y = TICKER_PLACE if is_ticker(attr, config) else OVERLAY_SPEC_BY_ATTR[attr].default_position
     found = display_scale.screen_at(*spot)
     if found is None:
         return x, y
     (left, top, right, bottom), scale = found
-    wide, tall = _size(attr, config, least=True)
+    wide, tall = usual_size(attr, config, least=True)
     if attr in AT_THE_EDGE:
         x = (right - left) / scale - wide - MARGIN
     elif attr in PLACED:
@@ -72,7 +72,7 @@ def once_placed(attr):
 def resized_place(attr, before, after):
     """Where an overlay goes when its size changes the place it starts at (GalNet's box and its Ticker), or None: one you've
     put somewhere yourself stays there."""
-    if _is_ticker(attr, before) == _is_ticker(attr, after):
+    if is_ticker(attr, before) == is_ticker(attr, after):
         return None
     spot = _spot(before, attr)
     started = {starting_place(attr, before, spot or (0, 0)), starting_place(attr, {key: before.get(key) for key in SIZE_KEYS.values()}), *once_placed(attr)}
@@ -90,10 +90,10 @@ def _spot(profile, attr):
 
 def _box(profile, attr, spot):
     """An overlay as it's drawn at ``spot``: (left, top, right, bottom) in screen pixels, or None off every screen."""
-    (wide, tall), (x, y) = _size(attr, profile), spot
+    (wide, tall), (x, y) = usual_size(attr, profile), spot
     if attr in SIZE_KEYS:           # its list fits the room below
         room = display_scale.room_below(x, y)
-        tall = tall if room is None else max(_size(attr, profile, least=True)[1], min(tall, room))
+        tall = tall if room is None else max(usual_size(attr, profile, least=True)[1], min(tall, room))
     if attr in SIZE_KEYS or attr == "hud":          # the HUD's page keeps its window on the screen
         x, y = display_scale.keep_on_screen(x, y, wide, tall)
     found = display_scale.screen_at(x, y)

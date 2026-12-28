@@ -1181,12 +1181,11 @@ class WatcherMind:
         return True
 
     def _crew_queue_due(self, now):
-        queue = self._crew_queue
-        while queue and now > queue[0]["until"]:
+        queue, off = self._crew_queue, FREQUENCIES.get(frequency(self.config)) is None
+        # With its thoughts off, what nobody asked for goes: left at the head, it held up what you did ask for (6.0.4).
+        while queue and (now > queue[0]["until"] or (off and not queue[0].get("asked"))):
             queue.pop(0)
         if not queue or now < queue[0]["due"] or self._in_danger:
-            return None
-        if FREQUENCIES.get(frequency(self.config)) is None and not queue[0].get("asked"):
             return None
         if queue[0].get("converse") and not self._converse_ready(now):
             return None
